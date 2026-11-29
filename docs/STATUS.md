@@ -94,6 +94,33 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
   UiAutomator2 server crashed twice during carousel swipes. In CI the test timeout is now 180 s and
   the expect timeout 30 s, the UiAutomator2 server gets 120 s to start, and the Android stage runs
   last with 75 minutes, so a slow device can no longer skip the data suites and the load test.
+- **The Play Store updated the WebView in the middle of a run** (Azure DevOps 20261129.10): the
+  Chromedriver step saw WebView 113 and fetched its driver, then the WebView became 157 and the
+  WebView tests failed with "No Chromedriver found that can automate Chrome '157.0.8103'". The
+  Chrome 158 driver was trusted and used, and the data suites and the k6 load test passed in that
+  run. `pnpm mobile emulator` now switches the Play Store off on the test emulator after boot, so
+  Chrome and the WebView keep the versions the Chromedriver step saw
+  (`adb shell pm enable com.android.vending` turns it back on).
+- **Appium's location read returns a cached fix.** `getGeoLocation` asks the Appium Settings app,
+  which answers with the fix it cached last until told to refresh; on the laptop it happened to
+  refresh in time, on the CI emulator it kept answering with a fix from before the test
+  (39.24, -123.15) for the whole minute. The test now sets the location, calls
+  `mobile: refreshGpsCache`, then reads (checked by hand on the emulator: stale before the refresh,
+  12.9716, 77.5946 after).
+- **Azure DevOps 20261129.10 (30 Nov): 70 of 72 Android tests passed in 34.8 min**, with the data
+  suites and the k6 load test green in the same run. The two failures are the WebView update and
+  the cached location above. Of the 94 minutes the run took, 34 were spent waiting for a lock a
+  dead Jenkins build had left (fixed below) and about 6 on the two failing tests and their retries.
+- **No screen recording on every CI test.** The recorder encodes video on the emulator for each
+  test, and the headless CI emulator has no CPU to spare. In CI only retries are recorded now
+  (`AIQA_MOBILE_VIDEO=retry`, the CI default; a first failure still gets its screenshot, UI tree
+  and device log, and is retried anyway). The laptop keeps recording every test and attaching the
+  failing ones' videos.
+- **A force-aborted Jenkins build left the machine lock behind.** #40 was aborted twice, which kills
+  the post steps, so its release never ran and the next Azure DevOps run waited 30+ minutes for a
+  finished build (freed by hand with `node scripts/ci-lock.mjs release jenkins-40`). Both pipelines
+  now free the machine first in their final steps, before the reports, and a lock is taken over
+  after 210 minutes (the pipelines' own limit) instead of 150, so a long live run is never taken over.
 - **Appium's connectivity report reads settings, not radios.** In airplane mode it said Wi-Fi and
   data were on (Android keeps `wifi_on` as 3, "on, but airplane mode") while nothing could be
   reached. The test checks what a user gets: whether Android has an active network, and whether

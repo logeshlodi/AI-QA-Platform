@@ -131,6 +131,10 @@ pipeline {
 
   post {
     always {
+      // Free the machine first: the emulator and the stack are already stopped by their stages, and
+      // the reports below only read files. An abort that kills the post steps part way then still
+      // leaves no lock behind (#40 did, and the next Azure DevOps run waited on a finished build).
+      bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-${env.BUILD_NUMBER}")
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --limit 8')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
       archiveArtifacts allowEmptyArchive: true, artifacts: [
@@ -138,7 +142,6 @@ pipeline {
         'packages/*/playwright-report/**',
         'packages/load-tests/results/**',
       ].join(', ')
-      bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-${env.BUILD_NUMBER}")
     }
   }
 }

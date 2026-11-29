@@ -39,18 +39,16 @@ test.describe('Device state', { tag: ['@mobile', '@android'] }, () => {
 
   test('the emulator reports the location the test sets', async ({ driver }) => {
     const bengaluru = { latitude: 12.9716, longitude: 77.5946, altitude: 920 };
-    await driver.setGeoLocation(bengaluru);
-    // The location service takes a moment to report a new fix, longer on a busy CI emulator; until
-    // then Appium answers "Cannot execute the 'retrieve geolocation' action". Set it again on each
-    // try, in case the first fix was dropped.
+    // Appium reads the location from its Settings app, which answers with the fix it cached last
+    // (on 29 Nov, one from before the test) until it is asked to fetch a fresh one. So: set, ask for
+    // a fresh fix, read. On a busy CI emulator the first fix can be slow, hence the retries.
     await expect(async () => {
-      const fix = await driver.getGeoLocation().catch(async (error: unknown) => {
-        await driver.setGeoLocation(bengaluru);
-        throw error;
-      });
+      await driver.setGeoLocation(bengaluru);
+      await driver.execute('mobile: refreshGpsCache', { timeoutMs: 20_000 });
+      const fix = await driver.getGeoLocation();
       expect(fix.latitude).toBeCloseTo(bengaluru.latitude, 3);
       expect(fix.longitude).toBeCloseTo(bengaluru.longitude, 3);
-    }).toPass({ intervals: [1_000, 2_000, 5_000], timeout: 60_000 });
+    }).toPass({ intervals: [1_000, 2_000, 5_000], timeout: 90_000 });
   });
 
   test('Wi-Fi can be switched off and back on, and the device reports each state', async ({ driver }) => {

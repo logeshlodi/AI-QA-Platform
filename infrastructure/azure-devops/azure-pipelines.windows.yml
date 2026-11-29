@@ -173,6 +173,12 @@ jobs:
             condition: always()
             continueOnError: true
 
+      # Free the machine as soon as the emulator and the stack are stopped: the steps below only read
+      # and publish files. A cancelled run then still frees it before its cancel time runs out.
+      - script: node scripts/ci-lock.mjs release ado-$(Build.BuildId)
+        displayName: Free the machine
+        condition: always()
+
       - script: $(PNPM) -s aiqa history --limit 8 && $(PNPM) -s aiqa perf
         displayName: Run history and performance trends
         condition: always()
@@ -191,7 +197,3 @@ jobs:
         artifact: dashboard
         condition: always()
         continueOnError: true
-
-      - script: node scripts/ci-lock.mjs release ado-$(Build.BuildId)
-        displayName: Free the machine
-        condition: always()

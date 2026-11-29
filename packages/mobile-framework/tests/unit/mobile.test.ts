@@ -42,7 +42,15 @@ describe('mobileConfig', () => {
     expect(config.avd).toBe('aiqa_api34');
     expect(config.udid).toBeUndefined();
     expect(config.appsDir).toMatch(/\.aiqa[\\/]mobile[\\/]apps$/);
-    expect(config.videoAlways).toBe(false);
+    expect(config.video).toBe('failure');
+  });
+
+  it('records only retries in CI, unless the video setting says otherwise', () => {
+    expect(mobileConfig({ CI: 'true' }).video).toBe('retry');
+    expect(mobileConfig({ CI: 'true', AIQA_MOBILE_VIDEO: 'failure' }).video).toBe('failure');
+    expect(mobileConfig({ CI: 'false' }).video).toBe('failure');
+    expect(mobileConfig({ AIQA_MOBILE_VIDEO: 'off' }).video).toBe('off');
+    expect(mobileConfig({ AIQA_MOBILE_VIDEO: 'sometimes' }).video).toBe('failure');
   });
 
   it('reads ~ in a folder setting as the home folder, for a cache CI keeps between builds', () => {
@@ -57,7 +65,7 @@ describe('mobileConfig', () => {
       AIQA_AVD: 'pixel',
       AIQA_MOBILE_VIDEO: 'on',
     });
-    expect(config).toMatchObject({ udid: 'emulator-5556', avd: 'pixel', videoAlways: true });
+    expect(config).toMatchObject({ udid: 'emulator-5556', avd: 'pixel', video: 'on' });
   });
 });
 

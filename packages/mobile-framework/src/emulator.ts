@@ -43,14 +43,26 @@ function adb(adbPath: string, args: string[], serial?: string): string {
 }
 
 /**
- * After boot: hide error dialogs, close any that are open, and wait until nothing covers the
- * screen. Returns what is in front at the end, so the caller can say what went wrong.
+ * The Play Store updates Chrome and the WebView on its own, with no sign-in, also in the middle of
+ * a run: on 29 Nov the WebView went from 113 to 157 after `pnpm mobile chromedriver` had fetched the
+ * driver for 113, and every WebView test failed with "No Chromedriver found". Switched off for the
+ * test emulator, so the versions stay what the Chromedriver step saw. Undo with
+ * `adb shell pm enable com.android.vending`.
+ */
+export const PLAY_STORE = 'com.android.vending';
+
+/**
+ * After boot: stop the Play Store updating apps, hide error dialogs, close any that are open, and
+ * wait until nothing covers the screen. Returns what is in front at the end, so the caller can say
+ * what went wrong.
  */
 export async function prepareForTests(
   adbPath: string,
   serial?: string,
   timeoutMs = 60_000,
 ): Promise<{ ok: boolean; focus?: string }> {
+  // Absent on images without Google Play: the command then fails, which is fine.
+  adb(adbPath, ['shell', 'pm', 'disable-user', '--user', '0', PLAY_STORE], serial);
   adb(adbPath, ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'], serial);
   const started = Date.now();
   let focus: string | undefined;

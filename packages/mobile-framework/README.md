@@ -30,7 +30,7 @@ minute or two; after that a test is seconds. Tests run one at a time on the one 
 | `AIQA_ANDROID_UDID`        | (unset)                     | Use this device from `adb devices` instead (a USB phone, say) |
 | `AIQA_APPS_DIR`            | `.aiqa/mobile/apps`         | Where the downloaded apps are kept (`~` is the home folder)   |
 | `AIQA_CHROMEDRIVER_DIR`    | `.aiqa/mobile/chromedriver` | Where `pnpm mobile chromedriver` keeps Chromedrivers          |
-| `AIQA_MOBILE_VIDEO`        | (unset)                     | `on` attaches the screen recording to passing tests too       |
+| `AIQA_MOBILE_VIDEO`        | `failure` (`retry` in CI)   | `on`, `failure`, `retry` or `off`: which tests are recorded   |
 | `AIQA_AVD_BOOT_TIMEOUT_MS` | `180000`                    | How long the emulator may take to boot                        |
 
 The SDK and the JDK are found on their own (Android Studio's locations, `ANDROID_HOME`,

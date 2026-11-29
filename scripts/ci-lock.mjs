@@ -11,8 +11,9 @@
 //
 // The lock is a file created with O_EXCL, so taking it is atomic. It lives in ProgramData on Windows
 // (every account can write there, and Jenkins and the agent run as different accounts), otherwise in
-// the temp folder. A lock older than AIQA_CI_LOCK_TTL_MIN (default 150) is a build that died without
-// releasing it, and is taken over.
+// the temp folder. A lock older than AIQA_CI_LOCK_TTL_MIN (default 210, the pipelines' own time
+// limit, so no live build is older) is a build that died without releasing it, and is taken over.
+// A build known to be gone can be freed at once: node scripts/ci-lock.mjs release <its owner>.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,7 +33,7 @@ export function readLock(file) {
 }
 
 /** One attempt. Returns `{ ok: true }`, or `{ ok: false, holder }` while someone else holds it. */
-export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 150 * 60_000 } = {}) {
+export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 210 * 60_000 } = {}) {
   mkdirSync(path.dirname(file), { recursive: true });
   try {
     writeFileSync(file, JSON.stringify({ owner, since: now }), { flag: 'wx' });
@@ -57,7 +58,7 @@ export function release(file, owner) {
 }
 
 async function acquire(file, owner, env) {
-  const ttlMs = Number(env.AIQA_CI_LOCK_TTL_MIN ?? 150) * 60_000;
+  const ttlMs = Number(env.AIQA_CI_LOCK_TTL_MIN ?? 210) * 60_000;
   const maxWaitMs = Number(env.AIQA_CI_LOCK_WAIT_MIN ?? 90) * 60_000;
   const pollMs = Number(env.AIQA_CI_LOCK_POLL_S ?? 15) * 1000;
   const started = Date.now();

@@ -175,13 +175,17 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   evidence: [
     async ({ driver, appium, platform }, use, testInfo) => {
       const mark = appium.mark();
-      const recording = platform === 'android' && (await startRecording(driver));
+      const record =
+        config.video === 'on' ||
+        config.video === 'failure' ||
+        (config.video === 'retry' && testInfo.retry > 0);
+      const recording = platform === 'android' && record && (await startRecording(driver));
       await use();
       const failed = testInfo.status !== testInfo.expectedStatus;
       const video = recording ? await driver.stopRecordingScreen().catch(() => undefined) : undefined;
       if (failed) {
         await attachEvidence(testInfo, { driver, serverLog: () => appium.since(mark), video });
-      } else if (video && config.videoAlways) {
+      } else if (video && config.video === 'on') {
         await testInfo.attach('screen.mp4', { body: Buffer.from(video, 'base64'), contentType: 'video/mp4' });
       }
     },

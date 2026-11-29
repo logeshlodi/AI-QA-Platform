@@ -5,6 +5,8 @@ import path from 'node:path';
 export const PACKAGE_DIR = path.resolve(__dirname, '..');
 export const REPO_ROOT = path.resolve(PACKAGE_DIR, '..', '..');
 
+export type VideoMode = 'on' | 'failure' | 'retry' | 'off';
+
 export interface MobileConfig {
   /** The emulator Appium starts when no device is attached (Android Studio's Device Manager name). */
   avd: string;
@@ -14,8 +16,13 @@ export interface MobileConfig {
   appsDir: string;
   /** Where `pnpm mobile chromedriver` keeps the Chromedrivers for the device's Chrome and WebView. */
   chromedriverDir: string;
-  /** Attach the screen recording to passing tests as well as failing ones. */
-  videoAlways: boolean;
+  /**
+   * Screen recording: `on` records every test and keeps every video, `failure` records every test and
+   * keeps the failing ones' (the laptop's default), `retry` records only retries (the CI default:
+   * the encoder costs the headless emulator CPU on every test, and a first failure is retried
+   * anyway), `off` never records.
+   */
+  video: VideoMode;
   /** How long Appium may take to boot the emulator, in ms. A cold boot on the laptop is about a minute. */
   bootTimeoutMs: number;
 }
@@ -28,9 +35,16 @@ export function mobileConfig(env: NodeJS.ProcessEnv = process.env): MobileConfig
     appsDir: home(env.AIQA_APPS_DIR) || path.join(REPO_ROOT, '.aiqa', 'mobile', 'apps'),
     chromedriverDir:
       home(env.AIQA_CHROMEDRIVER_DIR) || path.join(REPO_ROOT, '.aiqa', 'mobile', 'chromedriver'),
-    videoAlways: env.AIQA_MOBILE_VIDEO === 'on',
+    video: videoMode(env),
     bootTimeoutMs: Number(env.AIQA_AVD_BOOT_TIMEOUT_MS ?? 180_000),
   };
+}
+
+function videoMode(env: NodeJS.ProcessEnv): VideoMode {
+  const v = env.AIQA_MOBILE_VIDEO?.trim();
+  if (v === 'on' || v === 'failure' || v === 'retry' || v === 'off') return v;
+  const ci = !!env.CI && env.CI !== 'false' && env.CI !== '0';
+  return ci ? 'retry' : 'failure';
 }
 
 /** `~/x` is the user's home folder, so CI can name a cache kept between builds the same way on any OS. */
