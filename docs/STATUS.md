@@ -75,10 +75,12 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 
 **Found on the emulator**
 
-- **Chrome and WebView are version 113** on the Google Play image, and stay there without a Google
-  sign-in. Chrome for Testing starts at 115, so `pnpm mobile chromedriver` falls back to Google's
-  older Chromedriver store for these versions. Both stores report an MD5 with each file; the
-  script checks it, then runs the binary to confirm its version.
+- **Chrome and WebView started at version 113** on the Google Play image, and Chrome for Testing
+  starts at 115, so `pnpm mobile chromedriver` falls back to Google's older Chromedriver store for
+  versions before 115. Both stores report an MD5 with each file; the script checks it, then runs
+  the binary to confirm its version. By 29 Nov the emulator's Chrome had updated itself to 158
+  with no sign-in, so the version is not fixed: the pipelines run `pnpm mobile chromedriver` before
+  every Android run, and it fetches whatever matches.
 - **Appium's connectivity report reads settings, not radios.** In airplane mode it said Wi-Fi and
   data were on (Android keeps `wifi_on` as 3, "on, but airplane mode") while nothing could be
   reached. The test checks what a user gets: whether Android has an active network, and whether
@@ -113,6 +115,16 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
   classic WebDriver for that session); the test server closes Chrome's open connections
   when it stops; and the Playwright-for-Android spec ran in two projects, because `/android\//`
   also matched `playwright-android/` (each project now matches its own folder only).
+- **The Android stage ran over an hour in Jenkins and Azure DevOps (29 Nov).** Both run as Windows
+  services with no desktop; there a windowed emulator rendered so slowly that Android put "System
+  UI isn't responding" over the screen, every test waited out its timeout behind it, and each was
+  retried (Azure DevOps then queued behind Jenkins for the machine). The pipelines now start the
+  emulator headless on the software renderer (`--no-window`, as on GitHub), `pnpm mobile emulator
+--wait` switches Android's error dialogs off and waits until nothing covers the screen, the
+  device check fails at once if something does, CI stops after 10 failures, and the Android stage
+  has a 45-minute limit. The carousel swipe needed one more change for the slower renderer: a
+  swipe that starts and springs back looked moved mid-animation, so it now counts only once the
+  card has settled.
 - **Healing on a real screen**: a screen object asking for `button-LOG-IN` failed with "Suggested
   fix: byId('button-LOGIN')", and in runtime mode carried on with the real button.
 

@@ -249,20 +249,44 @@ export class SwipeScreen extends Screen {
    * next card. Checked on the emulator, where hand-built W3C touch moves did not move this carousel.
    */
   async swipeCarousel(direction: 'left' | 'right'): Promise<void> {
-    const before = await this.currentCardTitle();
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    const before = await this.settledCardTitle();
+    for (let attempt = 1; attempt <= 3; attempt++) {
       await this.driver.execute('mobile: swipeGesture', {
         elementId: await this.carousel.elementId,
         direction,
         percent: 0.75,
       });
-      // Once in 6 runs on the emulator, the carousel ignored a swipe and stayed on its card. Swipe
-      // once more only if the card did not change, so a swipe that worked is never doubled.
+      // The carousel sometimes ignores a swipe, or (on a slow, software-rendered CI emulator) starts
+      // to move and springs back, so read mid-animation it looks moved when it is not. Count it as
+      // moved only when another card is still in the middle a second later; swipe again only when
+      // the card did not change, so a swipe that worked is never doubled.
+      const settled = async () => {
+        const now = await this.currentCardTitle();
+        if (now === before) return false;
+        await this.driver.pause(1_000); // review-ok: let the snap animation finish before re-reading
+        return (await this.currentCardTitle()) === now;
+      };
       const moved = await this.driver
-        .waitUntil(async () => (await this.currentCardTitle()) !== before, { timeout: 3_000, interval: 300 })
+        .waitUntil(settled, { timeout: 8_000, interval: 300 })
         .catch(() => false);
       if (moved) return;
     }
+  }
+
+  /**
+   * The card in the middle once the carousel has stopped moving: the same title twice, a second
+   * apart. Just after the screen opens, a slow (software-rendered) emulator is still animating the
+   * carousel in, and a title read then is not the card a swipe starts from.
+   */
+  async settledCardTitle(): Promise<string> {
+    let last = await this.currentCardTitle();
+    for (let i = 0; i < 10; i++) {
+      await this.driver.pause(1_000); // review-ok: the carousel has no "done moving" signal to wait for
+      const now = await this.currentCardTitle();
+      if (now === last) return now;
+      last = now;
+    }
+    return last;
   }
 
   /**

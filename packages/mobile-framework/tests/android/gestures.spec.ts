@@ -8,7 +8,7 @@ test.describe('Swipe, scroll and drag', { tag: ['@mobile', '@android'] }, () => 
     await screens.nav.open('Swipe');
     await screens.swipe.waitUntilShown();
     // The app shows card titles in capitals (SliderEntry upper-cases them).
-    expect(await screens.swipe.currentCardTitle()).toBe('FULLY OPEN SOURCE');
+    expect(await screens.swipe.settledCardTitle()).toBe('FULLY OPEN SOURCE');
 
     await screens.swipe.swipeCarousel('left');
     await expect.poll(() => screens.swipe.currentCardTitle()).toBe('GREAT COMMUNITY');
