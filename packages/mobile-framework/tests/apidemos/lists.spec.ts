@@ -26,7 +26,8 @@ test.describe('Tabs and long lists', { tag: ['@mobile', '@android'] }, () => {
 
     await api.cheeseList.scroll('down');
     const afterScroll = await api.cheeseList.firstVisible();
-    await api.cheeseList.scroll('up', 1);
+    // Back to the top: a gesture can end a row short, so keep going until the list says it can't.
+    for (let i = 0; i < 5 && (await api.cheeseList.scroll('up', 1)); i++);
     await expect.poll(() => api.cheeseList.firstVisible()).toBe(top);
 
     await api.cheeseList.fling('down');
@@ -34,7 +35,10 @@ test.describe('Tabs and long lists', { tag: ['@mobile', '@android'] }, () => {
     await expect.poll(() => api.cheeseList.firstVisible()).not.toBe(top);
     expect((await api.cheeseList.firstVisible()).localeCompare(afterScroll)).toBeGreaterThan(0);
 
-    for (let i = 0; i < 20 && (await api.cheeseList.fling('up')); i++);
+    // Fling back until the top row shows or the list reports it is at the top.
+    for (let i = 0; i < 20 && (await api.cheeseList.firstVisible()) !== top; i++) {
+      if (!(await api.cheeseList.fling('up'))) break;
+    }
     await expect.poll(() => api.cheeseList.firstVisible()).toBe(top);
   });
 });

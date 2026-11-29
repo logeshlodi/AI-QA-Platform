@@ -353,11 +353,14 @@ export class CheeseListScreen extends ApiDemosScreen {
   }
 
   async firstVisible(): Promise<string> {
-    const rows = await this.driver.$$('android=new UiSelector().resourceId("android:id/text1")');
-    for (const row of rows) {
-      // A row half scrolled off the top is still in the tree; skip rows less than half shown.
-      if ((await row.getSize()).height >= 60) return row.getText();
+    const rows: { text: () => Promise<string>; height: number }[] = [];
+    for (const row of await this.driver.$$('android=new UiSelector().resourceId("android:id/text1")')) {
+      rows.push({ text: () => row.getText(), height: (await row.getSize()).height });
     }
+    const full = Math.max(0, ...rows.map((r) => r.height));
+    // A row scrolled half off the top is still in the tree; the first row at least half shown is
+    // the one a user reads first. Relative to a full row, so it holds at any screen density.
+    for (const row of rows) if (row.height >= full / 2) return row.text();
     return '';
   }
 
@@ -373,12 +376,13 @@ export class CheeseListScreen extends ApiDemosScreen {
     })) as boolean;
   }
 
-  async scroll(direction: 'up' | 'down', percent = 0.5): Promise<void> {
-    await this.driver.execute('mobile: scrollGesture', {
+  /** One scroll of `percent` of the list's height. Returns whether the list can still move that way. */
+  async scroll(direction: 'up' | 'down', percent = 0.5): Promise<boolean> {
+    return (await this.driver.execute('mobile: scrollGesture', {
       elementId: await this.list.elementId,
       direction,
       percent,
-    });
+    })) as boolean;
   }
 }
 

@@ -30,36 +30,38 @@ export default defineConfig<object, { platform: Platform; appName: AppName }>({
     ['allure-playwright', { resultsDir: 'allure-results' }],
     ...historyReporter(),
   ],
+  // Each project matches its own folder under tests/ only: a bare /android\// also matched
+  // tests/playwright-android/, which then ran in two projects at once.
   projects: [
     // Names what is missing (SDK, emulator, apps) before any Android test starts.
-    { name: 'device', testMatch: /setup\/.*\.setup\.ts/ },
+    { name: 'device', testMatch: /[\\/]tests[\\/]setup[\\/].*\.setup\.ts$/ },
     // Appium's fake driver: the framework's own plumbing, on any machine (no device).
-    { name: 'fake', testMatch: /fake\/.*\.spec\.ts/, use: { platform: 'fake' } },
+    { name: 'fake', testMatch: /[\\/]tests[\\/]fake[\\/].*\.spec\.ts$/, use: { platform: 'fake' } },
     // The demo app on an Android emulator or phone. `pnpm mobile doctor` says what is missing.
     {
       name: 'android',
       dependencies: ['device'],
-      testMatch: /android\/.*\.spec\.ts/,
+      testMatch: /[\\/]tests[\\/]android[\\/].*\.spec\.ts$/,
       use: { platform: 'android' },
     },
     // Chrome on the device with a page served from this machine, through Appium and Chromedriver.
     {
       name: 'android-chrome',
       dependencies: ['device'],
-      testMatch: /web\/.*\.spec\.ts/,
+      testMatch: /[\\/]tests[\\/]web[\\/].*\.spec\.ts$/,
     },
     // The same page through Playwright's own experimental Android support, for comparison. After
     // the Appium projects: both drive the device's UI automation, so never at the same time.
     {
       name: 'android-playwright',
       dependencies: ['device'],
-      testMatch: /playwright-android\/.*\.spec\.ts/,
+      testMatch: /[\\/]tests[\\/]playwright-android[\\/].*\.spec\.ts$/,
     },
     // ApiDemos: classic Android views, toasts, the notification shade. Its own worker and session.
     {
       name: 'android-apidemos',
       dependencies: ['device'],
-      testMatch: /apidemos\/.*\.spec\.ts/,
+      testMatch: /[\\/]tests[\\/]apidemos[\\/].*\.spec\.ts$/,
       use: { platform: 'android', appName: 'apidemos' },
     },
   ],

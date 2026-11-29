@@ -1,7 +1,10 @@
 # The Android suite on an emulator in GitHub's Linux runners. Nightly and on demand ("Run workflow"):
 # a run takes 20 to 30 minutes of Actions time. The device-free suite runs on every push in ci.yml.
 #
-# The emulator matches the laptop's: API 34, Google Play image, x86_64 (KVM). Pictures for the
+# The emulator matches the laptop's: API 34, Google Play image, x86_64 (KVM), and the same
+# hardware profile, a Pixel 7 (1080 x 2400, 420 dpi). Without the profile the action makes a small,
+# low-density phone: the demo app lays out differently, its tab bar measures under 48 dp, and
+# list rows are shorter than the tests expect. Pictures for the
 # @visual specs were taken on the laptop's emulator and a runner draws slightly differently, so
 # @visual is left out here.
 name: Android
@@ -46,7 +49,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-34-playstore-x86_64
+          key: avd-34-playstore-x86_64-pixel_7
       - name: Create the emulator once, for the cache
         if: steps.avd.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
@@ -54,6 +57,8 @@ jobs:
           api-level: 34
           target: google_apis_playstore
           arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -74,6 +79,8 @@ jobs:
           api-level: 34
           target: google_apis_playstore
           arch: x86_64
+          profile: pixel_7
+          ram-size: 4096M
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true

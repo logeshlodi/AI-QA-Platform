@@ -65,9 +65,13 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 
 **Run**
 
-| Check   | Where | Result |
-| ------- | ----- | ------ |
-| RESULTS |       |        |
+| Check                                                     | Where                                 | Result                                                      |
+| --------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
+| Unit tests (whole repository)                             | Linux workspace                       | 416 passed, 1 skipped                                       |
+| Fake-driver suite                                         | Linux workspace                       | 8 passed                                                    |
+| Type-check, lint, Prettier, `agents review`               | Linux workspace                       | Clean                                                       |
+| All four Android projects on the emulator, twice (29 Nov) | Laptop, API 34                        | 72 passed both times (10.4 min, then 14.5 min)              |
+| Pipelines                                                 | Jenkins, Azure DevOps, GitHub Actions | First runs failed (see below); fixed, waiting for the rerun |
 
 **Found on the emulator**
 
@@ -77,8 +81,8 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
   script checks it, then runs the binary to confirm its version.
 - **Appium's connectivity report reads settings, not radios.** In airplane mode it said Wi-Fi and
   data were on (Android keeps `wifi_on` as 3, "on, but airplane mode") while nothing could be
-  reached. The test checks what a user gets: whether the internet answers, and whether the Wi-Fi
-  radio is on. The same was true after switching Wi-Fi back on: the setting returns at once, the
+  reached. The test checks what a user gets: whether Android has an active network, and whether
+  the Wi-Fi radio is on. The same was true after switching Wi-Fi back on: the setting returns at once, the
   connection a few seconds later, which made the next test fail once.
 - **The demo app draws edge to edge**, so its content view covers the status bar, and cropping the
   bars off a screenshot masks nothing: the first saved pictures had the clock in them. The visual
@@ -92,6 +96,23 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 - **Per-app language works on an unrooted image** (`cmd locale set-app-locales`): ApiDemos' own
   texts are English only, but the date picker it opens shows "Annuler", "mar. 24 nov." and weeks
   starting on Monday.
+- **The first pipeline runs (24 to 29 Nov).** Jenkins #34 and Azure DevOps #37 failed on a network
+  outage on the laptop, not on the code: from 17:43 IST Windows could not resolve dev.azure.com
+  (the Azure agent dropped off after its API and UI suites had passed), and Jenkins' API specs
+  got `ENOTFOUND` for restful-booker and the countries API. All three answered again on 29 Nov.
+  On GitHub, `ci-mobile-fake-job.yml` had been saved as a workflow although it was only a job,
+  so GitHub could not read it (now `mobile-fake.yml`, a whole workflow), and the Android job
+  failed 16 of 71 nightly: its emulator had the action's default hardware, a small low-density
+  phone, so the demo app's tab bar measured under 48 dp on every screen, list rows were shorter
+  than expected and the hidden logo was out of reach. The job now uses the laptop's profile
+  (Pixel 7, 420 dpi). The other failures were fixed in the code: Chrome on an unrooted image
+  reads Chromedriver's flags only as the debug app (it sat on its welcome screen); runners drop
+  ping, so "online" is now Android's own active network; the WebView context can vanish while
+  its page reloads, so the switch is retried; WebdriverIO 10 drove Chrome over WebDriver BiDi and
+  waited for a navigation event Chromedriver 113 never sends, so every page load timed out (now
+  classic WebDriver for that session); the test server closes Chrome's open connections
+  when it stops; and the Playwright-for-Android spec ran in two projects, because `/android\//`
+  also matched `playwright-android/` (each project now matches its own folder only).
 - **Healing on a real screen**: a screen object asking for `button-LOG-IN` failed with "Suggested
   fix: byId('button-LOGIN')", and in runtime mode carried on with the real button.
 

@@ -4,7 +4,7 @@ import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
-import { chromeCapabilities, reversePort, startTestSite, type TestSite } from './web';
+import { chromeCapabilities, prepareChrome, reversePort, startTestSite, type TestSite } from './web';
 
 /**
  * Mobile web through Appium: Chrome on the device, driven by Chromedriver, with WebdriverIO's
@@ -47,6 +47,7 @@ export const test = base.extend<{ evidence: void }, WorkerFixtures>({
 
   chrome: [
     async ({ appium }, use) => {
+      prepareChrome(config.udid);
       const browser = await remote({
         hostname: '127.0.0.1',
         port: appium.port,

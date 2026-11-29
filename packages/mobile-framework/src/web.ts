@@ -47,7 +47,12 @@ export async function startTestSite(dir = SITE_DIR): Promise<TestSite> {
   return {
     port,
     url: `http://127.0.0.1:${port}/`,
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    // Chrome keeps connections open; drop them, or close() waits for them forever.
+    close: () =>
+      new Promise((resolve) => {
+        server.close(() => resolve());
+        server.closeAllConnections();
+      }),
   };
 }
 
@@ -72,6 +77,16 @@ export function reversePort(port: number, udid?: string): () => void {
   };
 }
 
+/**
+ * Chromedriver passes Chrome its flags (no welcome screens, remote debugging) through a command-line
+ * file, which Chrome on an unrooted device reads only when it is the "debug app". Without this, a
+ * fresh device shows Chrome's welcome screen and no page ever loads.
+ */
+export function prepareChrome(udid?: string): void {
+  adb(['shell', 'am', 'set-debug-app', '--persistent', 'com.android.chrome'], udid);
+  adb(['shell', 'am', 'force-stop', 'com.android.chrome'], udid);
+}
+
 /** A Chrome session on the device: no app, the browser itself, driven through Chromedriver. */
 export function chromeCapabilities(config: MobileConfig): Record<string, unknown> {
   return {
@@ -83,6 +98,10 @@ export function chromeCapabilities(config: MobileConfig): Record<string, unknown
     'appium:avdReadyTimeout': config.bootTimeoutMs,
     'appium:newCommandTimeout': 300,
     'appium:chromedriverExecutableDir': config.chromedriverDir,
+    // WebdriverIO 10 drives a session over WebDriver BiDi when it can, and its url() then waits for
+    // the navigation's network event. Chromedriver 113 behind Appium never sends one, so every
+    // navigation timed out ("no request payload was received"). Classic WebDriver here.
+    'wdio:enforceWebDriverClassic': true,
     // Chrome's welcome screens would sit over the page on a fresh device.
     'appium:chromeOptions': { args: ['--disable-fre', '--no-first-run', '--no-default-browser-check'] },
   };

@@ -1,0 +1,25 @@
+# The mobile framework's own plumbing against Appium's fake driver: no device, about a minute, on
+# every push and pull request. (Replaces ci-mobile-fake-job.yml, which was a job without a workflow
+# around it, so GitHub could not read it.)
+name: Mobile (fake driver)
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: mobile-fake-${{ github.ref }}
+  cancel-in-progress: true
+permissions: { contents: read }
+
+jobs:
+  mobile-fake:
+    name: Mobile framework (Appium fake driver, no device)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm test:mobile:fake

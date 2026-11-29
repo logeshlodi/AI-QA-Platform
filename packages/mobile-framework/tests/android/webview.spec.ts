@@ -20,9 +20,13 @@ test.describe('The web page inside the app', { tag: ['@mobile', '@android', '@we
         timeout: 30_000,
       })
       .toBe(true);
-    const webview = (await driver.getContexts()).map(String).find((c) => c.startsWith('WEBVIEW_'))!;
-
-    await driver.switchContext(webview);
+    // The page can reload while the switch is under way, and the context is briefly gone; ask
+    // for it again until the switch holds.
+    await expect(async () => {
+      const webview = (await driver.getContexts()).map(String).find((c) => c.startsWith('WEBVIEW_'));
+      expect(webview).toBeDefined();
+      await driver.switchContext(webview!);
+    }).toPass({ timeout: 30_000 });
     await expect.poll(() => driver.getUrl(), { timeout: 30_000 }).toContain('webdriver.io');
     await expect.poll(() => driver.execute(() => document.querySelectorAll('a').length)).toBeGreaterThan(5);
 

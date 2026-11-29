@@ -1,5 +1,4 @@
 import type { Browser } from 'webdriverio';
-import { shellQuote } from './screens/apidemos';
 
 /**
  * What the device's network really does, read from Android itself (the server's `adb_shell`
@@ -17,15 +16,14 @@ async function shell(driver: Browser, command: string, args: string[]): Promise<
 }
 
 /**
- * Whether a public address answers a ping: the device can reach the internet. Run through `sh` so
- * an unreachable network is an answer (the exit code), not an error in the logs.
+ * Whether Android has a network to send traffic through (`dumpsys connectivity`: "Active default
+ * network: 104", or "none" in airplane mode). Asked of Android rather than with a ping: cloud CI
+ * runners (GitHub's among them) drop ping packets, so a ping says nothing there.
  */
-export async function canReachInternet(driver: Browser, host = '8.8.8.8'): Promise<boolean> {
-  const code = await shell(driver, 'sh', [
-    '-c',
-    shellQuote(`ping -c 1 -W 2 ${host} >/dev/null 2>&1; echo $?`),
-  ]);
-  return code.trim() === '0';
+export async function isOnline(driver: Browser): Promise<boolean> {
+  const state = await shell(driver, 'dumpsys', ['connectivity']);
+  const active = /Active default network:\s*(\S+)/.exec(state)?.[1];
+  return active !== undefined && active !== 'none';
 }
 
 /** Whether the Wi-Fi radio is on (`cmd wifi status`), whatever the settings say. */
