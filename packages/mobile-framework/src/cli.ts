@@ -1,6 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { androidEnv, findSdk, parseAdbDevices, sdkTools } from './android-sdk';
 import { APPS, appState, download } from './apps';
+import { emulatorArgs, prepareForTests } from './emulator';
 import {
   BROWSER_PACKAGES,
   cftPlatform,
@@ -16,7 +17,8 @@ import { checkReadiness, formatChecks } from './doctor';
 // pnpm mobile apps              downloads the pinned apps and checks their SHA-256
 // pnpm mobile chromedriver      downloads the Chromedrivers for the device's Chrome and WebView (device running)
 // pnpm mobile emulator          boots the configured emulator in its own window (Appium can also boot it)
-// pnpm mobile emulator --wait   ...and waits until Android has finished starting (for CI; --no-window too)
+// pnpm mobile emulator --wait   ...and waits until Android has started and nothing covers the screen
+//                  --no-window  headless, software GPU: for CI services and runners (src/emulator.ts)
 // pnpm mobile emulator stop     shuts down every running emulator
 
 const config = mobileConfig();
@@ -94,8 +96,7 @@ async function main(): Promise<number> {
       if (running) {
         console.log(`${running.serial} is already running`);
       } else {
-        const args = ['-avd', config.avd, '-no-snapshot-save', '-no-boot-anim'];
-        if (rest.includes('--no-window')) args.push('-no-window');
+        const args = emulatorArgs(config.avd, rest.includes('--no-window'));
         const child = spawn(tools.emulator, args, { env: androidEnv(), detached: true, stdio: 'ignore' });
         child.unref();
         console.log(`booting ${config.avd}`);
@@ -119,6 +120,11 @@ async function main(): Promise<number> {
           }
         })();
         if (booted === '1') {
+          const ready = await prepareForTests(tools.adb, config.udid);
+          if (!ready.ok) {
+            console.error(`Android started, but "${ready.focus}" covers the screen and would not close`);
+            return 1;
+          }
           console.log(`Android is ready after ${Math.round((Date.now() - started) / 1000)} s`);
           return 0;
         }

@@ -11,6 +11,7 @@ import {
   systemImages,
 } from './android-sdk';
 import { APPS, appState } from './apps';
+import { focusedWindow, isErrorDialog } from './emulator';
 import { PACKAGE_DIR, type MobileConfig } from './config';
 
 export interface Check {
@@ -70,6 +71,31 @@ export async function checkReadiness(
   const ready = devices.filter((d) => d.state === 'device');
   const images = systemImages(sdk);
   const defined = avds(env);
+
+  // A system dialog over the screen ("System UI isn't responding") hides the app from every test.
+  const front = ready.find((d) => !config.udid || d.serial === config.udid);
+  if (front) {
+    const focus = focusedWindow(
+      (() => {
+        try {
+          return execFileSync(tools.adb, ['-s', front.serial, 'shell', 'dumpsys', 'window'], {
+            encoding: 'utf8',
+            env: androidEnv(),
+            timeout: 20_000,
+            stdio: ['ignore', 'pipe', 'ignore'],
+          });
+        } catch {
+          return '';
+        }
+      })(),
+    );
+    checks.push({
+      name: 'Screen',
+      ok: !isErrorDialog(focus),
+      detail: focus ? `in front: ${focus}` : 'unknown',
+      fix: 'Restart the emulator with pnpm mobile emulator --wait (add --no-window under a CI service): it hides Android error dialogs before the tests start.',
+    });
+  }
 
   if (config.udid) {
     const found = ready.some((d) => d.serial === config.udid);

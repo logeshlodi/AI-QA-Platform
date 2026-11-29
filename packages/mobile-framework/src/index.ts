@@ -13,3 +13,4 @@ export * from './chromedriver';
 export * from './performance';
 export * from './visual';
 export * from './web';
+export * from './emulator';

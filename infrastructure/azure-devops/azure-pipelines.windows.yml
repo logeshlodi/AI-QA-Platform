@@ -110,10 +110,15 @@ jobs:
 
       - ${{ if eq(parameters.runMobile, true) }}:
           # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
-          - script: $(PNPM) mobile doctor && $(PNPM) mobile apps && $(PNPM) mobile emulator --wait && $(PNPM) mobile chromedriver
+          # Headless on the software renderer: the agent runs as a service with no desktop, where a
+          # windowed emulator renders so slowly that Android's System UI stops responding.
+          - script: $(PNPM) mobile doctor && $(PNPM) mobile apps && $(PNPM) mobile emulator --wait --no-window && $(PNPM) mobile chromedriver
             displayName: Android SDK, apps, emulator and Chromedriver
+            timeoutInMinutes: 10
           - script: $(PNPM) test:mobile
             displayName: Android suite
+            # A healthy run takes 15 to 20 minutes; past 45 something is wrong with the device.
+            timeoutInMinutes: 45
           - script: $(PNPM) mobile emulator stop
             displayName: Stop the emulator
             condition: always()

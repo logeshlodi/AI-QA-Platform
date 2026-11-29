@@ -18,6 +18,9 @@ export default defineConfig<object, { platform: Platform; appName: AppName }>({
   fullyParallel: false,
   forbidOnly: env.CI,
   retries: env.CI ? 1 : 0,
+  // When the device is unusable every test fails the same way, each after its full timeout and a
+  // retry: over an hour for nothing. In CI, stop after 10 failures instead.
+  maxFailures: env.CI ? 10 : 0,
   timeout: 90_000,
   expect: { timeout: 15_000 },
   // Screenshots come from the emulator, not the machine running the tests, so the saved pictures

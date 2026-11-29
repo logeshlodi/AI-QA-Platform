@@ -18,6 +18,7 @@ import {
   resolveChromedriver,
 } from '../../src/chromedriver';
 import { mobileConfig, PACKAGE_DIR } from '../../src/config';
+import { emulatorArgs, focusedWindow, isErrorDialog } from '../../src/emulator';
 import { formatChecks, installedDrivers } from '../../src/doctor';
 import { parseAmStart, parseMeminfoPssKb, parseTopCpu } from '../../src/performance';
 import { shellQuote, xpathLiteral } from '../../src/screens/apidemos';
@@ -381,5 +382,41 @@ describe('performance readings from Android', () => {
       'Tasks: 1 total\n  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS\n 4321 u0_a190      10 -10  14G 210M 120M S 37.5   5.1   0:12.34 com.wdiodemoapp\n';
     expect(parseTopCpu(out, 4321)).toBe(37.5);
     expect(() => parseTopCpu(out, 99)).toThrow(/not in top/);
+  });
+});
+
+describe('an emulator ready for tests', () => {
+  it('runs headless on the software renderer when asked, for CI services and runners', () => {
+    expect(emulatorArgs('aiqa_api34', false)).toEqual([
+      '-avd',
+      'aiqa_api34',
+      '-no-snapshot-save',
+      '-no-boot-anim',
+    ]);
+    expect(emulatorArgs('aiqa_api34', true)).toEqual([
+      '-avd',
+      'aiqa_api34',
+      '-no-snapshot-save',
+      '-no-boot-anim',
+      '-no-window',
+      '-gpu',
+      'swiftshader_indirect',
+      '-no-audio',
+    ]);
+  });
+
+  it('tells an error dialog in front from an app', () => {
+    // As Jenkins #36 left the emulator: System UI's ANR dialog over the demo app.
+    const anr = focusedWindow(
+      '  mCurrentFocus=Window{3fb7865 u0 Application Not Responding: com.android.systemui}\n',
+    );
+    expect(anr).toBe('Application Not Responding: com.android.systemui');
+    expect(isErrorDialog(anr)).toBe(true);
+    const app = focusedWindow(
+      '  mCurrentFocus=Window{a1b2c3 u0 com.wdiodemoapp/com.wdiodemoapp.MainActivity}',
+    );
+    expect(app).toBe('com.wdiodemoapp/com.wdiodemoapp.MainActivity');
+    expect(isErrorDialog(app)).toBe(false);
+    expect(focusedWindow('nothing here')).toBeUndefined();
   });
 });

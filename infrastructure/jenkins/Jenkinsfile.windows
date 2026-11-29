@@ -83,10 +83,14 @@ pipeline {
       // Off unless asked for: it boots the emulator and takes about 15 minutes. The machine is
       // already this build's (first stage), so nothing else uses the emulator meanwhile.
       when { expression { params.RUN_MOBILE == true } }
+      // A healthy run takes 15 to 20 minutes; past 45 something is wrong with the device.
+      options { timeout(time: 45, unit: 'MINUTES') }
       steps {
         bat 'node_modules\\.bin\\pnpm.cmd mobile doctor'
         bat 'node_modules\\.bin\\pnpm.cmd mobile apps'
-        bat 'node_modules\\.bin\\pnpm.cmd mobile emulator --wait'
+        // Headless on the software renderer: Jenkins runs as a service with no desktop, where a
+        // windowed emulator renders so slowly that Android's System UI stops responding.
+        bat 'node_modules\\.bin\\pnpm.cmd mobile emulator --wait --no-window'
         bat 'node_modules\\.bin\\pnpm.cmd mobile chromedriver'
         bat 'node_modules\\.bin\\pnpm.cmd test:mobile'
       }
