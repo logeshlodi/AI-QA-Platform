@@ -29,7 +29,7 @@ parameters:
     default: none
     values: [none, smoke, load, stress]
   - name: runMobile
-    displayName: Android suite on this machine's emulator (about 15 minutes; needs the Android SDK and aiqa_api34)
+    displayName: Android suite on this machine's emulator (about 50 minutes headless; needs the Android SDK and aiqa_api34)
     type: boolean
     default: false
 
@@ -49,7 +49,7 @@ jobs:
   - job: windows
     displayName: Quality, API, UI and data suites on Windows
     # Includes waiting for the machine (next steps): up to 90 minutes, then the build itself.
-    timeoutInMinutes: 180
+    timeoutInMinutes: 210
     steps:
       - checkout: self
         fetchDepth: 1
@@ -108,32 +108,6 @@ jobs:
               testResultsFiles: packages/playwright-framework/test-results/junit.xml
               testRunTitle: Browser performance (Windows)
 
-      - ${{ if eq(parameters.runMobile, true) }}:
-          # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
-          # Headless on the software renderer: the agent runs as a service with no desktop, where a
-          # windowed emulator renders so slowly that Android's System UI stops responding.
-          - script: $(PNPM) mobile doctor && $(PNPM) mobile apps && $(PNPM) mobile emulator --wait --no-window && $(PNPM) mobile chromedriver
-            displayName: Android SDK, apps, emulator and Chromedriver
-            timeoutInMinutes: 10
-          - script: $(PNPM) test:mobile
-            displayName: Android suite
-            # A healthy run takes 15 to 20 minutes; past 45 something is wrong with the device.
-            timeoutInMinutes: 45
-          - script: $(PNPM) mobile emulator stop
-            displayName: Stop the emulator
-            condition: always()
-          - task: PublishTestResults@2
-            displayName: Android results
-            condition: always()
-            inputs:
-              testResultsFormat: JUnit
-              testResultsFiles: packages/mobile-framework/test-results/junit.xml
-              testRunTitle: Android suite (Windows)
-          - publish: packages/mobile-framework/playwright-report
-            artifact: android-html-report
-            condition: always()
-            continueOnError: true
-
       - ${{ if eq(parameters.runData, true) }}:
           # Docker Desktop's CLI is not on the agent's PATH by default; add it, and skip with a warning
           # (not a failure) when Docker Desktop is not running.
@@ -170,6 +144,34 @@ jobs:
               testResultsFormat: JUnit
               testResultsFiles: packages/data-framework/test-results/junit.xml
               testRunTitle: Data suites (Windows)
+
+      - ${{ if eq(parameters.runMobile, true) }}:
+          # After the data suites and the load test, so a failing or slow device never skips them.
+          # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
+          # Headless on the software renderer: the agent runs as a service with no desktop, where a
+          # windowed emulator renders so slowly that Android's System UI stops responding.
+          - script: $(PNPM) mobile doctor && $(PNPM) mobile apps && $(PNPM) mobile emulator --wait --no-window && $(PNPM) mobile chromedriver
+            displayName: Android SDK, apps, emulator and Chromedriver
+            timeoutInMinutes: 10
+          - script: $(PNPM) test:mobile
+            displayName: Android suite
+            # Headless on the software renderer the 72 tests take 40 to 50 minutes; past 75 something
+            # is wrong with the device.
+            timeoutInMinutes: 75
+          - script: $(PNPM) mobile emulator stop
+            displayName: Stop the emulator
+            condition: always()
+          - task: PublishTestResults@2
+            displayName: Android results
+            condition: always()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: packages/mobile-framework/test-results/junit.xml
+              testRunTitle: Android suite (Windows)
+          - publish: packages/mobile-framework/playwright-report
+            artifact: android-html-report
+            condition: always()
+            continueOnError: true
 
       - script: $(PNPM) -s aiqa history --limit 8 && $(PNPM) -s aiqa perf
         displayName: Run history and performance trends

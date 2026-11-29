@@ -13,12 +13,12 @@ pipeline {
     booleanParam(name: 'RUN_DATA', defaultValue: true, description: 'Postgres, MongoDB and Kafka suites (needs Docker Desktop running)')
     booleanParam(name: 'RUN_PERF', defaultValue: true, description: 'Browser performance: Web Vitals, page weight, memory (Chromium)')
     choice(name: 'LOAD_PROFILE', choices: ['none', 'smoke', 'load', 'stress'], description: 'k6 load test against the order service, run with the data suites')
-    booleanParam(name: 'RUN_MOBILE', defaultValue: false, description: 'Android suite on this machine\'s emulator (about 15 minutes; needs the Android SDK and the aiqa_api34 emulator)')
+    booleanParam(name: 'RUN_MOBILE', defaultValue: false, description: 'Android suite on this machine\'s emulator (about 50 minutes headless; needs the Android SDK and the aiqa_api34 emulator)')
   }
 
   options {
     // Includes waiting for the machine (see the first stage): up to 90 minutes, then the build itself.
-    timeout(time: 150, unit: 'MINUTES')
+    timeout(time: 210, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '30'))
     disableConcurrentBuilds()
   }
@@ -79,29 +79,6 @@ pipeline {
       post { always { junit allowEmptyResults: true, testResults: 'packages/playwright-framework/test-results/junit.xml' } }
     }
 
-    stage('Android suite') {
-      // Off unless asked for: it boots the emulator and takes about 15 minutes. The machine is
-      // already this build's (first stage), so nothing else uses the emulator meanwhile.
-      when { expression { params.RUN_MOBILE == true } }
-      // A healthy run takes 15 to 20 minutes; past 45 something is wrong with the device.
-      options { timeout(time: 45, unit: 'MINUTES') }
-      steps {
-        bat 'node_modules\\.bin\\pnpm.cmd mobile doctor'
-        bat 'node_modules\\.bin\\pnpm.cmd mobile apps'
-        // Headless on the software renderer: Jenkins runs as a service with no desktop, where a
-        // windowed emulator renders so slowly that Android's System UI stops responding.
-        bat 'node_modules\\.bin\\pnpm.cmd mobile emulator --wait --no-window'
-        bat 'node_modules\\.bin\\pnpm.cmd mobile chromedriver'
-        bat 'node_modules\\.bin\\pnpm.cmd test:mobile'
-      }
-      post {
-        always {
-          bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd mobile emulator stop')
-          junit allowEmptyResults: true, testResults: 'packages/mobile-framework/test-results/junit.xml'
-        }
-      }
-    }
-
     stage('Data suites') {
       when { expression { params.RUN_DATA != false } }
       steps {
@@ -125,6 +102,30 @@ pipeline {
         }
       }
       post { always { junit allowEmptyResults: true, testResults: 'packages/data-framework/test-results/junit.xml' } }
+    }
+
+    stage('Android suite') {
+      // Off unless asked for. Last, so a failing or slow device never skips the data suites and the
+      // load test. The machine is already this build's (first stage), so nothing else uses the emulator.
+      when { expression { params.RUN_MOBILE == true } }
+      // Headless on the software renderer the 72 tests take 40 to 50 minutes; past 75 something is
+      // wrong with the device.
+      options { timeout(time: 75, unit: 'MINUTES') }
+      steps {
+        bat 'node_modules\\.bin\\pnpm.cmd mobile doctor'
+        bat 'node_modules\\.bin\\pnpm.cmd mobile apps'
+        // Headless on the software renderer: Jenkins runs as a service with no desktop, where a
+        // windowed emulator renders so slowly that Android's System UI stops responding.
+        bat 'node_modules\\.bin\\pnpm.cmd mobile emulator --wait --no-window'
+        bat 'node_modules\\.bin\\pnpm.cmd mobile chromedriver'
+        bat 'node_modules\\.bin\\pnpm.cmd test:mobile'
+      }
+      post {
+        always {
+          bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd mobile emulator stop')
+          junit allowEmptyResults: true, testResults: 'packages/mobile-framework/test-results/junit.xml'
+        }
+      }
     }
   }
 

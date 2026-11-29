@@ -29,6 +29,9 @@ export function androidCapabilities(app: AppSpec, apk: string, config: MobileCon
     // A session is kept for the whole worker; tests relaunch the app instead of creating sessions.
     'appium:newCommandTimeout': 300,
     'appium:uiautomator2ServerInstallTimeout': 120_000,
+    // On a busy CI machine (headless emulator on the software renderer) the UiAutomator2 server can
+    // take well over the default 30 s to come up, also when Appium restarts it after a crash.
+    'appium:uiautomator2ServerLaunchTimeout': 120_000,
     'appium:adbExecTimeout': 60_000,
     // UiAutomator2 waits up to 10 s for the app to go idle before every find and every page source.
     // A React Native app with running animations never does, so each step took seconds on the

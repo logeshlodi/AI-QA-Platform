@@ -8,6 +8,7 @@ import {
   installChromedriver,
   parseVersionName,
   resolveChromedriver,
+  trustForAppium,
 } from './chromedriver';
 import { mobileConfig } from './config';
 import { checkReadiness, formatChecks } from './doctor';
@@ -72,7 +73,8 @@ async function main(): Promise<number> {
       for (const [pkg, version] of versions) {
         const pick = await resolveChromedriver(version, platform);
         console.log(`get  Chromedriver ${pick.version} for ${pkg} ${version}\n     ${pick.url}`);
-        console.log(`ok   ${await installChromedriver(pick, platform, config.chromedriverDir)}`);
+        const file = await installChromedriver(pick, platform, config.chromedriverDir);
+        console.log(`ok   ${file}\n     trusted for Appium (sha256 ${trustForAppium(file).slice(0, 12)}...)`);
       }
       return 0;
     }

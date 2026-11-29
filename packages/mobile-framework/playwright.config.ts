@@ -21,8 +21,11 @@ export default defineConfig<object, { platform: Platform; appName: AppName }>({
   // When the device is unusable every test fails the same way, each after its full timeout and a
   // retry: over an hour for nothing. In CI, stop after 10 failures instead.
   maxFailures: env.CI ? 10 : 0,
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  // CI boots the emulator headless on the software renderer (no desktop in a service), where every
+  // step is two to three times slower than on a laptop: a relaunch and two deep links alone took
+  // over 90 s there.
+  timeout: env.CI ? 180_000 : 90_000,
+  expect: { timeout: env.CI ? 30_000 : 15_000 },
   // Screenshots come from the emulator, not the machine running the tests, so the saved pictures
   // are not per operating system. Each project has its own test folder, so the path is unique.
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',

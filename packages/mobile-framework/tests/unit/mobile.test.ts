@@ -15,7 +15,9 @@ import {
   md5FromGoogHash,
   parseVersionName,
   pickChromedriver,
+  appiumTrustDir,
   resolveChromedriver,
+  trustForAppium,
 } from '../../src/chromedriver';
 import { mobileConfig, PACKAGE_DIR } from '../../src/config';
 import { emulatorArgs, focusedWindow, isErrorDialog } from '../../src/emulator';
@@ -317,6 +319,29 @@ describe('Chromedriver for the device', () => {
         fakeFetch,
       ),
     ).rejects.toThrow(/no MD5/);
+  });
+
+  it("finds appium-chromedriver's trust store for each OS", () => {
+    expect(appiumTrustDir({ LOCALAPPDATA: 'C:\\Users\\ci\\AppData\\Local' }, 'win32', 'C:\\Users\\ci')).toBe(
+      'C:\\Users\\ci\\AppData\\Local\\appium-chromedriver-nodejs\\Data\\trusted-checksums',
+    );
+    expect(appiumTrustDir({}, 'linux', '/home/ci')).toBe(
+      '/home/ci/.local/share/appium-chromedriver-nodejs/trusted-checksums',
+    );
+    expect(appiumTrustDir({}, 'darwin', '/Users/ci')).toBe(
+      '/Users/ci/Library/Application Support/appium-chromedriver-nodejs/trusted-checksums',
+    );
+  });
+
+  it('trusts a checked driver by its SHA-256, as Appium expects', async () => {
+    const dir = temp();
+    const binary = path.join(dir, 'chromedriver-158.0.8127.88');
+    fs.writeFileSync(binary, 'driver');
+    const trust = path.join(dir, 'trust');
+    const sha = trustForAppium(binary, trust);
+    expect(sha).toBe(await sha256(binary));
+    expect(fs.readdirSync(trust)).toEqual([sha]);
+    expect(trustForAppium(binary, trust)).toBe(sha);
   });
 });
 

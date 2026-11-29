@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -175,6 +176,38 @@ export async function installChromedriver(
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
+}
+
+/**
+ * Where appium-chromedriver keeps the SHA-256 of drivers it trusts beyond its shipped allowlist
+ * (`@appium/strongbox` 'appium-chromedriver', suffix 'trusted-checksums', under env-paths' data dir).
+ * Appium skips any driver whose checksum is in neither place, so a build newer than the allowlist
+ * (Chrome auto-updates) is ignored and the session fails with "No Chromedriver found".
+ */
+export function appiumTrustDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = os.homedir(),
+): string {
+  const name = 'appium-chromedriver-nodejs';
+  const p = platform === 'win32' ? path.win32 : path.posix;
+  let data: string;
+  if (platform === 'win32') data = p.join(env.LOCALAPPDATA || p.join(home, 'AppData', 'Local'), name, 'Data');
+  else if (platform === 'darwin') data = p.join(home, 'Library', 'Application Support', name);
+  else data = p.join(env.XDG_DATA_HOME || p.join(home, '.local', 'share'), name);
+  return p.join(data, 'trusted-checksums');
+}
+
+/**
+ * Tells Appium to trust a Chromedriver this command downloaded and checked itself (MD5 from Google's
+ * storage, then `--version`). One empty file named after the SHA-256, as appium-chromedriver writes
+ * for drivers it downloads. Per user: run it as the same account that runs Appium.
+ */
+export function trustForAppium(binary: string, trustDir: string = appiumTrustDir()): string {
+  const sha256 = createHash('sha256').update(fs.readFileSync(binary)).digest('hex');
+  fs.mkdirSync(trustDir, { recursive: true });
+  fs.writeFileSync(path.join(trustDir, sha256), '', { flag: 'a' });
+  return sha256;
 }
 
 function reportsVersion(binary: string, version: string): boolean {

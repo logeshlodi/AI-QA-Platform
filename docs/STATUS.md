@@ -65,13 +65,13 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 
 **Run**
 
-| Check                                                     | Where                                 | Result                                                      |
-| --------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------- |
-| Unit tests (whole repository)                             | Linux workspace                       | 416 passed, 1 skipped                                       |
-| Fake-driver suite                                         | Linux workspace                       | 8 passed                                                    |
-| Type-check, lint, Prettier, `agents review`               | Linux workspace                       | Clean                                                       |
-| All four Android projects on the emulator, twice (29 Nov) | Laptop, API 34                        | 72 passed both times (10.4 min, then 14.5 min)              |
-| Pipelines                                                 | Jenkins, Azure DevOps, GitHub Actions | First runs failed (see below); fixed, waiting for the rerun |
+| Check                                                     | Where                                 | Result                                                                                     |
+| --------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Unit tests (whole repository)                             | Linux workspace                       | 416 passed, 1 skipped                                                                      |
+| Fake-driver suite                                         | Linux workspace                       | 8 passed                                                                                   |
+| Type-check, lint, Prettier, `agents review`               | Linux workspace                       | Clean                                                                                      |
+| All four Android projects on the emulator, twice (29 Nov) | Laptop, API 34                        | 72 passed both times (10.4 min, then 14.5 min)                                             |
+| Pipelines                                                 | Jenkins, Azure DevOps, GitHub Actions | Azure DevOps 20261129.7: Android stage timed out (see below); fixed, waiting for the rerun |
 
 **Found on the emulator**
 
@@ -81,6 +81,19 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
   the binary to confirm its version. By 29 Nov the emulator's Chrome had updated itself to 158
   with no sign-in, so the version is not fixed: the pipelines run `pnpm mobile chromedriver` before
   every Android run, and it fetches whatever matches.
+- **Appium only runs Chromedrivers it knows.** appium-chromedriver checks each driver's SHA-256
+  against the list it ships, and skips any other without saying so at the default log level. The
+  list stops at 158.0.8127.36, so the 158.0.8127.88 we fetched for Chrome 158 was ignored and every
+  Chrome test failed with "No Chromedriver found". `pnpm mobile chromedriver` now also records the
+  checksum of each driver it has checked in appium-chromedriver's per-user trust store
+  (`%LOCALAPPDATA%\appium-chromedriver-nodejs\Data\trusted-checksums`), as Appium does for drivers
+  it downloads itself. Per user: it runs in the pipeline, as the account that then runs Appium.
+- **The headless CI emulator is two to three times slower** (software renderer on a 4-core laptop
+  at 100% CPU): the suite needs 40 to 50 minutes, a relaunch plus two deep links took over 90 s,
+  the WebView context took longer than 30 s to appear, the first location fix was slow, and the
+  UiAutomator2 server crashed twice during carousel swipes. In CI the test timeout is now 180 s and
+  the expect timeout 30 s, the UiAutomator2 server gets 120 s to start, and the Android stage runs
+  last with 75 minutes, so a slow device can no longer skip the data suites and the load test.
 - **Appium's connectivity report reads settings, not radios.** In airplane mode it said Wi-Fi and
   data were on (Android keeps `wifi_on` as 3, "on, but airplane mode") while nothing could be
   reached. The test checks what a user gets: whether Android has an active network, and whether

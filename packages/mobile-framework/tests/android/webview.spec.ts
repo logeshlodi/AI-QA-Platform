@@ -13,11 +13,13 @@ test.describe('The web page inside the app', { tag: ['@mobile', '@android', '@we
     screens,
     driver,
   }) => {
+    test.slow(); // two waits of up to 90 s each on the headless CI emulator
     await screens.nav.open('Webview');
-    // The WebView appears as a context once its page has started loading.
+    // The WebView appears as a context once its page has started loading: seconds on a laptop, up to
+    // a minute on the headless CI emulator.
     await expect
       .poll(async () => (await driver.getContexts()).map(String).some((c) => c.startsWith('WEBVIEW_')), {
-        timeout: 30_000,
+        timeout: 90_000,
       })
       .toBe(true);
     // The page can reload while the switch is under way, and the context is briefly gone; ask
@@ -26,7 +28,7 @@ test.describe('The web page inside the app', { tag: ['@mobile', '@android', '@we
       const webview = (await driver.getContexts()).map(String).find((c) => c.startsWith('WEBVIEW_'));
       expect(webview).toBeDefined();
       await driver.switchContext(webview!);
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ intervals: [1_000, 2_000, 5_000], timeout: 90_000 });
     await expect.poll(() => driver.getUrl(), { timeout: 30_000 }).toContain('webdriver.io');
     await expect.poll(() => driver.execute(() => document.querySelectorAll('a').length)).toBeGreaterThan(5);
 
