@@ -43,6 +43,26 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Docs, set-up and strategy (1 Dec)
+
+**Built.**
+
+- README: the problem the repository solves, who it is for, what is stable, beta or experimental, a
+  technology stack diagram with versions, screenshots from the web app's visual baselines.
+- One command from a fresh clone to a green run: `npx pnpm quickstart` (checks the machine, installs,
+  browsers, unit tests, one smoke test; `--check` and `--stack` options), with unit tests.
+- Set-up guides in `docs/setup/` (installation, local, Docker, Kubernetes, CI/CD), a FAQ, and an
+  enterprise deployment guide that says plainly what the chart assumes and what a shared cluster needs.
+- Architecture split into four pages with nine diagrams: components, execution flow, test data,
+  AI flow, self-healing, agent communication, reporting, one order end to end, CI/CD and the lock.
+- Demo scenarios, enterprise readiness, security and AI guardrails (with what is not covered yet),
+  a test strategy and plan, and a STRIDE threat model.
+- CONTRIBUTING: how to add an adapter, a detector, an agent, a report type and a CI provider.
+  Pull request and issue templates, `SECURITY.md`, `CODE_OF_CONDUCT.md`. Docs site sidebar regrouped.
+
+**Run.** Linux workspace: docs site build (63 pages, every internal link resolves), Prettier, ESLint,
+type-check, 460 unit tests. Diagrams with branching checked by rendering them.
+
 ## After M3: CI triggers, quality gates and agent judging (30 Nov)
 
 **Built.**

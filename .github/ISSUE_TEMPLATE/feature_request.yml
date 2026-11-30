@@ -1,0 +1,16 @@
+name: Idea or improvement
+description: A test type, a tool, a doc or a change to how something works.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard, missing or slow today? Who runs into it?
+    validations: { required: true }
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you add or change? Alternatives you considered are welcome.
+    validations: { required: true }

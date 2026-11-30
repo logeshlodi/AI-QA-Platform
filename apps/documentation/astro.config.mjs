@@ -19,12 +19,44 @@ export default defineConfig({
       lastUpdated: false,
       sidebar: [
         { label: 'Start here', link: '/' },
+        {
+          label: 'Set-up',
+          items: [
+            { label: 'Which guide do I need?', link: '/setup/' },
+            { label: 'Installation', link: '/setup/installation/' },
+            { label: 'Local set-up', link: '/setup/local/' },
+            { label: 'Docker', link: '/setup/docker/' },
+            { label: 'Kubernetes', link: '/setup/kubernetes/' },
+            { label: 'CI/CD', link: '/setup/ci-cd/' },
+            { label: 'Enterprise deployment', link: '/enterprise-deployment/' },
+            { label: 'FAQ', link: '/faq/' },
+          ],
+        },
         { label: 'Learning path', items: [{ autogenerate: { directory: 'learning' } }] },
-        { label: 'Architecture', link: '/architecture/' },
+        {
+          label: 'Architecture',
+          items: [
+            { label: 'Overview', link: '/architecture/' },
+            { label: 'The framework', link: '/architecture/framework/' },
+            { label: 'AI, agents and self-healing', link: '/architecture/ai-and-healing/' },
+            { label: 'Reporting and observability', link: '/architecture/observability/' },
+            { label: 'CI/CD and deployment', link: '/architecture/ci-cd/' },
+          ],
+        },
         { label: 'Decisions (ADRs)', items: [{ autogenerate: { directory: 'adr' } }] },
+        {
+          label: 'Quality and security',
+          items: [
+            { label: 'Test strategy and plan', link: '/test-strategy/' },
+            { label: 'Enterprise readiness', link: '/enterprise-readiness/' },
+            { label: 'Security and AI guardrails', link: '/security-and-guardrails/' },
+            { label: 'Threat model', link: '/threat-model/' },
+          ],
+        },
         {
           label: 'Guides',
           items: [
+            { label: 'Demo scenarios', link: '/demo-scenarios/' },
             { label: 'Walkthrough: a ten-minute demo', link: '/walkthrough/' },
             { label: 'Playwright cheat sheet', link: '/cheat-sheet/' },
             { label: 'From Selenium to Playwright', link: '/migration-from-selenium/' },

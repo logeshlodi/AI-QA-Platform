@@ -91,3 +91,56 @@ comes from outside (environment, files, HTTP, model output).
 - **An interview question**: `packages/interview-learning/src/bank.ts`; its unit test checks every
   file it points at exists.
 - **A lab**: `packages/examples/labs/NN-name/` with `exercise.spec.ts` (broken) and `solution.spec.ts`.
+
+## How to extend the platform
+
+Each recipe lists the files to touch, in order, and the check that proves it works. Read the
+[architecture](docs/architecture.md) first; the patterns named here are explained there.
+
+### Add an adapter (a model provider, a store, a healing strategy)
+
+The engines depend on small interfaces and a factory picks the implementation, so an adapter is a new
+class and one line in a factory, with no change to the engine.
+
+| Adapter          | Interface                                                                       | Register in                                                 | Prove it with                                              |
+| ---------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------- |
+| Model provider   | `LlmProvider` (`packages/ai-engine/src/provider.ts`)                            | `packages/ai-engine/src/providers/factory.ts`               | the provider tests that the fake and Ollama pass           |
+| Store            | the repository interface in `store/repository.ts` (healing or reporting engine) | that engine's `store/factory.ts`                            | the shared store contract tests                            |
+| Healing strategy | `HealingStrategy` (`packages/self-healing-engine/src/strategies.ts`)            | `defaultStrategies()` in the same file, in the order to try | a unit test with a saved fingerprint; `pnpm test:mutation` |
+
+### Add a detector (a triage rule, a review rule, a flaky signal)
+
+- **Triage rule:** `packages/ai-agents/src/triage/rules.ts`. Add a labelled case for it in
+  `packages/ai-agents/src/triage/cases.ts`, and a boundary test in `tests/triage-rules.test.ts`.
+  Run `pnpm aiqa agents eval triage`: the accuracy must not drop.
+- **Review rule:** `packages/ai-agents/src/review/rules.ts`, with an id, the CONTRIBUTING section it
+  enforces and a message that says what to do instead; a test with one spec that breaks it and one
+  that does not.
+- **Flaky signal:** `detectFlaky()` in `packages/reporting-engine/src/analysis.ts`, tested with a
+  hand-built run history.
+
+### Add an agent
+
+1. `packages/ai-agents/src/<name>/agent.ts`: the rules first, then the model through `askModel()`
+   with a zod schema for its output, and a check of that output against the input.
+2. Its tools, read-only unless a person approves: `packages/ai-agents/src/tools.ts`.
+3. Labelled cases and a gate in `packages/ai-agents/src/evals/index.ts` (`AGENT_EVALS`); a judged
+   rubric in `evals/quality.ts` if it writes prose.
+4. A command in `packages/cli/src/bin.ts` (`aiqa agents <name>`), and an MCP tool if other clients
+   should reach it.
+5. Unit tests with a mock model; then `pnpm aiqa agents eval <name>` with a real one.
+
+### Add a report type
+
+The run history is the source; a report reads it and writes a file. Read runs with `loadRuns()`,
+build the output next to `dashboard.ts` and `pdf.ts` in `packages/reporting-engine/src`, add a
+format to `aiqa report`, and test it with a stored run fixture. A report that a CI system should
+show also needs a publish step in each pipeline (see the next recipe).
+
+### Add a CI provider
+
+Copy the stages of an existing pipeline (`.github/workflows/ci.yml` is the most complete), keep the
+same order (install, quality, API, UI, data, reports), and publish JUnit so the system's own test tab
+works. If it shares a machine with the others, take the machine lock first and free it first:
+`node scripts/ci-lock.mjs acquire <system>-<build number>`. Document it in
+`infrastructure/<system>/README.md` and in [CI/CD set-up](docs/setup/ci-cd.md).

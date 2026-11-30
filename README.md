@@ -21,6 +21,74 @@ Above: which specs a change can break, a spec reviewed against the house rules, 
 run, the flaky-test hunter, and the run-history dashboard. Captured on the laptop with
 `node scripts/demo-frames.mjs`; the [ten-minute walkthrough](docs/walkthrough.md) runs them live.
 
+## What problem does this solve?
+
+Test automation in a large team usually fails in the same few ways: tests that fail at random until
+nobody trusts them, failures that take an engineer an hour to sort into "product bug" or "test
+problem", locators that break with every UI change, and AI tools bolted on with no proof they help.
+This repository is a working answer to each, in one place:
+
+| The usual problem                      | What this repository does about it                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Flaky tests nobody trusts              | Run history across every CI system, a flaky-test detector, and a flaky-test hunter agent that names the likely cause                        |
+| Slow failure triage                    | A triage agent labels each failure (product, test, environment, flaky) from rules first and a model second, measured against labelled cases |
+| Locators that break on every UI change | A self-healing engine that tries four rule strategies, explains every heal, and turns a heal into a reviewed patch                          |
+| AI that nobody measures                | Every agent has labelled evals with a pass mark, and a judge model scores the writing; both run nightly and are trended                     |
+| One kind of test, one CI system        | UI, API, data and messaging, contract, security, performance, load, Android; the same suites on GitHub Actions, Azure DevOps and Jenkins    |
+
+**Who it is for**
+
+- **QA engineers moving to automation or to Playwright:** a learning path from the basics, labs with
+  planted mistakes, and a cheat sheet; see [`docs/learning/`](docs/learning/README.md).
+- **SDETs and test architects:** the framework layers, decision records and CI patterns to copy or
+  argue with; see [`docs/architecture.md`](docs/architecture.md) and [`docs/adr/`](docs/adr).
+- **Hiring managers and reviewers:** the two-minute and ten-minute tours below, and
+  [`docs/STATUS.md`](docs/STATUS.md) for what has actually run.
+
+**What is production-ready and what is experimental**
+
+| Maturity     | Parts                                                                                                                                                                                                                  |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stable       | Playwright framework (UI, API, visual, accessibility), data and messaging suites, Pact contracts, run history and flaky detection, rule-based self-healing, security scans, k6 smoke and load, CI on all three systems |
+| Beta         | Android through Appium, the Kubernetes stack, the web app and its MCP chat, the agents' rule-first decisions (each with labelled evals)                                                                                |
+| Experimental | Model-written tests, plans and summaries on a local model, the judge model, the model tie-breaker in healing: measured nightly, never trusted without review                                                           |
+
+## Technology stack
+
+```mermaid
+flowchart TB
+  subgraph Run["Test runners"]
+    PW["Playwright 1.65"] --- VT["Vitest 5.1"] --- K6["k6 2.4"] --- AP["Appium 4 + WebdriverIO 10"] --- PACT["Pact 17"]
+  end
+  subgraph Lang["Language and tooling"]
+    TS["TypeScript 6.0"] --- NODE["Node 24 LTS"] --- PNPM["pnpm 10 workspaces"] --- LINT["ESLint 10, Prettier 3, Stryker 10"]
+  end
+  subgraph AI["AI layer (optional, local by default)"]
+    SDK["AI SDK 7"] --- OLL["Ollama: qwen2.5-coder, qwen3"] --- MCP["MCP server"] --- ZOD["zod 4 schemas"]
+  end
+  subgraph SUT["System under test"]
+    SVC["Order service"] --- DB["Postgres 17, MongoDB 8"] --- MQ["Kafka 4.3, RabbitMQ 4.4, gRPC"] --- KC["Keycloak 26"]
+  end
+  subgraph OBS["Reporting and observability"]
+    HTML["Playwright HTML, Allure 3"] --- HIST["Run history, PDF"] --- GRAF["Grafana 13, Prometheus 3, Loki, Tempo, OpenTelemetry"]
+  end
+  subgraph CI["CI and infrastructure"]
+    GHA["GitHub Actions"] --- ADO["Azure DevOps"] --- JEN["Jenkins"] --- DOCK["Docker Compose, kind + Helm"]
+  end
+  subgraph Apps["Apps and docs"]
+    WEB["Next.js 16 web app"] --- DOCS["Astro Starlight docs site"]
+  end
+  Lang --> Run
+  Run --> SUT
+  Run --> OBS
+  AI --> Run
+  CI --> Run
+  OBS --> Apps
+```
+
+Versions are the pinned ones in `pnpm-workspace.yaml` and `infrastructure/docker/stack.compose.yml`
+on the day this was written; those files are the source of truth.
+
 ## At a glance
 
 ```mermaid
@@ -56,11 +124,24 @@ Where to start, by how much time you have:
 - **What has run, where, and what is not done:** [`docs/STATUS.md`](docs/STATUS.md).
 - **To learn from it:** the [learning path](docs/learning/README.md), or the
   [docs site](https://logeshlodi.github.io/AI-QA-Platform/).
+- **To set it up:** `npx pnpm quickstart`, then the [set-up guides](docs/setup/README.md) (local,
+  Docker, Kubernetes, CI/CD) and the [FAQ](docs/faq.md).
+- **To show it to someone:** five repeatable [demo scenarios](docs/demo-scenarios.md).
+
+### Screenshots
+
+| The web app's overview                                                           | One run, failure by failure                                                  |
+| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![Overview page](apps/web/tests/e2e/__screenshots__/visual.spec.ts/overview.png) | ![A run's page](apps/web/tests/e2e/__screenshots__/visual.spec.ts/run.png)   |
+| **Trends: pass rate and duration**                                               | **The agents' log**                                                          |
+| ![Trends page](apps/web/tests/e2e/__screenshots__/visual.spec.ts/trends.png)     | ![Agents page](apps/web/tests/e2e/__screenshots__/visual.spec.ts/agents.png) |
+
+These are the web app's visual-test baselines (made in CI with the tests' sample data), so they always show the current pages.
 
 ## Quick start (Windows `cmd`, macOS, Linux)
 
 ```bash
-npx -y pnpm@10.34.5 install     # first install; pnpm is then a local dev dependency
+npx -y pnpm@10.34.9 install     # first install; pnpm is then a local dev dependency
 npx pnpm browsers               # download Chromium, Firefox and WebKit (once)
 # Windows: if the install fails with "EPERM ... symlink", close VS Code or run
 #   powershell -ExecutionPolicy Bypass -File scripts\install-windows.ps1

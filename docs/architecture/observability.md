@@ -1,0 +1,72 @@
+# Architecture: reporting and observability
+
+How a run becomes reports, trends and dashboards, and how the system under test is watched while it
+is tested.
+
+## Reporting flow
+
+```mermaid
+flowchart LR
+  subgraph Runners
+    PW[Playwright: UI, API, data, mobile]
+    K6[k6 load tests]
+    AG[Agent evals]
+  end
+  PW --> HTML[Playwright HTML report, traces, videos]
+  PW --> JUNIT[JUnit XML: the CI system's test tab]
+  PW --> ALL[Allure results]
+  PW & K6 & AG --> STORE[(Run history: .aiqa/history, SQLite or JSON)]
+  STORE --> DASH[HTML dashboard: trends, flaky tests, failures]
+  STORE --> PDF[PDF report]
+  STORE --> CLI[aiqa history, flaky, perf]
+  STORE --> WEB[Web app pages]
+  STORE --> MCP[MCP server tools, for the agents]
+  PW & K6 -- when a gateway is set --> PG[Pushgateway] --> PROM[Prometheus] --> GRAF[Grafana: Test runs]
+```
+
+The run history is the source of truth and needs nothing else installed. Grafana is the shared,
+live view when the stack is up.
+
+## Watching the system under test
+
+```mermaid
+flowchart LR
+  SVC[Order service] -- metrics --> PROM[Prometheus]
+  SVC -- traces, OpenTelemetry --> TEMPO[Tempo]
+  SVC -- logs --> ALLOY[Alloy] --> LOKI[Loki]
+  PROM & TEMPO & LOKI --> GRAF[Grafana: a log line links to its trace and back]
+```
+
+## One order, end to end
+
+What the data suites check, and what a trace in Tempo shows for one order:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant T as Test
+  participant API as Order service HTTP
+  participant K as Kafka
+  participant W as Order worker
+  participant PG as Postgres
+  participant MG as MongoDB
+  participant RMQ as RabbitMQ
+  T->>API: POST /orders
+  API->>K: orders.placed (keyed by order id)
+  K->>W: consume, in order per partition
+  W->>PG: one transaction: order, lines, stock (locked in SKU order)
+  W->>MG: audit entry
+  alt valid and in stock
+    W->>K: orders.confirmed
+    W->>RMQ: order.confirmed notification
+  else rejected
+    W->>K: orders.rejected
+    W->>RMQ: order.rejected notification
+  else unreadable
+    W->>K: orders.dlq
+  end
+  T->>API: GET /orders/:id until it settles
+```
+
+Partitions run in parallel and each in order, so every event for one order is handled in the
+sequence it was sent.

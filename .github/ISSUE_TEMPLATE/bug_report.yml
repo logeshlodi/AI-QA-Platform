@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as the docs say it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you ran, what you expected, and what you saw instead.
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. npx pnpm quickstart\n2. ..."
+    validations: { required: true }
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The error or the failing test's message. Attach the trace (trace.zip) if a browser test failed.
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: 'Windows 11, Node 24.22.3, Docker Desktop 4.x'
+    validations: { required: true }

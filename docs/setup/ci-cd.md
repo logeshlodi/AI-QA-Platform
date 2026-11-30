@@ -1,0 +1,50 @@
+# CI/CD set-up
+
+The same suites run in three CI systems, because most teams use one of them and each has its own
+habits. This page says what runs where and when, and where each system's own set-up guide is.
+
+## What runs where
+
+```mermaid
+flowchart LR
+  PUSH[Push to main] --> GHA[GitHub Actions: CI, Mobile fake driver, Docs]
+  PUSH --> JEN[Jenkins on the laptop: every stage]
+  NIGHT1[01:30 UTC nightly] --> GHA
+  NIGHT2[02:00 IST nightly] --> ADO[Azure DevOps on the laptop: everything, Android and load included]
+  NIGHT3[03:00 IST nightly] --> JAG[Jenkins: agent evals and judged quality]
+  WEEKLY[Sunday] --> MUT[GitHub Actions: mutation score]
+  ADO & JEN & JAG --> LOCK{{Machine lock: one build at a time}}
+```
+
+| System         | Definition                                                | When                                          | Runs on                       |
+| -------------- | --------------------------------------------------------- | --------------------------------------------- | ----------------------------- |
+| GitHub Actions | `.github/workflows/ci.yml`                                | every push and pull request, nightly, by hand | GitHub's Linux runners        |
+| GitHub Actions | `android.yml`, `kubernetes.yml`                           | nightly, by hand                              | GitHub's Linux runners        |
+| GitHub Actions | `mobile-fake.yml`, `docs.yml`, `mutation.yml`             | push (docs: when docs change), weekly         | GitHub's Linux runners        |
+| Azure DevOps   | `infrastructure/azure-devops/azure-pipelines.windows.yml` | nightly at 02:00 IST, by hand                 | a self-hosted Windows agent   |
+| Azure DevOps   | `azure-pipelines.yml` (repository root)                   | push, pull request, nightly                   | Microsoft-hosted Linux        |
+| Jenkins        | `infrastructure/jenkins/Jenkinsfile.windows`              | every push (polling)                          | a Windows machine             |
+| Jenkins        | `infrastructure/jenkins/Jenkinsfile.agents-nightly`       | nightly at 03:00, by hand                     | the same machine, with Ollama |
+
+## The pieces every pipeline shares
+
+- **Stages:** install, type-check, lint, unit tests, API, UI (sharded), then the heavier suites
+  (data, contracts, load, security, Android) where the machine can run them.
+- **Reports:** JUnit for the CI system's own test tab, the Playwright HTML report, the run history
+  (trends and flaky tests), traces and videos of failures, and Allure results (GitHub Actions).
+- **Secrets:** none are needed for the suites; the test credentials are local to the Docker stack.
+  Anything real goes in the CI system's own secret store, never in a file.
+- **One build at a time on a shared machine:** Jenkins and the Azure DevOps agent run on one laptop,
+  so every pipeline takes `scripts/ci-lock.mjs` first and frees it first in its final steps. Why that
+  was needed, and every other lesson from real failures, is in [lessons from CI](../ci-lessons.md).
+
+## Setting each one up
+
+- **GitHub Actions:** nothing to install. Fork or push the repository and the workflows run. The
+  [GitHub Actions notes](../../infrastructure/github-actions/README.md) explain each job.
+- **Azure DevOps:** create a project, add a pipeline from the YAML file, and for the Windows pipeline
+  register a self-hosted agent: [step by step](../../infrastructure/azure-devops/README.md).
+- **Jenkins:** a Pipeline job per Jenkinsfile, "Pipeline script from SCM", this repository, branch
+  `main`: [step by step](../../infrastructure/jenkins/README.md).
+
+Next: [enterprise deployment](../enterprise-deployment.md), running it for a team.

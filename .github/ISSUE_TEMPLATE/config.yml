@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas in discussion
+    url: https://github.com/logeshlodi/AI-QA-Platform/discussions
+    about: Ask how something works, or talk an idea through before opening an issue.
+  - name: Security issue
+    url: https://github.com/logeshlodi/AI-QA-Platform/security/policy
+    about: Please report security issues privately, as SECURITY.md describes.
