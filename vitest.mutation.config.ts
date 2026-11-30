@@ -9,6 +9,9 @@ export default mergeConfig(
   base,
   defineConfig({
     test: {
+      // Set explicitly: Vitest's default adds its GitHub Actions reporter on CI, which wrote one job
+      // summary per mutant run (699 on 30 Nov) above the score table.
+      reporters: ['dot'],
       include: [
         'packages/self-healing-engine/tests/**/*.test.ts',
         'packages/ai-agents/tests/triage.test.ts',
