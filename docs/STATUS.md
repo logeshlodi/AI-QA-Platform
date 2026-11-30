@@ -1,29 +1,32 @@
 # Status
 
-Last full run: 23 Nov 2026, Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
-Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps.
+Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
+Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
 ## What was run, and the result
 
-| Check                                                                    | Where                                     | Result                                                                                                                                 |
-| ------------------------------------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Type-check (`pnpm typecheck`)                                            | Windows laptop and Linux workspace        | Clean                                                                                                                                  |
-| Lint (`pnpm lint`)                                                       | Windows laptop and Linux workspace        | 0 errors, 0 warnings                                                                                                                   |
-| Unit tests (`pnpm test:unit`)                                            | Linux workspace, Node 22                  | 132 passed                                                                                                                             |
-| Unit tests (`pnpm test:unit`)                                            | Windows laptop, Node 24.22                | 135 passed, none skipped (the six SQLite store contracts now run; they skipped on Node 23.3)                                           |
-| API specs (`pnpm test:api`)                                              | Windows laptop, live APIs                 | 18 passed, twice, both recorded in the run history                                                                                     |
-| UI specs (`pnpm test:ui`)                                                | Windows laptop, live sites                | 143 tests: 141 passed, 2 skipped on purpose (19 Nov); 1 Firefox flake on 15 Nov                                                        |
-| Live model tests (`pnpm test:ai`)                                        | Windows laptop, `qwen2.5-coder:7b`        | 4 passed: failure analysis, bug report, locator generation, test data                                                                  |
-| Generated-data API spec with `AI_ENABLED=true`                           | Windows laptop, live API                  | Passed; the booking was written by the model, accepted and read back unchanged                                                         |
-| Data suites (`pnpm test:data`) against the Docker stack                  | Windows laptop, Docker Desktop            | 24 passed after one fix (metrics exporter bound to localhost)                                                                          |
-| One command (`pnpm stack:test`): build, start, test in a container, stop | Windows laptop, Docker Desktop            | 24 passed, exit code 0                                                                                                                 |
-| Prometheus and Grafana                                                   | Windows laptop, Docker Desktop            | Target up; counters matched the run (2 confirmed, 2 rejected, 4 dead-lettered, 1 duplicate); dashboard checked by eye                  |
-| `aiqa new page --url` generator                                          | Windows laptop, live SauceDemo login page | Page object (5 role locators) and spec written; the generated spec passed. Files removed after the check                               |
-| Run-history dashboard                                                    | Windows laptop                            | Built from the three recorded runs, branch and commit captured; checked by eye                                                         |
-| Smoke in Chrome and Edge                                                 | Windows laptop                            | 4 passed in each                                                                                                                       |
-| Lighthouse audit (`pnpm test:lighthouse`)                                | Windows laptop                            | Passed against the score floors                                                                                                        |
-| Linux visual baseline (Docker `snapshots`)                               | Windows laptop, Docker Desktop            | Created `login-form-chromium-linux.png`                                                                                                |
-| GitHub Actions                                                           | GitHub                                    | Run #38 (20 Nov) green in every job: unit, API, 3 UI shards, Chrome and Edge, Lighthouse, visual, browser performance, k6, data suites |
+| Check                                                                    | Where                                     | Result                                                                                                                                                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Type-check (`pnpm typecheck`)                                            | Windows laptop and Linux workspace        | Clean                                                                                                                                                                                          |
+| Lint (`pnpm lint`)                                                       | Windows laptop and Linux workspace        | 0 errors, 0 warnings                                                                                                                                                                           |
+| Unit tests (`pnpm test:unit`)                                            | Linux workspace, Node 22                  | 132 passed                                                                                                                                                                                     |
+| Unit tests (`pnpm test:unit`)                                            | Windows laptop, Node 24.22                | 135 passed, none skipped (the six SQLite store contracts now run; they skipped on Node 23.3)                                                                                                   |
+| API specs (`pnpm test:api`)                                              | Windows laptop, live APIs                 | 18 passed, twice, both recorded in the run history                                                                                                                                             |
+| UI specs (`pnpm test:ui`)                                                | Windows laptop, live sites                | 143 tests: 141 passed, 2 skipped on purpose (19 Nov); 1 Firefox flake on 15 Nov                                                                                                                |
+| Live model tests (`pnpm test:ai`)                                        | Windows laptop, `qwen2.5-coder:7b`        | 4 passed: failure analysis, bug report, locator generation, test data                                                                                                                          |
+| Generated-data API spec with `AI_ENABLED=true`                           | Windows laptop, live API                  | Passed; the booking was written by the model, accepted and read back unchanged                                                                                                                 |
+| Data suites (`pnpm test:data`) against the Docker stack                  | Windows laptop, Docker Desktop            | 24 passed after one fix (metrics exporter bound to localhost)                                                                                                                                  |
+| One command (`pnpm stack:test`): build, start, test in a container, stop | Windows laptop, Docker Desktop            | 24 passed, exit code 0                                                                                                                                                                         |
+| Prometheus and Grafana                                                   | Windows laptop, Docker Desktop            | Target up; counters matched the run (2 confirmed, 2 rejected, 4 dead-lettered, 1 duplicate); dashboard checked by eye                                                                          |
+| `aiqa new page --url` generator                                          | Windows laptop, live SauceDemo login page | Page object (5 role locators) and spec written; the generated spec passed. Files removed after the check                                                                                       |
+| Run-history dashboard                                                    | Windows laptop                            | Built from the three recorded runs, branch and commit captured; checked by eye                                                                                                                 |
+| Smoke in Chrome and Edge                                                 | Windows laptop                            | 4 passed in each                                                                                                                                                                               |
+| Lighthouse audit (`pnpm test:lighthouse`)                                | Windows laptop                            | Passed against the score floors                                                                                                                                                                |
+| Linux visual baseline (Docker `snapshots`)                               | Windows laptop, Docker Desktop            | Created `login-form-chromium-linux.png`                                                                                                                                                        |
+| GitHub Actions                                                           | GitHub                                    | Run #38 (20 Nov) green in every job: unit, API, 3 UI shards, Chrome and Edge, Lighthouse, visual, browser performance, k6, data suites                                                         |
+| Jenkins #53, every stage (`LOAD_PROFILE=stress`, `RUN_MOBILE`)           | Windows laptop, Jenkins service           | Green in 28.8 min (30 Nov, `53c3c26`): 18 API, 208 UI (6 skipped on purpose), 9 perf, 69 data, k6 stress (14,633 orders, all confirmed), 72 Android in 13.3 min                                |
+| Azure DevOps, every stage (`stress`, `runMobile`)                        | Windows laptop, self-hosted agent         | Green (30 Nov, `53c3c26`): 18 API, 208 UI, 9 perf, 69 data, k6 stress, 72 Android, all 100% in the run history                                                                                 |
+| GitHub Actions, every workflow                                           | GitHub                                    | Green (30 Nov, `53c3c26`): CI #105, Mobile (fake driver) #21, Android #9 (70 of 70 on a Linux emulator, the two visual tests left out by design; 12 min), Kubernetes #11 to #13, Docs site #22 |
 
 On 15 Nov the Firefox checkout journey timed out on the Finish click during the full
 four-worker run. The same spec then passed three times in a row on its own, so it is recorded as a
@@ -65,13 +68,13 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 
 **Run**
 
-| Check                                                     | Where                                 | Result                                                                                     |
-| --------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Unit tests (whole repository)                             | Linux workspace                       | 416 passed, 1 skipped                                                                      |
-| Fake-driver suite                                         | Linux workspace                       | 8 passed                                                                                   |
-| Type-check, lint, Prettier, `agents review`               | Linux workspace                       | Clean                                                                                      |
-| All four Android projects on the emulator, twice (29 Nov) | Laptop, API 34                        | 72 passed both times (10.4 min, then 14.5 min)                                             |
-| Pipelines                                                 | Jenkins, Azure DevOps, GitHub Actions | Azure DevOps 20261129.7: Android stage timed out (see below); fixed, waiting for the rerun |
+| Check                                                     | Where                                 | Result                                                                                                                                                                |
+| --------------------------------------------------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests (whole repository)                             | Linux workspace                       | 416 passed, 1 skipped                                                                                                                                                 |
+| Fake-driver suite                                         | Linux workspace                       | 8 passed                                                                                                                                                              |
+| Type-check, lint, Prettier, `agents review`               | Linux workspace                       | Clean                                                                                                                                                                 |
+| All four Android projects on the emulator, twice (29 Nov) | Laptop, API 34                        | 72 passed both times (10.4 min, then 14.5 min)                                                                                                                        |
+| Pipelines (the M3 gate)                                   | Jenkins, Azure DevOps, GitHub Actions | Green in all three on 30 Nov (`53c3c26`): Jenkins #53 and Azure DevOps with every stage, 72 of 72 Android; GitHub Android #9, 70 of 70. Failures on the way are below |
 
 **Found on the emulator**
 
@@ -151,6 +154,15 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
   finished build (freed by hand with `node scripts/ci-lock.mjs release jenkins-40`). Both pipelines
   now free the machine first in their final steps, before the reports, and a lock is taken over
   after 210 minutes (the pipelines' own limit) instead of 150, so a long live run is never taken over.
+- **GitHub's emulator left the hidden logo's caption below the fold** (Android #8, 30 Nov): the
+  scroll stopped as soon as the logo showed, and on that screen the "You found me!!!" text under it
+  was still just off the bottom. The scroll now runs until the caption itself shows. It passed on
+  the laptop's emulator, then in Android #9.
+- **What the fixes did to the time.** Jenkins #53 ran every stage, the stress profile and the
+  Android suite included, in 28.8 min, with the 72 Android tests in 13.3 min; the Azure DevOps run
+  of the morning before needed 34.8 min for the Android tests alone. The difference: no screen
+  recording on every CI test, no idle kind cluster and RabbitMQ busy-waiting beside the emulator,
+  and a `.wslconfig` cap that keeps Docker's VM from taking the memory the emulator needs.
 - **Appium's connectivity report reads settings, not radios.** In airplane mode it said Wi-Fi and
   data were on (Android keeps `wifi_on` as 3, "on, but airplane mode") while nothing could be
   reached. The test checks what a user gets: whether Android has an active network, and whether
@@ -552,7 +564,8 @@ Not done yet:
   readonly database". The Jobs write `.aiqa` (run history included) as root through the kind
   mount; the load step then records k6's summary on the runner as its own user, which cannot write to
   that file. Docker Desktop on Windows does not enforce file owners, so the laptop never showed it.
-  The workflow now hands `.aiqa` back to the runner (`chown`) before recording; the next run checks it.
+  The workflow now hands `.aiqa` back to the runner (`chown`) before recording. Checked: it has run
+  green since, nightly and on request (runs #9 to #13, 29 and 30 Nov).
 
 ## Review after Phase 5 (23 Nov)
 
@@ -712,8 +725,8 @@ Fixed on the way:
 - The realm only imports into a fresh Keycloak container: after the realm file changes, run
   `docker compose -f infrastructure/docker/stack.compose.yml up -d --force-recreate keycloak`.
 
-Not done: the three placeholder folders (`apps/web-dashboard`, `apps/ai-chat`, `apps/admin`) are
-removed in the commit (decision 3: one app with three areas).
+Done: the three placeholder folders (`apps/web-dashboard`, `apps/ai-chat`, `apps/admin`) were removed
+(decision 3: one app with three areas).
 
 ## Sprint 11: five more agents and live evals for all nine (20 to 22 Nov)
 
@@ -1012,16 +1025,13 @@ Not yet seen: both Azure pipelines' new jobs and the Jenkins `RUN_PERF` / `LOAD_
 
 ## Not run yet
 
-- **Azure DevOps.** Set up on the "Learn DevOps" project with a self-hosted agent on the laptop
-  (Windows pipeline) and a request for Microsoft's free hosted grant. The result of its runs has not
-  been confirmed from here. The root `Jenkinsfile` (Linux Jenkins with Docker) has not run; the
-  Windows one has.
+- **The Linux Jenkinsfile.** The root `Jenkinsfile` (Linux Jenkins with Docker) has not run; the
+  Windows one (`infrastructure/jenkins/Jenkinsfile.windows`) runs on the laptop, every stage green on
+  30 Nov. Azure DevOps, once listed here, has run green too (self-hosted agent on the laptop, 30 Nov).
 - **The Playwright test agents** are initialised (`.claude/agents`, `.mcp.json`, `tests/seed.spec.ts`,
   which passes) and the comparison with ours is ready (`docs/agents-vs-playwright.md`,
   `pnpm aiqa agents compare`). Our side has run; theirs needs a person in Claude Code.
 - **Firefox and WebKit run journeys and smoke only**; the labs run on Chromium by design.
-- **The nightly cluster workflow** (`.github/workflows/kubernetes.yml`) has run once and failed at the
-  load step (file ownership, fixed above); the fix is unproven until its next run.
 
 ## Known gaps and honest notes
 
@@ -1043,6 +1053,9 @@ Not yet seen: both Azure pipelines' new jobs and the Jenkins `RUN_PERF` / `LOAD_
   files. They clear when ESLint and Allure release updates.
 - **`_react=` and `_vue=` selectors do not work in Playwright 1.65** (the engines are gone), so that row
   of the plan cannot be built. Legacy layout selectors are covered instead.
+- **A new shell on the laptop still starts Node 23.3** (nvm's default there), so a command run by
+  hand outside the pipelines can fail in ways CI never shows (`pnpm audit` did on 30 Nov). The
+  pipelines pin Node 24; `nvm use 24.22.3` in the shell, or making it nvm's default, matches them.
 - **Node 23.3 is no longer supported here.** Its `node:sqlite` needs a flag (the stores fall back to
   JSON files), it is outside what Vitest 5 and ESLint 10 support, and `@platformatic/kafka` needs
   22.22+ or 24.6+. Use Node 24 LTS (`nvm use 24.22.3` on the laptop).

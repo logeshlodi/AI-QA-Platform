@@ -1,13 +1,18 @@
 # AI-QA-Platform
 
 [![CI](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/ci.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/ci.yml)
+[![Android](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/android.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/android.yml)
+[![Mobile (fake driver)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/mobile-fake.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/mobile-fake.yml)
+[![Kubernetes](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/kubernetes.yml)
+[![Docs site](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/docs.yml/badge.svg)](https://logeshlodi.github.io/AI-QA-Platform/)
+![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
 An AI-assisted Playwright + TypeScript automation platform, built as a pnpm monorepo and tested
 against live public demo applications. It has cross-browser UI tests, API tests, a self-healing
 engine with an audit trail, an optional local-model layer, run history with trends and flaky-test
 detection, seeded test data, a code generator, Postgres/MongoDB/Kafka/RabbitMQ/gRPC suites against a real service,
-browser performance checks and k6 load tests, the whole stack on Kubernetes with the tests running as
-Jobs, test results, logs and traces in Grafana, and the same pipeline for GitHub Actions, Azure
+browser performance checks and k6 load tests, native Android apps through Appium on an emulator,
+the whole stack on Kubernetes with the tests running as Jobs, test results, logs and traces in Grafana, and the same pipeline for GitHub Actions, Azure
 DevOps and Jenkins. Every dependency is open source; nothing here needs a paid service.
 
 ![Four agent commands and the run-history dashboard, 4 seconds each](docs/assets/demo.gif)
@@ -15,6 +20,42 @@ DevOps and Jenkins. Every dependency is open source; nothing here needs a paid s
 Above: which specs a change can break, a spec reviewed against the house rules, triage of the last
 run, the flaky-test hunter, and the run-history dashboard. Captured on the laptop with
 `node scripts/demo-frames.mjs`; the [ten-minute walkthrough](docs/walkthrough.md) runs them live.
+
+## At a glance
+
+```mermaid
+flowchart LR
+  subgraph Tests["Suites (Playwright Test, Vitest, k6)"]
+    UI[UI and visual] --- API[REST, GraphQL, SOAP]
+    API --- DATA[Data and messaging]
+    DATA --- MOB[Android: Appium]
+    MOB --- LOAD[k6 load]
+  end
+  subgraph Engines["Engines (plain TypeScript)"]
+    HEAL[Self-healing] --- REP[Run history, trends, flaky]
+    REP --- TD[Test data] --- AI[AI layer, optional]
+  end
+  subgraph Targets["What they test"]
+    SITES[Public demo sites and APIs]
+    SVC[Order service: Postgres, MongoDB, Kafka, RabbitMQ, gRPC]
+    APPS[Android demo app, ApiDemos, Chrome]
+  end
+  Tests --> Engines
+  Tests --> Targets
+  Engines --> OUT[Web app, MCP server, eleven agents, dashboards, Grafana]
+  CI[GitHub Actions, Azure DevOps, Jenkins, Kubernetes Jobs] --> Tests
+```
+
+Where to start, by how much time you have:
+
+- **Two minutes:** the GIF above, then [`docs/ci-lessons.md`](docs/ci-lessons.md): real CI failures,
+  the evidence that found each cause, and the fix.
+- **Ten minutes:** the [walkthrough](docs/walkthrough.md), run live.
+- **How it fits together:** [`docs/architecture.md`](docs/architecture.md) and the decisions in
+  [`docs/adr/`](docs/adr).
+- **What has run, where, and what is not done:** [`docs/STATUS.md`](docs/STATUS.md).
+- **To learn from it:** the [learning path](docs/learning/README.md), or the
+  [docs site](https://logeshlodi.github.io/AI-QA-Platform/).
 
 ## Quick start (Windows `cmd`, macOS, Linux)
 
@@ -340,6 +381,14 @@ The same stages run on **Azure DevOps** (`azure-pipelines.yml`, templates in
 `infrastructure/azure-devops/`) and **Jenkins** (`Jenkinsfile`, set-up notes in
 `infrastructure/jenkins/README.md`). Dependabot (`.github/dependabot.yml`) groups weekly updates.
 
+On the Windows laptop, `infrastructure/jenkins/Jenkinsfile.windows` and
+`infrastructure/azure-devops/azure-pipelines.windows.yml` run every stage, with the k6 profile and
+the Android suite (`RUN_MOBILE` / `runMobile`, off by default) as parameters. Both share one machine,
+so each takes a lock first (`scripts/ci-lock.mjs`) and the second waits. On GitHub, `android.yml`
+runs the Android suite on an emulator nightly and on request, and `mobile-fake.yml` checks the mobile
+framework on every push without a device. What making all of this green taught is in
+[`docs/ci-lessons.md`](docs/ci-lessons.md).
+
 ## Useful switches
 
 | Variable                                                                               | Effect                                                                        |
@@ -375,6 +424,7 @@ pnpm aiqa quiz --topic api    # interview questions; --list prints them with ans
 | -     | Security                | Keycloak OAuth/JWT on product writes; licence, audit and OSV gates; authenticated ZAP API scan       | Done  |
 | -     | Learning                | Learning path and ten guides, eight break-it labs, interview question bank and `aiqa quiz`           | Done  |
 | 5     | 9-14                    | Nine agents, MCP server, web app (dashboard, chat, admin), docs site, project templates              | Done  |
+| -     | Mobile M1-M3            | Native Android through Appium in Playwright Test; in Jenkins, Azure DevOps and GitHub Actions        | Done  |
 
 `docs/architecture.md` explains how the parts fit together, and `docs/adr/` records the decisions
 behind them. To show it to someone, follow the [ten-minute walkthrough](docs/walkthrough.md). To work on the repository, start with [`CONTRIBUTING.md`](CONTRIBUTING.md); the docs

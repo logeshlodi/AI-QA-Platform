@@ -30,6 +30,7 @@ export default defineConfig({
             { label: 'From Selenium to Playwright', link: '/migration-from-selenium/' },
             { label: 'Playwright MCP', link: '/playwright-mcp/' },
             { label: 'Troubleshooting', link: '/troubleshooting/' },
+            { label: 'Lessons from CI', link: '/ci-lessons/' },
           ],
         },
         { label: 'Coverage matrix', link: '/coverage-matrix/' },

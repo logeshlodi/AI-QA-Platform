@@ -7,9 +7,11 @@ How the parts of AI-QA-Platform fit together. The decisions behind them are in [
 ```
 apps             web (dashboard, chat, admin), documentation, order-service (system under test)
   │ import
-specs            packages/playwright-framework/tests, api-framework/tests, data-framework/tests
+specs            packages/playwright-framework/tests, api-framework/tests, data-framework/tests,
+                 mobile-framework/tests
   │ import
-frameworks       playwright-framework, api-framework, data-framework, load-tests, cli, mcp-server
+frameworks       playwright-framework, api-framework, data-framework, mobile-framework, load-tests,
+                 cli, mcp-server
   │ import
 agents           ai-agents (runtime, eleven agents, evals, memory), dashboard (React components)
   │ import
@@ -24,15 +26,16 @@ tested in milliseconds without a browser, and usable from the CLI, the agents an
 
 ## What runs where
 
-| Suite               | Runner                    | Talks to                                                      | Where it runs                       |
-| ------------------- | ------------------------- | ------------------------------------------------------------- | ----------------------------------- |
-| UI, smoke, visual   | Playwright, 3 browsers    | Live demo sites (SauceDemo, The Internet, ...)                | Laptop, CI shards, Kubernetes Job   |
-| API                 | Playwright `request`      | Restful-Booker, Countries GraphQL, a SOAP calculator          | Laptop, CI                          |
-| Data and messaging  | Playwright, no browser    | The order service, Postgres, MongoDB, Kafka                   | Laptop + Docker, CI, Kubernetes Job |
-| Browser performance | Playwright + CDP          | SauceDemo, TodoMVC                                            | Laptop, CI                          |
-| Contracts           | Vitest + Pact; Playwright | The order service: its OpenAPI document, its consumers' pacts | Laptop + Docker, CI                 |
-| Load                | k6                        | The order service only, never a public site                   | Docker, Kubernetes Job              |
-| Unit                | Vitest                    | Nothing: fakes and saved DOM snapshots                        | Everywhere, about 8 seconds         |
+| Suite               | Runner                    | Talks to                                                      | Where it runs                                    |
+| ------------------- | ------------------------- | ------------------------------------------------------------- | ------------------------------------------------ |
+| UI, smoke, visual   | Playwright, 3 browsers    | Live demo sites (SauceDemo, The Internet, ...)                | Laptop, CI shards, Kubernetes Job                |
+| API                 | Playwright `request`      | Restful-Booker, Countries GraphQL, a SOAP calculator          | Laptop, CI                                       |
+| Data and messaging  | Playwright, no browser    | The order service, Postgres, MongoDB, Kafka                   | Laptop + Docker, CI, Kubernetes Job              |
+| Browser performance | Playwright + CDP          | SauceDemo, TodoMVC                                            | Laptop, CI                                       |
+| Contracts           | Vitest + Pact; Playwright | The order service: its OpenAPI document, its consumers' pacts | Laptop + Docker, CI                              |
+| Load                | k6                        | The order service only, never a public site                   | Docker, Kubernetes Job                           |
+| Android             | Playwright + Appium 4     | Demo app, ApiDemos, Chrome and a WebView on an emulator       | Laptop, Jenkins, Azure DevOps, GitHub (emulator) |
+| Unit                | Vitest                    | Nothing: fakes and saved DOM snapshots                        | Everywhere, about 8 seconds                      |
 
 Every suite starts with a health check of its targets. A target that is down skips its specs with a
 `target-down` annotation instead of failing them, so "the site was down" never reads as "the test failed".
@@ -133,5 +136,11 @@ Each pattern is used where it removes a real problem, not for its own sake.
 - **Laptop**: everything, including Docker Compose (`pnpm stack:up`) and a kind cluster (`pnpm k8s:up`).
 - **GitHub Actions**: the full pipeline on every push and nightly, and the docs site to GitHub Pages.
 - **Azure DevOps** and **Jenkins**: the same stages, for the two CI systems most teams use besides GitHub.
+  On the laptop both run as Windows services and share one machine through a lock
+  (`scripts/ci-lock.mjs`); the Android suite boots a headless emulator there. See
+  [`ci-lessons.md`](ci-lessons.md) for what that took.
+- **Android**: Appium 4 and WebdriverIO drive the emulator from Playwright Test fixtures
+  (`packages/mobile-framework`); screen objects heal through the same engine as the web pages, and
+  results land in the same run history.
 - **Kubernetes** (kind): the stack, Keycloak and the web app from one Helm chart, the suites as Jobs,
   UI Jobs sharing one Playwright browser server.
