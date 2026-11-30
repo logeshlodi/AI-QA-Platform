@@ -65,6 +65,10 @@ services:
   rabbitmq:
     image: rabbitmq:4.4.1-management
     ports: ['5672:5672', '15672:15672']
+    environment:
+      # No busy-waiting: by default the Erlang schedulers spin on idle CPUs, which in Docker's shared
+      # VM took 2 to 3.3 CPUs with every queue empty and slowed the order service beside it (30 Nov).
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+sbwt none +sbwtdcpu none +sbwtdio none'
     healthcheck:
       test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
       interval: 5s

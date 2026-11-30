@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyMetrics } from '../src/run';
+import { keyMetrics, otherContainers } from '../src/run';
 
 // Shape of k6's --summary-export file: trends carry their summaryTrendStats, rates a value,
 // counters a count. Tagged sub-metrics appear under their threshold names.
@@ -35,5 +35,13 @@ describe('keyMetrics', () => {
       unconfirmed_orders_pct: 0,
       dropped_orders: 0,
     });
+  });
+});
+
+describe('otherContainers', () => {
+  it('names what runs beside the stack, and only that', () => {
+    const ps = 'aiqa-stack-kafka-1\r\naiqa-control-plane\naiqa-stack-order-service-1\n\nbuildkit\n';
+    expect(otherContainers(ps)).toEqual(['aiqa-control-plane', 'buildkit']);
+    expect(otherContainers('aiqa-stack-kafka-1\n')).toEqual([]);
   });
 });

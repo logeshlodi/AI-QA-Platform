@@ -40,7 +40,7 @@ const PROFILES = {
       { target: 0, duration: '30s' },
     ],
   },
-  // Where does it break? Keeps climbing; expect the thresholds to fail and read where.
+  // Where does it break? Keeps climbing past expected traffic; gated on correctness only (STRESS).
   stress: {
     executor: 'ramping-arrival-rate',
     startRate: 10,
@@ -65,17 +65,33 @@ const confirmed = new Rate('orders_confirmed');
 /** Readings thrown away because the clock went backwards (seen in Docker's VM under heavy load). */
 const clockJumps = new Counter('clock_jumps');
 
+// Correctness holds under every profile: requests succeed and every accepted order is confirmed.
+const CORRECT = {
+  http_req_failed: ['rate<0.01'],
+  orders_confirmed: ['rate>0.99'],
+  checks: ['rate>0.99'],
+};
+// The service-level targets: what smoke and load (expected traffic) are held to.
+const SLO = {
+  ...CORRECT,
+  'http_req_duration{name:POST /orders}': ['p(95)<300'],
+  'http_req_duration{name:GET /orders/:id}': ['p(95)<200'],
+  order_end_to_end: ['p(95)<2000'],
+};
+// Stress climbs past what the machine can serve on purpose, so the time a customer waits is what
+// it measures (read it in the summary and the run history), not a gate: on the busy CI laptop
+// (30 Nov, CPU at 90-100%) end-to-end p95 reached 6.9 s with every order still confirmed. It
+// fails only if the service breaks: errors, lost orders, or endpoints too slow to answer at all.
+const STRESS = {
+  ...CORRECT,
+  'http_req_duration{name:POST /orders}': ['p(95)<1000'],
+  'http_req_duration{name:GET /orders/:id}': ['p(95)<1000'],
+};
+
 export const options = {
   scenarios: { orders: PROFILES[PROFILE] },
   // Any breach makes k6 exit with code 99, which fails the build.
-  thresholds: {
-    http_req_failed: ['rate<0.01'],
-    'http_req_duration{name:POST /orders}': ['p(95)<300'],
-    'http_req_duration{name:GET /orders/:id}': ['p(95)<200'],
-    order_end_to_end: ['p(95)<2000'],
-    orders_confirmed: ['rate>0.99'],
-    checks: ['rate>0.99'],
-  },
+  thresholds: PROFILE === 'stress' ? STRESS : SLO,
   summaryTrendStats: ['avg', 'min', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
 };
 

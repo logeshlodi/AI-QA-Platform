@@ -111,6 +111,28 @@ export async function record(
   if (process.env.AIQA_PUSHGATEWAY) await pushRunMetrics(process.env.AIQA_PUSHGATEWAY, run, history);
 }
 
+/**
+ * Containers running beside the stack (not `aiqa-stack-*`). They share Docker's VM with the service
+ * under test: on 30 Nov the idle kind cluster (aiqa-control-plane) took 1.5 to 3.5 CPUs and the stress
+ * run handled 53 orders a second instead of 132. Named in a warning, so a slow run explains itself.
+ */
+export function otherContainers(dockerPsNames: string): string[] {
+  return dockerPsNames
+    .split(/\r?\n/)
+    .map((name) => name.trim())
+    .filter((name) => name && !name.startsWith('aiqa-stack-'));
+}
+
+function warnAboutOtherContainers(): void {
+  const ps = spawnSync('docker', ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' });
+  if (ps.status !== 0) return;
+  const others = otherContainers(ps.stdout);
+  if (others.length === 0) return;
+  const message = `Other containers share Docker with the stack and can slow the service under test: ${others.join(', ')}`;
+  // Azure DevOps shows the logging command as a warning on the run; elsewhere it is a plain line.
+  console.warn(process.env.TF_BUILD ? `##vso[task.logissue type=warning]${message}` : `warning: ${message}`);
+}
+
 async function main(): Promise<void> {
   // Record only, for a k6 run that happened elsewhere (a Kubernetes Job):
   //   run.ts --record <profile> <exit code> <summary.json> <started-at ISO>
@@ -124,6 +146,7 @@ async function main(): Promise<void> {
     throw new Error(`Unknown profile "${profile}". Use one of: ${PROFILES.join(', ')}`);
   fs.mkdirSync(RESULTS, { recursive: true });
   fs.rmSync(SUMMARY, { force: true });
+  warnAboutOtherContainers();
   const startedAt = new Date();
   const k6 = spawnSync(
     'docker',
