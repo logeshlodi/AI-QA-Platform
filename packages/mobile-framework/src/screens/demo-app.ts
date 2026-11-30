@@ -312,15 +312,22 @@ export class SwipeScreen extends Screen {
     throw new Error('The centre carousel item has no title');
   }
 
-  /** Scrolls the screen down until the hidden logo shows. */
+  /**
+   * Scrolls the screen down until the hidden logo and its caption show. The caption sits below the
+   * logo: stopping at the logo left it just under the fold on GitHub's emulator (30 Nov), so scroll
+   * until the caption is in view, which brings the logo with it.
+   */
   async scrollToHiddenLogo(): Promise<void> {
-    await this.scrollUntilShown(this.byId('WebdriverIO logo'), this.byId('Swipe-screen'));
+    await this.scrollUntilShown(this.byText(HIDDEN_LOGO_CAPTION), this.byId('Swipe-screen'));
   }
 
   async isLogoShown(): Promise<boolean> {
     return this.byId('WebdriverIO logo').isDisplayed();
   }
 }
+
+/** The text under the hidden logo on the Swipe screen. */
+export const HIDDEN_LOGO_CAPTION = 'You found me!!!';
 
 /** A card title: upper-case words, not an icon glyph (a single private-use character). */
 export function isCardTitle(text: string): boolean {

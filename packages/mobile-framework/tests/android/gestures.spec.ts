@@ -1,5 +1,5 @@
 import { expect, test } from '../../src/fixtures';
-import { PUZZLE_PIECES } from '../../src/screens/demo-app';
+import { HIDDEN_LOGO_CAPTION, PUZZLE_PIECES } from '../../src/screens/demo-app';
 
 test.describe('Swipe, scroll and drag', { tag: ['@mobile', '@android'] }, () => {
   test('swiping the carousel left shows the next card, and right brings the first one back', async ({
@@ -24,7 +24,7 @@ test.describe('Swipe, scroll and drag', { tag: ['@mobile', '@android'] }, () => 
 
     await screens.swipe.scrollToHiddenLogo();
     await expect.poll(() => screens.swipe.isLogoShown()).toBe(true);
-    expect(await screens.swipe.showsText('You found me!!!')).toBe(true);
+    expect(await screens.swipe.showsText(HIDDEN_LOGO_CAPTION)).toBe(true);
   });
 
   test('dragging every piece to its place solves the puzzle, and Retry starts again', async ({ screens }) => {
