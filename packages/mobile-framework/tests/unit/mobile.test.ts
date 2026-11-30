@@ -21,7 +21,7 @@ import {
 } from '../../src/chromedriver';
 import { mobileConfig, PACKAGE_DIR } from '../../src/config';
 import { emulatorArgs, focusedWindow, isErrorDialog } from '../../src/emulator';
-import { formatChecks, installedDrivers } from '../../src/doctor';
+import { formatChecks, installedDrivers, memoryCheck } from '../../src/doctor';
 import { parseAmStart, parseMeminfoPssKb, parseTopCpu } from '../../src/performance';
 import { shellQuote, xpathLiteral } from '../../src/screens/apidemos';
 import { isCardTitle, pickNearestToCentre } from '../../src/screens/demo-app';
@@ -66,6 +66,17 @@ describe('mobileConfig', () => {
       AIQA_MOBILE_VIDEO: 'on',
     });
     expect(config).toMatchObject({ udid: 'emulator-5556', avd: 'pixel', video: 'on' });
+  });
+});
+
+describe('memoryCheck', () => {
+  it('fails before an emulator boots into a machine without room for it', () => {
+    expect(memoryCheck(6.4 * 2 ** 30, {})).toMatchObject({
+      ok: true,
+      detail: '6.4 GB available, the emulator needs 5 GB',
+    });
+    expect(memoryCheck(3 * 2 ** 30, {}).ok).toBe(false);
+    expect(memoryCheck(3 * 2 ** 30, { AIQA_MIN_FREE_MEMORY_GB: '2' }).ok).toBe(true);
   });
 });
 

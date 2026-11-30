@@ -130,6 +130,22 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
     time is measured and kept in the run history. Smoke and load keep the 2 s end-to-end target.
   - With the cluster paused: every stress threshold held, 14,461 orders all confirmed, 0 failed
     requests, POST p95 19 ms, GET p95 46 ms, end-to-end p95 5.5 s (median 33 ms).
+- **Azure DevOps 20261130.2 was abandoned: the machine ran out of memory** (30 Nov). Docker Desktop
+  restarted mid-run (the data suites were skipped as "Docker not running") and brought the kind
+  cluster back with it: it had stopped with exit code 137, and its restart policy was on-failure.
+  The emulator then booted beside Docker's VM (up to 16 GB: WSL's default is half the RAM), the
+  cluster's 4 GB and desktop apps; available memory fell to a few GB, the CPU sat at 99%, and Azure
+  DevOps lost contact with its agent. The run's lock was left behind and the next run waited on it.
+  - The cluster is stopped with its restart policy set to `no`, so Docker no longer starts it on its
+    own (`docker start aiqa-control-plane` when it is wanted).
+  - `ci-lock acquire` takes over at once from an earlier build of the same system (`ado-51` when
+    `ado-52` asks): each system runs one build at a time on this machine, so it has ended.
+  - `pnpm mobile doctor`, the first Android step, now fails when less than 5 GB is available before
+    an emulator boots (`AIQA_MIN_FREE_MEMORY_GB`), instead of starving the agent.
+  - Not changed (a Windows setting, yours to make): WSL keeps memory Docker no longer uses. A
+    `%USERPROFILE%\.wslconfig` with `[wsl2]` `memory=10GB` and `[experimental]`
+    `autoMemoryReclaim=dropCache` caps Docker's VM and gives freed memory back, then `wsl --shutdown`
+    once to apply it.
 - **A force-aborted Jenkins build left the machine lock behind.** #40 was aborted twice, which kills
   the post steps, so its release never ran and the next Azure DevOps run waited 30+ minutes for a
   finished build (freed by hand with `node scripts/ci-lock.mjs release jenkins-40`). Both pipelines

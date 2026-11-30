@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {
   androidEnv,
@@ -108,6 +109,7 @@ export async function checkReadiness(
     return checks;
   }
 
+  if (ready.length === 0) checks.push(memoryCheck(os.freemem(), env));
   checks.push({
     name: 'System image',
     ok: images.some((i) => i.includes('x86_64') || i.includes('arm64')),
@@ -133,6 +135,23 @@ export async function checkReadiness(
     fix: 'Android Studio > SDK Manager > SDK Tools > Android Emulator.',
   });
   return checks;
+}
+
+/**
+ * Memory for the emulator about to boot: its 4 GB plus headroom (AIQA_MIN_FREE_MEMORY_GB, default 5).
+ * On 30 Nov an emulator booted with Docker's VM, an idle kind cluster and desktop apps holding the
+ * rest; the machine ran out, the CPU sat at 99%, and Azure DevOps lost its agent and abandoned the
+ * run. Failing here names the problem instead.
+ */
+export function memoryCheck(availableBytes: number, env: NodeJS.ProcessEnv = process.env): Check {
+  const needGb = Number(env.AIQA_MIN_FREE_MEMORY_GB ?? 5);
+  const haveGb = availableBytes / 2 ** 30;
+  return {
+    name: 'Memory',
+    ok: haveGb >= needGb,
+    detail: `${haveGb.toFixed(1)} GB available, the emulator needs ${needGb} GB`,
+    fix: "Close what is not needed for the run: a kind cluster (docker stop aiqa-control-plane), apps, browsers. Docker's WSL VM keeps memory it no longer uses; see docs/STATUS.md for the .wslconfig limit.",
+  };
 }
 
 /** Driver packages Appium will find through APPIUM_HOME: the package's own dependencies. */

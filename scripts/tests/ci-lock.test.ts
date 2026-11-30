@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 // @ts-expect-error -- a plain ESM script with no type declarations
-import { lockFile, readLock, release, tryAcquire } from '../ci-lock.mjs';
+import { earlierBuildOfSameSystem, lockFile, readLock, release, tryAcquire } from '../ci-lock.mjs';
 
 type Result = { ok: boolean; holder?: { owner: string; since: number } };
 const acquire = tryAcquire as (file: string, owner: string, o?: { now?: number; ttlMs?: number }) => Result;
@@ -47,6 +47,18 @@ describe('ci-lock: one build at a time on a shared machine', () => {
     acquire(file, 'jenkins-26', { now: 0 });
     expect(acquire(file, 'ado-1311', { now: 10 * 60_000, ttlMs: 150 * 60_000 }).ok).toBe(false);
     expect(acquire(file, 'ado-1311', { now: 151 * 60_000, ttlMs: 150 * 60_000 }).ok).toBe(true);
+  });
+
+  it('takes over at once from an earlier build of the same system, which cannot still be running', () => {
+    const file = freshLock();
+    acquire(file, 'ado-51', { now: 0 });
+    expect(acquire(file, 'ado-52', { now: 60_000 }).ok).toBe(true);
+    expect((readLock(file) as { owner: string }).owner).toBe('ado-52');
+    // Another system, a later build or a hand-held lock still waits.
+    expect(acquire(file, 'jenkins-41', { now: 60_000 }).ok).toBe(false);
+    expect(acquire(file, 'ado-50', { now: 60_000 }).ok).toBe(false);
+    expect(earlierBuildOfSameSystem('claude-check', 'claude-check2')).toBe(false);
+    expect(earlierBuildOfSameSystem('jenkins-9', 'jenkins-10')).toBe(true);
   });
 
   it('lets the same owner take it again, so a retried step does not wait for itself', () => {

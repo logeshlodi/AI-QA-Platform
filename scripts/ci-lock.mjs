@@ -14,6 +14,10 @@
 // the temp folder. A lock older than AIQA_CI_LOCK_TTL_MIN (default 210, the pipelines' own time
 // limit, so no live build is older) is a build that died without releasing it, and is taken over.
 // A build known to be gone can be freed at once: node scripts/ci-lock.mjs release <its owner>.
+// A lock held by an earlier build of the same system (jenkins-40 when jenkins-41 asks) is taken over
+// at once: each system runs one build at a time here (Jenkins: disableConcurrentBuilds; Azure
+// DevOps: one agent on this machine), so that build has ended, killed or abandoned without its
+// release step (30 Nov: an abandoned Azure DevOps run left ado-51, and ado-52 waited on it).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,6 +36,13 @@ export function readLock(file) {
   }
 }
 
+/** `jenkins-40` and `jenkins-41` are two builds of one system; `claude-check` is no build at all. */
+export function earlierBuildOfSameSystem(holder, owner) {
+  const h = /^(.+)-(\d+)$/.exec(holder);
+  const o = /^(.+)-(\d+)$/.exec(owner);
+  return Boolean(h && o && h[1] === o[1] && Number(h[2]) < Number(o[2]));
+}
+
 /** One attempt. Returns `{ ok: true }`, or `{ ok: false, holder }` while someone else holds it. */
 export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 210 * 60_000 } = {}) {
   mkdirSync(path.dirname(file), { recursive: true });
@@ -42,8 +53,16 @@ export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 210 * 60_000
     if (error.code !== 'EEXIST') throw error;
   }
   const holder = readLock(file);
-  // Ours already (a retried step), unreadable (a write cut short), or left by a build that died.
-  if (!holder || holder.owner === owner || now - holder.since > ttlMs) {
+  // Ours already (a retried step), unreadable (a write cut short), left by a build that died, or
+  // by an earlier build of the same system, which cannot still be running.
+  if (
+    !holder ||
+    holder.owner === owner ||
+    now - holder.since > ttlMs ||
+    earlierBuildOfSameSystem(holder.owner, owner)
+  ) {
+    if (holder && holder.owner !== owner)
+      console.log(`[ci-lock] ${holder.owner} ended without freeing the machine; ${owner} takes it over.`);
     rmSync(file, { force: true });
     return tryAcquire(file, owner, { now, ttlMs });
   }
