@@ -1,0 +1,101 @@
+// Nightly agent evals on the Windows laptop, with the local model (Ollama). GitHub's runners have no
+// model, so this is where the agents are measured over time:
+//
+// - `aiqa agents eval all --record`: every agent on its labelled cases (accuracy per agent, suite
+//   "agents"), the generator's spec included (it needs a browser and SauceDemo).
+// - `aiqa agents judge all --record`: the run reporter's summaries and the planner's plans scored by
+//   a judge model against a rubric (mean 1 to 5 per agent, suite "agents-quality"). The judge first
+//   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
+//
+// Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
+// app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
+// a model having a bad night is news, not a broken build.
+//
+// Job: New Item > Pipeline "AI-QA-Platform-agents-nightly" > "Pipeline script from SCM" > Git > this
+// repository, branch main, Script Path infrastructure/jenkins/Jenkinsfile.agents-nightly.
+// Needs Ollama running on the machine with both models pulled (ollama pull qwen2.5-coder:7b,
+// ollama pull qwen3:8b).
+
+pipeline {
+  agent any
+
+  parameters {
+    string(name: 'AGENT_MODEL', defaultValue: 'qwen2.5-coder:7b', description: 'The model under test (Ollama)')
+    string(name: 'AGENT_JUDGE_MODEL', defaultValue: 'qwen3:8b', description: 'The model that scores the writing; best not the one under test')
+    booleanParam(name: 'RUN_LABELLED', defaultValue: true, description: 'The labelled evals of every agent (aiqa agents eval all)')
+    booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
+  }
+
+  options {
+    // A 7B model on this CPU needs about 40 s a call; the labelled evals make about 40 calls plus the
+    // generator's spec, the judge about 11 (a thinking model takes longer). Waiting for the machine counts.
+    timeout(time: 240, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '60'))
+    disableConcurrentBuilds()
+  }
+
+  triggers { cron('H 3 * * *') } // about 03:00 on the laptop's clock, after the Azure DevOps nightly
+
+  environment {
+    CI = 'true'
+    AI_ENABLED = 'true'
+    AGENT_PROVIDER = 'ollama'
+    AGENT_MODEL = "${params.AGENT_MODEL ?: 'qwen2.5-coder:7b'}"
+    AGENT_JUDGE_MODEL = "${params.AGENT_JUDGE_MODEL ?: 'qwen3:8b'}"
+  }
+
+  stages {
+    // Its own owner name: `jenkins-agents-N` is a different system to ci-lock than the main job's
+    // `jenkins-N`, so neither ever takes the other's lock as "an earlier build of the same system".
+    stage('Wait for the machine') {
+      steps { bat "node scripts\\ci-lock.mjs acquire jenkins-agents-${env.BUILD_NUMBER}" }
+    }
+
+    stage('Install') {
+      steps {
+        powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
+        bat 'node_modules\\.bin\\pnpm.cmd browsers'
+      }
+    }
+
+    stage('Model is up') {
+      steps {
+        powershell '''
+          $tags = Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 10
+          foreach ($m in @($env:AGENT_MODEL, $env:AGENT_JUDGE_MODEL)) {
+            if (-not ($tags.models.name -contains $m)) { throw "Ollama has no $m (ollama pull $m)" }
+          }
+          Write-Host "Ollama has $env:AGENT_MODEL and $env:AGENT_JUDGE_MODEL"
+        '''
+      }
+    }
+
+    stage('Labelled evals') {
+      when { expression { params.RUN_LABELLED != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval all --record'
+        }
+      }
+    }
+
+    stage('Judged quality') {
+      when { expression { params.RUN_JUDGE != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents judge all --record'
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-agents-${env.BUILD_NUMBER}")
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents --limit 7')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents-quality --limit 7')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
+      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**'
+    }
+  }
+}

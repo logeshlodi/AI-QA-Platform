@@ -18,8 +18,11 @@
 // at once: each system runs one build at a time here (Jenkins: disableConcurrentBuilds; Azure
 // DevOps: one agent on this machine), so that build has ended, killed or abandoned without its
 // release step (30 Nov: an abandoned Azure DevOps run left ado-51, and ado-52 waited on it).
+// A lock taken before the machine last started is taken over at once too: a restart ends every
+// build, and the agents skip even their always() steps when the OS shuts down (30 Nov: Windows
+// restarted itself during ado-60's UI specs and left its lock behind).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -43,8 +46,17 @@ export function earlierBuildOfSameSystem(holder, owner) {
   return Boolean(h && o && h[1] === o[1] && Number(h[2]) < Number(o[2]));
 }
 
+/** When this machine last started, in epoch ms. */
+export function bootTime(now = Date.now()) {
+  return now - uptime() * 1000;
+}
+
 /** One attempt. Returns `{ ok: true }`, or `{ ok: false, holder }` while someone else holds it. */
-export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 210 * 60_000 } = {}) {
+export function tryAcquire(
+  file,
+  owner,
+  { now = Date.now(), ttlMs = 210 * 60_000, bootedAt = bootTime(now) } = {},
+) {
   mkdirSync(path.dirname(file), { recursive: true });
   try {
     writeFileSync(file, JSON.stringify({ owner, since: now }), { flag: 'wx' });
@@ -53,18 +65,19 @@ export function tryAcquire(file, owner, { now = Date.now(), ttlMs = 210 * 60_000
     if (error.code !== 'EEXIST') throw error;
   }
   const holder = readLock(file);
-  // Ours already (a retried step), unreadable (a write cut short), left by a build that died, or
-  // by an earlier build of the same system, which cannot still be running.
+  // Ours already (a retried step), unreadable (a write cut short), left by a build that died, taken
+  // before the last restart, or by an earlier build of the same system: none can still be running.
   if (
     !holder ||
     holder.owner === owner ||
     now - holder.since > ttlMs ||
+    holder.since < bootedAt ||
     earlierBuildOfSameSystem(holder.owner, owner)
   ) {
     if (holder && holder.owner !== owner)
       console.log(`[ci-lock] ${holder.owner} ended without freeing the machine; ${owner} takes it over.`);
     rmSync(file, { force: true });
-    return tryAcquire(file, owner, { now, ttlMs });
+    return tryAcquire(file, owner, { now, ttlMs, bootedAt });
   }
   return { ok: false, holder };
 }
@@ -109,7 +122,8 @@ async function main([command, owner], env = process.env) {
     const holder = readLock(file);
     console.log(
       holder
-        ? `[ci-lock] held by ${holder.owner} since ${new Date(holder.since).toISOString()}`
+        ? `[ci-lock] held by ${holder.owner} since ${new Date(holder.since).toISOString()}` +
+            (holder.since < bootTime() ? ' (before the last restart, so stale)' : '')
         : '[ci-lock] free',
     );
     return;

@@ -116,13 +116,21 @@ export function ordersHandlers(deps: GrpcDeps): grpc.UntypedServiceImplementatio
 }
 
 /** Starts the gRPC server; resolves with a function that stops it. */
-export async function startGrpc(port: number, deps: GrpcDeps): Promise<() => Promise<void>> {
+/**
+ * Starts the gRPC server; resolves to its stop function, which also carries the port it listens on
+ * (the one asked for, or the one the system chose for port 0).
+ */
+export async function startGrpc(
+  port: number,
+  deps: GrpcDeps,
+): Promise<(() => Promise<void>) & { port: number }> {
   const server = new grpc.Server();
   server.addService(loadOrdersService(), ordersHandlers(deps));
-  await new Promise<number>((resolve, reject) =>
-    server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error, bound) =>
-      error ? reject(error) : resolve(bound),
+  const bound = await new Promise<number>((resolve, reject) =>
+    server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error, actual) =>
+      error ? reject(error) : resolve(actual),
     ),
   );
-  return () => new Promise<void>((resolve) => server.tryShutdown(() => resolve()));
+  const stop = () => new Promise<void>((resolve) => server.tryShutdown(() => resolve()));
+  return Object.assign(stop, { port: bound });
 }

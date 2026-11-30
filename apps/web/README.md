@@ -49,6 +49,16 @@ builds the app and starts it on that data, then:
 | `sign-in`   | `auth.setup.ts`                     | Signs in through Keycloak's own page once; saves the session                                                                                     |
 | `auth`      | `auth.spec.ts`                      | Return to the page asked for, wrong password, sign-out ends both sessions, no role, open redirect, a changed cookie, an expired sign-in, headers |
 | `dashboard` | `dashboard.spec.ts`, `a11y.spec.ts` | Exact numbers on every page, run to test drill-down, axe on every page, keyboard use                                                             |
+| `visual`    | `visual.spec.ts`                    | Every page against a saved screenshot (`@visual`, `PW_VISUAL=1` only), on the fixed data set                                                     |
 
 Unit tests for the session cookie and the return-address check are in `tests/session.test.ts`
 (`pnpm test:unit`).
+
+### Page screenshots
+
+Screenshots differ between operating systems, so the page baselines are made where they are
+checked: in Playwright's Linux image, by CI's `web-visual` job. When there are none yet, or after a
+deliberate change, run the CI workflow by hand with `update_web_baselines` ticked, download the
+`web-baselines` artifact, unzip it into `tests/e2e/__screenshots__` and commit. Locally
+`pnpm --filter @aiqa/web test:visual` checks them (in a Linux container; on Windows they will
+differ by a few pixels of font rendering).

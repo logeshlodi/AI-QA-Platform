@@ -18,6 +18,8 @@ export default tseslint.config(
       'apps/documentation/dist/**',
       'apps/documentation/.astro/**',
       '**/next-env.d.ts',
+      'reports/mutation/**',
+      '.stryker-tmp/**',
     ],
   },
   ...tseslint.configs.recommended,

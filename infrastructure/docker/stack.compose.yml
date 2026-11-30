@@ -30,7 +30,9 @@ services:
       retries: 20
 
   kafka:
-    image: apache/kafka:4.3.2
+    # KAFKA_VERSION picks another broker: CI also runs the data suites on 4.2.2, the newest broker in
+    # the range @platformatic/kafka lists as tested (3.5 to 4.2), so a break on either version shows.
+    image: apache/kafka:${KAFKA_VERSION:-4.3.2}
     ports: ['9092:9092']
     environment:
       # One node in KRaft mode (no ZooKeeper). Containers use kafka:19092, your machine localhost:9092.

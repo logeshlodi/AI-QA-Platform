@@ -9,6 +9,8 @@
     "start": "next start --port 3200",
     "seed": "tsx tests/fixtures/seed.ts",
     "test": "playwright test",
+    "test:visual": "cross-env PW_VISUAL=1 playwright test --project=sign-in --project=visual",
+    "snapshots:update": "cross-env PW_VISUAL=1 playwright test --project=sign-in --project=visual --update-snapshots",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "model-stub": "tsx tests/fixtures/model-stub.ts"
   },

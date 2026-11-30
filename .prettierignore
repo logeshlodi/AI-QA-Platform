@@ -27,3 +27,7 @@ apps/documentation/dist
 apps/documentation/.astro
 apps/documentation/src/content/docs/*
 !apps/documentation/src/content/docs/index.mdx
+
+# Mutation testing (pnpm test:mutation): its report and working copy
+reports/mutation
+.stryker-tmp

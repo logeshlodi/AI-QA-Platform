@@ -23,16 +23,18 @@ const call = <T>(method: string, request: unknown, deadlineMs = 2000) =>
   );
 
 beforeAll(async () => {
-  const port = 50000 + Math.floor(Math.random() * 1000);
-  stop = await startGrpc(port, {
+  // Port 0: the system picks a free one. A random fixed port could land in a range Windows reserves
+  // for Hyper-V and WSL (they move when WSL restarts), and binding it fails with EACCES.
+  const server = await startGrpc(0, {
     isReady: () => ready,
     place: async (order) => void placed.push(order),
     read: async (id) => stored.get(id),
     log: () => undefined,
     pollMs: 20,
   });
+  stop = server;
   const Client = grpc.makeGenericClientConstructor(loadOrdersService(), 'Orders');
-  client = new Client(`127.0.0.1:${port}`, grpc.credentials.createInsecure()) as typeof client;
+  client = new Client(`127.0.0.1:${server.port}`, grpc.credentials.createInsecure()) as typeof client;
 });
 afterAll(async () => {
   client.close();

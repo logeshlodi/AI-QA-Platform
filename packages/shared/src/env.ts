@@ -25,6 +25,9 @@ export const envSchema = z.object({
   // "openai-compatible" reaches any hosted or local server that speaks the OpenAI chat API.
   AGENT_PROVIDER: z.enum(['auto', 'off', 'ollama', 'openai-compatible']).default('auto'),
   AGENT_MODEL: z.string().min(1).optional(),
+  // The model that scores agents' prose in `aiqa agents judge`; default AGENT_MODEL. A different one
+  // from the model under test avoids a model grading its own writing.
+  AGENT_JUDGE_MODEL: z.string().min(1).optional(),
   AGENT_BASE_URL: z.url().optional(),
   AGENT_API_KEY: z.string().min(1).optional(),
   // Thinking models (qwen3) reason before answering. Unset = the model's default; false = answer

@@ -1,11 +1,12 @@
 # Jenkins
 
-Two pipelines:
+Three pipelines:
 
-| File                                         | For                                                                                                                                                                                                                                                                                          |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `infrastructure/jenkins/Jenkinsfile.windows` | A Windows Jenkins (the Windows installer, running as a service). Runs on the machine itself with `bat` steps; the data stage uses Docker Desktop and is marked unstable, not failed, when it is not running. Set up and run on a Windows laptop with Jenkins 2.580.2 (job `AI-QA-Platform`). |
-| `Jenkinsfile` (repository root)              | A Linux Jenkins with Docker: every stage in the Playwright image, UI shards in parallel.                                                                                                                                                                                                     |
+| File                                                | For                                                                                                                                                                                                                                                                                          |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `infrastructure/jenkins/Jenkinsfile.windows`        | A Windows Jenkins (the Windows installer, running as a service). Runs on the machine itself with `bat` steps; the data stage uses Docker Desktop and is marked unstable, not failed, when it is not running. Set up and run on a Windows laptop with Jenkins 2.580.2 (job `AI-QA-Platform`). |
+| `infrastructure/jenkins/Jenkinsfile.agents-nightly` | The same Windows Jenkins, a second job (`AI-QA-Platform-agents-nightly`): every night at about 03:00, the agents' labelled evals and their judged quality on the local Ollama models, recorded as trends. Needs `qwen2.5-coder:7b` and `qwen3:8b` pulled.                                    |
+| `Jenkinsfile` (repository root)                     | A Linux Jenkins with Docker: every stage in the Playwright image, UI shards in parallel.                                                                                                                                                                                                     |
 
 ## Linux Jenkins
 

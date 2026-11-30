@@ -38,6 +38,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // Whole-page screenshots (visual.spec.ts): Linux baselines from Playwright's image, so off unless
+  // PW_VISUAL=1, as in the dashboard package and the UI suite.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
+  grepInvert: process.env.PW_VISUAL ? undefined : /@visual/,
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' } },
   use: {
     baseURL: APP_URL,
     trace: 'retain-on-failure',
@@ -57,6 +62,16 @@ export default defineConfig({
       testMatch: /(dashboard|a11y|chat)\.spec\.ts/,
       dependencies: ['sign-in'],
       use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
+    },
+    {
+      name: 'visual',
+      testMatch: /visual\.spec\.ts/,
+      dependencies: ['sign-in'],
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1280, height: 800 },
+        storageState: VIEWER_STATE,
+      },
     },
     {
       // Last: it changes the chat settings (writes off and on), which the chat specs read.

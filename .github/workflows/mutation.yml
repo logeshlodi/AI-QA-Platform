@@ -1,0 +1,40 @@
+name: Mutation testing
+# Stryker changes the self-healing engine and the triage rules one small way at a time and runs
+# their unit tests against each change (stryker.config.mjs). The score is the share of changes the
+# tests catch. Weekly and on request: a run takes about 10 minutes, and the score moves only when
+# the code or its tests do. It fails below the `break` threshold in stryker.config.mjs.
+on:
+  schedule: [{ cron: '30 2 * * 0' }] # Sundays, 08:00 IST
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+jobs:
+  mutation:
+    name: Mutation score (self-healing engine, triage rules)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup # no browsers: unit tests only
+      - run: pnpm test:mutation
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        run: |
+          node -e "
+            const r = require('./reports/mutation/mutation.json');
+            let killed = 0, timeout = 0, total = 0;
+            const rows = [];
+            for (const [file, f] of Object.entries(r.files)) {
+              const s = f.mutants.filter((m) => m.status !== 'CompileError' && m.status !== 'Ignored');
+              const k = s.filter((m) => m.status === 'Killed' || m.status === 'Timeout').length;
+              killed += k; total += s.length;
+              rows.push('| ' + file + ' | ' + (s.length ? (100 * k / s.length).toFixed(1) : '-') + '% | ' + (s.length - k) + ' |');
+            }
+            console.log('### Mutation score: ' + (100 * killed / total).toFixed(1) + '%\n');
+            console.log('| File | Score | Survived or not covered |\n| --- | --- | --- |\n' + rows.join('\n'));
+          " >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: mutation-report, path: reports/mutation, retention-days: 30 }

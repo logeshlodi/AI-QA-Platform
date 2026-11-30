@@ -13,6 +13,7 @@ export type AgentModelEnv = Pick<
   | 'AGENT_BASE_URL'
   | 'AGENT_API_KEY'
   | 'AGENT_THINK'
+  | 'AGENT_JUDGE_MODEL'
 >;
 
 /** The model an agent runs on, with a name for the run log. `undefined` model = rules only. */
@@ -50,4 +51,13 @@ export function chooseModel(env: AgentModelEnv): ModelChoice {
     supportsStructuredOutputs: true,
   });
   return { model: hosted.chatModel(env.AGENT_MODEL), label: `openai-compatible:${env.AGENT_MODEL}` };
+}
+
+/**
+ * The judge for `aiqa agents judge`: the same provider as the agents, with AGENT_JUDGE_MODEL when it
+ * is set. Thinking stays as configured, so a qwen3 judge can reason before it scores.
+ */
+export function chooseJudge(env: AgentModelEnv): ModelChoice {
+  if (!env.AGENT_JUDGE_MODEL) return chooseModel(env);
+  return chooseModel({ ...env, AGENT_MODEL: env.AGENT_JUDGE_MODEL });
 }

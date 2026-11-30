@@ -33,8 +33,12 @@ import {
 } from './commands/agents';
 import {
   buildTriageContexts,
+  chooseJudge,
   chooseModel,
   formatEval,
+  formatQuality,
+  QUALITY_EVALS,
+  runQualityEval,
   AGENT_EVALS,
   edgeCaseData,
   errorSummary,
@@ -485,6 +489,98 @@ agents
       console.log(`\nRecorded as run ${runId} in the run history (suite "agents").`);
     }
     if (below) process.exitCode = 1;
+  });
+
+agents
+  .command('judge')
+  .description("score agents' writing with a judge model against a rubric (exit code 1 below a gate)")
+  .argument('<agent>', `one of: all, ${QUALITY_EVALS.map((q) => q.agent).join(', ')}`)
+  .option('--record', 'save the scores to the run history as suite "agents-quality"')
+  .action(async (which: string, opts: { record?: boolean }) => {
+    const env = loadEnv();
+    const model = chooseModel(env);
+    const judgeModel = chooseJudge(env);
+    if (!model.model || !judgeModel.model)
+      throw new Error(
+        'Quality evals need a model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
+      );
+    const picked = which === 'all' ? QUALITY_EVALS : QUALITY_EVALS.filter((q) => q.agent === which);
+    if (!picked.length) throw new Error(`No quality eval for ${which}.`);
+    console.log(`Agents on ${model.label}, judged by ${judgeModel.label}.`);
+    if (judgeModel.label === model.label)
+      console.log('  (the same model judges its own writing; AGENT_JUDGE_MODEL picks another)');
+    const log = new JsonlRunLog();
+    const started = new Date().toISOString();
+    const runId = randomUUID();
+    const results: ResultRecord[] = [];
+    let failed = 0;
+    for (const q of picked) {
+      const began = Date.now();
+      console.log(`\n${q.agent} (${q.measures}): running…`);
+      const report = await runQualityEval(q, {
+        model,
+        judge: judgeModel,
+        log,
+        timeoutMs: env.AGENT_TIMEOUT_MS,
+      });
+      console.log(formatQuality(report));
+      if (!report.passed) failed++;
+      for (const c of report.cases)
+        results.push({
+          runId,
+          testId: `${q.agent}:${c.id}`,
+          retry: 0,
+          title: `${q.agent} › ${c.id}`,
+          file: `agents-quality/${q.agent}`,
+          project: model.label,
+          status: (c.judgement.mean ?? 1) >= q.gate ? 'passed' : 'failed',
+          durationMs: 0,
+          errorMessage:
+            c.judgement.mean === undefined
+              ? `not judged: ${c.judgement.reason ?? c.reason ?? 'unknown'}`
+              : (c.judgement.mean ?? 1) < q.gate
+                ? c.judgement.scores
+                    .filter((s) => s.score <= 3)
+                    .map((s) => `${s.criterion} ${s.score}: ${s.reason}`)
+                    .join('; ')
+                : undefined,
+          metrics: c.judgement.mean === undefined ? undefined : { quality_score: c.judgement.mean },
+        });
+      results.push({
+        runId,
+        testId: `${q.agent}:gate`,
+        retry: 0,
+        title: `${q.agent} › quality gate`,
+        file: `agents-quality/${q.agent}`,
+        project: model.label,
+        status: report.passed ? 'passed' : 'failed',
+        durationMs: Date.now() - began,
+        errorMessage: report.judgeTrusted
+          ? undefined
+          : 'the judge did not tell the good sample from the poor one',
+        metrics: {
+          quality_score: report.mean ?? 1,
+          judge_good_sample: report.calibration.good ?? 0,
+          judge_poor_sample: report.calibration.poor ?? 0,
+        },
+      });
+    }
+    if (opts.record) {
+      const repo = createRunRepository(HISTORY_DIR);
+      repo.saveRun({
+        run: {
+          id: runId,
+          suite: 'agents-quality',
+          startedAt: started,
+          finishedAt: new Date().toISOString(),
+          environment: `${model.label}, judged by ${judgeModel.label}`,
+        },
+        results,
+      });
+      repo.close();
+      console.log(`\nRecorded as run ${runId} in the run history (suite "agents-quality").`);
+    }
+    if (failed) process.exitCode = 1;
   });
 
 agents

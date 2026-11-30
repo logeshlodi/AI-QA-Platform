@@ -55,3 +55,25 @@ npx pnpm test:unit                 # the runtime and agents against mock models
 
 Unit tests use the AI SDK's mock models, so they are fast and give the same answer every time. The
 evals score the real model; Sprint 11's scores are in `docs/STATUS.md`.
+
+## Judged quality (LLM as judge)
+
+The labelled evals check what can be checked exactly: every number in a run summary comes from the
+facts, every element a plan names is on the page. Whether the summary helps a team lead, or the plan
+covers the page, has no single right answer, so a second model scores it against a rubric
+(`src/judge.ts`, `src/evals/quality.ts`):
+
+```bash
+npx pnpm aiqa agents judge all --record   # run reporter and planner, scored 1 to 5 per criterion
+```
+
+- **A rubric per agent**: four questions a reviewer would ask (the run reporter: verdict first,
+  failures explained, actionable, concise; the planner: covers the page, concrete steps, negative
+  cases, no repetition). The mean must reach 3.5.
+- **The judge is checked first.** Each rubric has a hand-written good answer and a poor one; the run
+  counts only when the judge passes the good one, fails the poor one, and keeps them a point apart.
+  A judge that likes everything proves nothing.
+- **Another model judges** when `AGENT_JUDGE_MODEL` is set (the nightly job uses `qwen3:8b` to judge
+  `qwen2.5-coder:7b`), so no model grades its own writing.
+- `--record` saves the scores as suite `agents-quality`; `aiqa perf` shows each agent's trend.
+  Jenkins runs both kinds of eval nightly on the laptop (`infrastructure/jenkins/Jenkinsfile.agents-nightly`).

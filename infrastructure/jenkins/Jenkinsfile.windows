@@ -13,7 +13,7 @@ pipeline {
     booleanParam(name: 'RUN_DATA', defaultValue: true, description: 'Postgres, MongoDB and Kafka suites (needs Docker Desktop running)')
     booleanParam(name: 'RUN_PERF', defaultValue: true, description: 'Browser performance: Web Vitals, page weight, memory (Chromium)')
     choice(name: 'LOAD_PROFILE', choices: ['none', 'smoke', 'load', 'stress'], description: 'k6 load test against the order service, run with the data suites')
-    booleanParam(name: 'RUN_MOBILE', defaultValue: false, description: 'Android suite on this machine\'s emulator (about 50 minutes headless; needs the Android SDK and the aiqa_api34 emulator)')
+    booleanParam(name: 'RUN_MOBILE', defaultValue: false, description: 'Android suite on this machine\'s emulator (about 15 minutes headless; needs the Android SDK and the aiqa_api34 emulator)')
   }
 
   options {
@@ -23,7 +23,9 @@ pipeline {
     disableConcurrentBuilds()
   }
 
-  triggers { pollSCM('H/15 * * * *') } // build within 15 minutes of a push; nightly runs come from GitHub
+  // Build within 15 minutes of a push. This is the laptop's per-push pipeline: Azure DevOps on the same
+  // machine runs nightly (with the Android suite and the load test) and by hand, and GitHub runs its own.
+  triggers { pollSCM('H/15 * * * *') }
 
   // Browsers go to Playwright's default folder for the account Jenkins runs as. When that is your own
   // account (as with the Windows service here), builds reuse the browsers you already have.
@@ -37,7 +39,7 @@ pipeline {
   }
 
   stages {
-    // The Azure DevOps agent on this machine builds the same pushes and uses the same Docker stack.
+    // The Azure DevOps agent on this machine (nightly and by hand) uses the same Docker stack and emulator.
     // One build at a time: wait here until it is done (scripts/ci-lock.mjs, released in post).
     stage('Wait for the machine') {
       steps { bat "node scripts\\ci-lock.mjs acquire jenkins-${env.BUILD_NUMBER}" }
@@ -108,7 +110,7 @@ pipeline {
       // Off unless asked for. Last, so a failing or slow device never skips the data suites and the
       // load test. The machine is already this build's (first stage), so nothing else uses the emulator.
       when { expression { params.RUN_MOBILE == true } }
-      // Headless on the software renderer the 72 tests take 40 to 50 minutes; past 75 something is
+      // Headless the 72 tests take 13 to 35 minutes, by how busy the machine is; past 75 something is
       // wrong with the device.
       options { timeout(time: 75, unit: 'MINUTES') }
       steps {

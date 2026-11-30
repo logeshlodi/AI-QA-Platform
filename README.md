@@ -362,10 +362,15 @@ docker compose -f infrastructure/docker/docker-compose.yml run --rm snapshots   
 GitHub Actions (`.github/workflows/ci.yml`) runs type-check, lint and unit tests, the API specs,
 the UI specs in three shards with a merged report, smoke in real Chrome and Edge, the Lighthouse
 audit, the visual check against Linux baselines, browser performance, a k6 smoke test, the data
-suites on the Docker stack, and the Pact contracts (kept as an artifact). Every job uses one shared setup action
+suites on the Docker stack (and again on Kafka 4.2, the newest broker the Kafka client lists as
+tested), the web app's pages against their screenshots, and the Pact contracts (kept as an artifact). Every job uses one shared setup action
 (`.github/actions/setup`): Node, pnpm, a cached install, and Playwright browsers matched to the
 installed Playwright version and cached per version, so a Playwright update never needs a workflow
 change. Each run page shows a summary with the recent runs and the flaky list.
+
+`.github/workflows/mutation.yml` runs weekly: Stryker changes the self-healing engine and the triage
+rules one small way at a time and checks the unit tests notice (`pnpm test:mutation`; 75.4% of
+changes caught on 30 Nov, up from 61.6% before the tests it pointed at).
 
 A second workflow (`.github/workflows/kubernetes.yml`) runs nightly and on request: it builds the
 whole stack on a kind cluster with `pnpm k8s:up`, exactly as on a laptop, then runs the data, UI and
@@ -383,8 +388,9 @@ The same stages run on **Azure DevOps** (`azure-pipelines.yml`, templates in
 
 On the Windows laptop, `infrastructure/jenkins/Jenkinsfile.windows` and
 `infrastructure/azure-devops/azure-pipelines.windows.yml` run every stage, with the k6 profile and
-the Android suite (`RUN_MOBILE` / `runMobile`, off by default) as parameters. Both share one machine,
-so each takes a lock first (`scripts/ci-lock.mjs`) and the second waits. On GitHub, `android.yml`
+the Android suite (`RUN_MOBILE` / `runMobile`, off by default) as parameters. Jenkins builds every
+push; Azure DevOps runs nightly with everything on (Android and the load profile included) and by
+hand. They share one machine, so each takes a lock first (`scripts/ci-lock.mjs`) and the second waits. On GitHub, `android.yml`
 runs the Android suite on an emulator nightly and on request, and `mobile-fake.yml` checks the mobile
 framework on every push without a device. What making all of this green taught is in
 [`docs/ci-lessons.md`](docs/ci-lessons.md).

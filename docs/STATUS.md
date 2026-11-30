@@ -43,6 +43,50 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## After M3: CI triggers, quality gates and agent judging (30 Nov)
+
+**Built.**
+
+- **CI triggers split.** Jenkins builds every push (polling); Azure DevOps no longer builds on push.
+  It runs nightly at 02:00 IST with the Android suites and the k6 load profile on, and by hand with
+  any parameters. Fewer builds queue behind the machine lock, and the heavy suites still run daily.
+- **Kafka 4.2 and 4.3.** The stack runs `apache/kafka:${KAFKA_VERSION:-4.3.2}`; a GitHub job
+  (`data-kafka-4-2`) runs the data suites against 4.2.2 too, the newest broker `@platformatic/kafka`
+  lists as tested, so a break on either is seen.
+- **`pnpm audit` clean.** Scoped overrides in `pnpm-workspace.yaml` lift `glob`, `minimatch` and `qs`
+  where the advisories were (Allure, Stryker, ESLint's `readdir-glob`, `typed-rest-client`).
+- **Mutation testing.** Stryker (`pnpm test:mutation`, weekly in `.github/workflows/mutation.yml`)
+  mutates the self-healing engine and the triage rules. The first run caught 61.6% of mutants; it
+  pointed at untested boundaries, and 24 new unit tests (`triage-rules.test.ts`,
+  `strategies.test.ts`) raised it to 75.4% (rules 88%, strategies 84%). The build fails below 70%.
+- **Agent writing judged by a model.** `aiqa agents judge <agent|all> [--record]` scores the run
+  reporter's and the planner's writing 1 to 5 against a rubric with a second model
+  (`AGENT_JUDGE_MODEL`). The judge is trusted only if it scores a hand-written good sample above the
+  gate and a poor one below it, by a point or more. `Jenkinsfile.agents-nightly` runs the labelled
+  evals and the judge on the laptop every night at 03:00 under the machine lock.
+- **Web app screenshots.** A `visual` Playwright project compares seven dashboard pages with saved
+  pictures; GitHub's `web-visual` job runs it in the Playwright container against Keycloak, and makes
+  the baselines on its first run (or when asked) as an artifact to commit.
+- **Fixes.** The gRPC test binds port 0 (Windows reserves random port ranges for Hyper-V and WSL:
+  EACCES on the laptop). The generator is told to repeat the seed's setup (sign-in) before a
+  scenario that takes it for granted, the failure `qwen3:8b` showed. A machine-lock left by a build
+  that a Windows restart ended is taken over at once (see [`ci-lessons.md`](ci-lessons.md)).
+
+**Run.** Linux workspace: type-check, lint, 457 unit tests (one skipped there), Prettier. Windows
+laptop: install, audit clean, type-check, lint, 458 unit tests. The kind cluster rebuilt from the
+current chart on Kubernetes 1.37.0 (13 min); data suites in the cluster: 64 passed, 5 skipped; then
+stopped again, restart policy `no`. Live judge on the laptop (`qwen2.5-coder:7b` judged by
+`qwen3:8b`, CPU only, 47 min): the judge was trusted for both agents (good samples 5 and 4.75, poor 1
+and 1.75). The planner passed at 4.38. The run reporter missed the gate at 3.45: one summary grouped
+three failures under one cause and was rejected for not naming them, one buried a 50% LCP regression
+under "completed successfully", and the rubric marked a run with no failures down on "failures
+explained". The rubric now asks that question only of runs with failures, and the reporter is told
+that a regression needs action and to copy every failed title. Rerun: 4.55, passed (33 min).
+
+**Not run yet.** The two GitHub jobs and the mutation workflow (first run after the push), the
+nightly Jenkins job (needs creating in Jenkins), Kafka 4.2.2 on the laptop (left to the GitHub job
+rather than pull the image here).
+
 ## Mobile Sprint M3: platform and CI (24 Nov)
 
 **Built.**
@@ -1042,15 +1086,13 @@ Not yet seen: both Azure pipelines' new jobs and the Jenkins `RUN_PERF` / `LOAD_
   `pnpm install` and creates any link pnpm names (it needed 5 attempts for the Playwright 1.65.1
   update). Closing VS Code before an install is worth trying first.
 - **Kafka 4.3 is newer than `@platformatic/kafka` lists as tested** (3.5 to 4.2). Every data test
-  passes against 4.3.2; if a later broker update breaks something, pin the `apache/kafka` image back
-  to 4.2 in `stack.compose.yml`.
+  passes against 4.3.2, and a GitHub job runs them against 4.2.2 as well; if a broker update breaks
+  something, set `KAFKA_VERSION=4.2.2` (the compose file reads it).
 
 - **The model is slow on this CPU**: about 40 seconds per call with `qwen2.5-coder:7b`. Raise
   `OLLAMA_TIMEOUT_MS` on slower machines. AI stays off by default and every AI task has a fallback.
-- **Two moderate advisories remain** in `pnpm audit`: `minimatch` (through ESLint) and `glob` (through
-  the Allure CLI). The fixed versions are a major ahead of what those tools accept, which is why
-  Dependabot's two security updates failed. Both are build-time tools reading this repository's own
-  files. They clear when ESLint and Allure release updates.
+- **`pnpm audit` is clean through overrides** (`glob`, `minimatch`, `qs` in `pnpm-workspace.yaml`).
+  Drop each once the tool that pulls it in (Allure, Stryker, ESLint, `typed-rest-client`) catches up.
 - **`_react=` and `_vue=` selectors do not work in Playwright 1.65** (the engines are gone), so that row
   of the plan cannot be built. Legacy layout selectors are covered instead.
 - **A new shell on the laptop still starts Node 23.3** (nvm's default there), so a command run by

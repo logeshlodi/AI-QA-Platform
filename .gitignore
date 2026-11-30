@@ -12,3 +12,7 @@ _to_delete/
 packages/contract-tests/pacts/
 # TypeScript's incremental build state, rewritten on every typecheck
 *.tsbuildinfo
+
+# Mutation testing (pnpm test:mutation): its report and working copy
+reports/mutation/
+.stryker-tmp/

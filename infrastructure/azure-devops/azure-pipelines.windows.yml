@@ -7,8 +7,16 @@
 # Set up: Pipelines > New pipeline > GitHub > this repository > Existing Azure Pipelines YAML file >
 # /infrastructure/azure-devops/azure-pipelines.windows.yml. The agent goes in the "Default" pool.
 
-trigger: { branches: { include: [main] } }
+# Jenkins on the same laptop builds every push; this pipeline runs nightly with everything on (the
+# Android suite and the k6 load profile included) and whenever it is run by hand. Building every
+# push in both only made one queue behind the other for the machine.
+trigger: none
 pr: none
+schedules:
+  - cron: '30 20 * * *' # 02:00 IST
+    displayName: Nightly, every suite
+    branches: { include: [main] }
+    always: true # also when nothing changed: the live sites and the emulator's apps change anyway
 
 parameters:
   - name: runUi
@@ -29,7 +37,7 @@ parameters:
     default: none
     values: [none, smoke, load, stress]
   - name: runMobile
-    displayName: Android suite on this machine's emulator (about 50 minutes headless; needs the Android SDK and aiqa_api34)
+    displayName: Android suite on this machine's emulator (about 15 minutes headless; always on in the nightly run; needs the Android SDK and aiqa_api34)
     type: boolean
     default: false
 
@@ -130,9 +138,10 @@ jobs:
           - script: $(PNPM) stack:up && $(PNPM) test:data
             displayName: Start the stack and run the data suites
             condition: and(succeeded(), eq(variables.DOCKER_UP, 'true'))
-          - ${{ if ne(parameters.loadProfile, 'none') }}:
-              - script: $(PNPM) perf:load ${{ parameters.loadProfile }}
-                displayName: k6 load test (${{ parameters.loadProfile }})
+          # A nightly run uses the load profile; a manual run, the one picked (none skips it).
+          - ${{ if or(ne(parameters.loadProfile, 'none'), eq(variables['Build.Reason'], 'Schedule')) }}:
+              - script: $(PNPM) perf:load ${{ replace(parameters.loadProfile, 'none', 'load') }}
+                displayName: k6 load test (${{ replace(parameters.loadProfile, 'none', 'load') }})
                 condition: and(succeeded(), eq(variables.DOCKER_UP, 'true'))
           - script: $(PNPM) stack:down
             displayName: Stop the stack
@@ -145,7 +154,7 @@ jobs:
               testResultsFiles: packages/data-framework/test-results/junit.xml
               testRunTitle: Data suites (Windows)
 
-      - ${{ if eq(parameters.runMobile, true) }}:
+      - ${{ if or(eq(parameters.runMobile, true), eq(variables['Build.Reason'], 'Schedule')) }}:
           # After the data suites and the load test, so a failing or slow device never skips them.
           # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
           # Headless on the software renderer: the agent runs as a service with no desktop, where a
@@ -155,7 +164,7 @@ jobs:
             timeoutInMinutes: 10
           - script: $(PNPM) test:mobile
             displayName: Android suite
-            # Headless on the software renderer the 72 tests take 40 to 50 minutes; past 75 something
+            # Headless the 72 tests take 13 to 35 minutes, by how busy the machine is; past 75 something
             # is wrong with the device.
             timeoutInMinutes: 75
           - script: $(PNPM) mobile emulator stop

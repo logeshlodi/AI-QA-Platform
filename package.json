@@ -66,11 +66,14 @@
     "test:components": "pnpm --filter @aiqa/dashboard test",
     "gallery": "pnpm --filter @aiqa/dashboard gallery",
     "docs": "pnpm --filter @aiqa/documentation dev",
-    "docs:build": "pnpm --filter @aiqa/documentation build"
+    "docs:build": "pnpm --filter @aiqa/documentation build",
+    "test:mutation": "stryker run"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/vitest-runner": "catalog:",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "eslint-plugin-playwright": "catalog:",

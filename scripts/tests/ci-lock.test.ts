@@ -7,7 +7,13 @@ import path from 'node:path';
 import { earlierBuildOfSameSystem, lockFile, readLock, release, tryAcquire } from '../ci-lock.mjs';
 
 type Result = { ok: boolean; holder?: { owner: string; since: number } };
-const acquire = tryAcquire as (file: string, owner: string, o?: { now?: number; ttlMs?: number }) => Result;
+type Options = { now?: number; ttlMs?: number; bootedAt?: number };
+// Made-up clocks below, so the host's real uptime must not decide: no restart unless a test says so.
+const acquire = (file: string, owner: string, o: Options = {}): Result =>
+  (tryAcquire as (f: string, w: string, o: Options) => Result)(file, owner, {
+    bootedAt: -Infinity,
+    ...o,
+  });
 
 const dirs: string[] = [];
 function freshLock(): string {
@@ -59,6 +65,19 @@ describe('ci-lock: one build at a time on a shared machine', () => {
     expect(acquire(file, 'ado-50', { now: 60_000 }).ok).toBe(false);
     expect(earlierBuildOfSameSystem('claude-check', 'claude-check2')).toBe(false);
     expect(earlierBuildOfSameSystem('jenkins-9', 'jenkins-10')).toBe(true);
+    // The nightly agents job is its own system: never taken over by the main job, nor the reverse.
+    expect(earlierBuildOfSameSystem('jenkins-agents-12', 'jenkins-53')).toBe(false);
+    expect(earlierBuildOfSameSystem('jenkins-53', 'jenkins-agents-60')).toBe(false);
+  });
+
+  it('takes over at once a lock taken before the machine last restarted', () => {
+    const file = freshLock();
+    acquire(file, 'ado-60', { now: 1_000, bootedAt: 0 });
+    // Still running: the machine has not restarted since.
+    expect(acquire(file, 'claude-check', { now: 9_000, bootedAt: 0 }).ok).toBe(false);
+    // Windows restarted at 5 000: ado-60 was ended with it.
+    expect(acquire(file, 'claude-check', { now: 9_000, bootedAt: 5_000 }).ok).toBe(true);
+    expect((readLock(file) as { owner: string }).owner).toBe('claude-check');
   });
 
   it('lets the same owner take it again, so a retried step does not wait for itself', () => {
