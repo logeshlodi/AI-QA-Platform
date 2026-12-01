@@ -12,6 +12,8 @@ const targets = [
   'reports/allure/report',
   'reports/hub',
   '.aiqa/logs',
+  // k6's summary of the last load run: without a load test in this run it would be reported as this run's
+  'packages/load-tests/results/summary.json',
 ];
 for (const t of targets) fs.rmSync(path.join(ROOT, t), { recursive: true, force: true });
 console.log(`report:clean: removed ${targets.length} result folders (history kept).`);

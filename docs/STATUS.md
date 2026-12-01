@@ -77,8 +77,27 @@ carried over Kafka; contracts 9; API 18; web app 45 (the KPI page included); All
 suites (API, data, web app, contract, k6, agent evals; 153 results, 52 tests linked, 34 with service
 log lines), history kept across two generations; report hub with 11 reports present.
 
-**Still to do.** Green pipelines on the Phase 4 commit; the sample report on GitHub Pages after the
-first CI run on `main`.
+**Green on `30c037e`:** GitHub CI #114 (every job, the web app's page screenshots with the new KPIs
+link included) and Jenkins #62, whose Allure report merged UI (217), API (18), data (71) and k6, with
+51 tests linked and 33 carrying the service's log lines.
+
+**Completed after (1 Dec).**
+
+- GitHub CI's Allure report now has every suite that can run there: UI, API, data, contract, web app,
+  k6 and mobile (the fake-driver workflow is called from CI); the data suite's Allure results are
+  mounted out of its container (they were lost before); a `demo_failure` input runs the demo failure
+  in CI, to see a failure traced to its logs in that run's report.
+- `pnpm k8s:trace` in the nightly Kubernetes workflow follows one request to Loki and Tempo.
+- The Allure summary on GitHub's job summary and Azure DevOps' Summary tab; the agents nightly job
+  builds an Allure report of the agent evals; `report:clean` also clears the last k6 summary, so a run
+  without a load test no longer reports the previous one.
+- Dependabot: the weekly update failed on an unused `dotenv` catalog entry (only Lighthouse uses
+  dotenv, indirectly), now removed; the `playwright-mcp/` copy (an old snapshot of the root
+  `.mcp.json` and `packages/mcp-server` files, with a lockfile Dependabot could not resolve) is removed.
+  Playwright MCP itself is unchanged: root `.mcp.json`, `packages/mcp-server`, all eight capabilities.
+
+**Still to do.** Installing the Jenkins Allure plugin (steps in [reports.md](reports.md)); an Azure
+DevOps report tab needs a Marketplace extension.
 
 ## AI engineering kit (Phase 3, 1 Dec)
 

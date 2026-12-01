@@ -236,11 +236,15 @@ services:
       AUTH_TOKEN_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/token
       EDGE_HTTPS_URL: https://edge:8443
       EDGE_HTTP_URL: http://edge:8089
+      # Set only to run the demo failure (CI's demo_failure input); empty skips it.
+      AIQA_DEMO_FAILURE: ${AIQA_DEMO_FAILURE:-}
     volumes:
       # Runs are added to your local history, so they appear on the dashboard (pnpm report:dashboard).
       - ../../.aiqa:/work/.aiqa
       - ../../packages/data-framework/playwright-report:/work/packages/data-framework/playwright-report
       - ../../packages/data-framework/test-results:/work/packages/data-framework/test-results
+      # For the merged Allure report (pnpm report:allure)
+      - ../../packages/data-framework/allure-results:/work/packages/data-framework/allure-results
     depends_on:
       order-service: { condition: service_healthy }
       edge: { condition: service_healthy }

@@ -55,6 +55,8 @@ pipeline {
       steps {
         powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
         bat 'node_modules\\.bin\\pnpm.cmd browsers'
+        // Only this run's agent results in its Allure report; the history is kept.
+        bat 'node_modules\\.bin\\pnpm.cmd report:clean'
       }
     }
 
@@ -95,7 +97,10 @@ pipeline {
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents-quality --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
-      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**'
+      // The agent evals and their judged quality as an Allure report (they need a model, so they run
+      // here and not in GitHub's CI), with its history kept in this job's workspace.
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
+      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, reports/allure/report/**, reports/allure/summary.md'
     }
   }
 }

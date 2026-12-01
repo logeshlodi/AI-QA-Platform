@@ -3,12 +3,20 @@
 //      reports/allure/results, labelled by suite, with Loki and Tempo links for correlated tests
 //   2. add the k6 thresholds and the latest agent-eval runs, converted from their own formats
 //   3. allure generate with allurerc.mjs: categories, environment, history (reports/allure/history.jsonl)
+//   5. a Markdown summary (reports/allure/summary.md) for the CI system's summary page
 //   4. tests that sent correlation ids get the order service's log lines for them (from .aiqa/logs)
 // Options: --open (serve it when done), --grafana <url> (default AIQA_GRAFANA_URL or http://localhost:30300).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { HISTORY_DIR, mergeAllureResults, openRunHistory } from '@aiqa/reporting-engine';
+import {
+  allureSummaryMarkdown,
+  HISTORY_DIR,
+  mergeAllureResults,
+  openRunHistory,
+  readAllureResults,
+  reportCategories,
+} from '@aiqa/reporting-engine';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const args = process.argv.slice(2);
@@ -27,6 +35,7 @@ const summary = mergeAllureResults({
   root: ROOT,
   outDir,
   historyRuns: runs,
+  historyMaxAgeMs: Number(process.env.AIQA_ALLURE_HISTORY_MAX_AGE_HOURS ?? 24) * 3_600_000,
   k6Summary: path.join(ROOT, 'packages', 'load-tests', 'results', 'summary.json'),
   grafanaUrl: flag('--grafana') ?? process.env.AIQA_GRAFANA_URL,
   // CI saves `docker compose logs order-service` here; locally: pnpm stack:logs.
@@ -67,4 +76,18 @@ const generate = spawnSync(
   },
 );
 if (generate.status !== 0) process.exit(generate.status ?? 1);
-console.log('report:allure: reports/allure/report/index.html');
+
+// A Markdown summary for the CI system's summary page; the artifact name is where each CI keeps the report.
+const where =
+  process.env.GITHUB_ACTIONS || process.env.TF_BUILD
+    ? 'the allure-report artifact of this run'
+    : 'reports/allure/report';
+fs.writeFileSync(
+  path.join(ROOT, 'reports', 'allure', 'summary.md'),
+  allureSummaryMarkdown(
+    readAllureResults(outDir),
+    reportCategories(path.join(ROOT, 'reports', 'allure', 'report')),
+    where,
+  ),
+);
+console.log('report:allure: reports/allure/report/index.html (summary in reports/allure/summary.md)');

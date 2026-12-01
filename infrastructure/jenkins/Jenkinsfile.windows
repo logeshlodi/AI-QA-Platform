@@ -164,6 +164,7 @@ pipeline {
         'packages/load-tests/results/**',
         'reports/allure/report/**',
         'reports/hub/**',
+        'reports/allure/summary.md',
       ].join(', ')
     }
   }

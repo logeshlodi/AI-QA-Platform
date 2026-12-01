@@ -84,7 +84,6 @@ catalog:
 
   # Runtime utilities
   'pino': 10.4.0
-  'dotenv': 18.0.10
   # Lighthouse's dependency intl-messageformat requires it but pnpm on Windows did not link it for it.
   # A root copy lets Node's upward lookup find it.
   'tslib': 2.9.1

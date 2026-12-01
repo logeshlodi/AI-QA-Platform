@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ['docs/**', 'apps/documentation/**', '.github/workflows/docs.yml']
+  # After CI on main, so the sample Allure report on the site is the latest one.
+  workflow_run: { workflows: [CI], types: [completed], branches: [main] }
   workflow_dispatch:
 
 # Read-only by default; only the deploy job may write to Pages.
@@ -18,12 +20,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       # The site is served under the repository name, so every link carries it.
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
+      # The sample Allure report: from the newest CI run on main that made one, served at /allure-report/.
+      - name: Latest Allure report from CI on main
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for id in $(gh run list --workflow ci.yml --branch main --limit 10 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" --name allure-report --dir apps/documentation/dist/allure-report; then
+              echo "Allure report from CI run $id"; break
+            fi
+          done
       - uses: actions/upload-pages-artifact@v5
         with: { path: apps/documentation/dist }
 

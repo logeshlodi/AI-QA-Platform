@@ -195,6 +195,13 @@ export interface MergeOptions {
   outDir: string;
   /** Latest run of each suite from the run history, for HISTORY_SUITES. */
   historyRuns?: StoredRun[];
+  /**
+   * Only history runs younger than this count as part of this run (default 24 hours): an agent eval
+   * from last week is not this run's result. AIQA_ALLURE_HISTORY_MAX_AGE_HOURS changes it.
+   */
+  historyMaxAgeMs?: number;
+  /** The time "now" is measured from; tests set it. */
+  now?: number;
   /** k6's summary-export file, if the load test ran. */
   k6Summary?: string;
   grafanaUrl?: string;
@@ -273,7 +280,6 @@ export function mergeAllureResults(o: MergeOptions): MergeSummary {
   }
 
   const converted: { suite: string; source: string; results: AllureResult[] }[] = [];
-  let k6Done = false;
   if (o.k6Summary && fs.existsSync(o.k6Summary)) {
     const results = k6ToAllure(
       JSON.parse(fs.readFileSync(o.k6Summary, 'utf8')) as K6Summary,
@@ -285,12 +291,15 @@ export function mergeAllureResults(o: MergeOptions): MergeSummary {
         source: path.relative(o.root, o.k6Summary).replaceAll('\\', '/'),
         results,
       });
-      k6Done = true;
     }
   }
   for (const [suite, name] of Object.entries(HISTORY_SUITES)) {
-    if (suite === 'load' && k6Done) continue;
-    const latest = (o.historyRuns ?? []).filter((r) => r.run.suite === suite).at(-1);
+    // k6 counts only from this run's summary: the history's last load run may be from another build.
+    if (suite === 'load') continue;
+    const since = (o.now ?? Date.now()) - (o.historyMaxAgeMs ?? 24 * 3_600_000);
+    const latest = (o.historyRuns ?? [])
+      .filter((r) => r.run.suite === suite && Date.parse(r.run.startedAt) >= since)
+      .at(-1);
     if (latest)
       converted.push({
         suite: name,
@@ -304,4 +313,68 @@ export function mergeAllureResults(o: MergeOptions): MergeSummary {
     summary.suites.push({ suite: c.suite, results: c.results.length, source: c.source });
   }
   return summary;
+}
+
+/** Reads every merged result in a folder. */
+export function readAllureResults(dir: string): AllureResult[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith('-result.json'))
+    .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as AllureResult);
+}
+
+/** The categories in a generated report (widgets/categories.json) with how many tests each holds. */
+export function reportCategories(reportDir: string): { name: string; tests: number }[] {
+  const file = path.join(reportDir, 'widgets', 'categories.json');
+  if (!fs.existsSync(file)) return [];
+  const widget = JSON.parse(fs.readFileSync(file, 'utf8')) as {
+    nodes?: Record<string, { type: string; name: string; childrenIds?: string[] }>;
+  };
+  return Object.values(widget.nodes ?? {})
+    .filter((n) => n.type === 'category')
+    .map((n) => ({ name: n.name, tests: n.childrenIds?.length ?? 0 }));
+}
+
+/**
+ * A short Markdown summary of the report for the CI system's summary page (GitHub's job summary,
+ * Azure DevOps' Summary tab): results by suite, then failures by category.
+ */
+export function allureSummaryMarkdown(
+  results: AllureResult[],
+  categories: { name: string; tests: number }[],
+  where: string,
+): string {
+  const bySuite = new Map<string, { passed: number; failed: number; broken: number; skipped: number }>();
+  // A retried test has a result per attempt: count each test once, by its last attempt.
+  const last = new Map<string, AllureResult>();
+  for (const r of results) {
+    const key = r.historyId ?? r.uuid;
+    const seen = last.get(key);
+    if (!seen || (r.stop ?? 0) >= (seen.stop ?? 0)) last.set(key, r);
+  }
+  for (const r of last.values()) {
+    const suite = r.labels?.find((l) => l.name === 'parentSuite')?.value ?? 'Other';
+    const row = bySuite.get(suite) ?? { passed: 0, failed: 0, broken: 0, skipped: 0 };
+    if (r.status === 'passed') row.passed += 1;
+    else if (r.status === 'skipped' || r.status === 'unknown') row.skipped += 1;
+    else row[r.status] += 1;
+    bySuite.set(suite, row);
+  }
+  const rows = [...bySuite.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([s, r]) => `| ${s} | ${r.passed} | ${r.failed + r.broken} | ${r.skipped} |`);
+  const failedTotal = [...bySuite.values()].reduce((n, r) => n + r.failed + r.broken, 0);
+  const cats = categories.filter((c) => c.tests > 0).map((c) => `| ${c.name} | ${c.tests} |`);
+  return [
+    `### Allure report: ${last.size} tests, ${failedTotal} failed`,
+    '',
+    '| Suite | Passed | Failed | Skipped |',
+    '| --- | ---: | ---: | ---: |',
+    ...rows,
+    '',
+    ...(cats.length ? ['| Failure category | Tests |', '| --- | ---: |', ...cats, ''] : ['No failures.', '']),
+    `The full report, with history, traces and the service's log lines: ${where}.`,
+    '',
+  ].join('\n');
 }

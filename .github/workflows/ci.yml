@@ -9,6 +9,10 @@ on:
         description: Make new screenshots for the web app's pages (download them from the run, commit them)
         type: boolean
         default: false
+      demo_failure:
+        description: Run the data suite's demo failure, to see a failed test traced to its logs in the Allure report (the run goes red on purpose)
+        type: boolean
+        default: false
 
 concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
 
@@ -76,6 +80,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: api-dashboard, path: .aiqa/dashboard, retention-days: 30 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          {
+            name: allure-api,
+            path: packages/api-framework/allure-results,
+            retention-days: 3,
+            if-no-files-found: ignore,
+          }
 
   data:
     name: Postgres, MongoDB and Kafka suites
@@ -94,9 +107,13 @@ jobs:
             aiqa-history-data-main-
       # One command: build the order service, start Postgres, MongoDB, Kafka, run the suites in a container.
       - run: pnpm stack:test
+        env: { AIQA_DEMO_FAILURE: "${{ inputs.demo_failure && '1' || '' }}" }
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service
+      # The service's JSON log lines, for the Allure report to attach to each test by its request id.
+      - if: always()
+        run: pnpm stack:logs
       - if: always()
         run: pnpm stack:down
       # The test container runs as root, so what it wrote (history, reports) is root-owned.
@@ -111,6 +128,18 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: data-report, path: packages/data-framework/playwright-report, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          {
+            name: allure-data,
+            path: packages/data-framework/allure-results,
+            retention-days: 3,
+            if-no-files-found: ignore,
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: service-logs, path: .aiqa/logs, retention-days: 3, if-no-files-found: ignore }
 
   data-kafka-4-2:
     # The stack runs Kafka 4.3, newer than the client library lists as tested (3.5 to 4.2). The same
@@ -160,6 +189,15 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pacts, path: packages/contract-tests/pacts, retention-days: 30 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          {
+            name: allure-contract,
+            path: packages/contract-tests/allure-results,
+            retention-days: 3,
+            if-no-files-found: ignore,
+          }
 
   dast:
     name: ZAP API scan of the order service (authenticated)
@@ -337,6 +375,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: failure()
         with: { name: web-report, path: apps/web/playwright-report, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          { name: allure-web, path: apps/web/allure-results, retention-days: 3, if-no-files-found: ignore }
 
   web-visual:
     # Whole pages of the web app against Linux baselines. The tests run in Playwright's image (where
@@ -501,3 +543,69 @@ jobs:
           { name: ui-html-report, path: packages/playwright-framework/playwright-report, retention-days: 14 }
       - uses: actions/upload-artifact@v7
         with: { name: ui-dashboard, path: .aiqa/dashboard, retention-days: 30 }
+
+  mobile:
+    # The mobile framework on Appium's fake driver (the same workflow runs on its own for every push),
+    # here so its Allure results are part of this run's report.
+    needs: quality
+    uses: ./.github/workflows/mobile-fake.yml
+
+  allure:
+    # One Allure report for the whole run: every suite above, the k6 thresholds, failure categories,
+    # the environment, and history kept between runs (one JSON-lines file in the Actions cache).
+    # On main it is also published with the docs site, as the sample report.
+    name: Allure report of every suite
+    if: always()
+    needs: [api, data, contracts, load, web, ui, mobile]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@v8
+        with:
+          {
+            path: packages/playwright-framework/allure-results,
+            pattern: allure-results-*,
+            merge-multiple: true,
+          }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: allure-api, path: packages/api-framework/allure-results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: allure-data, path: packages/data-framework/allure-results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: allure-contract, path: packages/contract-tests/allure-results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: allure-web, path: apps/web/allure-results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: allure-mobile, path: packages/mobile-framework/allure-results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: k6-summary, path: packages/load-tests/results }
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with: { name: service-logs, path: .aiqa/logs }
+      - uses: actions/cache@v6
+        with:
+          path: reports/allure/history.jsonl
+          key: allure-history-${{ github.ref_name }}-${{ github.run_id }}
+          restore-keys: |
+            allure-history-${{ github.ref_name }}-
+            allure-history-main-
+      - run: pnpm report:allure
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        run: cat reports/allure/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - run: pnpm report:hub
+        continue-on-error: true # the hub is a convenience; it must never fail the run
+      - uses: actions/upload-artifact@v7
+        with: { name: allure-report, path: reports/allure/report, retention-days: 30 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: report-hub, path: reports/hub, retention-days: 30, if-no-files-found: ignore }

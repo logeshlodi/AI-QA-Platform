@@ -41,7 +41,8 @@ loads its data with `fetch`, which browsers do not allow from a `file://` page.
   suites (whichever ran), labelling each result with its suite, so the tree reads Suite › spec file ›
   describe block, and the browser or device is kept as the `project` label.
 - **k6 and the agents.** k6 does not write Allure results, so each k6 threshold becomes a result
-  (failed when it was crossed). The latest agent-eval runs come from the run history.
+  (failed when it was crossed). The latest agent-eval runs come from the run history, when they ran in the last 24 hours
+  (`AIQA_ALLURE_HISTORY_MAX_AGE_HOURS`), so an old eval is never shown as this run's.
 - **Categories.** Failures are filed as _environment_, _test defect_, _product defect_, _flaky_ or
   _not classified yet_, with the same rules the triage step uses (`allurerc.mjs`; a unit test fails if
   the two drift apart).
@@ -107,19 +108,34 @@ The web app's **KPIs** page (`/kpis`) shows, over the 30 days up to the newest r
 
 ## In CI
 
-|                 | GitHub Actions                                                | Jenkins (Windows)                       | Azure DevOps (Windows)                                        |
-| --------------- | ------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------- |
-| Allure report   | the `allure` job, artifact `allure-report`                    | build artifacts `reports/allure/report` | run artifact `allure-report`                                  |
-| History kept in | the Actions cache                                             | the job's workspace                     | `AIQA_ALLURE_HISTORY` on the agent (the workspace is cleaned) |
-| Report hub      | artifact `report-hub`                                         | build artifacts `reports/hub`           | run artifact `report-hub`                                     |
-| Sample report   | GitHub Pages, from `main`: `/allure-report/` on the docs site | the Allure plugin's link, if installed  | —                                                             |
+|                 | GitHub Actions                                                | Jenkins (Windows)                                      | Azure DevOps (Windows)                                        |
+| --------------- | ------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------- |
+| Suites          | UI, API, data, contract, web app, mobile (fake driver), k6    | UI, API, data, k6, mobile (when on); agents nightly    | UI, API, data, k6 and mobile (nightly)                        |
+| Allure report   | the `allure` job, artifact `allure-report`                    | build artifacts `reports/allure/report`, plugin link   | run artifact `allure-report`                                  |
+| Summary         | the job summary of the `allure` job                           | `reports/allure/summary.md` in the artifacts           | the run's **Summary** tab                                     |
+| History kept in | the Actions cache                                             | the job's workspace                                    | `AIQA_ALLURE_HISTORY` on the agent (the workspace is cleaned) |
+| Report hub      | artifact `report-hub`                                         | build artifacts `reports/hub`                          | run artifact `report-hub`                                     |
+| Sample report   | GitHub Pages, from `main`: `/allure-report/` on the docs site | the Allure plugin's link on each build, when installed | —                                                             |
 
-To read a downloaded report, unzip it and run `pnpm report:serve <folder>`.
+The agent evals need a model, so they run in Jenkins' agents nightly job, which builds an Allure
+report of its own. To read a downloaded report, unzip it and run `pnpm report:serve <folder>`.
 
-**Jenkins Allure plugin (optional).** Manage Jenkins › Plugins › Available › "Allure", install, then
-Manage Jenkins › Tools › Allure Commandline › Add, "Install automatically". The pipeline already
-calls it when it is there, and skips it with a message when it is not.
+**A failure traced to its logs, in CI.** Run the CI workflow by hand (Actions › CI › Run workflow)
+with **demo_failure** ticked: the data suite's demo test fails on purpose, and the run's Allure report
+shows it under Product defect with the order service's log lines for its request id. The run is red
+by design.
 
-**Azure DevOps report tab (optional).** A report tab needs a Marketplace extension (search the
-Marketplace for "Allure"), installed by an organisation admin. Until then the report is the
-`allure-report` artifact of each run.
+**Loki and Tempo.** The nightly Kubernetes workflow runs `pnpm k8s:trace`: it sends the order service
+one request with its own request id and trace id, then finds the log line in Loki and the trace in
+Tempo through Grafana, which is what the report's links open. On a laptop with the cluster up:
+`pnpm k8s:trace`.
+
+**Jenkins Allure plugin.** Manage Jenkins › Plugins › Available plugins › search "Allure" › install
+"Allure Jenkins Plugin"; then Manage Jenkins › Tools › Allure Commandline installations › Add, name
+`allure`, tick "Install automatically" (from Maven Central), Save. The next build shows an "Allure
+Report" link and a trend graph. Without the plugin the pipeline skips that step with a message.
+
+**Azure DevOps report tab.** The Summary tab carries the report's summary without any extension. A
+tab with the full report needs a Marketplace extension that publishes Allure reports, installed by an
+organisation admin (Organization settings › Extensions › Browse marketplace); until then the full
+report is the run's `allure-report` artifact.

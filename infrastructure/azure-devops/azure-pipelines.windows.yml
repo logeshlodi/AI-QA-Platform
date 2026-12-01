@@ -223,6 +223,14 @@ jobs:
         displayName: Allure report of every suite, and the report hub
         condition: always()
         continueOnError: true
+      # The run's Summary tab shows the Allure summary (suites, results, failure categories); the full
+      # report is the allure-report artifact. A report tab of its own needs a Marketplace extension.
+      - powershell: |
+          $summary = Join-Path $env:BUILD_SOURCESDIRECTORY 'reports\allure\summary.md'
+          if (Test-Path $summary) { Write-Host "##vso[task.uploadsummary]$summary" }
+        displayName: Allure summary on the run's Summary tab
+        condition: always()
+        continueOnError: true
       - publish: reports/allure/report
         artifact: allure-report
         condition: always()

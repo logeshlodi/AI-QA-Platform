@@ -6,6 +6,7 @@ import {
   ALLURE_SOURCES,
   historyRunToAllure,
   k6ToAllure,
+  allureSummaryMarkdown,
   linesFor,
   mergeAllureResults,
   observabilityLinks,
@@ -126,7 +127,7 @@ describe('merged Allure report of every suite', () => {
     expect(converted.find((r) => r.name === 'test triage')!.statusDetails?.flaky).toBe(true);
   });
 
-  it('uses the latest run of each history suite, and k6 thresholds over the k6 history', () => {
+  it('uses the latest run of each history suite, and k6 only from this run’s summary', () => {
     const root = tempRoot();
     const k6 = path.join(root, 'summary.json');
     write(k6, { metrics: { checks: { thresholds: { 'rate>0.99': false } } } });
@@ -135,6 +136,8 @@ describe('merged Allure report of every suite', () => {
     const summary = mergeAllureResults({
       root,
       outDir: path.join(root, 'm'),
+      now: Date.parse('2026-11-01T12:00:00Z'),
+      historyMaxAgeMs: 365 * 86_400_000,
       k6Summary: k6,
       historyRuns: [older, newer, run({ x: ['passed'] }, 'load')],
     });
@@ -160,5 +163,65 @@ describe('merged Allure report of every suite', () => {
     });
     expect(logs!.url.startsWith('http://g.test/explore?')).toBe(true);
     expect(linesFor('aiqa-1', ['x aiqa-1 y', 'nothing'])).toEqual(['x aiqa-1 y']);
+  });
+});
+
+describe('Allure summary for the CI summary page', () => {
+  it('counts results by suite and lists failure categories', () => {
+    const r = (suite: string, status: AllureResult['status']): AllureResult => ({
+      uuid: Math.random().toString(),
+      name: 'x',
+      status,
+      labels: [{ name: 'parentSuite', value: suite }],
+    });
+    const md = allureSummaryMarkdown(
+      [r('API', 'passed'), r('API', 'failed'), r('UI', 'broken'), r('UI', 'skipped')],
+      [
+        { name: 'Product defect: x', tests: 1 },
+        { name: 'Flaky', tests: 0 },
+      ],
+      'the allure-report artifact',
+    );
+    expect(md).toContain('### Allure report: 4 tests, 2 failed');
+    expect(md).toContain('| API | 1 | 1 | 0 |');
+    expect(md).toContain('| UI | 0 | 1 | 1 |');
+    expect(md).toContain('| Product defect: x | 1 |');
+    expect(md).not.toContain('Flaky');
+    expect(allureSummaryMarkdown([r('API', 'passed')], [], 'here')).toContain('No failures.');
+  });
+});
+
+describe('history runs in the merged report', () => {
+  it('leaves out an agent eval older than the age limit, as not part of this run', () => {
+    const root = tempRoot();
+    const old = run({ triage: ['passed'] }, 'agents');
+    const merged = mergeAllureResults({
+      root,
+      outDir: path.join(root, 'm'),
+      historyRuns: [old],
+      now: Date.parse(old.run.startedAt) + 25 * 3_600_000,
+    });
+    expect(merged.suites).toEqual([]);
+    const fresh = mergeAllureResults({
+      root,
+      outDir: path.join(root, 'm'),
+      historyRuns: [old],
+      now: Date.parse(old.run.startedAt) + 3_600_000,
+    });
+    expect(fresh.suites.map((s) => s.suite)).toEqual(['Agent evals']);
+  });
+
+  it('counts a retried test once in the summary, by its last attempt', () => {
+    const attempt = (stop: number, status: AllureResult['status']): AllureResult => ({
+      uuid: String(stop),
+      historyId: 'h',
+      name: 't',
+      status,
+      stop,
+      labels: [{ name: 'parentSuite', value: 'Data' }],
+    });
+    expect(allureSummaryMarkdown([attempt(1, 'failed'), attempt(2, 'passed')], [], 'here')).toContain(
+      '| Data | 1 | 0 | 0 |',
+    );
   });
 });

@@ -46,6 +46,11 @@ jobs:
       - name: Data suite (Postgres, MongoDB, Kafka)
         if: contains(env.SUITES, 'data')
         run: pnpm k8s:test data
+      # One request followed end to end: the request id in Loki, the trace id in Tempo (what the Allure
+      # report's links open). Needs the stack only, so it runs whatever the suites did.
+      - name: Request id in Loki, trace in Tempo
+        if: success() || failure()
+        run: pnpm k8s:trace
       - name: UI suite on Chromium, Firefox and WebKit through the shared browser server
         if: (success() || failure()) && contains(env.SUITES, 'ui')
         run: pnpm k8s:test ui all-browsers
