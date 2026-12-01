@@ -63,6 +63,13 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 **Run.** Linux workspace: docs site build (63 pages, every internal link resolves), Prettier, ESLint,
 type-check, 460 unit tests. Diagrams with branching checked by rendering them.
 
+**Green on `96a8c16`, in every CI system:** GitHub CI #111, Docs site #25 (the new pages live),
+Mobile fake driver #26, Mutation #2, Android #11, Kubernetes #14; Jenkins #59 (12 min) and agents
+nightly #2; Azure DevOps run 63 (34 min, Android 15 min and k6 `load` included). Two Azure DevOps
+fixes on the way: the nightly schedule had never been registered (synced; first scheduled run
+2 Dec), and the Linux pipeline is disabled because Microsoft-hosted jobs now need Azure billing
+([lessons](ci-lessons.md)).
+
 ## After M3: CI triggers, quality gates and agent judging (30 Nov)
 
 **Built.**
@@ -103,9 +110,12 @@ under "completed successfully", and the rubric marked a run with no failures dow
 explained". The rubric now asks that question only of runs with failures, and the reporter is told
 that a regression needs action and to copy every failed title. Rerun: 4.55, passed (33 min).
 
-**Not run yet.** The two GitHub jobs and the mutation workflow (first run after the push), the
-nightly Jenkins job (needs creating in Jenkins), Kafka 4.2.2 on the laptop (left to the GitHub job
-rather than pull the image here).
+**Run since (30 Nov to 1 Dec).** Kafka 4.2 data suites and the web app visual job green from their
+first GitHub run (CI #108); the visual job compared against the committed baselines from CI #110.
+Mutation testing #1 and #2: 74.6%. Jenkins agents nightly #1 and #2 (70 and 66 min): every agent
+above its gate, judge trusted, run reporter 4.55, planner 4.13. The generator on `qwen3:8b` timed out
+after 15 min on the laptop CPU (thinking mode), so its sign-in fix is still unchecked on that model;
+it passes on `qwen2.5-coder:7b`. Kafka 4.2.2 was left to the GitHub job rather than pulled here.
 
 ## Mobile Sprint M3: platform and CI (24 Nov)
 

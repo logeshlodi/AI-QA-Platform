@@ -1,6 +1,8 @@
 # Azure DevOps pipeline: the same stages as .github/workflows/ci.yml.
 # Set up: Pipelines > New pipeline > your repo > Existing Azure Pipelines YAML file > /azure-pipelines.yml.
-# Microsoft-hosted ubuntu-latest agents have Node, Docker and Docker Compose.
+# Microsoft-hosted ubuntu-latest agents have Node, Docker and Docker Compose. A new organisation gets
+# them only after linking an Azure subscription for billing, so this pipeline is kept disabled here:
+# GitHub Actions runs the same suites free. See infrastructure/azure-devops/README.md.
 
 trigger: { branches: { include: [main] } }
 pr: { branches: { include: [main] } }

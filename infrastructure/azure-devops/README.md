@@ -11,10 +11,13 @@ Two Azure Pipelines definitions, mirroring the GitHub Actions workflow:
 
 ## Getting it running on a new organisation
 
-1. **Microsoft-hosted agents are not granted automatically to new organisations.** Check
-   Organization settings > Pipelines > Parallel jobs. With 0 Microsoft-hosted jobs, request the free
-   grant at https://aka.ms/azpipelines-parallelism-request (one job, 60 minutes per run, for a private
-   project; Microsoft approves by hand in a few business days). Until then use the Windows pipeline.
+1. **Microsoft-hosted agents need billing set up first.** A new organisation has no Microsoft-hosted
+   parallel job, and its runs fail with "No hosted parallelism has been purchased or granted". The old
+   request form is retired: the free grant now comes when the organisation is linked to an Azure
+   subscription (Organization settings > Billing). For a private project the free tier is one job,
+   60 minutes per run, 1,800 minutes a month; keep paid jobs at 0 and nothing is charged. This
+   repository's own Linux pipeline is kept **disabled** for that reason: GitHub Actions already runs
+   the same Linux suites free, and the Windows pipeline below covers Azure DevOps on the laptop agent.
 2. **Self-hosted agent (one is free):** download the agent from
    https://github.com/microsoft/azure-pipelines-agent/releases, unzip it (for example to `C:\azagent`),
    and run `config.cmd`. It asks for the organisation URL, a personal access token with the

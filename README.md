@@ -464,7 +464,7 @@ record history in the Actions cache and upload the dashboard as an artifact (`ap
 `ui-dashboard`).
 
 The same stages run on **Azure DevOps** (`azure-pipelines.yml`, templates in
-`infrastructure/azure-devops/`) and **Jenkins** (`Jenkinsfile`, set-up notes in
+`infrastructure/azure-devops/`; kept disabled, as Microsoft-hosted jobs need Azure billing) and **Jenkins** (`Jenkinsfile`, set-up notes in
 `infrastructure/jenkins/README.md`). Dependabot (`.github/dependabot.yml`) groups weekly updates.
 
 On the Windows laptop, `infrastructure/jenkins/Jenkinsfile.windows` and

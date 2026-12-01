@@ -22,7 +22,7 @@ flowchart LR
 | GitHub Actions | `android.yml`, `kubernetes.yml`                           | nightly, by hand                              | GitHub's Linux runners        |
 | GitHub Actions | `mobile-fake.yml`, `docs.yml`, `mutation.yml`             | push (docs: when docs change), weekly         | GitHub's Linux runners        |
 | Azure DevOps   | `infrastructure/azure-devops/azure-pipelines.windows.yml` | nightly at 02:00 IST, by hand                 | a self-hosted Windows agent   |
-| Azure DevOps   | `azure-pipelines.yml` (repository root)                   | push, pull request, nightly                   | Microsoft-hosted Linux        |
+| Azure DevOps   | `azure-pipelines.yml` (repository root)                   | disabled: needs Azure billing for hosted jobs | Microsoft-hosted Linux        |
 | Jenkins        | `infrastructure/jenkins/Jenkinsfile.windows`              | every push (polling)                          | a Windows machine             |
 | Jenkins        | `infrastructure/jenkins/Jenkinsfile.agents-nightly`       | nightly at 03:00, by hand                     | the same machine, with Ollama |
 
@@ -43,7 +43,10 @@ flowchart LR
 - **GitHub Actions:** nothing to install. Fork or push the repository and the workflows run. The
   [GitHub Actions notes](../../infrastructure/github-actions/README.md) explain each job.
 - **Azure DevOps:** create a project, add a pipeline from the YAML file, and for the Windows pipeline
-  register a self-hosted agent: [step by step](../../infrastructure/azure-devops/README.md).
+  register a self-hosted agent: [step by step](../../infrastructure/azure-devops/README.md). The
+  Linux pipeline runs on Microsoft's agents, which a new organisation gets only after linking an Azure
+  subscription for billing; that is why it is kept disabled here. After changing a pipeline's
+  `schedules:` or `trigger:` block, open its **Scheduled runs** and select **Sync schedules** once.
 - **Jenkins:** a Pipeline job per Jenkinsfile, "Pipeline script from SCM", this repository, branch
   `main`: [step by step](../../infrastructure/jenkins/README.md).
 
