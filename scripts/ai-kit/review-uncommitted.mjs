@@ -44,8 +44,10 @@ for (const c of changes.filter((c) => c.code === '??'))
   diff += git('diff', '--no-index', '--', process.platform === 'win32' ? 'NUL' : '/dev/null', c.file).stdout;
 fs.writeFileSync(path.join(out, 'diff.patch'), diff);
 
-const tsx = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsx.cmd' : 'tsx');
+// Node runs tsx's own entry point: no shell, so a checkout in a folder with spaces works on Windows.
+const tsx = path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs');
 const args = [
+  tsx,
   'packages/cli/src/bin.ts',
   'agents',
   'review',
@@ -55,7 +57,7 @@ const args = [
   `${relOut}/review.md`,
 ];
 if (!process.argv.includes('--model')) args.push('--no-model');
-const review = spawnSync(tsx, args, { cwd: ROOT, encoding: 'utf8', shell: process.platform === 'win32' });
+const review = spawnSync(process.execPath, args, { cwd: ROOT, encoding: 'utf8' });
 process.stdout.write(review.stdout ?? '');
 process.stderr.write(review.stderr ?? '');
 if (!fs.existsSync(path.join(out, 'review.md')))

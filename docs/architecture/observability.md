@@ -27,6 +27,11 @@ flowchart LR
 The run history is the source of truth and needs nothing else installed. Grafana is the shared,
 live view when the stack is up.
 
+All the Allure results, the k6 thresholds and the agent evals are merged into one Allure report for
+the run, and a report hub links every report with one navigation bar; the web app's KPI page reads the
+run history. Tests send `x-request-id` and `traceparent`, so a failed test in Allure carries the
+service's own log lines for it, and links to Loki and Tempo. How to use them: [Reports](../reports.md).
+
 ## Watching the system under test
 
 ```mermaid

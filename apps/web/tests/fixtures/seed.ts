@@ -63,8 +63,8 @@ function uiRun(i: number): StoredRun {
       // the latest run has one real failure
       const error =
         'Error: expect(locator).toHaveText(expected)\nExpected: "Thank you for your order!"\nReceived: "Checkout: Overview"';
-      results.push({ ...base, retry: 0, status: 'failed', errorMessage: error });
-      results.push({ ...base, retry: 1, status: 'failed', errorMessage: error });
+      results.push({ ...base, retry: 0, status: 'failed', errorMessage: error, failureCategory: 'product' });
+      results.push({ ...base, retry: 1, status: 'failed', errorMessage: error, failureCategory: 'product' });
     } else {
       results.push({ ...base, retry: 0, status: 'passed' });
     }
@@ -79,6 +79,8 @@ function uiRun(i: number): StoredRun {
       environment: 'chromium',
       branch: 'main',
       gitSha: `a1b2c3d${i}e5f6`,
+      // The KPI page groups runs by the CI system that ran them.
+      pipeline: i % 2 === 0 ? 'Jenkins' : 'GitHub Actions',
     },
     results,
   };
@@ -94,6 +96,7 @@ function apiRun(i: number): StoredRun {
       startedAt,
       finishedAt: new Date(Date.parse(startedAt) + 38_500).toISOString(),
       environment: 'local',
+      pipeline: 'Azure DevOps',
     },
     results: API_TESTS.map(([testId, title, file]) => ({
       runId: id,

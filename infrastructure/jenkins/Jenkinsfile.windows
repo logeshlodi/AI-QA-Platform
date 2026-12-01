@@ -49,6 +49,8 @@ pipeline {
       steps {
         // Retries through the intermittent Windows "EPERM ... symlink" link errors.
         powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
+        // Results from the last build would end up in this build's Allure report; history is kept.
+        bat 'node_modules\\.bin\\pnpm.cmd report:clean'
       }
     }
 
@@ -57,6 +59,8 @@ pipeline {
         bat 'node_modules\\.bin\\pnpm.cmd typecheck'
         bat 'node_modules\\.bin\\pnpm.cmd lint'
         bat 'node_modules\\.bin\\pnpm.cmd test:unit'
+        bat 'node_modules\\.bin\\pnpm.cmd ai-kit:check'
+        bat 'node_modules\\.bin\\pnpm.cmd knowledge:check'
       }
     }
 
@@ -98,6 +102,8 @@ pipeline {
                 bat "node_modules\\.bin\\pnpm.cmd perf:load ${params.LOAD_PROFILE}"
               }
             } finally {
+              // The service's log lines, attached to each data test in the Allure report by request id.
+              bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd stack:logs')
               bat 'node_modules\\.bin\\pnpm.cmd stack:down'
             }
           }
@@ -139,10 +145,25 @@ pipeline {
       bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-${env.BUILD_NUMBER}")
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --limit 8')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
+      // One Allure report for every suite this build ran; its history stays in the workspace
+      // (reports/allure/history.jsonl), and the report hub links every report of the build.
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:hub')
+      script {
+        // The Allure Jenkins plugin adds an "Allure Report" link to each build, with its own trend.
+        // Optional: without the plugin the step does not exist, and the archived report is enough.
+        try {
+          allure includeProperties: false, results: [[path: 'reports/allure/results']]
+        } catch (NoSuchMethodError ignored) {
+          echo 'Allure Jenkins plugin not installed: the report is in the build artifacts (reports/allure/report).'
+        }
+      }
       archiveArtifacts allowEmptyArchive: true, artifacts: [
         '.aiqa/dashboard/**',
         'packages/*/playwright-report/**',
         'packages/load-tests/results/**',
+        'reports/allure/report/**',
+        'reports/hub/**',
       ].join(', ')
     }
   }

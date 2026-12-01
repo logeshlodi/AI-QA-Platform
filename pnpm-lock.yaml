@@ -132,6 +132,9 @@ catalogs:
     allure-playwright:
       specifier: 3.15.0
       version: 3.15.0
+    allure-vitest:
+      specifier: 3.15.0
+      version: 3.15.0
     amqplib:
       specifier: 2.4.2
       version: 2.4.2
@@ -258,6 +261,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
+      allure:
+        specifier: 'catalog:'
+        version: 3.33.0(preact@11.2.0)
       eslint:
         specifier: 'catalog:'
         version: 10.15.0(jiti@2.7.0)
@@ -459,6 +465,9 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.3)
+      allure-playwright:
+        specifier: 'catalog:'
+        version: 3.15.0(@playwright/test@1.65.1)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -584,6 +593,9 @@ importers:
         specifier: 'catalog:'
         version: 17.1.4
     devDependencies:
+      allure-vitest:
+        specifier: 'catalog:'
+        version: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -3316,6 +3328,15 @@ packages:
     peerDependencies:
       '@playwright/test': '>=1.62.0'
 
+  allure-vitest@3.15.0:
+    resolution: {integrity: sha512-p55iofKXFS6XZnK17rUSmGTqk1vSt6qxNY9tnd1R2nBlDe+MugZQKq5JeHoVENz5MMKsOo12Pw+e2kpMxDjMyg==}
+    peerDependencies:
+      '@vitest/runner': '>=1.3.0'
+      vitest: '>=1.3.0'
+    peerDependenciesMeta:
+      '@vitest/runner':
+        optional: true
+
   allure@3.33.0:
     resolution: {integrity: sha512-0OQFrL6T/mu+IWh/qUAqSjILz6MfNI6V77zlVJKlIwbYjg4WKFUtYaw4119vZwONyzq44B6W/2r0sUs0dg7tEg==}
     engines: {node: '>=22.18.0'}
@@ -4250,15 +4271,8 @@ packages:
   fast-wrap-ansi@0.2.2:
     resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
 
-  fast-xml-builder@1.3.1:
-    resolution: {integrity: sha512-pIM/1n3ntFXKYrUZwW7QCK0gAW7XY+wzj1YMIV3tLDvPj/V+zTGJK5e3/4WJfwj0qWw2ElNXiTixda/R+3YSug==}
-
   fast-xml-builder@1.3.2:
     resolution: {integrity: sha512-OX91VSlShLPDgRZV7tk/YQ4l8tT75QziF5Ixg8g4PFbCVPjuTWwN+yQfAxLJ0dufJpprdOd6HlM74Jhd39TcBQ==}
-
-  fast-xml-parser@5.12.0:
-    resolution: {integrity: sha512-/pXxRBtwxY9w8z7YbgsvIPPcPvFDsTbIkWwTQJhzNJPokj+TbN6ftmcv4j/pEQDvOCNnKGDzuk5Bo2oogIOiFg==}
-    hasBin: true
 
   fast-xml-parser@5.12.1:
     resolution: {integrity: sha512-wR8dO/fx+z8C5exuem1e7BKOWvjsuzvjS/tvA/Xu3Z1zQqJGcXrPzXbcAiaMgp2KjreEROcTkmnnisrcmJ2hYQ==}
@@ -6993,7 +7007,7 @@ snapshots:
       '@allurereport/core-api': 3.33.0
       '@allurereport/plugin-api': 3.33.0
       '@allurereport/reader-api': 3.33.0
-      fast-xml-parser: 5.12.0
+      fast-xml-parser: 5.12.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
@@ -9428,6 +9442,13 @@ snapshots:
       '@playwright/test': 1.65.1
       allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))
 
+  allure-vitest@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))):
+    dependencies:
+      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))
+      vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+    transitivePeerDependencies:
+      - allure-playwright
+
   allure@3.33.0(preact@11.2.0):
     dependencies:
       '@allurereport/charts-api': 3.33.0
@@ -10471,23 +10492,9 @@ snapshots:
     dependencies:
       fast-string-width: 3.0.2
 
-  fast-xml-builder@1.3.1:
-    dependencies:
-      path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
-
   fast-xml-builder@1.3.2:
     dependencies:
       path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
-
-  fast-xml-parser@5.12.0:
-    dependencies:
-      '@nodable/entities': 3.1.0
-      fast-xml-builder: 1.3.1
-      is-unsafe: 2.0.3
-      path-expression-matcher: 1.6.2
-      strnum: 2.5.1
       xml-naming: 0.3.0
 
   fast-xml-parser@5.12.1:

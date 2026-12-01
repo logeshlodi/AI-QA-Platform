@@ -5,6 +5,14 @@ import type { HistoryReporterOptions } from './playwright-reporter';
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 
 /** Where every suite keeps its history and where the combined dashboard is written. */
+/** The CI system running this process, from the variables each one sets; "local" outside CI. */
+export function pipelineName(env: NodeJS.ProcessEnv = process.env): string {
+  if (env.GITHUB_ACTIONS) return 'GitHub Actions';
+  if (env.JENKINS_URL) return 'Jenkins';
+  if (env.TF_BUILD) return 'Azure DevOps';
+  return env.CI ? 'CI' : 'local';
+}
+
 export const HISTORY_DIR = path.join(ROOT, '.aiqa', 'history');
 export const DASHBOARD_DIR = path.join(ROOT, '.aiqa', 'dashboard');
 export const HISTORY_REPORTER = path.join(__dirname, 'playwright-reporter.ts');

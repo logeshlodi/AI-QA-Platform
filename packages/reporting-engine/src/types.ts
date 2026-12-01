@@ -11,6 +11,8 @@ export interface RunRecord {
   environment: string;
   gitSha?: string;
   branch?: string;
+  /** The CI system that ran it: "GitHub Actions", "Jenkins", "Azure DevOps", or "local". */
+  pipeline?: string;
 }
 
 /** One attempt of one test. A test retried twice has three of these in a run. */

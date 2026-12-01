@@ -394,6 +394,15 @@ A test counts as **flaky** when it passed only on a retry, or flipped between gr
 twice in the last 20 runs. Going green to red and staying red is a regression, not flakiness, and
 shows up under failures instead.
 
+## One report for every suite
+
+`pnpm report:allure` merges every suite's results (UI, API, data, mobile, web app, contract, plus
+the k6 thresholds and the agent evals) into one Allure report with failure categories, environment
+and history; `pnpm report:hub` links every report of the run on one page with a lineage graph; the
+web app's **KPIs** page shows pass rate by pipeline, run time by suite and failure categories over
+time. API and data tests send correlation ids, so a failure in Allure carries the order service's own
+log lines for it. Guide: [docs/reports.md](docs/reports.md).
+
 ## Data and messaging suites
 
 `apps/order-service` reads orders from Kafka, stores them and reserves stock in Postgres in one

@@ -18,15 +18,15 @@ if (typeof file === 'string' && fs.existsSync(file)) {
     /(^|[\\/])(node_modules|dist|\.aiqa|review-output|reports)[\\/]/.test(rel) ||
     /\.(png|jpe?g|gif|zip|lock)$/i.test(rel);
   if (inRepo && !skip) {
-    const bin = (n) => path.join(root, 'node_modules', '.bin', process.platform === 'win32' ? `${n}.cmd` : n);
-    const run = (n, args) =>
-      fs.existsSync(bin(n)) &&
-      spawnSync(bin(n), args, {
-        cwd: root,
-        stdio: 'ignore',
-        shell: process.platform === 'win32',
-        timeout: 25_000,
-      });
+    // Node runs each tool's own entry point: no shell, so a folder with spaces in its path works on Windows.
+    const ENTRY = { prettier: 'prettier/bin/prettier.cjs', eslint: 'eslint/bin/eslint.js' };
+    const run = (n, args) => {
+      const entry = path.join(root, 'node_modules', ENTRY[n]);
+      return (
+        fs.existsSync(entry) &&
+        spawnSync(process.execPath, [entry, ...args], { cwd: root, stdio: 'ignore', timeout: 25_000 })
+      );
+    };
     run('prettier', ['--write', '--ignore-unknown', rel]);
     if (/\.(m?[jt]sx?|cjs)$/.test(rel)) run('eslint', ['--fix', '--no-warn-ignored', rel]);
   }

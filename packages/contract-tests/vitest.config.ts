@@ -13,6 +13,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Allure results for the merged report of every suite (pnpm report:allure), beside the usual output.
+    reporters: ['default', ['allure-vitest/reporter', { resultsDir: 'allure-results' }]],
     // Pact's core reports anonymous usage statistics unless told not to.
     env: { PACT_DO_NOT_TRACK: 'true' },
     projects: [

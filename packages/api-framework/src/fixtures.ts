@@ -1,5 +1,5 @@
 import { test as base } from '@playwright/test';
-import { resolveTarget } from '@aiqa/shared';
+import { correlated, resolveTarget, testCorrelation } from '@aiqa/shared';
 import { BookingClient } from './clients/booking.client';
 import { GraphQlClient } from './clients/graphql.client';
 import { SoapClient } from './clients/soap.client';
@@ -13,6 +13,13 @@ interface ApiFixtures {
 }
 
 export const test = base.extend<ApiFixtures>({
+  // Every API call sends x-request-id and traceparent, and is logged as one JSON line attached to the
+  // test (api-calls.jsonl), so a failure can be followed into the service's logs and traces.
+  request: async ({ request }, use, testInfo) => {
+    const t = testCorrelation(testInfo);
+    await use(correlated(request, t.correlation, t.record));
+    await t.done();
+  },
   bookings: async ({ request }, use) => use(new BookingClient(request)),
   adminBookings: async ({ request }, use) => {
     const client = new BookingClient(request);

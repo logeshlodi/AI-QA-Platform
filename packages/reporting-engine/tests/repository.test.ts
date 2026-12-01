@@ -44,6 +44,7 @@ describe.each(stores)('%s run repository', (_name, make, available) => {
     const repo = make();
     const stored = run({ a: ['failed', 'passed'], b: ['skipped'] });
     stored.run.gitSha = 'abc123';
+    stored.run.pipeline = 'Jenkins';
     repo.saveRun(stored);
     expect(repo.listRuns()).toEqual([stored]);
     repo.close();
@@ -181,6 +182,10 @@ describe('SqliteRunRepository upgrades', () => {
       expect(runs.map((r) => r.run.id)).toEqual(['old-run', fresh.run.id]);
       expect(runs[0]?.results[0]?.metrics).toBeUndefined();
       expect(runs[1]?.results[0]?.metrics).toEqual({ lcp_ms: 400 });
+      // ...and the pipeline column: the old run has none, a new one keeps its own.
+      expect(runs[0]?.run.pipeline).toBeUndefined();
+      repo.saveRun({ ...fresh, run: { ...fresh.run, id: 'ci-run', pipeline: 'Azure DevOps' } });
+      expect(repo.listRuns().find((r) => r.run.id === 'ci-run')?.run.pipeline).toBe('Azure DevOps');
       repo.close();
     },
   );

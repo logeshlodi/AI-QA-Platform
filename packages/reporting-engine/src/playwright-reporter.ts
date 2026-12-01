@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { classifyByRules } from '@aiqa/ai-engine';
+import { pipelineName } from './config';
 import { renderDashboard } from './dashboard';
 import { pushRunMetrics } from './push';
 import { createRunRepository, type RunStoreKind } from './store/factory';
@@ -110,6 +111,7 @@ export default class HistoryReporter implements Reporter {
             environment: process.env.CI ? 'ci' : 'local',
             gitSha: process.env.GITHUB_SHA ?? git('rev-parse', 'HEAD'),
             branch: process.env.GITHUB_REF_NAME ?? git('rev-parse', '--abbrev-ref', 'HEAD'),
+            pipeline: pipelineName(),
           },
           results: this.results,
         };

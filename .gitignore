@@ -15,6 +15,9 @@ packages/contract-tests/pacts/
 
 # Mutation testing (pnpm test:mutation): its report and working copy
 reports/mutation/
+# pnpm report:allure and pnpm report:hub: the merged Allure report, its history, and the report hub
+reports/allure/
+reports/hub/
 .stryker-tmp/
 
 # pnpm review:uncommitted writes its reports here

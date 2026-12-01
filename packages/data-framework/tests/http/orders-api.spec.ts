@@ -13,6 +13,15 @@ const body = ({ id, customerId, currency, totalCents, lines }: Order) => ({
 });
 
 test.describe('Order service HTTP API', { tag: '@http' }, () => {
+  test("every response carries the test's request id back, so its log lines can be found", async ({
+    service,
+    correlation,
+  }) => {
+    const response = await service.get('/orders/00000000-0000-4000-8000-000000000000');
+    expect(response.status()).toBe(404);
+    expect(response.headers()['x-request-id']).toBe(correlation.correlation.requestId);
+  });
+
   test('PUT /products/:sku creates a product, then replaces it', async ({ catalogAdmin, db, seed }) => {
     const [p] = freshProducts(seed, 1);
     try {

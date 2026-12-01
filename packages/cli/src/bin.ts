@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import {
   createRunRepository,
   HISTORY_DIR,
+  pipelineName,
   metricTrends,
   renderPdfReport,
   reportInput,
@@ -479,6 +480,7 @@ agents
         run: {
           id: runId,
           suite: 'agents',
+          pipeline: pipelineName(),
           startedAt: started,
           finishedAt: new Date().toISOString(),
           environment: model.label,
@@ -571,6 +573,7 @@ agents
         run: {
           id: runId,
           suite: 'agents-quality',
+          pipeline: pipelineName(),
           startedAt: started,
           finishedAt: new Date().toISOString(),
           environment: `${model.label}, judged by ${judgeModel.label}`,

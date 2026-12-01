@@ -19,10 +19,11 @@ export interface FailureVerdict {
   source: 'rules' | 'model';
 }
 
-const ENVIRONMENT = /net::ERR_|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|\b50[234]\b|target-down/i;
-const LOCATOR =
+/** Exported so the Allure categories (allurerc.mjs) can be checked against them. */
+export const ENVIRONMENT = /net::ERR_|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|\b50[234]\b|target-down/i;
+export const LOCATOR =
   /strict mode violation|waiting for (locator|getBy)|locator\.\w+: Timeout|element is not (visible|enabled|attached)/i;
-const ASSERTION = /expect\(.*\)\.(not\.)?to\w+|Expected.*\n?.*Received/i;
+export const ASSERTION = /expect\(.*\)\.(not\.)?to\w+|Expected.*\n?.*Received/i;
 
 /** Deterministic rules first: free, instant, and explainable. */
 export function classifyByRules(input: FailureInput): FailureVerdict | undefined {

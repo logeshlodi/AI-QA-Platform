@@ -13,6 +13,7 @@
     "@pact-foundation/pact": "catalog:"
   },
   "devDependencies": {
+    "allure-vitest": "catalog:",
     "vitest": "catalog:"
   }
 }

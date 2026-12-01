@@ -37,7 +37,10 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : [['list']],
+  // Allure results go into the merged report of every suite (pnpm report:allure).
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }], ['allure-playwright', { resultsDir: 'allure-results' }]]
+    : [['list'], ['allure-playwright', { resultsDir: 'allure-results' }]],
   // Whole-page screenshots (visual.spec.ts): Linux baselines from Playwright's image, so off unless
   // PW_VISUAL=1, as in the dashboard package and the UI suite.
   snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',

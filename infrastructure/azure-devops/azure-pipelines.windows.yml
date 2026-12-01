@@ -52,6 +52,8 @@ variables:
   # pnpm mobile apps and pnpm mobile chromedriver; later builds verify the hashes and reuse them).
   AIQA_APPS_DIR: '~/.aiqa/mobile/apps'
   AIQA_CHROMEDRIVER_DIR: '~/.aiqa/mobile/chromedriver'
+  # The checkout is cleaned on every run, so the Allure history lives outside it, on the agent.
+  AIQA_ALLURE_HISTORY: $(Agent.WorkFolder)/aiqa/allure-history.jsonl
 
 jobs:
   - job: windows
@@ -147,6 +149,10 @@ jobs:
               - script: $(PNPM) perf:load ${{ replace(parameters.loadProfile, 'none', 'load') }}
                 displayName: k6 load test (${{ replace(parameters.loadProfile, 'none', 'load') }})
                 condition: and(succeeded(), eq(variables.DOCKER_UP, 'true'))
+          - script: $(PNPM) stack:logs
+            displayName: Save the order service's log lines (for the Allure report)
+            condition: eq(variables.DOCKER_UP, 'true')
+            continueOnError: true
           - script: $(PNPM) stack:down
             displayName: Stop the stack
             condition: eq(variables.DOCKER_UP, 'true')
@@ -208,5 +214,20 @@ jobs:
             continueOnError: true
       - publish: .aiqa/dashboard
         artifact: dashboard
+        condition: always()
+        continueOnError: true
+
+      # One Allure report for every suite this run ran (history kept in AIQA_ALLURE_HISTORY), and the
+      # report hub that links every report of the run. Download them from the run's Artifacts.
+      - script: $(PNPM) report:allure && $(PNPM) report:hub
+        displayName: Allure report of every suite, and the report hub
+        condition: always()
+        continueOnError: true
+      - publish: reports/allure/report
+        artifact: allure-report
+        condition: always()
+        continueOnError: true
+      - publish: reports/hub
+        artifact: report-hub
         condition: always()
         continueOnError: true

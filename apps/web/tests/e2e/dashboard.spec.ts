@@ -52,6 +52,24 @@ test('trends switch between suites', async ({ page }) => {
   await expect(page.getByRole('figure').first().getByRole('row')).toHaveCount(5);
 });
 
+test('KPIs: pass rate by pipeline, run time by suite, failure categories by day, flaky tests', async ({
+  page,
+}) => {
+  await page.goto('/kpis');
+  await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText('Runs13');
+  const pipelines = page.getByRole('table', { name: 'Pass rate by pipeline' });
+  // Every second ui run was on Jenkins, the others on GitHub (one of them with the failure); api on Azure.
+  await expect(pipelines.getByRole('row', { name: /^Jenkins/ })).toContainText('4100%100%');
+  await expect(pipelines.getByRole('row', { name: /^GitHub Actions/ })).toContainText('475%95%');
+  await expect(pipelines.getByRole('row', { name: /^Azure DevOps/ })).toContainText('4100%100%');
+  await expect(pipelines.getByRole('row', { name: /^Not recorded/ })).toContainText('10%66.7%');
+  await expect(page.getByRole('table', { name: 'Run time by suite' }).getByRole('row')).toHaveCount(4);
+  const categories = page.getByRole('table', { name: 'Failure categories by day' });
+  await expect(categories.getByRole('row', { name: /^2026-11-20/ })).toContainText('1'); // the checkout failure
+  await expect(categories.getByRole('columnheader', { name: 'Product' })).toBeVisible();
+  await expect(page.getByRole('figure')).toContainText('Flaky outcomes per day');
+});
+
 test('flaky tests, heal audit and agent runs come from their own stores', async ({ page }) => {
   await page.goto('/flaky');
   const flaky = page.getByRole('table', { name: 'Flaky tests, worst first' });

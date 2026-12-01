@@ -6,6 +6,7 @@ import {
   createRunRepository,
   DASHBOARD_DIR,
   HISTORY_DIR,
+  pipelineName,
   pushRunMetrics,
   renderDashboard,
   type ResultRecord,
@@ -94,6 +95,7 @@ export async function record(
       environment: process.env.CI ? 'ci' : 'local',
       gitSha: process.env.GITHUB_SHA,
       branch: process.env.GITHUB_REF_NAME,
+      pipeline: pipelineName(),
     },
     results: [result],
   };

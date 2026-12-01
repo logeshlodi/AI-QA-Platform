@@ -1,5 +1,6 @@
 import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { aProduct, type Product } from '@aiqa/test-data-engine';
+import { correlated, testCorrelation, type Correlation, type ApiCallLog } from '@aiqa/shared';
 import { MongoClient, type Db } from 'mongodb';
 import pg from 'pg';
 import { clientToken, CLIENTS } from './auth';
@@ -20,6 +21,8 @@ interface WorkerFixtures {
 }
 
 interface TestFixtures {
+  /** This test's request id and trace id; `service` and `catalogAdmin` send them on every call. */
+  correlation: { correlation: Correlation; record: (log: ApiCallLog) => void };
   service: APIRequestContext;
   /** The service as a catalog-admin client: a Keycloak token on every request when auth is on. */
   catalogAdmin: APIRequestContext;
@@ -76,7 +79,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
-  catalogAdmin: async ({ playwright, authEnabled }, use) => {
+  correlation: async ({}, use, testInfo) => {
+    const t = testCorrelation(testInfo);
+    await use(t);
+    await t.done();
+  },
+  catalogAdmin: async ({ playwright, authEnabled, correlation }, use) => {
     const headers = authEnabled
       ? { authorization: `Bearer ${await clientToken(CLIENTS.catalogAdmin)}` }
       : undefined;
@@ -84,12 +92,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       baseURL: stack.serviceUrl,
       extraHTTPHeaders: headers,
     });
-    await use(request);
+    await use(correlated(request, correlation.correlation, correlation.record));
     await request.dispose();
   },
-  service: async ({ playwright }, use) => {
+  service: async ({ playwright, correlation }, use) => {
     const request = await playwright.request.newContext({ baseURL: stack.serviceUrl });
-    await use(request);
+    await use(correlated(request, correlation.correlation, correlation.record));
     await request.dispose();
   },
   orders: async ({}, use) => {

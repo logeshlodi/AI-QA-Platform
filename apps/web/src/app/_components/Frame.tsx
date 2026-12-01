@@ -12,6 +12,8 @@ export const NAV: NavItem[] = [
   { href: '/heals', label: 'Heal audit' },
   { href: '/agents', label: 'Agent runs' },
   { href: '/chat', label: 'Chat' },
+  // Last, so adding it moved no other link (the page screenshots compare the whole navigation).
+  { href: '/kpis', label: 'KPIs' },
 ];
 const ADMIN: NavItem = { href: '/admin', label: 'Admin' };
 

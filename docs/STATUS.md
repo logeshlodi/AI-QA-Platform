@@ -43,6 +43,43 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Allure, report hub, KPIs and logging (Phase 4, 1 Dec)
+
+**Built.**
+
+- `pnpm report:allure`: one Allure 3 report for every suite (UI, API, data, mobile, web app,
+  contract), plus the k6 thresholds and the latest agent evals converted to Allure; failure
+  categories from the triage rules (checked by a test to stay equal), CI system, branch, commit and
+  machine on the overview, traces and videos attached, history in one JSON-lines file
+  (`allurerc.mjs`). `pnpm report:clean` and `pnpm report:serve` beside it.
+- Correlation ids: API and data tests send `x-request-id` and a W3C `traceparent`; the order service
+  logs the request id on every line, returns it, and passes it through Kafka and RabbitMQ; the tests
+  attach their calls as JSON lines (`api-calls.jsonl`). In Allure a correlated test carries the
+  service's own log lines for it, and links to Loki and Tempo. A demo failure (`@demo-failure`,
+  skipped unless `AIQA_DEMO_FAILURE=1`) shows it.
+- `pnpm report:hub`: one index per run of every report type, present, missing or off
+  (`AIQA_REPORTS_OFF`), duplicates listed, every report copied with the same navigation bar, specs
+  linked to their reports, and a lineage graph from specs to runs to reports to artifacts.
+- The web app's **KPIs** page: pass rate by pipeline (each run now records its CI system), run time
+  by suite against the median, failure categories by day, flaky tests.
+- CI: GitHub's new `allure` job (history in the Actions cache; on `main` the report is published with
+  the docs site at `/allure-report/`), Jenkins and Azure DevOps (Windows) build the report and the hub
+  after every run; the optional Jenkins Allure plugin is used when installed. Guide:
+  [reports.md](reports.md).
+- Fixed on the way: the Windows Jenkins and Azure DevOps pipelines now also run `pnpm ai-kit:check`
+  and `pnpm knowledge:check` (Phase 3 had added them only to the Linux files), and tools are started
+  with Node instead of a shell, so a checkout path with spaces works ([lessons](ci-lessons.md)).
+
+**Run.** Linux workspace: Prettier, ESLint, type-check, 502 unit tests (26 new), docs site build.
+Windows laptop (one machine run, `ci-lock`): unit tests; data suites 70 passed; the demo failure
+failed as meant, its attachment showing the service log `order rejected` with the test's request id,
+carried over Kafka; contracts 9; API 18; web app 45 (the KPI page included); Allure report of six
+suites (API, data, web app, contract, k6, agent evals; 153 results, 52 tests linked, 34 with service
+log lines), history kept across two generations; report hub with 11 reports present.
+
+**Still to do.** Green pipelines on the Phase 4 commit; the sample report on GitHub Pages after the
+first CI run on `main`.
+
 ## AI engineering kit (Phase 3, 1 Dec)
 
 **Built.** One source, `ai-kit/`, synced by `pnpm ai-kit:sync` to GitHub Copilot (`.github/`), Claude

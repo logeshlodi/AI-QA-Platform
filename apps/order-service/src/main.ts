@@ -20,6 +20,14 @@ import { ordersProcessed, processingSeconds, shutdownMetrics } from './metrics';
 import { PartitionWorkers } from './partitions';
 import { startGrpc } from './grpc';
 import { rabbitNotifier, ROUTING_KEYS, silentNotifier } from './notifications';
+import {
+  callerTraceId,
+  currentRequestId,
+  requestIdFrom,
+  requestIdHeader,
+  traceIdFrom,
+  withRequestContext,
+} from './correlation';
 
 const kafka = { clientId: 'order-service', bootstrapBrokers: config.kafkaBrokers };
 const producer = new Producer({ ...kafka, idempotent: true, serializers: stringSerializers });
@@ -34,13 +42,25 @@ const notifier = config.rabbitmqUrl
 const authConfig = authConfigFromEnv();
 const authorize = authConfig ? createAuthorizer(authConfig) : undefined;
 
-// One JSON object per line; traceId (when tracing is on) lets Grafana jump from a log line to its trace.
+// One JSON object per line. traceId lets Grafana jump from a log line to its trace (the service's own
+// trace when tracing is on, else the caller's from traceparent); requestId finds every line of one test.
 const log = (message: string, extra: Record<string, unknown> = {}) =>
-  console.log(JSON.stringify({ at: new Date().toISOString(), message, traceId: currentTraceId(), ...extra }));
+  console.log(
+    JSON.stringify({
+      at: new Date().toISOString(),
+      message,
+      requestId: currentRequestId(),
+      traceId: currentTraceId() ?? callerTraceId(),
+      ...extra,
+    }),
+  );
+
+// Trace context and the request id travel together on every message the service publishes.
+const messageHeaders = () => ({ ...traceHeaders(), ...requestIdHeader() });
 
 // The current trace travels with the message, so the consumer's work joins the same trace.
 const publish = (topic: string, key: string, value: unknown) =>
-  producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: traceHeaders() }] });
+  producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: messageHeaders() }] });
 
 /** One message from orders.placed, start to finish. */
 async function handle(raw: string | undefined, key: string | undefined): Promise<void> {
@@ -56,7 +76,7 @@ async function handle(raw: string | undefined, key: string | undefined): Promise
     const reason = json === undefined ? 'not JSON' : parsed.error.issues.map((i) => i.message).join('; ');
     const event = deadLetterEvent(reason, raw);
     await publish(TOPICS.deadLetter, key ?? 'unknown', event);
-    await notifier.publish(ROUTING_KEYS.deadLettered, key ?? 'unknown', event, traceHeaders());
+    await notifier.publish(ROUTING_KEYS.deadLettered, key ?? 'unknown', event, messageHeaders());
     ordersProcessed.add(1, { outcome: 'invalid' });
     log('order rejected to DLQ', { key, reason });
     return;
@@ -73,12 +93,12 @@ async function handle(raw: string | undefined, key: string | undefined): Promise
     await recordAudit({ orderId: order.id, event: 'confirmed' });
     const event = confirmedEvent(order);
     await publish(TOPICS.confirmed, order.id, event);
-    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, traceHeaders());
+    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
   } else {
     await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
     const event = rejectedEvent(order, outcome.reason);
     await publish(TOPICS.rejected, order.id, event);
-    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, traceHeaders());
+    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
   }
   processingSeconds.record((performance.now() - started) / 1000, { outcome: outcome.kind });
   log(`order ${outcome.kind}`, { orderId: order.id });
@@ -121,7 +141,28 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
 
 const issues = (error: { issues: { message: string }[] }) => error.issues.map((i) => i.message).join('; ');
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer((req, res) => {
+  // Health checks every few seconds would drown out the requests that matter.
+  if (req.url === '/health') return void route(req, res);
+  const requestId = requestIdFrom(req.headers['x-request-id']);
+  res.setHeader('x-request-id', requestId);
+  const started = performance.now();
+  res.on('finish', () =>
+    withRequestContext({ requestId, callerTraceId: traceIdFrom(req.headers.traceparent) }, () =>
+      log('http request', {
+        method: req.method,
+        path: (req.url ?? '').split('?')[0],
+        status: res.statusCode,
+        ms: Math.round(performance.now() - started),
+      }),
+    ),
+  );
+  void withRequestContext({ requestId, callerTraceId: traceIdFrom(req.headers.traceparent) }, () =>
+    route(req, res),
+  );
+});
+
+async function route(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
     if (req.url === '/health') return json(res, ready ? 200 : 503, { ready });
     if (req.method === 'GET' && req.url === '/openapi.json')
@@ -185,7 +226,7 @@ const server = http.createServer(async (req, res) => {
     log('request failed', { method: req.method, url: req.url, error: (error as Error).message });
     return json(res, 500, { error: 'internal error' });
   }
-});
+}
 
 async function start(): Promise<void> {
   await mongo.connect();
@@ -245,7 +286,14 @@ const workers = new PartitionWorkers<PlacedMessage>(
         'messaging.destination.partition.id': String(message.partition),
         'messaging.kafka.offset': String(message.offset),
       },
-      () => handle(message.value ?? undefined, message.key || undefined),
+      () =>
+        withRequestContext(
+          {
+            requestId: message.headers?.get('x-request-id') ?? `kafka-${message.partition}-${message.offset}`,
+            callerTraceId: traceIdFrom(message.headers?.get('traceparent')),
+          },
+          () => handle(message.value ?? undefined, message.key || undefined),
+        ),
     );
     lastHandled.set(message.partition, message);
     if (Date.now() - (lastCommitAt.get(message.partition) ?? 0) >= 1000) {

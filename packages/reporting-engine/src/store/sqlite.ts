@@ -8,7 +8,7 @@ import type { RunRepository } from './repository';
 export const RUN_SCHEMA = `
 CREATE TABLE IF NOT EXISTS test_run (
   id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
-  git_sha TEXT, branch TEXT, environment TEXT NOT NULL, project TEXT NOT NULL
+  git_sha TEXT, branch TEXT, environment TEXT NOT NULL, project TEXT NOT NULL, pipeline TEXT
 );
 CREATE TABLE IF NOT EXISTS test_result (
   run_id TEXT NOT NULL REFERENCES test_run(id), test_id TEXT NOT NULL, retry INTEGER NOT NULL,
@@ -75,6 +75,15 @@ export class SqliteRunRepository implements RunRepository {
     if (!columns.some((column) => column.name === 'metrics')) {
       this.db.exec('ALTER TABLE test_result ADD COLUMN metrics TEXT');
     }
+    // ...and before the CI system that ran each run was recorded (for the KPI page).
+    if (
+      !this.db
+        .prepare('PRAGMA table_info(test_run)')
+        .all()
+        .some((column) => column.name === 'pipeline')
+    ) {
+      this.db.exec('ALTER TABLE test_run ADD COLUMN pipeline TEXT');
+    }
   }
 
   saveRun({ run, results }: StoredRun): void {
@@ -83,7 +92,7 @@ export class SqliteRunRepository implements RunRepository {
       this.db.prepare('DELETE FROM test_result WHERE run_id = ?').run(run.id);
       this.db
         .prepare(
-          'INSERT OR REPLACE INTO test_run (id, started_at, finished_at, git_sha, branch, environment, project) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          'INSERT OR REPLACE INTO test_run (id, started_at, finished_at, git_sha, branch, environment, project, pipeline) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           run.id,
@@ -93,6 +102,7 @@ export class SqliteRunRepository implements RunRepository {
           run.branch ?? null,
           run.environment,
           run.suite,
+          run.pipeline ?? null,
         );
       const insert = this.db.prepare(
         'INSERT INTO test_result (run_id, test_id, retry, title, file, status, duration_ms, error_message, failure_category, project, metrics) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -133,6 +143,7 @@ export class SqliteRunRepository implements RunRepository {
         environment: text(row.environment),
         gitSha: optional(row.git_sha),
         branch: optional(row.branch),
+        ...(optional(row.pipeline) ? { pipeline: optional(row.pipeline) } : {}),
       },
       results: results.all(text(row.id)).map((r) => ({
         runId: text(r.run_id),

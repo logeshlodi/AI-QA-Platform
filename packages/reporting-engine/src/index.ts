@@ -8,3 +8,6 @@ export * from './store/sqlite';
 export * from './store/factory';
 export * from './config';
 export * from './pdf';
+export * from './allure';
+export * from './kpis';
+export * from './hub';
