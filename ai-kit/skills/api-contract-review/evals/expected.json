@@ -1,0 +1,32 @@
+{
+  "$comment": "What api-contract-review must find in contract.diff.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "rename",
+      "pattern": "customerId|customerUuid|renam",
+      "why": "renamed field"
+    },
+    {
+      "id": "narrow",
+      "pattern": "quantity|max\\(10\\)|narrow",
+      "why": "narrowed range"
+    },
+    {
+      "id": "required",
+      "pattern": "channel|required",
+      "why": "new required field"
+    },
+    {
+      "id": "status",
+      "pattern": "202|201|status",
+      "why": "status code changed"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "optional-ok",
+      "pattern": "giftNote[^}]*\"must\"",
+      "why": "an optional field is compatible"
+    }
+  ]
+}

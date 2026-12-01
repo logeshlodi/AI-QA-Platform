@@ -1,0 +1,3 @@
+Scanner now finds: order-service.endpoint.get-orders-id-history (apps/order-service/src/api.ts:120)
+Stored records: order-service.endpoint.get-orders-id (api.ts:96), order-service.config-flag.parallel-partitions (config.ts:30)
+config.ts line 30 now reads: "rabbitmqUrl: process.env.RABBITMQ_URL || undefined,"

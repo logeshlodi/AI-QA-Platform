@@ -1,0 +1,37 @@
+{
+  "skill": "design-review",
+  "findings": [
+    {
+      "file": "tests/journeys/checkout.spec.ts",
+      "line": 9,
+      "rule": "design-layering",
+      "severity": "should",
+      "message": "The spec calls fetch itself: every spec needing orders will copy it",
+      "fix": "Add listOrders() to OrderClient and use it from a fixture"
+    },
+    {
+      "file": "tests/journeys/checkout.spec.ts",
+      "line": 2,
+      "rule": "design-coupling",
+      "severity": "should",
+      "message": "Imports ai-engine internals (src/tasks/internal) instead of the package index",
+      "fix": "Import from @aiqa/ai-engine"
+    },
+    {
+      "file": "tests/journeys/checkout.spec.ts",
+      "line": 4,
+      "rule": "design-setup",
+      "severity": "should",
+      "message": "beforeEach creates orders for every test, even those that do not need them",
+      "fix": "Make an orders fixture that creates and deletes them"
+    },
+    {
+      "file": "tests/journeys/checkout.spec.ts",
+      "line": 12,
+      "rule": "design-errors",
+      "severity": "must",
+      "message": "An empty catch hides a failed navigation",
+      "fix": "Remove the try/catch; let the step fail with its error"
+    }
+  ]
+}

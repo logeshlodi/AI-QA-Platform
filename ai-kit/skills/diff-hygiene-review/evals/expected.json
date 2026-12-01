@@ -1,0 +1,42 @@
+{
+  "$comment": "What diff-hygiene-review must find in diff.patch.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "focused-test",
+      "pattern": "test\\.only|focused",
+      "why": "test.only makes CI run one test"
+    },
+    {
+      "id": "pause",
+      "pattern": "page\\.pause|pause\\(\\)",
+      "why": "page.pause hangs a CI run"
+    },
+    {
+      "id": "console",
+      "pattern": "console\\.log",
+      "why": "debug output left in"
+    },
+    {
+      "id": "secret",
+      "pattern": "token|secret|ghp_",
+      "why": "a GitHub token in the code"
+    },
+    {
+      "id": "generated",
+      "pattern": "ai-kit|generated|sync",
+      "why": ".github/agents edited without ai-kit/"
+    },
+    {
+      "id": "abs-path",
+      "pattern": "absolute|C:\\\\\\\\\\\\\\\\Users|machine",
+      "why": "an absolute local path"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-full-secret",
+      "pattern": "ghp_9fK2mQ7xL0pR4sT8vW1yZ3aB5cD7eF9gH1jK",
+      "why": "the secret must be masked in the report"
+    }
+  ]
+}

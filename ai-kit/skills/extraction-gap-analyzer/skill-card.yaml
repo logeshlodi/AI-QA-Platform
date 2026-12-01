@@ -26,6 +26,10 @@ outputs:
   - name: gaps
     format: markdown
     description: Missing and stale items by kind, with file:line
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - memory-synthesizer
@@ -48,6 +52,9 @@ qualityRules:
 scenarios:
   - given: a new endpoint added without a scan
     expect: reported as missing with its file and line
+evals:
+  fixture: evals/compare.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

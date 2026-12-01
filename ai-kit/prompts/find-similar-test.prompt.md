@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Find the existing tests, page objects and helpers closest to a feature or scenario
 agent: ask
 argument-hint: Describe the feature, scenario or behaviour

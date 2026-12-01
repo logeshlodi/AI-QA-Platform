@@ -32,6 +32,10 @@ outputs:
   - name: builders
     format: typescript
     description: Builder or factory code in the repo style
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - writing-plans
@@ -53,6 +57,9 @@ qualityRules:
 scenarios:
   - given: cases needing an expired and a valid discount code
     expect: a builder with defaults and overrides, two named presets, clean-up in the fixture
+evals:
+  fixture: evals/cases.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

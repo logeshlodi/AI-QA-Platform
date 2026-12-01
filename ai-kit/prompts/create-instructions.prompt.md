@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Create a new path-scoped instructions file in ai-kit/ for a kind of file
 agent: agent
 argument-hint: The kind of file (e.g. "GraphQL clients") and its glob

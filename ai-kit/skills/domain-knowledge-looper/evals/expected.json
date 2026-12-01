@@ -1,0 +1,25 @@
+{
+  "$comment": "What domain-knowledge-looper must find in service.ts.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "limit-rule",
+      "pattern": "business-rule[^}]*(limit|500)|(limit|500)[^}]*business-rule",
+      "why": "the limit rule"
+    },
+    {
+      "id": "blocked",
+      "pattern": "blocked",
+      "why": "the blocked-customer rule"
+    },
+    {
+      "id": "state",
+      "pattern": "state-machine",
+      "why": "the status lifecycle"
+    },
+    {
+      "id": "source",
+      "pattern": "\"line\":\\s*3",
+      "why": "cites the line"
+    }
+  ]
+}

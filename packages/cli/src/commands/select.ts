@@ -35,6 +35,15 @@ export function changedFiles(root: string, base: string): { files: string[]; dif
   return { files: [...files].sort(), diff, base: from };
 }
 
+/**
+ * What `git commit` would record: the staged files (added, copied, modified or renamed) and each one's
+ * staged content, which may differ from the working tree when only part of a file was added.
+ */
+export function stagedFiles(root: string): { files: string[]; content: (file: string) => string } {
+  const files = lines(git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR'])).sort();
+  return { files, content: (file) => git(root, ['show', `:${file}`]) };
+}
+
 const chain = (via: string[]): string => {
   const middle = via.slice(1, -1);
   return middle.length <= 2

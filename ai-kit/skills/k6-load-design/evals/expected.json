@@ -1,0 +1,37 @@
+{
+  "$comment": "What k6-load-design must find in request.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "shape",
+      "pattern": "\"shape\":\\s*\"load\"",
+      "why": "load shape"
+    },
+    {
+      "id": "executor",
+      "pattern": "constant-arrival-rate",
+      "why": "rate executor"
+    },
+    {
+      "id": "p95",
+      "pattern": "p\\(95\\)\\s*<\\s*300",
+      "why": "latency threshold"
+    },
+    {
+      "id": "errors",
+      "pattern": "http_req_failed",
+      "why": "error-rate threshold"
+    },
+    {
+      "id": "target",
+      "pattern": "order",
+      "why": "our service"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-public",
+      "pattern": "\"target\":\\s*\"[^\"]*saucedemo",
+      "why": "never a public site as the target"
+    }
+  ]
+}

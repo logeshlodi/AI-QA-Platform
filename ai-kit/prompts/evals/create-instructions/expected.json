@@ -1,0 +1,25 @@
+{
+  "$comment": "What the create-instructions prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "applyTo",
+      "pattern": "applyTo",
+      "why": "front matter"
+    },
+    {
+      "id": "mandatory",
+      "pattern": "Mandatory",
+      "why": "Mandatory section"
+    },
+    {
+      "id": "forbidden",
+      "pattern": "Forbidden",
+      "why": "Forbidden section"
+    },
+    {
+      "id": "zod",
+      "pattern": "zod",
+      "why": "a rule from the example"
+    }
+  ]
+}

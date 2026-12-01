@@ -1,0 +1,20 @@
+{
+  "$comment": "What ops-workflow-analyzer must find in timings.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "install",
+      "pattern": "install[^}]*cache|cache[^}]*install",
+      "why": "cache the install"
+    },
+    {
+      "id": "evals",
+      "pattern": "evals",
+      "why": "the slowest step"
+    },
+    {
+      "id": "numbers",
+      "pattern": "\"minutes\":\\s*(6|39|40)",
+      "why": "numbers from history"
+    }
+  ]
+}

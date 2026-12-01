@@ -26,6 +26,10 @@ outputs:
   - name: ideas
     format: markdown
     description: Grouped risks and test ideas, plus open questions
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -47,6 +51,9 @@ qualityRules:
 scenarios:
   - given: the story "a shopper can apply one discount code"
     expect: ideas covering invalid, expired, second code, case, whitespace, concurrency, a11y of the error
+evals:
+  fixture: evals/story.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

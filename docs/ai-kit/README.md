@@ -20,7 +20,7 @@ flowchart LR
 | Instructions  | 1 general + 6 by file type | The rules: mandatory, forbidden, and one error-message template (what, rule, consequence, fix)                                                   |
 | Prompts       | 8                          | Repeatable requests: story → test plan, story → spec, story → skeleton, find a similar test, review, refactor a spec, app docs, new instructions |
 | Agents        | 6                          | Roles with their tools and skills: code reviewer, test planner, test generator, test healer, domain knowledge extractor, release reviewer        |
-| Skills        | 28                         | How to do one job well, each with a skill card, examples, and where useful a report schema, references or scripts                                |
+| Skills        | 28                         | How to do one job well, each with a skill card, an output schema, references, a checking script, examples and an eval                            |
 | Hooks         | 3                          | Block unsafe commands, log every tool call (secrets masked), format each edited file                                                             |
 | Domain memory | 13 record kinds            | Facts about the system as checked JSON lines in [`memories/repo`](../../memories/repo/README.md)                                                 |
 
@@ -72,12 +72,45 @@ What the hooks do:
 2. `pnpm ai-kit:sync` writes the copies and removes stale ones.
 3. `pnpm ai-kit:check` is what CI runs: drift check plus `scripts/ai-kit/validate.mjs`, which checks
    every skill card against [the schema](../../scripts/ai-kit/card-schema.mjs), that the files a card
-   names exist, that workflow links point at real skills, and that instructions, prompts and agents
-   have their front matter.
-4. Commit `ai-kit/` and the generated files together.
+   names exist, that workflow links point at real skills, that every skill has its full folder
+   anatomy, that every eval's golden answer passes, and that instructions, prompts and agents have
+   their front matter.
+4. Bump the skill's card `version` (or the prompt's `x-version`) when its behaviour changes: eval
+   scores are recorded per version.
+5. Commit `ai-kit/` and the generated files together.
 
-A new skill is a folder `ai-kit/skills/<name>/` with `SKILL.md` (front matter `name` and
-`description`), `skill-card.yaml` and `examples/`. Copy a similar skill and change it.
+### Skill folder anatomy
+
+Every skill has the same folders, and the validator fails a skill that is missing one:
+
+| Path                       | Holds                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `SKILL.md`                 | How to do the work (front matter `name`, `description`); what assistants load                          |
+| `skill-card.yaml`          | What it is for, inputs, outputs, workflow links, quality rules, version, and where its eval is         |
+| `assets/`                  | The JSON schema of its output (named by the card's json output)                                        |
+| `references/`              | The background it relies on: rule lists, tables, checklists                                            |
+| `scripts/check-output.mjs` | `node scripts/check-output.mjs <out.json> [--expected evals/expected.json]`: checks shape and findings |
+| `examples/`                | Worked examples, including `sample-output.json`: the golden answer to the eval                         |
+| `evals/`                   | A fixture with planted issues (`*.txt`, so no tool lints it) and `expected.json`: what must be found   |
+
+A new skill: copy a similar skill's folder and change every file.
+
+### Evals for the kit
+
+`expected.json` lists `mustFind` patterns (each with an id and why it matters), optional
+`mustNotFind` patterns (a false alarm the fixture invites, or a secret that must be masked), and a
+`gate` (default 80 % of `mustFind`). Patterns are case-insensitive regular expressions matched against
+the output, so a finding counts wherever the skill puts it. Prompts have the same in
+`ai-kit/prompts/evals/<name>/` (fixture, expected, sample answer), and their version in `x-version`.
+
+| Command                                | What it does                                                                                                                                | Where it runs          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `pnpm ai-kit:check`                    | Every golden answer fits its schema and passes its eval: the eval and the skill agree                                                       | CI, every change       |
+| `pnpm aiqa agents eval kit --check`    | The same, as a report per skill and prompt; `--skill <name>` for one                                                                        | Anywhere               |
+| `pnpm aiqa agents eval kit [--record]` | The configured model does each skill's and prompt's work from its own text; recall per eval, recorded as suite `kit-evals` with the version | Jenkins agents nightly |
+
+The scoring is one module, [`scripts/ai-kit/skill-output.mjs`](../../scripts/ai-kit/skill-output.mjs),
+used by the validator, the eval runner and every skill's `check-output.mjs`.
 
 ## Domain knowledge memory
 
@@ -89,6 +122,9 @@ every record, and `pnpm knowledge:summary` writes the token-budgeted digest assi
 
 ## Reviewing before you commit
 
+`pnpm review:uncommitted` reviews everything not yet committed; `pnpm review:staged` (or
+`.\scripts\review-uncommitted.ps1 -Staged`) reviews only what `git add` has staged, as staged:
+exactly what the next commit records, even when a file was edited again after staging.
 [QUICKSTART_REVIEW.md](../../QUICKSTART_REVIEW.md) is the two-minute version;
 [CODE_REVIEW_GUIDE.md](../../CODE_REVIEW_GUIDE.md) explains severities, the finding format and who
 reviews what.

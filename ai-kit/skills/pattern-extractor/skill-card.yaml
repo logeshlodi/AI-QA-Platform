@@ -29,6 +29,10 @@ outputs:
   - name: records
     format: jsonl
     description: pattern records
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - test-generation-repo-style
@@ -51,6 +55,9 @@ qualityRules:
 scenarios:
   - given: area api
     expect: client-per-service, zod-parse-response, fixture-provides-client, error-includes-operation
+evals:
+  fixture: evals/clients.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

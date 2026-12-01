@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "skill-catalog-router output",
+  "type": "object",
+  "required": ["skill", "route"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["skill-catalog-router"]
+    },
+    "route": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["skill", "why"],
+        "properties": {
+          "skill": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

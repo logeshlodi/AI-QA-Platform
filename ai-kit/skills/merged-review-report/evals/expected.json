@@ -1,0 +1,32 @@
+{
+  "$comment": "What merged-review-report must find in findings.json.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "dedup",
+      "pattern": "waitForResponse",
+      "why": "the clearer message kept"
+    },
+    {
+      "id": "sources",
+      "pattern": "rules[^\\]]*playwright-spec-review|playwright-spec-review[^\\]]*rules",
+      "why": "both sources listed"
+    },
+    {
+      "id": "focused",
+      "pattern": "no-focused-test",
+      "why": "kept"
+    },
+    {
+      "id": "title",
+      "pattern": "title-says-what-user-gets",
+      "why": "kept"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "backslash",
+      "pattern": "tests\\\\\\\\\\\\\\\\cart",
+      "why": "paths normalised"
+    }
+  ]
+}

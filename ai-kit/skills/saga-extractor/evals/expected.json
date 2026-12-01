@@ -1,0 +1,25 @@
+{
+  "$comment": "What saga-extractor must find in flow.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "states",
+      "pattern": "state-machine",
+      "why": "lifecycle"
+    },
+    {
+      "id": "dlq",
+      "pattern": "dlq|dead",
+      "why": "dead-letter path"
+    },
+    {
+      "id": "rollback",
+      "pattern": "roll",
+      "why": "compensation"
+    },
+    {
+      "id": "notifications",
+      "pattern": "notifications|integration",
+      "why": "the hop to notifications"
+    }
+  ]
+}

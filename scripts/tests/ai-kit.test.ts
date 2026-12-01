@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,6 +8,8 @@ import { reviewByRules } from '../../packages/ai-agents/src/review/rules';
 import { buildOutputs, diffOutputs, joinFrontMatter, splitFrontMatter } from '../ai-kit/sync.mjs';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { validateKit } from '../ai-kit/validate.mjs';
+// @ts-expect-error -- a plain ESM script with no type declarations
+import { checkExpected, checkSchema, scoreOutput } from '../ai-kit/skill-output.mjs';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { classifyCommand } from '../ai-kit/hooks/guard-command.mjs';
 // @ts-expect-error -- a plain ESM script with no type declarations
@@ -57,10 +60,100 @@ describe('ai-kit: one source for Copilot, Claude Code and Codex', () => {
     fs.rmSync(path.join(skill, 'examples'), { recursive: true });
     const { problems } = validateKit(dir);
     expect(problems.join('\n')).toMatch(/brainstorming\/skill-card\.yaml: status/);
-    expect(problems.join('\n')).toMatch(/brainstorming: examples\/ must hold at least one worked example/);
+    expect(problems.join('\n')).toMatch(/brainstorming: examples\/ is missing or empty/);
     const fixed = fs.readFileSync(card, 'utf8').replace('status: finished', 'status: stable');
     fs.writeFileSync(card, fixed);
     expect(validateKit(dir).problems.join('\n')).toMatch(/names "no-such-skill", which is not a skill here/);
+  });
+
+  it('requires the full folder anatomy, an eval and a golden answer that passes it', () => {
+    const dir = kitCopy();
+    const skill = path.join(dir, 'ai-kit', 'skills', 'naming-review');
+    fs.rmSync(path.join(skill, 'references'), { recursive: true });
+    fs.rmSync(path.join(skill, 'scripts', 'check-output.mjs'));
+    const sample = path.join(skill, 'examples', 'sample-output.json');
+    const golden = JSON.parse(fs.readFileSync(sample, 'utf8'));
+    golden.findings = golden.findings.slice(0, 1); // the example no longer finds what the eval plants
+    fs.writeFileSync(sample, JSON.stringify(golden));
+    const prompt = path.join(dir, 'ai-kit', 'prompts', 'review-code.prompt.md');
+    fs.writeFileSync(prompt, fs.readFileSync(prompt, 'utf8').replace(/^x-version: .*\n/m, ''));
+    const text = validateKit(dir).problems.join('\n');
+    expect(text).toMatch(/naming-review: references\/ is missing or empty/);
+    expect(text).toMatch(/naming-review: scripts\/check-output\.mjs is missing/);
+    expect(text).toMatch(
+      /naming-review: eval: the sample does not pass its eval \(missed: btn1, flag, dostuff/,
+    );
+    expect(text).toMatch(/prompts\/evals\/review-code: eval: front matter needs x-version/);
+  });
+
+  it("each skill's check-output.mjs checks an output against its schema and its eval", () => {
+    const skill = path.join(ROOT, 'ai-kit', 'skills', 'locator-healing');
+    const run = (file: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          path.join(skill, 'scripts', 'check-output.mjs'),
+          file,
+          '--expected',
+          path.join(skill, 'evals', 'expected.json'),
+        ],
+        { encoding: 'utf8' },
+      );
+    const ok = run(path.join(skill, 'examples', 'sample-output.json'));
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toMatch(/found 3 of 3/);
+    const bad = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'kit-out-')), 'out.json');
+    temps.push(path.dirname(bad));
+    fs.writeFileSync(
+      bad,
+      JSON.stringify({
+        skill: 'locator-healing',
+        heal: { file: 'x', old: "page.locator('#checkout')", new: "page.locator('//button')" },
+      }),
+    );
+    const failed = run(bad);
+    expect(failed.status).toBe(1);
+    expect(failed.stderr).toMatch(/heal: why is required/);
+    expect(failed.stdout).toMatch(/false alarms: no-xpath/);
+  });
+
+  it('the scorer and the schema subset: recall against a gate, false alarms, and the shape rules', () => {
+    const expected = {
+      mustFind: [
+        { id: 'a', pattern: 'wait', why: '' },
+        { id: 'b', pattern: 'only', why: '' },
+      ],
+      mustNotFind: [{ id: 'x', pattern: 'secret123', why: '' }],
+      gate: 0.5,
+    };
+    expect(scoreOutput(expected, { m: 'a fixed WAIT' })).toMatchObject({
+      found: ['a'],
+      missed: ['b'],
+      recall: 0.5,
+      passed: true,
+    });
+    expect(scoreOutput(expected, 'wait only secret123')).toMatchObject({ falseAlarms: ['x'], passed: false });
+    expect(checkExpected({ mustFind: [{ id: 'a', pattern: '(' }] }).join()).toMatch(
+      /needs id, pattern and why/,
+    );
+    expect(checkExpected({ mustFind: [] }).join()).toMatch(/at least one/);
+    const schema = {
+      type: 'object',
+      required: ['n'],
+      additionalProperties: false,
+      properties: {
+        n: { type: 'integer', minimum: 1 },
+        s: { enum: ['must', 'should'] },
+        l: { type: 'array', minItems: 1 },
+      },
+    };
+    expect(checkSchema(schema, { n: 2, s: 'must', l: [1] })).toEqual([]);
+    expect(checkSchema(schema, { n: 0, s: 'nope', l: [], z: 1 })).toEqual([
+      '$.n: below the minimum 1',
+      '$.s: "nope" is not one of must, should',
+      '$.l: needs at least 1 item(s)',
+      '$: unexpected property z',
+    ]);
   });
 
   it('keeps the generated files in step with ai-kit/ (the CI drift check)', () => {

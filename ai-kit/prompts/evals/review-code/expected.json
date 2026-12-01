@@ -1,0 +1,20 @@
+{
+  "$comment": "What the review-code prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "wait",
+      "pattern": "waitForTimeout|fixed wait",
+      "why": "fixed wait"
+    },
+    {
+      "id": "only",
+      "pattern": "test\\.only|focused",
+      "why": "focused test"
+    },
+    {
+      "id": "verdict",
+      "pattern": "changes needed",
+      "why": "verdict"
+    }
+  ]
+}

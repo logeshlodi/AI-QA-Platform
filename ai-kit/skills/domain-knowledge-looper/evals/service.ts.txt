@@ -1,0 +1,8 @@
+// apps/billing/src/main.ts
+1  const LIMIT_CENTS = 500_000;
+2  export function charge(order) {
+3    if (order.totalCents > LIMIT_CENTS) return { status: 'held', reason: 'over limit' };
+4    if (order.customer.blocked) return { status: 'refused', reason: 'blocked customer' };
+5    return { status: 'charged' };
+6  }
+7  // statuses: pending -> charged | held | refused; held -> charged after review

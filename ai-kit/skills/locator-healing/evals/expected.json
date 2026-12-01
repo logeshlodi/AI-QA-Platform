@@ -1,0 +1,27 @@
+{
+  "$comment": "What locator-healing must find in failure.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "role",
+      "pattern": "getByRole\\(.button.,\\s*\\{\\s*name:\\s*.Go to checkout",
+      "why": "role and name"
+    },
+    {
+      "id": "page-object",
+      "pattern": "cart\\.page",
+      "why": "changes the page object"
+    },
+    {
+      "id": "describe",
+      "pattern": "describe",
+      "why": "keeps describe"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-xpath",
+      "pattern": "xpath|//button",
+      "why": "no XPath"
+    }
+  ]
+}

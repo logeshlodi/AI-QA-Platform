@@ -1,0 +1,20 @@
+{
+  "$comment": "What the refactor-spec prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "locator",
+      "pattern": "getByRole|page object",
+      "why": "locator into the page object"
+    },
+    {
+      "id": "wait",
+      "pattern": "toHaveText|web-first",
+      "why": "web-first assertion"
+    },
+    {
+      "id": "same",
+      "pattern": "same|2 (tests )?pass",
+      "why": "same tests pass"
+    }
+  ]
+}

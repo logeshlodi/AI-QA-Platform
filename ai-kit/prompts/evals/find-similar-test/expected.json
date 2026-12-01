@@ -1,0 +1,20 @@
+{
+  "$comment": "What the find-similar-test prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "sorting",
+      "pattern": "sorting\\.spec",
+      "why": "the similar spec"
+    },
+    {
+      "id": "page",
+      "pattern": "inventory\\.page",
+      "why": "the page object"
+    },
+    {
+      "id": "reuse",
+      "pattern": "sortSelect|reuse",
+      "why": "what to reuse"
+    }
+  ]
+}

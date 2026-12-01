@@ -1,0 +1,4 @@
+Story SHOP-77 (save a cart for later), AC1 store items and quantities, AC2 restore prompt on another
+device, AC3 expiry after 30 days.
+Ideas: save then restore same items; expired cart (31 days) not offered; prompt announced to screen
+readers; out-of-stock item on restore; two devices restore at once.

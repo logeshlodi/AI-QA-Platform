@@ -1,0 +1,47 @@
+{
+  "skill": "scheduled-job-extractor",
+  "records": [
+    {
+      "id": "ci.scheduled-job.mutation-weekly",
+      "kind": "scheduled-job",
+      "name": "Mutation testing weekly",
+      "summary": "Sundays 02:30 UTC (08:00 IST): Stryker on the unit tests.",
+      "source": {
+        "file": ".github/workflows/mutation.yml",
+        "line": 7
+      },
+      "details": {
+        "cron": "30 2 * * 0",
+        "timezone": "UTC"
+      }
+    },
+    {
+      "id": "ci.scheduled-job.agents-nightly",
+      "kind": "scheduled-job",
+      "name": "Jenkins agents nightly",
+      "summary": "About 03:00 laptop time: agent evals and judged quality.",
+      "source": {
+        "file": "infrastructure/jenkins/Jenkinsfile.agents-nightly",
+        "line": 30
+      },
+      "details": {
+        "cron": "H 3 * * *",
+        "timezone": "laptop (IST)"
+      }
+    },
+    {
+      "id": "web.scheduled-job.purge-sessions",
+      "kind": "scheduled-job",
+      "name": "Purge expired sessions",
+      "summary": "Hourly in the web app process: purgeExpiredSessions.",
+      "source": {
+        "file": "apps/web/src/lib/cleanup.ts",
+        "line": 12
+      },
+      "details": {
+        "every": "1 hour",
+        "timezone": "n/a"
+      }
+    }
+  ]
+}

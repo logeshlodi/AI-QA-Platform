@@ -1,0 +1,30 @@
+{
+  "$comment": "What writing-plans must find in ideas.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "ac1",
+      "pattern": "AC1",
+      "why": "AC1 covered"
+    },
+    {
+      "id": "ac2",
+      "pattern": "AC2",
+      "why": "AC2 covered"
+    },
+    {
+      "id": "ac3",
+      "pattern": "AC3",
+      "why": "AC3 covered"
+    },
+    {
+      "id": "api-level",
+      "pattern": "\"level\":\\s*\"api\"",
+      "why": "rules at the API level"
+    },
+    {
+      "id": "p1",
+      "pattern": "\"priority\":\\s*\"P1\"",
+      "why": "a release blocker"
+    }
+  ]
+}

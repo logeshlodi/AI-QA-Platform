@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Turn a user story into a risk-based test plan (cases, levels, data, priorities)
 agent: agent
 argument-hint: Paste the user story and its acceptance criteria, or a path to them

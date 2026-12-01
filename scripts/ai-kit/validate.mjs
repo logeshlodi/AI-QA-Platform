@@ -8,10 +8,19 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import { skillCard } from './card-schema.mjs';
+import { checkKitEvals } from './skill-output.mjs';
 import { splitFrontMatter } from './sync.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TOOLS = new Set(['read', 'search', 'edit', 'execute', 'todo', 'agent', 'web']);
+/** The folders every skill has, and what each must hold. */
+export const ANATOMY = {
+  assets: 'the output schema (named by the card)',
+  references: 'background the skill relies on',
+  scripts: 'check-output.mjs, which checks an output against the schema and the eval',
+  examples: 'a worked example, including sample-output.json (the answer to the eval)',
+  evals: 'a fixture with planted issues and expected.json',
+};
 
 const exists = (p) => fs.existsSync(p);
 const dirs = (p) =>
@@ -58,8 +67,13 @@ export function validateKit(root = ROOT) {
       if (body.trim().length < 200)
         fail(skillMd, 'the body is too short to guide anyone; say how to do the work');
     }
-    if (!exists(path.join(dir, 'examples')) || !fs.readdirSync(path.join(dir, 'examples')).length)
-      fail(dir, 'examples/ must hold at least one worked example');
+    for (const [folder, holds] of Object.entries(ANATOMY))
+      if (!exists(path.join(dir, folder)) || !fs.readdirSync(path.join(dir, folder)).length)
+        fail(dir, `${folder}/ is missing or empty; it holds ${holds}`);
+    if (!exists(path.join(dir, 'scripts', 'check-output.mjs')))
+      fail(dir, 'scripts/check-output.mjs is missing');
+    if (!exists(path.join(dir, 'examples', 'sample-output.json')))
+      fail(dir, 'examples/sample-output.json is missing (the golden answer to the eval)');
     if (!exists(cardFile)) {
       fail(dir, 'skill-card.yaml is missing');
       continue;
@@ -84,7 +98,12 @@ export function validateKit(root = ROOT) {
         fail(cardFile, `outputs.${o.name}.schema ${o.schema} not found`);
     for (const s of card.execution.scripts)
       if (!exists(path.join(root, s))) fail(cardFile, `execution.scripts: ${s} not found`);
-    if (card.evals)
+    const schemaOutput = card.outputs.find((o) => o.schema);
+    if (!schemaOutput) fail(cardFile, 'outputs: one output needs a schema (a JSON schema in assets/)');
+    else if (!schemaOutput.schema.startsWith('assets/'))
+      fail(cardFile, `outputs.${schemaOutput.name}.schema must be in assets/`);
+    if (!card.evals) fail(cardFile, 'evals is missing: name a fixture and expected.json under evals/');
+    else
       for (const k of ['fixture', 'expected'])
         if (!exists(path.join(dir, card.evals[k]))) fail(cardFile, `evals.${k} ${card.evals[k]} not found`);
     for (const k of ['before', 'after', 'related'])
@@ -122,15 +141,25 @@ export function validateKit(root = ROOT) {
       if (!known.has(s)) fail(p, `x-skills names "${s}", which is not a skill here`);
   }
 
-  return { problems, skills: skills.length };
+  // Every eval's golden answer must fit its schema and pass its own expectations, offline.
+  let evals = 0;
+  if (exists(path.join(kit, 'skills')) && exists(path.join(kit, 'prompts')))
+    for (const r of checkKitEvals(root)) {
+      evals++;
+      for (const p of r.problems) fail(r.dir, `eval: ${p}`);
+    }
+
+  return { problems, skills: skills.length, evals };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const { problems, skills } = validateKit();
+  const { problems, skills, evals } = validateKit();
   if (problems.length) {
     console.error(`ai-kit: ${problems.length} problem(s) in ai-kit/:`);
     for (const p of problems) console.error(`  ${p}`);
     process.exit(1);
   }
-  console.log(`ai-kit: ${skills} skills, cards, instructions, prompts and agents are valid.`);
+  console.log(
+    `ai-kit: ${skills} skills, cards, instructions, prompts and agents are valid; ${evals} evals pass offline.`,
+  );
 }

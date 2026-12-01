@@ -1,0 +1,27 @@
+{
+  "$comment": "What mcp-opportunity-mapper must find in tool-use.jsonl.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "order-status",
+      "pattern": "order",
+      "why": "order status lookup"
+    },
+    {
+      "id": "read-only",
+      "pattern": "\"readOnly\":\\s*true",
+      "why": "read-only"
+    },
+    {
+      "id": "freq",
+      "pattern": "\"perWeek\":\\s*14",
+      "why": "frequency from the log"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-flaky",
+      "pattern": "\"tool\":\\s*\"[^\"]*flaky",
+      "why": "flaky_tests already exists"
+    }
+  ]
+}

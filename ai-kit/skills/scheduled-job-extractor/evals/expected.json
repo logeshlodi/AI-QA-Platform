@@ -1,0 +1,25 @@
+{
+  "$comment": "What scheduled-job-extractor must find in pipelines.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "mutation",
+      "pattern": "mutation",
+      "why": "weekly mutation run"
+    },
+    {
+      "id": "utc",
+      "pattern": "UTC",
+      "why": "time zone recorded"
+    },
+    {
+      "id": "jenkins",
+      "pattern": "agents",
+      "why": "Jenkins nightly"
+    },
+    {
+      "id": "interval",
+      "pattern": "purgeExpiredSessions|hourly|session",
+      "why": "in-code job"
+    }
+  ]
+}

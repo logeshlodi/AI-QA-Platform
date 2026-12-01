@@ -131,8 +131,9 @@ Tempo through Grafana, which is what the report's links open. On a laptop with t
 `pnpm k8s:trace`.
 
 **Jenkins Allure plugin.** Manage Jenkins › Plugins › Available plugins › search "Allure" › install
-"Allure Jenkins Plugin"; then Manage Jenkins › Tools › Allure Commandline installations › Add, name
-`allure`, tick "Install automatically" (from Maven Central), Save. The next build shows an "Allure
+"Allure" (3.0 or later); then Manage Jenkins › Tools › Allure installations › Add Allure, name
+`allure`, tick "Install automatically" and keep the version policy "Recommended Allure 3" (the plugin
+also installs the Node.js it needs; our results are Allure 3), Save. The next build shows an "Allure
 Report" link and a trend graph. Without the plugin the pipeline skips that step with a message.
 
 **Azure DevOps report tab.** The Summary tab carries the report's summary without any extension. A

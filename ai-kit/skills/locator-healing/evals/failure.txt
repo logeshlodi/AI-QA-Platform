@@ -1,0 +1,5 @@
+CartPage.checkoutButton = page.locator('#checkout').describe('checkout button')
+Error: locator.click: Timeout 10000ms exceeded. waiting for locator('#checkout')
+Accessibility snapshot after the redesign:
+- button "Go to checkout" [ref=e41]
+- button "Continue shopping" [ref=e42]

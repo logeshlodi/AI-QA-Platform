@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "locator-healing output",
+  "type": "object",
+  "required": ["skill", "heal"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["locator-healing"]
+    },
+    "heal": {
+      "type": "object",
+      "required": ["file", "old", "new", "why", "specsRun"],
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "old": {
+          "type": "string"
+        },
+        "new": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "specsRun": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

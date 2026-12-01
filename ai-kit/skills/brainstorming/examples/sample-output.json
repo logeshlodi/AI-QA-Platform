@@ -1,0 +1,36 @@
+{
+  "skill": "brainstorming",
+  "ideas": [
+    {
+      "heuristic": "Time",
+      "idea": "Cart saved 29, 30 and 31 days ago: the 30-day expiry boundary",
+      "risky": true
+    },
+    {
+      "heuristic": "Concurrency",
+      "idea": "Two devices restore and edit the same saved cart at the same time",
+      "risky": true
+    },
+    {
+      "heuristic": "Data",
+      "idea": "An item went out of stock or changed price since the cart was saved",
+      "risky": true
+    },
+    {
+      "heuristic": "Users",
+      "idea": "A signed-out shopper presses Save for later",
+      "risky": false
+    },
+    {
+      "heuristic": "Security",
+      "idea": "Another user's session cannot restore my cart",
+      "risky": true
+    },
+    {
+      "heuristic": "Accessibility",
+      "idea": "The Restore prompt is announced and reachable by keyboard",
+      "risky": false
+    }
+  ],
+  "questions": ["Does Restore merge with the current cart or replace it?"]
+}

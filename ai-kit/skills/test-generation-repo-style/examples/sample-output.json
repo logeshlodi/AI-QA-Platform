@@ -1,0 +1,16 @@
+{
+  "skill": "test-generation-repo-style",
+  "files": [
+    {
+      "path": "packages/playwright-framework/src/pages/saucedemo/inventory.page.ts",
+      "kind": "page-object",
+      "followed": "sortSelect: added prices = getByTestId(\"inventory-item-price\").describe(\"item prices\")"
+    },
+    {
+      "path": "packages/playwright-framework/tests/features/sorting.spec.ts",
+      "kind": "spec",
+      "followed": "same imports from src/fixtures, inventoryPage fixture, @regression tag",
+      "tests": ["a shopper sorts products by price, low to high"]
+    }
+  ]
+}

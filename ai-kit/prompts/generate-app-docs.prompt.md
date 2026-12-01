@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Write or refresh the documentation of a package or service from its code
 agent: agent
 argument-hint: The package or app folder, e.g. apps/order-service

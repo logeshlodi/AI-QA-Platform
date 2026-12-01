@@ -1,0 +1,17 @@
+{
+  "skill": "extraction-gap-analyzer",
+  "gaps": [
+    {
+      "kind": "endpoint",
+      "item": "GET /orders/{id}/history (order-service.endpoint.get-orders-id-history)",
+      "state": "missing",
+      "where": "apps/order-service/src/api.ts:120"
+    },
+    {
+      "kind": "config-flag",
+      "item": "order-service.config-flag.parallel-partitions",
+      "state": "stale",
+      "where": "config.ts:30 now holds RABBITMQ_URL"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "k6-load-design output",
+  "type": "object",
+  "required": ["skill", "design"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["k6-load-design"]
+    },
+    "design": {
+      "type": "object",
+      "required": ["question", "shape", "executor", "thresholds", "target"],
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "shape": {
+          "enum": ["smoke", "load", "stress", "spike", "soak"]
+        },
+        "executor": {
+          "type": "string"
+        },
+        "thresholds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "target": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

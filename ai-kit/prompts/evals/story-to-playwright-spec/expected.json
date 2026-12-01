@@ -1,0 +1,25 @@
+{
+  "$comment": "What the story-to-playwright-spec prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "fixtures",
+      "pattern": "src/fixtures",
+      "why": "fixtures import"
+    },
+    {
+      "id": "title",
+      "pattern": "locked-out user is refused",
+      "why": "title"
+    },
+    {
+      "id": "users",
+      "pattern": "lockedOutUser",
+      "why": "test data module"
+    },
+    {
+      "id": "run",
+      "pattern": "playwright test",
+      "why": "runs the spec"
+    }
+  ]
+}

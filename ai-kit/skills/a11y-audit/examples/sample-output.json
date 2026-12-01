@@ -1,0 +1,35 @@
+{
+  "skill": "a11y-audit",
+  "findings": [
+    {
+      "element": "input#email",
+      "wcag": "1.3.1, 4.1.2",
+      "impact": "serious",
+      "fix": "Add <label for=\"email\">Email</label>"
+    },
+    {
+      "element": "button.icon-remove",
+      "wcag": "4.1.2",
+      "impact": "serious",
+      "fix": "aria-label=\"Remove item\""
+    },
+    {
+      "element": "div.btn \"Pay now\"",
+      "wcag": "2.1.1",
+      "impact": "critical",
+      "fix": "Use <button type=\"submit\">: a div is not reachable by keyboard"
+    },
+    {
+      "element": "img[src=card.png]",
+      "wcag": "1.1.1",
+      "impact": "moderate",
+      "fix": "alt=\"Card logo\", or alt=\"\" if decorative"
+    },
+    {
+      "element": "\"Invalid email\" text",
+      "wcag": "3.3.1",
+      "impact": "serious",
+      "fix": "Announce with aria-live and link with aria-describedby; not colour alone"
+    }
+  ]
+}

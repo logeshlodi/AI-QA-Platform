@@ -6,6 +6,8 @@
 // - `aiqa agents judge all --record`: the run reporter's summaries and the planner's plans scored by
 //   a judge model against a rubric (mean 1 to 5 per agent, suite "agents-quality"). The judge first
 //   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
+// - `aiqa agents eval kit --record`: every ai-kit skill and prompt answers its fixture with planted
+//   issues; recall per skill and prompt, recorded with its version (suite "kit-evals").
 //
 // Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
 // app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
@@ -23,6 +25,7 @@ pipeline {
     string(name: 'AGENT_MODEL', defaultValue: 'qwen2.5-coder:7b', description: 'The model under test (Ollama)')
     string(name: 'AGENT_JUDGE_MODEL', defaultValue: 'qwen3:8b', description: 'The model that scores the writing; best not the one under test')
     booleanParam(name: 'RUN_LABELLED', defaultValue: true, description: 'The labelled evals of every agent (aiqa agents eval all)')
+    booleanParam(name: 'RUN_KIT', defaultValue: true, description: 'The ai-kit skill and prompt evals (aiqa agents eval kit)')
     booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
   }
 
@@ -81,6 +84,15 @@ pipeline {
       }
     }
 
+    stage('Kit evals') {
+      when { expression { params.RUN_KIT != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval kit --record'
+        }
+      }
+    }
+
     stage('Judged quality') {
       when { expression { params.RUN_JUDGE != false } }
       steps {
@@ -96,6 +108,7 @@ pipeline {
       bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-agents-${env.BUILD_NUMBER}")
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents-quality --limit 7')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite kit-evals --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
       // The agent evals and their judged quality as an Allure report (they need a model, so they run
       // here and not in GitHub's CI), with its history kept in this job's workspace.

@@ -1,0 +1,25 @@
+{
+  "skill": "saga-extractor",
+  "records": [
+    {
+      "id": "order-service.state-machine.order",
+      "kind": "state-machine",
+      "name": "Order lifecycle",
+      "summary": "placed -> confirmed (stock reserved) | rejected (unknown sku or no stock, reservation rolled back) | dead-lettered (orders.dlq, invalid JSON).",
+      "source": {
+        "file": "apps/order-service/src/main.ts",
+        "line": 66
+      }
+    },
+    {
+      "id": "order-service.integration.notifications",
+      "kind": "integration",
+      "name": "Order outcomes to notifications",
+      "summary": "notifications consumes orders.confirmed and orders.rejected and emails the customer.",
+      "source": {
+        "file": "apps/order-service/src/config.ts",
+        "line": 20
+      }
+    }
+  ]
+}

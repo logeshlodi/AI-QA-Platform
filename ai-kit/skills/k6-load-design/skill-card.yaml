@@ -32,6 +32,10 @@ outputs:
   - name: plan
     format: markdown
     description: Question, shape, thresholds and how to run
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after: []
@@ -54,6 +58,9 @@ qualityRules:
 scenarios:
   - given: '"can POST /orders take 50 req/s with p95 < 300 ms"'
     expect: constant-arrival-rate 50/s for 5 min, thresholds http_req_duration p(95)<300 and http_req_failed rate<0.01
+evals:
+  fixture: evals/request.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

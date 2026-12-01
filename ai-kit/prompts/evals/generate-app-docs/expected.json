@@ -1,0 +1,20 @@
+{
+  "$comment": "What the generate-app-docs prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "endpoint",
+      "pattern": "POST /charges",
+      "why": "the endpoint"
+    },
+    {
+      "id": "config",
+      "pattern": "LIMIT_CENTS",
+      "why": "configuration"
+    },
+    {
+      "id": "rule",
+      "pattern": "held|hold",
+      "why": "the rule"
+    }
+  ]
+}

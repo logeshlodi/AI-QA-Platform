@@ -34,7 +34,8 @@ Review the lines that changed. Old problems nearby go in a separate note or issu
 
 ## Tools
 
-- `pnpm review:uncommitted`: review before committing ([QUICKSTART_REVIEW.md](QUICKSTART_REVIEW.md)).
+- `pnpm review:uncommitted`: review before committing ([QUICKSTART_REVIEW.md](QUICKSTART_REVIEW.md));
+  `pnpm review:staged` for only what is staged.
 - `pnpm aiqa agents review --base origin/main`: the rule-based review of a branch; exit code 1 on a must.
 - The `code-reviewer` agent and the `/review-code` prompt run the review skills and merge the results.
 - CI runs lint, type-check, unit tests (including the seeded review eval), `pnpm ai-kit:check` and

@@ -43,8 +43,9 @@ reports/mutation
 .codex
 AGENTS.md
 CLAUDE.md
-# The seeded review eval keeps its planted mistakes as they are
-ai-kit/skills/playwright-spec-review/evals
+# Eval fixtures keep their planted mistakes as they are (skills and prompts)
+ai-kit/skills/*/evals
+ai-kit/prompts/evals
 # Domain records: one JSON object per line, written by the knowledge scripts
 memories/repo/domain
 review-output

@@ -1,0 +1,4 @@
+booking.client.ts: class BookingClient { constructor(private request: APIRequestContext) } get(), create(), update() return APIResponse
+graphql.client.ts: class GraphQlClient { constructor(private request: APIRequestContext, private url: string) } query() returns parsed data
+soap.client.ts: class SoapClient { constructor(private request: APIRequestContext, private url, private ns) } call() returns parsed XML
+legacy/http.ts: function doRequest(url) { return fetch(url) } (used once)

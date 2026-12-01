@@ -1,0 +1,30 @@
+{
+  "$comment": "What the story-to-test-plan prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "ac1",
+      "pattern": "AC1",
+      "why": "AC1 planned"
+    },
+    {
+      "id": "ac2",
+      "pattern": "AC2",
+      "why": "AC2 planned"
+    },
+    {
+      "id": "ac3",
+      "pattern": "AC3",
+      "why": "AC3 planned"
+    },
+    {
+      "id": "levels",
+      "pattern": "api|ui",
+      "why": "levels chosen"
+    },
+    {
+      "id": "questions",
+      "pattern": "question|partial|balance",
+      "why": "open questions"
+    }
+  ]
+}

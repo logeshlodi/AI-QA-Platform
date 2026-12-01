@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Turn a user story into a Playwright spec that follows the repository's style
 agent: agent
 argument-hint: The user story (or test-plan file) and the site or service it is for

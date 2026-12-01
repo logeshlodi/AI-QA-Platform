@@ -4,6 +4,7 @@ Before you commit:
 
 ```sh
 pnpm review:uncommitted          # or: scripts/review-uncommitted.sh   /   .\scripts\review-uncommitted.ps1
+pnpm review:staged               # only what `git add` staged:  --staged   /   -Staged
 ```
 
 It writes `review-output/<time>/` (git-ignored) with your changed files, the diff, the rule-based review

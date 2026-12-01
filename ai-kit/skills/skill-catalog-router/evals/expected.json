@@ -1,0 +1,27 @@
+{
+  "$comment": "What skill-catalog-router must find in request.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "flaky",
+      "pattern": "flaky-test-investigation",
+      "why": "first: investigate"
+    },
+    {
+      "id": "heal",
+      "pattern": "locator-healing",
+      "why": "then heal if a locator"
+    },
+    {
+      "id": "run",
+      "pattern": "incremental-execution",
+      "why": "then run what changed"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "not-plan",
+      "pattern": "writing-plans|brainstorming",
+      "why": "planning skills do not fit"
+    }
+  ]
+}

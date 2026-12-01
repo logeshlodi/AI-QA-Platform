@@ -1,0 +1,25 @@
+{
+  "$comment": "What dependency-upgrade must find in notes.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "catalog",
+      "pattern": "pnpm-workspace",
+      "why": "catalog change"
+    },
+    {
+      "id": "removed-api",
+      "pattern": "accessibility|ariaSnapshot",
+      "why": "removed API used"
+    },
+    {
+      "id": "image",
+      "pattern": "Dockerfile|v1\\.66|image",
+      "why": "Docker image tag too"
+    },
+    {
+      "id": "checks",
+      "pattern": "browsers|baseline|visual",
+      "why": "browsers and baselines"
+    }
+  ]
+}

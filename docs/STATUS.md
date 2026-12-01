@@ -117,8 +117,20 @@ review eval finds all 13 planted rule findings and skips the opted-out line; Pre
 type-check, 475 unit tests, docs site build (65 pages, every link resolves). Hooks checked by feeding
 them Claude Code and VS Code style events.
 
+**Completed (1 Dec, later).** Every skill now has the full folder anatomy, which the validator
+enforces: `assets/` (its output schema, named by the card), `references/`, `scripts/check-output.mjs`,
+`examples/sample-output.json` (the golden answer) and `evals/` (a fixture with planted issues and
+`expected.json`). Every prompt has `x-version` and an eval in `ai-kit/prompts/evals/<name>/`. 36 evals
+in all, scored by one module (`scripts/ai-kit/skill-output.mjs`): `pnpm ai-kit:check` (CI) and
+`pnpm aiqa agents eval kit --check` score the golden answers offline; `pnpm aiqa agents eval kit
+--record` has the model do each skill's and prompt's work and records recall per version (suite
+`kit-evals`, a new stage in the Jenkins agents nightly and in the Allure report). Review of staged
+changes only: `pnpm review:staged` / `-Staged` / `--staged`, and `aiqa agents review --staged`, which
+reviews the staged content, not the working tree. Linux workspace: 36 evals pass offline, 515 unit tests
+plus 1 skipped, Prettier, ESLint, type-check, docs build.
+
 **Still to do.** The gate's Claude Code and Copilot runs of `/review-code` on the seeded spec (by hand,
-after the first sync on the laptop), and green pipelines on the Phase 3 commit.
+on the laptop), and the first nightly run of the kit evals with the local model.
 
 ## Docs, set-up and strategy (1 Dec)
 

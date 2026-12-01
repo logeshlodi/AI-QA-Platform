@@ -26,6 +26,10 @@ outputs:
   - name: records
     format: jsonl
     description: data-model and event-schema records
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - domain-knowledge-looper
@@ -51,6 +55,9 @@ scenarios:
     expect:
       records for placedOrder and productUpsert schemas, the orders table with its status check, the products
       collection
+evals:
+  fixture: evals/db.ts.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

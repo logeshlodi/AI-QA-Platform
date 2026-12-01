@@ -80,7 +80,8 @@
     "knowledge:scan": "node scripts/ai-kit/knowledge/scan.mjs",
     "knowledge:check": "node scripts/ai-kit/knowledge/validate.mjs",
     "knowledge:summary": "node scripts/ai-kit/knowledge/summary.mjs",
-    "review:uncommitted": "node scripts/ai-kit/review-uncommitted.mjs"
+    "review:uncommitted": "node scripts/ai-kit/review-uncommitted.mjs",
+    "review:staged": "node scripts/ai-kit/review-uncommitted.mjs --staged"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

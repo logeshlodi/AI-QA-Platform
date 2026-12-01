@@ -29,6 +29,7 @@ outputs:
   - name: findings
     format: json
     description: Findings in the review schema, rule ids starting with contract-
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -50,6 +51,9 @@ qualityRules:
 scenarios:
   - given: a required field added to the placed-order request schema
     expect: 'a must finding: existing clients fail with 400; make it optional with a default'
+evals:
+  fixture: evals/contract.diff.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

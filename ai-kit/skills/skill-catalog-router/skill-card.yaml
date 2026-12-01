@@ -26,6 +26,10 @@ outputs:
   - name: route
     format: markdown
     description: The chosen skills or agent in order, with one line of why each
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after: []
@@ -46,6 +50,9 @@ qualityRules:
 scenarios:
   - given: '"my checkout test fails sometimes"'
     expect: flaky-test-investigation, then locator-healing if the cause is a locator, then incremental-execution
+evals:
+  fixture: evals/request.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

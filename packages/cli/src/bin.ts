@@ -9,7 +9,7 @@ import { ENTITIES, makeData, type Entity } from './commands/data';
 import { formatFlaky, formatHistory, formatPerf, loadRuns } from './commands/history';
 import { formatFiles, renderPage, writeFiles } from './commands/new-page';
 import { formatList, runQuiz } from './commands/quiz';
-import { changedFiles, formatSelection } from './commands/select';
+import { changedFiles, formatSelection, stagedFiles } from './commands/select';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -68,6 +68,9 @@ import {
   reviewHeals,
   runTriageEval,
   triage,
+  checkKit,
+  formatKitEval,
+  runKitEvals,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -347,151 +350,225 @@ agents
 agents
   .command('eval')
   .description('score agents on their labelled cases with the configured model (exit code 1 below a gate)')
-  .argument('<agent>', `one of: all, generator, ${AGENT_EVALS.map((e) => e.agent).join(', ')}`)
+  .argument(
+    '<agent>',
+    `one of: all, generator, kit (the ai-kit skills and prompts), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
+  )
   .option('--model-only', 'triage only: switch the rules off and measure the model alone')
-  .option('--record', 'save the scores to the run history as suite "agents"')
-  .action(async (which: string, opts: { modelOnly?: boolean; record?: boolean }) => {
-    const env = loadEnv();
+  .option('--record', 'save the scores to the run history as suite "agents" (kit: "kit-evals")')
+  .option('--check', 'kit only: score the golden answers offline, no model (what CI runs)')
+  .option('--skill <name>', 'kit only: one skill or prompt')
+  .action(
+    async (
+      which: string,
+      opts: { modelOnly?: boolean; record?: boolean; check?: boolean; skill?: string },
+    ) => {
+      if (which === 'kit') return kitEval(opts);
+      const env = loadEnv();
+      const model = chooseModel(env);
+      if (!model.model)
+        throw new Error(
+          'Agent evals measure the model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
+        );
+      const names = which === 'all' ? [...AGENT_EVALS.map((e) => e.agent), 'generator'] : [which];
+      const unknown = names.filter((n) => n !== 'generator' && !AGENT_EVALS.some((e) => e.agent === n));
+      if (unknown.length) throw new Error(`No eval for ${unknown.join(', ')}.`);
+      const log = new JsonlRunLog();
+      const ctx = { model, log, timeoutMs: env.AGENT_TIMEOUT_MS, openApi: undefined as unknown };
+      if (names.includes('api-tester')) {
+        try {
+          ctx.openApi = await (
+            await fetch(`${process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088'}/openapi.json`)
+          ).json();
+        } catch {
+          console.log('api-tester: skipped, the order service is not running ("pnpm stack:up").');
+          names.splice(names.indexOf('api-tester'), 1);
+        }
+      }
+      const started = new Date().toISOString();
+      const results: ResultRecord[] = [];
+      const runId = randomUUID();
+      let below = 0;
+      for (const name of names) {
+        const began = Date.now();
+        console.log(`\n${name}: running…`);
+        let total = 0;
+        let correct = 0;
+        let gate = 0.8;
+        if (name === 'generator') {
+          // Needs a browser and SauceDemo: scenario 1 of the checked-in plan must pass 3 runs.
+          const plan = parsePlan(fs.readFileSync(path.join(FRAMEWORK, 'specs/inventory.plan.md'), 'utf8'));
+          const file = 'tests/generated/eval-generator.spec.ts';
+          const examples = [
+            'tests/seed.spec.ts',
+            'tests/journeys/checkout.spec.ts',
+            'src/pages/saucedemo/inventory.page.ts',
+          ].map((p) => ({
+            path: p,
+            code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
+          }));
+          const result = await generateSpec(
+            { scenario: plan.scenarios[0]!, file, examples, url: 'https://www.saucedemo.com/inventory.html' },
+            specCheck(FRAMEWORK, file, 3),
+            ctx,
+          );
+          // A failed spec is kept for review outside the test folders, as `agents generate` does.
+          if (result.status !== 'passed' && result.code) {
+            const rejected = path.join(
+              FRAMEWORK_STATE,
+              'agents',
+              'rejected',
+              `eval-generator-${Date.now()}.spec.ts`,
+            );
+            fs.mkdirSync(path.dirname(rejected), { recursive: true });
+            fs.writeFileSync(rejected, result.code);
+            console.log(
+              `  kept for review at ${path.relative(process.cwd(), rejected)}\n  ${errorSummary(result.errors)}`,
+            );
+          }
+          fs.rmSync(path.join(FRAMEWORK, file), { force: true });
+          total = 1;
+          correct = result.status === 'passed' ? 1 : 0;
+          console.log(`generator: ${result.status} after ${result.attempts} attempt(s)`);
+          results.push({
+            runId,
+            testId: 'generator:inventory-1',
+            retry: 0,
+            title: 'generator › inventory scenario 1 passes 3 runs',
+            file: 'agents/generator',
+            project: model.label,
+            status: correct ? 'passed' : 'failed',
+            durationMs: Date.now() - began,
+            errorMessage: result.status === 'passed' ? undefined : errorSummary(result.errors),
+          });
+        } else {
+          const e = AGENT_EVALS.find((x) => x.agent === name)!;
+          gate = e.gate;
+          const report =
+            name === 'triage' && opts.modelOnly
+              ? await runTriageEval({ ...ctx, skipRules: true })
+              : await e.run(ctx);
+          total = report.total;
+          correct = report.correct;
+          console.log(formatEval(`${name} (${e.measures})`, report));
+          const seen = new Map<string, number>(); // the run history keys results by test id: keep them unique
+          for (const o of report.outcomes) {
+            const n = (seen.get(o.id) ?? 0) + 1;
+            seen.set(o.id, n);
+            const id = n === 1 ? o.id : `${o.id} (${n})`;
+            results.push({
+              runId,
+              testId: `${name}:${id}`,
+              retry: 0,
+              title: `${name} › ${id}`,
+              file: `agents/${name}`,
+              project: model.label,
+              status: o.correct ? 'passed' : 'failed',
+              durationMs: 0,
+              errorMessage: o.correct ? undefined : `expected ${o.expected}, got ${o.actual} (${o.source})`,
+            });
+          }
+        }
+        const accuracy = total ? correct / total : 0;
+        const ok = accuracy >= gate;
+        if (!ok) below++;
+        console.log(
+          `${name}: ${correct}/${total} = ${Math.round(accuracy * 100)}%, gate ${Math.round(gate * 100)}% ${ok ? 'passed' : 'NOT reached'} (${((Date.now() - began) / 60000).toFixed(1)} min)`,
+        );
+        results.push({
+          runId,
+          testId: `${name}:gate`,
+          retry: 0,
+          title: `${name} › gate`,
+          file: `agents/${name}`,
+          project: model.label,
+          status: ok ? 'passed' : 'failed',
+          durationMs: Date.now() - began,
+          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
+        });
+      }
+      if (opts.record) {
+        const repo = createRunRepository(HISTORY_DIR); // the reporter's own writable store
+        repo.saveRun({
+          run: {
+            id: runId,
+            suite: 'agents',
+            pipeline: pipelineName(),
+            startedAt: started,
+            finishedAt: new Date().toISOString(),
+            environment: model.label,
+          },
+          results,
+        });
+        repo.close();
+        console.log(`\nRecorded as run ${runId} in the run history (suite "agents").`);
+      }
+      if (below) process.exitCode = 1;
+    },
+  );
+
+/**
+ * `aiqa agents eval kit`: every skill and prompt in ai-kit/ against its fixture. --check scores the
+ * golden answers offline; otherwise the configured model answers. Recorded as suite "kit-evals", one
+ * result per eval named with the skill's or prompt's version, so a score can be traced to a version.
+ */
+async function kitEval(opts: { record?: boolean; check?: boolean; skill?: string }): Promise<void> {
+  const env = loadEnv();
+  const started = new Date().toISOString();
+  let label = 'golden';
+  let results;
+  if (opts.check) results = await checkKit({ only: opts.skill });
+  else {
     const model = chooseModel(env);
     if (!model.model)
       throw new Error(
-        'Agent evals measure the model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
+        'Kit evals with a model need one: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example), or pass --check.',
       );
-    const names = which === 'all' ? [...AGENT_EVALS.map((e) => e.agent), 'generator'] : [which];
-    const unknown = names.filter((n) => n !== 'generator' && !AGENT_EVALS.some((e) => e.agent === n));
-    if (unknown.length) throw new Error(`No eval for ${unknown.join(', ')}.`);
-    const log = new JsonlRunLog();
-    const ctx = { model, log, timeoutMs: env.AGENT_TIMEOUT_MS, openApi: undefined as unknown };
-    if (names.includes('api-tester')) {
-      try {
-        ctx.openApi = await (
-          await fetch(`${process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088'}/openapi.json`)
-        ).json();
-      } catch {
-        console.log('api-tester: skipped, the order service is not running ("pnpm stack:up").');
-        names.splice(names.indexOf('api-tester'), 1);
-      }
-    }
-    const started = new Date().toISOString();
-    const results: ResultRecord[] = [];
+    label = model.label;
+    console.log(`Kit evals on ${model.label}: running…`);
+    results = await runKitEvals({
+      model,
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+      only: opts.skill,
+    });
+  }
+  if (opts.skill && !results.length) throw new Error(`No skill or prompt called ${opts.skill}.`);
+  console.log(formatKitEval(results, opts.check ? 'check' : 'model'));
+  if (opts.record) {
     const runId = randomUUID();
-    let below = 0;
-    for (const name of names) {
-      const began = Date.now();
-      console.log(`\n${name}: running…`);
-      let total = 0;
-      let correct = 0;
-      let gate = 0.8;
-      if (name === 'generator') {
-        // Needs a browser and SauceDemo: scenario 1 of the checked-in plan must pass 3 runs.
-        const plan = parsePlan(fs.readFileSync(path.join(FRAMEWORK, 'specs/inventory.plan.md'), 'utf8'));
-        const file = 'tests/generated/eval-generator.spec.ts';
-        const examples = [
-          'tests/seed.spec.ts',
-          'tests/journeys/checkout.spec.ts',
-          'src/pages/saucedemo/inventory.page.ts',
-        ].map((p) => ({
-          path: p,
-          code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
-        }));
-        const result = await generateSpec(
-          { scenario: plan.scenarios[0]!, file, examples, url: 'https://www.saucedemo.com/inventory.html' },
-          specCheck(FRAMEWORK, file, 3),
-          ctx,
-        );
-        // A failed spec is kept for review outside the test folders, as `agents generate` does.
-        if (result.status !== 'passed' && result.code) {
-          const rejected = path.join(
-            FRAMEWORK_STATE,
-            'agents',
-            'rejected',
-            `eval-generator-${Date.now()}.spec.ts`,
-          );
-          fs.mkdirSync(path.dirname(rejected), { recursive: true });
-          fs.writeFileSync(rejected, result.code);
-          console.log(
-            `  kept for review at ${path.relative(process.cwd(), rejected)}\n  ${errorSummary(result.errors)}`,
-          );
-        }
-        fs.rmSync(path.join(FRAMEWORK, file), { force: true });
-        total = 1;
-        correct = result.status === 'passed' ? 1 : 0;
-        console.log(`generator: ${result.status} after ${result.attempts} attempt(s)`);
-        results.push({
-          runId,
-          testId: 'generator:inventory-1',
-          retry: 0,
-          title: 'generator › inventory scenario 1 passes 3 runs',
-          file: 'agents/generator',
-          project: model.label,
-          status: correct ? 'passed' : 'failed',
-          durationMs: Date.now() - began,
-          errorMessage: result.status === 'passed' ? undefined : errorSummary(result.errors),
-        });
-      } else {
-        const e = AGENT_EVALS.find((x) => x.agent === name)!;
-        gate = e.gate;
-        const report =
-          name === 'triage' && opts.modelOnly
-            ? await runTriageEval({ ...ctx, skipRules: true })
-            : await e.run(ctx);
-        total = report.total;
-        correct = report.correct;
-        console.log(formatEval(`${name} (${e.measures})`, report));
-        const seen = new Map<string, number>(); // the run history keys results by test id: keep them unique
-        for (const o of report.outcomes) {
-          const n = (seen.get(o.id) ?? 0) + 1;
-          seen.set(o.id, n);
-          const id = n === 1 ? o.id : `${o.id} (${n})`;
-          results.push({
-            runId,
-            testId: `${name}:${id}`,
-            retry: 0,
-            title: `${name} › ${id}`,
-            file: `agents/${name}`,
-            project: model.label,
-            status: o.correct ? 'passed' : 'failed',
-            durationMs: 0,
-            errorMessage: o.correct ? undefined : `expected ${o.expected}, got ${o.actual} (${o.source})`,
-          });
-        }
-      }
-      const accuracy = total ? correct / total : 0;
-      const ok = accuracy >= gate;
-      if (!ok) below++;
-      console.log(
-        `${name}: ${correct}/${total} = ${Math.round(accuracy * 100)}%, gate ${Math.round(gate * 100)}% ${ok ? 'passed' : 'NOT reached'} (${((Date.now() - began) / 60000).toFixed(1)} min)`,
-      );
-      results.push({
+    const repo = createRunRepository(HISTORY_DIR);
+    repo.saveRun({
+      run: {
+        id: runId,
+        suite: 'kit-evals',
+        pipeline: pipelineName(),
+        startedAt: started,
+        finishedAt: new Date().toISOString(),
+        environment: label,
+      },
+      results: results.map((r): ResultRecord => ({
         runId,
-        testId: `${name}:gate`,
+        testId: `kit:${r.kind}:${r.name}@${r.version}`,
         retry: 0,
-        title: `${name} › gate`,
-        file: `agents/${name}`,
-        project: model.label,
-        status: ok ? 'passed' : 'failed',
-        durationMs: Date.now() - began,
-        metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
-      });
-    }
-    if (opts.record) {
-      const repo = createRunRepository(HISTORY_DIR); // the reporter's own writable store
-      repo.saveRun({
-        run: {
-          id: runId,
-          suite: 'agents',
-          pipeline: pipelineName(),
-          startedAt: started,
-          finishedAt: new Date().toISOString(),
-          environment: model.label,
-        },
-        results,
-      });
-      repo.close();
-      console.log(`\nRecorded as run ${runId} in the run history (suite "agents").`);
-    }
-    if (below) process.exitCode = 1;
-  });
+        title: `${r.kind} › ${r.name} (v${r.version})`,
+        file: `ai-kit/${r.kind}s/${r.name}`,
+        project: label,
+        status: r.passed ? 'passed' : 'failed',
+        durationMs: 0,
+        errorMessage: r.passed
+          ? undefined
+          : [r.reason, r.score?.missed.length ? `missed ${r.score.missed.join(', ')}` : '', ...r.problems]
+              .filter(Boolean)
+              .join('; '),
+        metrics: r.score ? { recall_pct: Math.round(r.score.recall * 1000) / 10 } : undefined,
+      })),
+    });
+    repo.close();
+    console.log(`\nRecorded as run ${runId} in the run history (suite "kit-evals").`);
+  }
+  if (results.some((r) => !r.passed)) process.exitCode = 1;
+}
 
 agents
   .command('judge')
@@ -906,35 +983,48 @@ agents
   )
   .option('--base <ref>', 'review the files changed since this branch or commit', 'origin/main')
   .option('--files <paths...>', 'review these files instead (repository-relative)')
+  .option('--staged', 'review only what is staged for the next commit, as staged (git add)')
   .option('--no-model', 'rules only, even when a model is configured')
   .option('--markdown <file>', 'also write the review as Markdown, for a pull-request comment')
-  .action(async (opts: { base: string; files?: string[]; model: boolean; markdown?: string }) => {
-    const root = path.resolve(FRAMEWORK, '..', '..');
-    const files = (opts.files ?? changedFiles(root, opts.base).files)
-      .map((f) => f.replaceAll('\\', '/'))
-      .filter((f) => fileKind(f) !== 'other' && fs.existsSync(path.join(root, f)));
-    if (!files.length) return console.log('No changed specs or page objects to review.');
-    const model = opts.model ? chooseModel(loadEnv()) : undefined;
-    const log = new JsonlRunLog();
-    const reviews = [];
-    for (const file of files)
-      reviews.push(
-        await reviewSpec(file, fs.readFileSync(path.join(root, file), 'utf8'), {
-          model,
-          log,
-          timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
-        }),
-      );
-    const markdown = formatReviewMarkdown(reviews);
-    console.log(markdown.replace(/\*\*/g, '').replace(/^### /m, ''));
-    const notes = reviews.filter((r) => r.modelNote).map((r) => `  ${r.file}: ${r.modelNote}`);
-    if (notes.length && model?.model) console.log(`\nModel notes:\n${notes.join('\n')}`);
-    if (opts.markdown) {
-      fs.mkdirSync(path.dirname(path.resolve(opts.markdown)), { recursive: true });
-      fs.writeFileSync(path.resolve(opts.markdown), markdown);
-    }
-    if (reviews.some((r) => r.findings.some((f) => f.severity === 'must'))) process.exitCode = 1;
-  });
+  .action(
+    async (opts: { base: string; files?: string[]; staged?: boolean; model: boolean; markdown?: string }) => {
+      const root = path.resolve(FRAMEWORK, '..', '..');
+      const staged = opts.staged ? stagedFiles(root) : undefined;
+      const files = (opts.files ?? staged?.files ?? changedFiles(root, opts.base).files)
+        .map((f) => f.replaceAll('\\', '/'))
+        .filter(
+          (f) =>
+            fileKind(f) !== 'other' &&
+            (staged ? staged.files.includes(f) : fs.existsSync(path.join(root, f))),
+        );
+      if (!files.length)
+        return console.log(`No ${staged ? 'staged' : 'changed'} specs or page objects to review.`);
+      const model = opts.model ? chooseModel(loadEnv()) : undefined;
+      const log = new JsonlRunLog();
+      const reviews = [];
+      for (const file of files)
+        reviews.push(
+          await reviewSpec(
+            file,
+            staged ? staged.content(file) : fs.readFileSync(path.join(root, file), 'utf8'),
+            {
+              model,
+              log,
+              timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+            },
+          ),
+        );
+      const markdown = formatReviewMarkdown(reviews);
+      console.log(markdown.replace(/\*\*/g, '').replace(/^### /m, ''));
+      const notes = reviews.filter((r) => r.modelNote).map((r) => `  ${r.file}: ${r.modelNote}`);
+      if (notes.length && model?.model) console.log(`\nModel notes:\n${notes.join('\n')}`);
+      if (opts.markdown) {
+        fs.mkdirSync(path.dirname(path.resolve(opts.markdown)), { recursive: true });
+        fs.writeFileSync(path.resolve(opts.markdown), markdown);
+      }
+      if (reviews.some((r) => r.findings.some((f) => f.severity === 'must'))) process.exitCode = 1;
+    },
+  );
 
 // Who is deciding, for the decision record: the git user, else the OS user.
 function reviewer(): string {

@@ -58,6 +58,7 @@ export const ALLURE_SOURCES = [
 export const HISTORY_SUITES: Record<string, string> = {
   agents: 'Agent evals',
   'agents-quality': 'Agent quality (judged)',
+  'kit-evals': 'Assistant kit evals (skills and prompts)',
   load: 'Load (k6)',
 };
 

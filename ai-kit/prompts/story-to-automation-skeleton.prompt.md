@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Scaffold the automation for a story (page objects, fixtures, data, spec stubs) without full tests
 agent: agent
 argument-hint: The user story and the site or service it is for

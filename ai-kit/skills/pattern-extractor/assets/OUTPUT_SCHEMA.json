@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "pattern-extractor output",
+  "type": "object",
+  "required": ["skill", "patterns"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["pattern-extractor"]
+    },
+    "patterns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["name", "when", "canonical", "occurrences"],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          },
+          "canonical": {
+            "type": "string"
+          },
+          "occurrences": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "skeleton": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

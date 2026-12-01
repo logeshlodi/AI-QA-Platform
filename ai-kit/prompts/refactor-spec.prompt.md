@@ -1,4 +1,5 @@
 ---
+x-version: 1.0.0
 description: Refactor a Playwright spec to the repository's standards without changing what it tests
 agent: agent
 argument-hint: Path of the spec to refactor

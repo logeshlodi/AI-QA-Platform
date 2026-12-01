@@ -1,0 +1,25 @@
+{
+  "$comment": "What the story-to-automation-skeleton prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "page-object",
+      "pattern": "save",
+      "why": "page object action"
+    },
+    {
+      "id": "fixme",
+      "pattern": "fixme",
+      "why": "test.fixme stubs"
+    },
+    {
+      "id": "fixture",
+      "pattern": "fixture",
+      "why": "a fixture"
+    },
+    {
+      "id": "typecheck",
+      "pattern": "typecheck|lint",
+      "why": "checks"
+    }
+  ]
+}
