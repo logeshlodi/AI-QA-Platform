@@ -26,6 +26,8 @@ export interface KitEval {
   version?: string;
   dir: string;
   instructions: string;
+  /** The skill's references/*.md, joined: background SKILL.md relies on. */
+  references?: string;
   schema?: Record<string, unknown>;
   fixture?: string;
   expected?: {
@@ -87,6 +89,8 @@ export function kitEvalPrompt(e: KitEval): { system: string; prompt: string } {
   const system =
     e.kind === 'skill'
       ? `You are running the "${e.name}" skill. Follow its instructions exactly.\n\n${e.instructions}\n\n` +
+        (e.references ? `The skill's reference files:\n\n${e.references}\n\n` : '') +
+        'Use the rule, category and record names these files define. ' +
         `Answer with one JSON object matching this JSON schema:\n${JSON.stringify(e.schema)}`
       : `You are answering the "${e.name}" prompt. Follow its instructions exactly.\n\n${e.instructions}\n\n` +
         'You cannot run commands or read other files: work from the input given. Put the whole answer, in ' +
@@ -131,6 +135,16 @@ export async function runKitEvals(
     results.push({ ...base, problems, score, passed: score.passed });
   }
   return results;
+}
+
+/**
+ * Whether a model run is good enough to pass the build. Each eval has its own gate; a small local
+ * model misses some, which is what the nightly measures, so the build fails only when the share of
+ * evals passed drops below `minPassPct` (default 100: every eval must pass).
+ */
+export function kitEvalPassed(results: KitEvalResult[], minPassPct = 100): boolean {
+  if (!results.length) return false;
+  return (results.filter((r) => r.passed).length / results.length) * 100 >= minPassPct;
 }
 
 export function formatKitEval(results: KitEvalResult[], mode: 'check' | 'model'): string {

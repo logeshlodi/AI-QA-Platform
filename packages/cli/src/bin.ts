@@ -70,6 +70,7 @@ import {
   triage,
   checkKit,
   formatKitEval,
+  kitEvalPassed,
   runKitEvals,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
@@ -358,10 +359,11 @@ agents
   .option('--record', 'save the scores to the run history as suite "agents" (kit: "kit-evals")')
   .option('--check', 'kit only: score the golden answers offline, no model (what CI runs)')
   .option('--skill <name>', 'kit only: one skill or prompt')
+  .option('--min-pass <pct>', 'kit only: fail only when fewer than this % of evals pass (default 100)')
   .action(
     async (
       which: string,
-      opts: { modelOnly?: boolean; record?: boolean; check?: boolean; skill?: string },
+      opts: { modelOnly?: boolean; record?: boolean; check?: boolean; skill?: string; minPass?: string },
     ) => {
       if (which === 'kit') return kitEval(opts);
       const env = loadEnv();
@@ -512,7 +514,12 @@ agents
  * golden answers offline; otherwise the configured model answers. Recorded as suite "kit-evals", one
  * result per eval named with the skill's or prompt's version, so a score can be traced to a version.
  */
-async function kitEval(opts: { record?: boolean; check?: boolean; skill?: string }): Promise<void> {
+async function kitEval(opts: {
+  record?: boolean;
+  check?: boolean;
+  skill?: string;
+  minPass?: string;
+}): Promise<void> {
   const env = loadEnv();
   const started = new Date().toISOString();
   let label = 'golden';
@@ -567,7 +574,11 @@ async function kitEval(opts: { record?: boolean; check?: boolean; skill?: string
     repo.close();
     console.log(`\nRecorded as run ${runId} in the run history (suite "kit-evals").`);
   }
-  if (results.some((r) => !r.passed)) process.exitCode = 1;
+  const minPass = opts.check ? 100 : Number(opts.minPass ?? 100);
+  if (!kitEvalPassed(results, minPass)) {
+    if (minPass < 100) console.log(`\nFewer than ${minPass}% of the kit evals passed.`);
+    process.exitCode = 1;
+  }
 }
 
 agents

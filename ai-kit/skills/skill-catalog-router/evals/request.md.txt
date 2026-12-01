@@ -1,1 +1,13 @@
-"Our checkout test has started failing about one run in ten since Monday. Can you sort it out?"
+Request: "Our checkout test has started failing about one run in ten since Monday. Can you sort it out?"
+
+The kit's catalog (skill: when to use it):
+- brainstorming: list test ideas for a story with test-design heuristics, before writing a plan.
+- writing-plans: turn ideas and acceptance criteria into a prioritised test plan.
+- test-generation-repo-style: write new tests in this repository's own style.
+- incremental-execution: run only the tests a change affects, then widen step by step.
+- flaky-test-investigation: find why a test fails intermittently, classify the cause, propose the smallest honest fix.
+- locator-healing: repair a locator broken by a UI change and update the page object once.
+- playwright-spec-review: review a Playwright spec against the repository's rules.
+- k6-load-design: design a k6 load test for one of our services.
+- a11y-audit: audit a page against WCAG 2.2 AA.
+- dependency-upgrade: upgrade a dependency through the catalog and prove nothing broke.

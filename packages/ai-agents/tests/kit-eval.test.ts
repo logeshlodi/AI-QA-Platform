@@ -5,6 +5,7 @@ import {
   checkKit,
   formatKitEval,
   KIT_ROOT,
+  kitEvalPassed,
   kitEvalPrompt,
   loadSkillOutput,
   runKitEvals,
@@ -86,6 +87,27 @@ describe(
       expect(system).toContain('locator-healing');
       expect(system).toContain('"specsRun"');
       expect(prompt).toContain('Go to checkout');
+      // The rule names the eval looks for live in references/; the model must see them.
+      const review = (await loadSkillOutput())
+        .listKitEvals(KIT_ROOT)
+        .find((x) => x.name === 'playwright-spec-review')!;
+      expect(kitEvalPrompt(review).system).toContain('--- references/rules.md ---');
+      expect(kitEvalPrompt(review).system).toContain('no-fixed-wait');
+    });
+
+    it('a model run fails the build only below the share of evals it must pass', () => {
+      const r = (passed: boolean) => ({
+        kind: 'skill' as const,
+        name: 'x',
+        version: '1.0.0',
+        problems: [],
+        passed,
+      });
+      const run = [r(true), r(true), r(false), r(false), r(false)]; // 40 %
+      expect(kitEvalPassed(run)).toBe(false);
+      expect(kitEvalPassed(run, 40)).toBe(true);
+      expect(kitEvalPassed(run, 41)).toBe(false);
+      expect(kitEvalPassed([], 0)).toBe(false);
     });
   },
 );

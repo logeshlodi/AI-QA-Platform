@@ -2,7 +2,7 @@
 schemaVersion: 1
 name: skill-catalog-router
 title: Skill catalog router
-version: 1.0.0
+version: 1.0.1
 status: stable
 summary:
   Pick the right skill, prompt or agent for a request from the kit catalog, explain why, and name the order

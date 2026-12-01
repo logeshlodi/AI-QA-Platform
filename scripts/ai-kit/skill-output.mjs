@@ -90,6 +90,16 @@ export function schemaPathOf(skillDir) {
   return output ? path.join(skillDir, output.schema) : undefined;
 }
 
+const readReferences = (dir) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir)
+        .filter((f) => f.endsWith('.md'))
+        .sort()
+        .map((f) => `--- references/${f} ---\n${fs.readFileSync(path.join(dir, f), 'utf8').trim()}`)
+        .join('\n\n')
+    : '';
+
 const frontMatter = (text) => {
   const m = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(text);
   return m ? { data: parseYaml(m[1]) ?? {}, body: m[2] } : { data: {}, body: text };
@@ -118,6 +128,9 @@ export function listKitEvals(root) {
       version: card.version,
       dir,
       instructions: frontMatter(fs.readFileSync(path.join(dir, 'SKILL.md'), 'utf8')).body,
+      // The background SKILL.md points at (rule lists, tables): an assistant running the skill reads
+      // these too, so a model under eval gets them, or it cannot use the names the eval looks for.
+      references: readReferences(path.join(dir, 'references')),
       schema:
         schemaFile && fs.existsSync(schemaFile) ? JSON.parse(fs.readFileSync(schemaFile, 'utf8')) : undefined,
       fixture: fs.readFileSync(path.join(dir, card.evals.fixture), 'utf8'),

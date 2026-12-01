@@ -17,8 +17,9 @@ pipeline {
   }
 
   options {
-    // Includes waiting for the machine (see the first stage): up to 90 minutes, then the build itself.
-    timeout(time: 210, unit: 'MINUTES')
+    // Includes waiting for the machine (see the first stage): up to 180 minutes, the agents nightly's own
+    // limit, so a push during the nightly waits for it instead of giving up; then the build itself.
+    timeout(time: 330, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '30'))
     disableConcurrentBuilds()
   }
@@ -34,6 +35,7 @@ pipeline {
     DOCKER_BIN = "${env.LOCALAPPDATA ?: env.USERPROFILE + '\\AppData\\Local'}\\Programs\\DockerDesktop\\resources\\bin"
     // The apps and Chromedrivers the Android suite needs, kept between builds (pnpm mobile apps and
     // pnpm mobile chromedriver fill it once; later builds verify the hashes and reuse them).
+    AIQA_CI_LOCK_WAIT_MIN = '180'
     AIQA_APPS_DIR = '~/.aiqa/mobile/apps'
     AIQA_CHROMEDRIVER_DIR = '~/.aiqa/mobile/chromedriver'
   }

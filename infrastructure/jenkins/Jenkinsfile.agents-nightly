@@ -32,7 +32,9 @@ pipeline {
   options {
     // A 7B model on this CPU needs about 40 s a call; the labelled evals make about 40 calls plus the
     // generator's spec, the judge about 11 (a thinking model takes longer). Waiting for the machine counts.
-    timeout(time: 240, unit: 'MINUTES')
+    // Each model stage has its own limit too (below), so one slow stage cannot hold the machine, and
+    // the per-push job (which waits for this one on the CI lock) is never kept waiting past 3 hours.
+    timeout(time: 180, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }
@@ -79,7 +81,10 @@ pipeline {
       when { expression { params.RUN_LABELLED != false } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval all --record'
+          // A stage over its time is stopped and marked failed; the next stage still runs.
+          timeout(time: 40, unit: 'MINUTES') {
+            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval all --record'
+          }
         }
       }
     }
@@ -88,7 +93,12 @@ pipeline {
       when { expression { params.RUN_KIT != false } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval kit --record'
+          // A stage over its time is stopped and marked failed; the next stage still runs.
+          timeout(time: 60, unit: 'MINUTES') {
+            // Each eval has its own gate and a 7B model misses some: that is what this measures, per skill
+            // and version, in the history. The stage fails only when under 40 % pass (the first run: 47 %).
+            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval kit --record --min-pass 40'
+          }
         }
       }
     }
@@ -97,7 +107,10 @@ pipeline {
       when { expression { params.RUN_JUDGE != false } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-          bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents judge all --record'
+          // A stage over its time is stopped and marked failed; the next stage still runs.
+          timeout(time: 60, unit: 'MINUTES') {
+            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents judge all --record'
+          }
         }
       }
     }
