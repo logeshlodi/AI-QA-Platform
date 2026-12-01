@@ -1,0 +1,37 @@
+{
+  "skill": "schema-collection-extractor",
+  "records": [
+    {
+      "id": "billing.data-model.refunds",
+      "kind": "data-model",
+      "name": "refunds table",
+      "summary": "One row per refund; amount_cents > 0; status requested, paid or denied.",
+      "source": {
+        "file": "apps/billing/src/db.ts",
+        "line": 23
+      },
+      "details": {
+        "fields": [
+          {
+            "name": "amount_cents",
+            "constraints": "CHECK > 0"
+          },
+          {
+            "name": "status",
+            "constraints": "CHECK in ('requested','paid','denied')"
+          }
+        ]
+      }
+    },
+    {
+      "id": "billing.data-model.refund-audit",
+      "kind": "data-model",
+      "name": "refund_audit collection",
+      "summary": "Audit events per refund; unique (refundId, event).",
+      "source": {
+        "file": "apps/billing/src/db.ts",
+        "line": 40
+      }
+    }
+  ]
+}

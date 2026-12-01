@@ -26,6 +26,7 @@ outputs:
   - name: findings
     format: json
     description: Findings in the playwright-spec-review report schema
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -49,6 +50,9 @@ scenarios:
     expect: a must finding naming the file and line
   - given: a diff that changes .github/agents but not ai-kit/agents
     expect: 'a must finding: edit the source and run pnpm ai-kit:sync'
+evals:
+  fixture: evals/diff.patch.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

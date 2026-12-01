@@ -1,0 +1,24 @@
+{
+  "skill": "dependency-upgrade",
+  "upgrade": {
+    "package": "@playwright/test",
+    "from": "1.65.1",
+    "to": "1.66.0",
+    "breaking": [
+      "page.accessibility removed: packages/self-healing-engine/src/snapshot.ts:22 moves to locator.ariaSnapshot()"
+    ],
+    "files": [
+      "pnpm-workspace.yaml",
+      "packages/self-healing-engine/src/snapshot.ts",
+      "infrastructure/docker/Dockerfile (image v1.66.0-noble)"
+    ],
+    "checks": [
+      "pnpm typecheck",
+      "pnpm lint",
+      "pnpm browsers",
+      "pnpm test:ui",
+      "visual baselines in the Docker image",
+      "pnpm security:licences"
+    ]
+  }
+}

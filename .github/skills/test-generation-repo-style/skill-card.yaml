@@ -33,6 +33,10 @@ outputs:
   - name: summary
     format: markdown
     description: Files changed and the run result
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - writing-plans
@@ -61,6 +65,9 @@ scenarios:
     expect: tests in apps/web/tests/e2e using existing page objects, passing on chromium
   - given: a pure function with three branches
     expect: a Vitest file in the package tests/ folder with one test per branch
+evals:
+  fixture: evals/request.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

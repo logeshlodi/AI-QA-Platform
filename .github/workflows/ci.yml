@@ -512,7 +512,9 @@ jobs:
 
   report:
     name: Merge shard reports
-    if: always()
+    # Only when the UI shards ran (passed or failed): when an earlier gate failed they were skipped,
+    # and there is nothing to merge, so this job must not add a second, misleading failure.
+    if: ${{ !cancelled() && (needs.ui.result == 'success' || needs.ui.result == 'failure') }}
     needs: ui
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -555,7 +557,9 @@ jobs:
     # the environment, and history kept between runs (one JSON-lines file in the Actions cache).
     # On main it is also published with the docs site, as the sample report.
     name: Allure report of every suite
-    if: always()
+    # Only when at least one suite ran: if the quality gate failed every suite was skipped and there
+    # are no results to report.
+    if: ${{ !cancelled() && (contains(needs.*.result, 'success') || contains(needs.*.result, 'failure')) }}
     needs: [api, data, contracts, load, web, ui, mobile]
     runs-on: ubuntu-latest
     timeout-minutes: 15

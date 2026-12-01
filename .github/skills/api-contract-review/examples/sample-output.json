@@ -1,0 +1,45 @@
+{
+  "skill": "api-contract-review",
+  "findings": [
+    {
+      "file": "apps/order-service/src/contract.ts",
+      "line": 35,
+      "rule": "contract-rename",
+      "severity": "must",
+      "message": "customerId renamed to customerUuid: every client sending customerId gets 400",
+      "fix": "Keep customerId; add customerUuid as optional and deprecate"
+    },
+    {
+      "file": "apps/order-service/src/contract.ts",
+      "line": 42,
+      "rule": "contract-narrowing",
+      "severity": "must",
+      "message": "quantity max lowered from 99 to 10: existing bulk orders are refused",
+      "fix": "Keep 99, or version the endpoint"
+    },
+    {
+      "file": "apps/order-service/src/contract.ts",
+      "line": 45,
+      "rule": "contract-new-required",
+      "severity": "must",
+      "message": "channel is a new required field: old clients do not send it",
+      "fix": "Make channel optional with a default of web"
+    },
+    {
+      "file": "apps/order-service/src/api.ts",
+      "line": 89,
+      "rule": "contract-status",
+      "severity": "must",
+      "message": "POST /orders now answers 201 instead of 202: k6 and the web client check 202",
+      "fix": "Keep 202 (the order is accepted, not created yet)"
+    },
+    {
+      "file": "apps/order-service/src/contract.ts",
+      "line": 44,
+      "rule": "contract-compatible",
+      "severity": "consider",
+      "message": "giftNote is optional: compatible",
+      "fix": "None"
+    }
+  ]
+}

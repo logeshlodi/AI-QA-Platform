@@ -1,0 +1,32 @@
+{
+  "$comment": "What service-boundary-mapper must find in facts.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "http",
+      "pattern": "/orders",
+      "why": "HTTP interface"
+    },
+    {
+      "id": "grpc",
+      "pattern": "grpc|PlaceOrder",
+      "why": "gRPC interface"
+    },
+    {
+      "id": "topics",
+      "pattern": "orders\\.placed",
+      "why": "topics"
+    },
+    {
+      "id": "callers",
+      "pattern": "data-framework|load-tests",
+      "why": "callers"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-web-caller",
+      "pattern": "\"calledBy\"[^\\]]*web\\b",
+      "why": "the web app does not call it"
+    }
+  ]
+}

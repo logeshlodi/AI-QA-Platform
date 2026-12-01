@@ -1,0 +1,5 @@
+Test: "a shopper sees the cart total" (tests/features/cart.spec.ts) failed 3 of 20 runs with --repeat-each=20.
+Error: expect(locator).toHaveText(expected) Expected "$29.98" Received "$14.99"
+Trace: second click on "Add to cart" at 10.120 s; assertion polled from 10.130 s; network: POST /api/cart 202
+finished at 10.410 s; the total label updates at 10.415 s.
+Alone: 0 of 20 failed. With 4 workers: 3 of 20.

@@ -29,6 +29,10 @@ outputs:
   - name: progress
     format: markdown
     description: Services done, records added, gaps
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -61,6 +65,9 @@ scenarios:
     expect:
       scan finds endpoints, topics, schemas, config; the looper adds business rules and state machines for order-service;
       check passes
+evals:
+  fixture: evals/service.ts.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

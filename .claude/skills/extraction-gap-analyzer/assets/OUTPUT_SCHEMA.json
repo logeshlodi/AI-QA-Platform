@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "extraction-gap-analyzer output",
+  "type": "object",
+  "required": ["skill", "gaps"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["extraction-gap-analyzer"]
+    },
+    "gaps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["kind", "item", "state", "where"],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "item": {
+            "type": "string"
+          },
+          "state": {
+            "enum": ["missing", "stale"]
+          },
+          "where": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

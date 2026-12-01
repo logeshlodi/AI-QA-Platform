@@ -39,7 +39,9 @@ function kitCopy(): string {
   return dir;
 }
 
-describe('ai-kit: one source for Copilot, Claude Code and Codex', () => {
+// Several tests copy the whole kit (about 400 files) to a temporary folder and validate it; on a
+// Windows agent with antivirus scanning that takes longer than the default 5 s.
+describe('ai-kit: one source for Copilot, Claude Code and Codex', { timeout: 60_000 }, () => {
   it('has valid skill cards, instructions, prompts and agents', () => {
     const { problems, skills } = validateKit(ROOT);
     expect(problems).toEqual([]);
@@ -224,7 +226,7 @@ describe('ai-kit hooks', () => {
   });
 });
 
-describe('domain knowledge memory', () => {
+describe('domain knowledge memory', { timeout: 60_000 }, () => {
   it('has only valid records, each pointing at a real file and line', () => {
     const { problems, count } = validateRecords(ROOT);
     expect(problems).toEqual([]);

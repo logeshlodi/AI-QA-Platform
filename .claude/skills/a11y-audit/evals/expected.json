@@ -1,0 +1,30 @@
+{
+  "$comment": "What a11y-audit must find in page.html.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "label",
+      "pattern": "label|1\\.3\\.1|4\\.1\\.2.*email|email",
+      "why": "input without a label"
+    },
+    {
+      "id": "icon-button",
+      "pattern": "icon|remove|4\\.1\\.2",
+      "why": "button without a name"
+    },
+    {
+      "id": "div-button",
+      "pattern": "div|2\\.1\\.1|keyboard",
+      "why": "div as a button"
+    },
+    {
+      "id": "img",
+      "pattern": "1\\.1\\.1|alt",
+      "why": "image without alt"
+    },
+    {
+      "id": "error",
+      "pattern": "3\\.3\\.1|colour|color|announce",
+      "why": "error by colour only"
+    }
+  ]
+}

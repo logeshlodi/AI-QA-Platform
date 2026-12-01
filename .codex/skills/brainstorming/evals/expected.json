@@ -1,0 +1,30 @@
+{
+  "$comment": "What brainstorming must find in story.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "expiry",
+      "pattern": "30 days|expir",
+      "why": "time boundary"
+    },
+    {
+      "id": "concurrency",
+      "pattern": "two devices|both devices|concurren|same time",
+      "why": "two devices at once"
+    },
+    {
+      "id": "stock",
+      "pattern": "stock|price change|no longer",
+      "why": "items changed since saving"
+    },
+    {
+      "id": "auth",
+      "pattern": "signed[- ]out|not signed|session|another user",
+      "why": "auth edge"
+    },
+    {
+      "id": "question",
+      "pattern": "merge|replace|overwrite",
+      "why": "open question: restore merges or replaces?"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "$comment": "What pattern-extractor must find in clients.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "client-per-service",
+      "pattern": "client",
+      "why": "client per service"
+    },
+    {
+      "id": "request-context",
+      "pattern": "APIRequestContext",
+      "why": "built on APIRequestContext"
+    },
+    {
+      "id": "three",
+      "pattern": "\"occurrences\":\\s*3",
+      "why": "three occurrences"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-oneoff",
+      "pattern": "\"name\":\\s*\"[^\"]*doRequest",
+      "why": "a one-off is not a pattern"
+    }
+  ]
+}

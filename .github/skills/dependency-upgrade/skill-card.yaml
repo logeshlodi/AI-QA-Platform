@@ -29,6 +29,10 @@ outputs:
   - name: patch
     format: patch
     description: The catalog and code changes
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -52,6 +56,9 @@ qualityRules:
 scenarios:
   - given: '@playwright/test minor upgrade'
     expect: catalog bump, browsers reinstalled, ui and api suites pass, note lists new deprecations
+evals:
+  fixture: evals/notes.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

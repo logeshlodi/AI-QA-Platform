@@ -1,0 +1,53 @@
+{
+  "skill": "diff-hygiene-review",
+  "findings": [
+    {
+      "file": "apps/web/tests/e2e/cart.spec.ts",
+      "line": 13,
+      "rule": "no-focused-test",
+      "severity": "must",
+      "message": "test.only focuses the run: CI runs one test and passes",
+      "fix": "Remove .only"
+    },
+    {
+      "file": "apps/web/tests/e2e/cart.spec.ts",
+      "line": 14,
+      "rule": "no-debug-leftover",
+      "severity": "must",
+      "message": "page.pause() hangs a CI run until it times out",
+      "fix": "Remove page.pause()"
+    },
+    {
+      "file": "apps/web/tests/e2e/cart.spec.ts",
+      "line": 15,
+      "rule": "no-console",
+      "severity": "should",
+      "message": "console.log left in a spec",
+      "fix": "Attach with testInfo.attach or remove"
+    },
+    {
+      "file": "packages/api-framework/src/clients/booking.client.ts",
+      "line": 43,
+      "rule": "no-secret",
+      "severity": "must",
+      "message": "A GitHub token ghp_…[masked] is written in the code",
+      "fix": "Read it from process.env and rotate the token"
+    },
+    {
+      "file": ".github/agents/code-reviewer.agent.md",
+      "line": 2,
+      "rule": "generated-without-source",
+      "severity": "must",
+      "message": "A generated file changed without its ai-kit/ source: the next sync undoes it",
+      "fix": "Edit ai-kit/agents/code-reviewer.agent.md and run pnpm ai-kit:sync"
+    },
+    {
+      "file": "scripts/stack.mjs",
+      "line": 7,
+      "rule": "no-absolute-path",
+      "severity": "should",
+      "message": "An absolute path C:\\\\Users\\\\… only works on one machine",
+      "fix": "Build the path from the repository root"
+    }
+  ]
+}

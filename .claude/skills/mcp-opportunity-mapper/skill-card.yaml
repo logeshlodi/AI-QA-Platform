@@ -26,6 +26,10 @@ outputs:
   - name: opportunities
     format: markdown
     description: Ranked tool ideas with a sketch each
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after: []
@@ -45,6 +49,9 @@ qualityRules:
 scenarios:
   - given: tool-use logs showing repeated psql look-ups of order status
     expect: a read-only get_order_status tool sketch
+evals:
+  fixture: evals/tool-use.jsonl.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

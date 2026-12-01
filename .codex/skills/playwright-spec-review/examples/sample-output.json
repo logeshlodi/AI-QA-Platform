@@ -1,0 +1,140 @@
+{
+  "skill": "playwright-spec-review",
+  "findings": [
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 3,
+      "rule": "fixtures-import",
+      "severity": "should",
+      "message": "test imported from @playwright/test",
+      "fix": "import from '../../src/fixtures'",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 5,
+      "rule": "no-serial",
+      "severity": "should",
+      "message": "describe.serial makes tests depend on order",
+      "fix": "independent tests",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 6,
+      "rule": "title-says-what-user-gets",
+      "severity": "should",
+      "message": "\"test 3\" says nothing",
+      "fix": "name the behaviour",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 8,
+      "rule": "no-fixed-wait",
+      "severity": "must",
+      "message": "waitForTimeout(2000)",
+      "fix": "wait for a condition",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 9,
+      "rule": "no-visibility-branch",
+      "severity": "must",
+      "message": "if (isVisible())",
+      "fix": "assert the state",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 12,
+      "rule": "no-xpath",
+      "severity": "must",
+      "message": "XPath locator",
+      "fix": "getByRole",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 12,
+      "rule": "raw-locator-in-journey",
+      "severity": "should",
+      "message": "raw locator in a journey",
+      "fix": "page object",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 13,
+      "rule": "position-needs-reason",
+      "severity": "should",
+      "message": ".first() without a reason",
+      "fix": "narrow the locator",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 13,
+      "rule": "raw-locator-in-journey",
+      "severity": "should",
+      "message": "raw locator in a journey",
+      "fix": "page object",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 14,
+      "rule": "no-force",
+      "severity": "should",
+      "message": "force: true",
+      "fix": "remove force",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 15,
+      "rule": "no-literal-token",
+      "severity": "must",
+      "message": "a key written in the code",
+      "fix": "process.env",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 17,
+      "rule": "no-literal-password",
+      "severity": "should",
+      "message": "a password in the spec",
+      "fix": "test-data module",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 18,
+      "rule": "no-console",
+      "severity": "should",
+      "message": "console.log",
+      "fix": "testInfo.attach",
+      "source": "rules"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 6,
+      "rule": "one-behaviour-per-test",
+      "severity": "should",
+      "message": "The test logs in, closes a promo, checks out and pays: split it",
+      "fix": "Split into tests or use test.step",
+      "source": "model"
+    },
+    {
+      "file": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+      "line": 16,
+      "rule": "wrong-data",
+      "severity": "must",
+      "message": "The password field is filled with the API key",
+      "fix": "Fill the password from the user data",
+      "source": "model"
+    }
+  ]
+}

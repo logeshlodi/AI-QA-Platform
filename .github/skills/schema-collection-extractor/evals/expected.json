@@ -1,0 +1,25 @@
+{
+  "$comment": "What schema-collection-extractor must find in db.ts.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "table",
+      "pattern": "refunds",
+      "why": "the table"
+    },
+    {
+      "id": "check",
+      "pattern": "requested|paid|denied",
+      "why": "status check"
+    },
+    {
+      "id": "amount",
+      "pattern": "amount_cents",
+      "why": "amount constraint"
+    },
+    {
+      "id": "mongo",
+      "pattern": "refund_audit",
+      "why": "the collection"
+    }
+  ]
+}

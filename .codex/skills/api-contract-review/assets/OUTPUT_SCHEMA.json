@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "api-contract-review output",
+  "type": "object",
+  "required": ["skill", "findings"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["api-contract-review"]
+    },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "rule", "severity", "message", "fix"],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "rule": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": ["must", "should", "consider"]
+          },
+          "message": {
+            "type": "string"
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

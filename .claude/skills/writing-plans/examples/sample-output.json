@@ -1,0 +1,34 @@
+{
+  "skill": "writing-plans",
+  "cases": [
+    {
+      "id": "T1",
+      "scenario": "Given a cart with 2 items, when saved and restored, then the same items and quantities return",
+      "level": "api",
+      "priority": "P1",
+      "criteria": ["AC1", "AC2"]
+    },
+    {
+      "id": "T2",
+      "scenario": "Given a cart saved 31 days ago, when signing in, then no restore prompt is shown",
+      "level": "api",
+      "priority": "P1",
+      "criteria": ["AC3"],
+      "data": "saved cart dated 31 days back"
+    },
+    {
+      "id": "T3",
+      "scenario": "Given a saved cart, when signing in on another device, then \"Restore saved cart\" is shown and announced",
+      "level": "ui",
+      "priority": "P2",
+      "criteria": ["AC2"]
+    },
+    {
+      "id": "T4",
+      "scenario": "Given an item out of stock, when restoring, then the shopper is told which item",
+      "level": "api",
+      "priority": "P2",
+      "criteria": ["AC1"]
+    }
+  ]
+}

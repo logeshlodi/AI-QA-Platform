@@ -32,6 +32,10 @@ outputs:
   - name: note
     format: markdown
     description: Old and new locator, why, and the run result
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - flaky-test-investigation
@@ -55,6 +59,9 @@ qualityRules:
 scenarios:
   - given: button text changed from "Checkout" to "Go to checkout"
     expect: 'getByRole("button", { name: /checkout/i }) in the page object; tests pass'
+evals:
+  fixture: evals/failure.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

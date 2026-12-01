@@ -1,0 +1,7 @@
+23  CREATE TABLE IF NOT EXISTS refunds (
+24    id               UUID PRIMARY KEY,
+25    order_id         UUID NOT NULL REFERENCES orders(id),
+26    amount_cents     INTEGER NOT NULL CHECK (amount_cents > 0),
+27    status           TEXT NOT NULL CHECK (status IN ('requested', 'paid', 'denied'))
+28  );
+40  await mongo.collection('refund_audit').createIndex({ refundId: 1, event: 1 }, { unique: true });

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "test-data-design output",
+  "type": "object",
+  "required": ["skill", "data"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["test-data-design"]
+    },
+    "data": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["case", "builder", "differs"],
+        "properties": {
+          "case": {
+            "type": "string"
+          },
+          "builder": {
+            "type": "string"
+          },
+          "differs": {
+            "type": "string"
+          },
+          "cleanup": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,27 @@
+{
+  "$comment": "What memory-synthesizer must find in records.jsonl.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "order",
+      "pattern": "service-boundary[\\s\\S]*endpoint",
+      "why": "services before endpoints"
+    },
+    {
+      "id": "ids",
+      "pattern": "a\\.endpoint\\.get-x",
+      "why": "cites ids"
+    },
+    {
+      "id": "omitted",
+      "pattern": "\"omitted\":\\s*1",
+      "why": "one left out"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-glossary",
+      "pattern": "\"id\":\\s*\"a\\.glossary\\.x\"",
+      "why": "the glossary does not fit the budget"
+    }
+  ]
+}

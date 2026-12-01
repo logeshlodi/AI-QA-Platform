@@ -1,0 +1,6 @@
+[
+  {"source": "rules", "file": "tests\\cart.spec.ts", "line": 18, "rule": "no-fixed-wait", "severity": "must", "message": "A fixed wait", "fix": "Wait for a condition"},
+  {"source": "playwright-spec-review", "file": "tests/cart.spec.ts", "line": 18, "rule": "no-fixed-wait", "severity": "must", "message": "waitForTimeout(2000): slow when the page is fast, flaky when slow", "fix": "await page.waitForResponse('**/cart')"},
+  {"source": "diff-hygiene-review", "file": "tests/cart.spec.ts", "line": 12, "rule": "no-focused-test", "severity": "must", "message": "test.only runs one test in CI", "fix": "Remove .only"},
+  {"source": "naming-review", "file": "tests/cart.spec.ts", "line": 21, "rule": "title-says-what-user-gets", "severity": "should", "message": "test 3 says nothing", "fix": "Name the behaviour"}
+]

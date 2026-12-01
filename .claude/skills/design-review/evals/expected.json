@@ -1,0 +1,25 @@
+{
+  "$comment": "What design-review must find in checkout.spec.ts.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "raw-http",
+      "pattern": "fetch|client|layer",
+      "why": "raw HTTP in a spec"
+    },
+    {
+      "id": "internal-import",
+      "pattern": "internal|index|coupling",
+      "why": "import of another package internals"
+    },
+    {
+      "id": "beforeEach",
+      "pattern": "beforeEach|fixture",
+      "why": "set-up in beforeEach"
+    },
+    {
+      "id": "empty-catch",
+      "pattern": "catch",
+      "why": "swallowed error"
+    }
+  ]
+}

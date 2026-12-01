@@ -1,0 +1,15 @@
+import { BasePage } from '../base.page';
+
+export class CartPg extends BasePage {
+  protected readonly path = '/cart.html';
+  readonly btn1 = this.page.getByRole('button', { name: 'Checkout' });
+  readonly flag = this.page.getByText('Your cart is empty');
+
+  async clickBtn1(): Promise<void> {
+    await this.btn1.click();
+  }
+
+  async doStuff(n: number): Promise<void> {
+    await this.page.getByRole('button', { name: 'Remove' }).nth(n).click();
+  }
+}

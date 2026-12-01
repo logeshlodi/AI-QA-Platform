@@ -1,0 +1,13 @@
+{
+  "skill": "flaky-test-investigation",
+  "diagnosis": {
+    "cause": "The assertion polls before POST /api/cart returns; the label briefly shows the old total",
+    "category": "timing",
+    "evidence": [
+      "Trace: assertion from 10.130 s, POST /api/cart done at 10.410 s",
+      "0 of 20 alone, 3 of 20 with 4 workers"
+    ],
+    "fix": "await Promise.all([page.waitForResponse('**/api/cart'), cart.add(item)])",
+    "verified": "40 of 40 with --repeat-each=40 --workers=4"
+  }
+}

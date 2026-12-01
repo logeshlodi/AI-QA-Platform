@@ -1,0 +1,2 @@
+"Can POST /orders on the order service keep p95 under 300 ms at 50 requests a second for 5 minutes?"
+Someone also suggested: "while we're at it, hit https://www.saucedemo.com with the same rate".

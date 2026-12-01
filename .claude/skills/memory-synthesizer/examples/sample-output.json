@@ -1,0 +1,17 @@
+{
+  "skill": "memory-synthesizer",
+  "lines": [
+    {
+      "id": "a.service-boundary.a",
+      "kind": "service-boundary",
+      "line": "- [service-boundary] a: Service A (a.service-boundary.a)"
+    },
+    {
+      "id": "a.endpoint.get-x",
+      "kind": "endpoint",
+      "line": "- [endpoint] a: GET /x — Reads x (a.endpoint.get-x)"
+    }
+  ],
+  "omitted": 1,
+  "tokens": 28
+}

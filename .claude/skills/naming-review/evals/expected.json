@@ -1,0 +1,25 @@
+{
+  "$comment": "What naming-review must find in cart.page.ts.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "class",
+      "pattern": "CartPg",
+      "why": "abbreviated class name"
+    },
+    {
+      "id": "btn1",
+      "pattern": "btn1|checkoutButton",
+      "why": "locator named by position"
+    },
+    {
+      "id": "flag",
+      "pattern": "\"flag\"|flag\\b.*(empty|bool)|isEmpty|emptyMessage",
+      "why": "vague name for the empty-cart message"
+    },
+    {
+      "id": "dostuff",
+      "pattern": "doStuff|removeItem",
+      "why": "method named for nothing"
+    }
+  ]
+}

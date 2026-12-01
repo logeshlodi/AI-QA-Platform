@@ -1,0 +1,4 @@
+{"id":"a.service-boundary.a","kind":"service-boundary","name":"a","summary":"Service A"}
+{"id":"a.glossary.x","kind":"glossary","name":"x","summary":"A term"}
+{"id":"a.endpoint.get-x","kind":"endpoint","name":"GET /x","summary":"Reads x"}
+Budget: 30 tokens.

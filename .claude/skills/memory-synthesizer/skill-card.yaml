@@ -29,6 +29,10 @@ outputs:
   - name: summary-md
     format: markdown
     description: memories/repo/domain/domain-summary.md
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - extraction-gap-analyzer
@@ -49,6 +53,9 @@ qualityRules:
 scenarios:
   - given: 400 records and a 4000-token budget
     expect: a summary of about 16 000 characters with every service and endpoint and as many rules as fit
+evals:
+  fixture: evals/records.jsonl.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

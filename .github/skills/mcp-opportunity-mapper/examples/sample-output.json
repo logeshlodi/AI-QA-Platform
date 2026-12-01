@@ -1,0 +1,12 @@
+{
+  "skill": "mcp-opportunity-mapper",
+  "opportunities": [
+    {
+      "tool": "get_order_status",
+      "readOnly": true,
+      "perWeek": 14,
+      "input": "{ orderId: uuid }",
+      "touches": "orders table, read-only"
+    }
+  ]
+}

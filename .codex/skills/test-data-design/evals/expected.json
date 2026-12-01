@@ -1,0 +1,25 @@
+{
+  "$comment": "What test-data-design must find in cases.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "builder",
+      "pattern": "buildOrder|anOrder|builder",
+      "why": "a builder"
+    },
+    {
+      "id": "boundary",
+      "pattern": "99|100|MAX_QUANTITY",
+      "why": "boundary constants"
+    },
+    {
+      "id": "unknown-sku",
+      "pattern": "unknown|does not exist|missing sku",
+      "why": "unknown SKU data"
+    },
+    {
+      "id": "cleanup",
+      "pattern": "clean|teardown|delete",
+      "why": "clean-up"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+apps/order-service/package.json: "@aiqa/order-service"; deps: none from @aiqa.
+apps/order-service/src/api.ts: paths /health, /orders, /orders/{id}, /products/{sku}.
+apps/order-service/proto/orders.proto: service Orders { rpc PlaceOrder; rpc GetOrder }.
+apps/order-service/src/config.ts: TOPICS orders.placed, orders.confirmed, orders.rejected, orders.dlq.
+Callers: packages/data-framework (ORDER_SERVICE_URL), packages/load-tests (k6), apps/web? no.

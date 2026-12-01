@@ -1,0 +1,36 @@
+{
+  "skill": "domain-knowledge-looper",
+  "records": [
+    {
+      "id": "billing.business-rule.hold-over-limit",
+      "kind": "business-rule",
+      "name": "Orders over the limit are held",
+      "summary": "An order over 500 000 cents (LIMIT_CENTS) is held for review instead of charged.",
+      "source": {
+        "file": "apps/billing/src/main.ts",
+        "line": 3
+      }
+    },
+    {
+      "id": "billing.business-rule.refuse-blocked",
+      "kind": "business-rule",
+      "name": "Blocked customers are refused",
+      "summary": "A blocked customer is refused with the reason \"blocked customer\".",
+      "source": {
+        "file": "apps/billing/src/main.ts",
+        "line": 4
+      }
+    },
+    {
+      "id": "billing.state-machine.charge",
+      "kind": "state-machine",
+      "name": "Charge lifecycle",
+      "summary": "pending -> charged, held or refused; held -> charged after review.",
+      "source": {
+        "file": "apps/billing/src/main.ts",
+        "line": 7
+      }
+    }
+  ],
+  "progress": ["billing: 3 records added, knowledge:check passed"]
+}

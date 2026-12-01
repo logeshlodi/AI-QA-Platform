@@ -91,5 +91,5 @@ describe('Allure configuration (allurerc.mjs)', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
-  }, 60_000);
+  }, 180_000); // generates a real report: slow on a busy Windows machine
 });

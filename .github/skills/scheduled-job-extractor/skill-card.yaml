@@ -26,6 +26,10 @@ outputs:
   - name: records
     format: jsonl
     description: scheduled-job records
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - domain-knowledge-looper
@@ -46,6 +50,9 @@ qualityRules:
 scenarios:
   - given: this repository
     expect: the GitHub nightly workflows, the Jenkins agents-nightly job, the Azure DevOps 02:00 IST schedule
+evals:
+  fixture: evals/pipelines.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

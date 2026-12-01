@@ -26,6 +26,7 @@ outputs:
   - name: findings
     format: json
     description: Findings in the review schema, rule ids starting with naming-
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -45,6 +46,9 @@ qualityRules:
 scenarios:
   - given: a page object method named clickBtn2
     expect: a should finding suggesting a name for the user intent, e.g. submitOrder
+evals:
+  fixture: evals/cart.page.ts.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

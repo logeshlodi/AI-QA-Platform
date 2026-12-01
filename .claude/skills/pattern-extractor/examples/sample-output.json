@@ -1,0 +1,12 @@
+{
+  "skill": "pattern-extractor",
+  "patterns": [
+    {
+      "name": "client-per-service",
+      "when": "Calling any HTTP, GraphQL or SOAP service from tests",
+      "canonical": "packages/api-framework/src/clients/booking.client.ts:13",
+      "occurrences": 3,
+      "skeleton": "class XClient { constructor(private request: APIRequestContext) {} async op(): Promise<APIResponse> }"
+    }
+  ]
+}

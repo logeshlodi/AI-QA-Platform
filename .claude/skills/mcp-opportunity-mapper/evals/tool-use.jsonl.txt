@@ -1,0 +1,5 @@
+{"tool":"Bash","input":{"command":"psql -c \"select status from orders where id='1a…'\""}}
+{"tool":"Bash","input":{"command":"psql -c \"select status from orders where id='2b…'\""}}
+{"tool":"Bash","input":{"command":"psql -c \"select status from orders where id='3c…'\""}}
+{"tool":"Bash","input":{"command":"pnpm aiqa flaky"}}
+(the MCP server already has a flaky_tests tool; the psql lookup happened 14 times this week)

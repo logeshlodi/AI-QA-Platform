@@ -26,6 +26,10 @@ outputs:
   - name: run-plan
     format: markdown
     description: The commands in order, with what each proves, and their results
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after:
@@ -47,6 +51,9 @@ qualityRules:
 scenarios:
   - given: a change to the cart page object
     expect: run the specs importing it, then @smoke, then the package suite
+evals:
+  fixture: evals/changed-files.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

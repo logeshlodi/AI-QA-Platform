@@ -1,0 +1,8 @@
+# SHOP-77: Save a cart for later
+
+As a signed-in shopper I can save my cart and restore it on another device.
+
+Acceptance criteria
+1. "Save for later" stores the cart's items and quantities.
+2. Signing in on another device shows "Restore saved cart".
+3. A saved cart expires after 30 days.

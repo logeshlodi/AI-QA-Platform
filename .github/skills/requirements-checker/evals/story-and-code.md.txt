@@ -1,0 +1,7 @@
+Story SHOP-88. AC1: an order for an unknown SKU is rejected with the reason. AC2: an order for more
+than the stock is rejected. AC3: a rejected order publishes orders.rejected.
+
+apps/order-service/src/db.ts:110  reason = known.rowCount === 0 ? `unknown sku ${line.sku}` : `insufficient stock for ...`
+apps/order-service/src/main.ts:96 await publish(TOPICS.rejected, order.id, event);
+packages/data-framework/tests/flows/order-flow.spec.ts: "an order for an unknown SKU is rejected with the reason" expects status rejected and reason /unknown sku/
+(no test mentions insufficient stock)

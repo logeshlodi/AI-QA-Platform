@@ -1,0 +1,4 @@
+POST /orders -> publishes orders.placed.
+order-service consumes orders.placed: invalid JSON -> orders.dlq; stock reserved -> orders.confirmed;
+unknown sku or no stock -> orders.rejected (rolls back the reservation).
+notifications consumes orders.confirmed and orders.rejected and emails the customer.

@@ -1,0 +1,4 @@
+Write tests for: "a shopper can sort products by price, low to high" on SauceDemo.
+Existing: packages/playwright-framework/tests/features/sorting.spec.ts (sorts by name A-Z, imports test
+from '../../src/fixtures', uses inventoryPage fixture, tag @regression).
+InventoryPage has sortSelect (getByRole('combobox')) but no prices locator.

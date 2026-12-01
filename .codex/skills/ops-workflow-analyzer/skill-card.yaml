@@ -29,6 +29,10 @@ outputs:
   - name: analysis
     format: markdown
     description: Steps with time, failure rate and owner; ranked improvements
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after: []
@@ -49,6 +53,9 @@ qualityRules:
 scenarios:
   - given: the Jenkins agents-nightly job at 66-70 minutes
     expect: stage timings, the slowest three, caching and parallelism proposals with expected savings
+evals:
+  fixture: evals/timings.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

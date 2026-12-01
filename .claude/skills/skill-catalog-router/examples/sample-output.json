@@ -1,0 +1,17 @@
+{
+  "skill": "skill-catalog-router",
+  "route": [
+    {
+      "skill": "flaky-test-investigation",
+      "why": "intermittent failure: find whether it is timing, data, locator or product"
+    },
+    {
+      "skill": "locator-healing",
+      "why": "only if the cause is a changed locator"
+    },
+    {
+      "skill": "incremental-execution",
+      "why": "run the affected specs, then widen, to prove the fix"
+    }
+  ]
+}

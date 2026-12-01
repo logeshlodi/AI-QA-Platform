@@ -1,0 +1,25 @@
+{
+  "$comment": "What incremental-execution must find in changed-files.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "importers",
+      "pattern": "cart|checkout",
+      "why": "specs importing the page object"
+    },
+    {
+      "id": "unit",
+      "pattern": "test:unit|vitest",
+      "why": "unit tests for shared"
+    },
+    {
+      "id": "smoke",
+      "pattern": "smoke",
+      "why": "widen to smoke"
+    },
+    {
+      "id": "ci",
+      "pattern": "lint|typecheck",
+      "why": "end with what CI runs"
+    }
+  ]
+}

@@ -29,6 +29,10 @@ outputs:
   - name: diagnosis
     format: markdown
     description: Cause, evidence, fix and how the fix was verified
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - incremental-execution
@@ -52,6 +56,9 @@ qualityRules:
 scenarios:
   - given: a test that fails one run in ten on "element not visible"
     expect: 'cause: animation/response race; fix: wait for the response; verified 20/20'
+evals:
+  fixture: evals/evidence.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

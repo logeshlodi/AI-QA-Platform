@@ -53,6 +53,9 @@ qualityRules:
 scenarios:
   - given: AC "expired codes are refused" with code but no test
     expect: status implemented, gap noted, evidence cites the check in code
+evals:
+  fixture: evals/story-and-code.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

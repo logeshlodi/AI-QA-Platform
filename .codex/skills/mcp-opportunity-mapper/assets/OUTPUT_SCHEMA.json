@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mcp-opportunity-mapper output",
+  "type": "object",
+  "required": ["skill", "opportunities"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["mcp-opportunity-mapper"]
+    },
+    "opportunities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["tool", "readOnly", "perWeek", "input", "touches"],
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "readOnly": {
+            "type": "boolean"
+          },
+          "perWeek": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "input": {
+            "type": "string"
+          },
+          "touches": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

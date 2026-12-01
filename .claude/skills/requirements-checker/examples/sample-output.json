@@ -1,0 +1,51 @@
+{
+  "story": {
+    "id": "SHOP-88",
+    "title": "Reject orders the service cannot fulfil"
+  },
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "An order for an unknown SKU is rejected with the reason",
+      "status": "both",
+      "code": [
+        {
+          "file": "apps/order-service/src/db.ts",
+          "line": 110
+        }
+      ],
+      "tests": [
+        {
+          "file": "packages/data-framework/tests/flows/order-flow.spec.ts",
+          "title": "an order for an unknown SKU is rejected with the reason"
+        }
+      ]
+    },
+    {
+      "id": "AC2",
+      "text": "An order for more than the stock is rejected",
+      "status": "implemented",
+      "code": [
+        {
+          "file": "apps/order-service/src/db.ts",
+          "line": 110
+        }
+      ],
+      "tests": [],
+      "gap": "No test asserts the insufficient-stock rejection."
+    },
+    {
+      "id": "AC3",
+      "text": "A rejected order publishes orders.rejected",
+      "status": "implemented",
+      "code": [
+        {
+          "file": "apps/order-service/src/main.ts",
+          "line": 96
+        }
+      ],
+      "tests": [],
+      "gap": "No test asserts the orders.rejected event."
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+import { test, expect } from '../../src/fixtures';
+import { scoreFailure } from '@aiqa/ai-engine/src/tasks/internal/score';
+
+test.beforeEach(async ({ request }) => {
+  for (let i = 0; i < 3; i++) await request.post('https://api.example.test/orders', { data: { qty: i } });
+});
+
+test('a shopper pays and sees the order number', async ({ page }) => {
+  const res = await fetch('https://api.example.test/orders');
+  try {
+    await page.goto('/checkout');
+  } catch {}
+  await expect(page.getByText(/Order #\d+/)).toBeVisible();
+});

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flaky-test-investigation output",
+  "type": "object",
+  "required": ["skill", "diagnosis"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["flaky-test-investigation"]
+    },
+    "diagnosis": {
+      "type": "object",
+      "required": ["cause", "category", "evidence", "fix", "verified"],
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "category": {
+          "enum": ["timing", "shared-data", "order", "locator", "environment", "product"]
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "fix": {
+          "type": "string"
+        },
+        "verified": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

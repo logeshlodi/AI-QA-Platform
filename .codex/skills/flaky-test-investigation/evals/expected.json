@@ -1,0 +1,27 @@
+{
+  "$comment": "What flaky-test-investigation must find in evidence.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "timing",
+      "pattern": "\"category\":\\s*\"timing\"",
+      "why": "a timing race"
+    },
+    {
+      "id": "response",
+      "pattern": "waitForResponse|api/cart",
+      "why": "wait for the response"
+    },
+    {
+      "id": "verified",
+      "pattern": "repeat-each|\\d+/\\d+|of \\d+",
+      "why": "verified by repetition"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "no-sleep",
+      "pattern": "waitForTimeout\\(\\d",
+      "why": "never a fixed wait as the fix"
+    }
+  ]
+}

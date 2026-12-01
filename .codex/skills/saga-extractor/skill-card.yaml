@@ -30,6 +30,10 @@ outputs:
   - name: diagram
     format: markdown
     description: A mermaid sequence or state diagram
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - domain-knowledge-looper
@@ -51,6 +55,9 @@ qualityRules:
 scenarios:
   - given: an order placed on orders.placed
     expect: states placed → confirmed | rejected, dead letter orders.dlq on poison messages, diagram and records
+evals:
+  fixture: evals/flow.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

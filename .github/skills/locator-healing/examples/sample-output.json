@@ -1,0 +1,10 @@
+{
+  "skill": "locator-healing",
+  "heal": {
+    "file": "packages/playwright-framework/src/pages/saucedemo/cart.page.ts",
+    "old": "page.locator('#checkout')",
+    "new": "page.getByRole('button', { name: 'Go to checkout' }).describe('checkout button')",
+    "why": "The id was removed in the redesign; the button kept its role and a new name",
+    "specsRun": "tests/journeys/checkout.spec.ts: 3 passed"
+  }
+}

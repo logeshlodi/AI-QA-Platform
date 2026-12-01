@@ -29,6 +29,10 @@ outputs:
   - name: map
     format: markdown
     description: A table and a mermaid diagram
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - domain-knowledge-looper
@@ -50,6 +54,9 @@ qualityRules:
 scenarios:
   - given: this repository
     expect: order-service owns orders and products; exposes HTTP, gRPC, Kafka topics; web calls it; tests call both
+evals:
+  fixture: evals/facts.md.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

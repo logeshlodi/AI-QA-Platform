@@ -1,0 +1,26 @@
+{
+  "skill": "ops-workflow-analyzer",
+  "steps": [
+    {
+      "step": "install",
+      "minutes": 6.1,
+      "issue": "slow",
+      "proposal": "cache the pnpm store by lockfile hash",
+      "saves": "~5 min a run"
+    },
+    {
+      "step": "browsers",
+      "minutes": 4.2,
+      "issue": "slow",
+      "proposal": "skip: the nightly needs no browser beyond Chromium, reuse the installed one",
+      "saves": "~4 min"
+    },
+    {
+      "step": "evals",
+      "minutes": 39,
+      "issue": "slow",
+      "proposal": "run the labelled evals in two groups in parallel when the model allows",
+      "saves": "~15 min (estimate)"
+    }
+  ]
+}

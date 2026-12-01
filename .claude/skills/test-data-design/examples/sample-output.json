@@ -1,0 +1,35 @@
+{
+  "skill": "test-data-design",
+  "data": [
+    {
+      "case": "T1",
+      "builder": "anOrder(seed).from(products)",
+      "differs": "nothing: valid defaults",
+      "cleanup": "stockProducts fixture deletes the products"
+    },
+    {
+      "case": "T2",
+      "builder": "anOrder(seed).withLines([{...line, quantity: 0}])",
+      "differs": "quantity 0",
+      "cleanup": "none: refused before storage"
+    },
+    {
+      "case": "T3",
+      "builder": "anOrder(seed).withLines([{...line, quantity: MAX_QUANTITY}])",
+      "differs": "quantity 99 (MAX_QUANTITY)",
+      "cleanup": "stockProducts fixture"
+    },
+    {
+      "case": "T4",
+      "builder": "anOrder(seed).withLines([{...line, quantity: MAX_QUANTITY + 1}])",
+      "differs": "quantity 100",
+      "cleanup": "none"
+    },
+    {
+      "case": "T5",
+      "builder": "anOrder(seed) with an unknown sku",
+      "differs": "a SKU that does not exist",
+      "cleanup": "none"
+    }
+  ]
+}

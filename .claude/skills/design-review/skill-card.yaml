@@ -29,6 +29,7 @@ outputs:
   - name: findings
     format: json
     description: Findings in the review schema, rule ids starting with design-
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before:
     - naming-review
@@ -49,6 +50,9 @@ qualityRules:
 scenarios:
   - given: a spec that builds HTTP requests by hand
     expect: 'a should finding: move the call into the service client'
+evals:
+  fixture: evals/checkout.spec.ts.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

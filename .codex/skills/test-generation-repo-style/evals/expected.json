@@ -1,0 +1,25 @@
+{
+  "$comment": "What test-generation-repo-style must find in request.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "fixtures-import",
+      "pattern": "src/fixtures|fixtures",
+      "why": "follows the fixtures import"
+    },
+    {
+      "id": "page-object",
+      "pattern": "inventory\\.page|page-object|prices",
+      "why": "adds the prices locator to the page object"
+    },
+    {
+      "id": "title",
+      "pattern": "low to high",
+      "why": "title names the behaviour"
+    },
+    {
+      "id": "next-to",
+      "pattern": "sorting\\.spec",
+      "why": "next to the similar spec"
+    }
+  ]
+}

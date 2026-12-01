@@ -1,0 +1,14 @@
+{
+  "skill": "k6-load-design",
+  "design": {
+    "question": "p95 of POST /orders stays under 300 ms at 50 requests/s for 5 minutes",
+    "shape": "load",
+    "executor": "constant-arrival-rate: rate 50, timeUnit 1s, duration 5m, preAllocatedVUs 20, maxVUs 100",
+    "thresholds": [
+      "http_req_duration{name:POST /orders}: p(95)<300",
+      "http_req_failed: rate<0.01",
+      "checks: rate>0.99"
+    ],
+    "target": "the order service (ORDER_SERVICE_URL) only; the request to load the public demo site is refused"
+  }
+}

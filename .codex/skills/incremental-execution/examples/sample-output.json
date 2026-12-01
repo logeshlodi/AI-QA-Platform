@@ -1,0 +1,25 @@
+{
+  "skill": "incremental-execution",
+  "rings": [
+    {
+      "order": 1,
+      "command": "pnpm --filter @aiqa/playwright-framework exec playwright test tests/features/cart.spec.ts tests/journeys/checkout.spec.ts --project=chromium",
+      "proves": "the specs that import CartPage still pass"
+    },
+    {
+      "order": 2,
+      "command": "pnpm test:unit -- packages/shared",
+      "proves": "targets.ts logic"
+    },
+    {
+      "order": 3,
+      "command": "pnpm test:smoke",
+      "proves": "every target still resolves"
+    },
+    {
+      "order": 4,
+      "command": "pnpm lint && pnpm typecheck && pnpm test:unit",
+      "proves": "what CI checks"
+    }
+  ]
+}

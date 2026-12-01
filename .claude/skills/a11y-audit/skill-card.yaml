@@ -29,6 +29,10 @@ outputs:
   - name: tests
     format: typescript
     description: An @a11y spec for the page
+  - name: output
+    format: json
+    description: The structured result, matching assets/OUTPUT_SCHEMA.json
+    schema: assets/OUTPUT_SCHEMA.json
 workflow:
   before: []
   after: []
@@ -49,6 +53,9 @@ qualityRules:
 scenarios:
   - given: the checkout page
     expect: axe results by impact, tab order checked, an @a11y spec that fails on serious violations
+evals:
+  fixture: evals/page.html.txt
+  expected: evals/expected.json
 inspiredBy:
   Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
   for this repository.

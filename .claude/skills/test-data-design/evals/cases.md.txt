@@ -1,0 +1,3 @@
+T1 valid order of 2 items; T2 order with quantity 0 (refused); T3 order with quantity 99 (the
+maximum, accepted); T4 order with quantity 100 (refused); T5 order for a SKU that does not exist.
+Model: placedOrder { id: uuid, customerId: uuid, currency: "USD", totalCents, lines: [{ sku, quantity 1-99, unitPriceCents }] }

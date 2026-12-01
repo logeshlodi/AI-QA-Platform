@@ -1,0 +1,22 @@
+{
+  "$comment": "What extraction-gap-analyzer must find in compare.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "missing",
+      "pattern": "history",
+      "why": "the new endpoint is missing"
+    },
+    {
+      "id": "stale",
+      "pattern": "parallel-partitions[^}]*stale|stale[^}]*parallel-partitions",
+      "why": "the moved config record is stale"
+    }
+  ],
+  "mustNotFind": [
+    {
+      "id": "ok-endpoint",
+      "pattern": "get-orders-id\"[^}]*stale",
+      "why": "GET /orders/{id} is fine"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+<form>
+  <input id="email" placeholder="Email">
+  <span style="color:#d00">Invalid email</span>
+  <button class="icon-remove"><svg></svg></button>
+  <div onclick="submit()" class="btn">Pay now</div>
+  <img src="card.png">
+</form>

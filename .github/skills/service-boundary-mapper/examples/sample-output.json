@@ -1,0 +1,19 @@
+{
+  "skill": "service-boundary-mapper",
+  "records": [
+    {
+      "id": "order-service.service-boundary.order-service",
+      "kind": "service-boundary",
+      "name": "order-service",
+      "summary": "Owns orders and products: HTTP /orders, /orders/{id}, /products/{sku}; gRPC PlaceOrder and GetOrder; produces orders.confirmed, orders.rejected, orders.dlq; consumes orders.placed.",
+      "source": {
+        "file": "apps/order-service/package.json",
+        "line": 1
+      },
+      "details": {
+        "calledBy": ["data-framework", "load-tests"],
+        "dependsOn": []
+      }
+    }
+  ]
+}

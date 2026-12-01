@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "a11y-audit output",
+  "type": "object",
+  "required": ["skill", "findings"],
+  "properties": {
+    "skill": {
+      "type": "string",
+      "enum": ["a11y-audit"]
+    },
+    "findings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["element", "wcag", "impact", "fix"],
+        "properties": {
+          "element": {
+            "type": "string"
+          },
+          "wcag": {
+            "type": "string"
+          },
+          "impact": {
+            "enum": ["critical", "serious", "moderate", "minor"]
+          },
+          "fix": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

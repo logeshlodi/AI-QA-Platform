@@ -1,0 +1,10 @@
+diff --git a/apps/order-service/src/contract.ts b/apps/order-service/src/contract.ts
+-    customerId: z.uuid(),
++    customerUuid: z.uuid(),
+-          quantity: z.number().int().min(1).max(99),
++          quantity: z.number().int().min(1).max(10),
++    giftNote: z.string().max(200).optional(),
++    channel: z.enum(['web', 'app']),
+diff --git a/apps/order-service/src/api.ts b/apps/order-service/src/api.ts
+-            '202': json(orderAccepted, 'Accepted and published to orders.placed'),
++            '201': json(orderAccepted, 'Created'),

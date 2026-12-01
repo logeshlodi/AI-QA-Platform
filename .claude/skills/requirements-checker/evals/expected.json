@@ -1,0 +1,25 @@
+{
+  "$comment": "What requirements-checker must find in story-and-code.md.txt. Patterns are case-insensitive regular expressions matched against the JSON output; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "ac1-both",
+      "pattern": "AC1[^}]*both|both[^}]*AC1",
+      "why": "AC1 implemented and tested"
+    },
+    {
+      "id": "ac2-gap",
+      "pattern": "AC2[^}]*implemented|implemented[^}]*AC2",
+      "why": "AC2 has no test"
+    },
+    {
+      "id": "ac3",
+      "pattern": "AC3",
+      "why": "AC3 reported"
+    },
+    {
+      "id": "evidence",
+      "pattern": "db\\.ts",
+      "why": "cites the code"
+    }
+  ]
+}
