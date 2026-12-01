@@ -1,0 +1,54 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: ops-workflow-analyzer
+title: Ops workflow analyzer
+version: 1.0.0
+status: experimental
+summary:
+  Analyse an operational workflow (CI pipelines, release, environment set-up, nightly runs) for slow, manual,
+  fragile or unowned steps, and propose fixes with their payoff.
+discovery:
+  tags:
+    - operations
+    - ci
+    - process
+  triggers:
+    - why is the pipeline slow
+    - improve our release process
+    - where do nightly runs break
+  notFor:
+    - a single failing test (use flaky-test-investigation)
+inputs:
+  - name: workflow
+    required: true
+    description: The pipeline file, runbook or description
+  - name: history
+    required: false
+    description: Run durations and failures
+outputs:
+  - name: analysis
+    format: markdown
+    description: Steps with time, failure rate and owner; ranked improvements
+workflow:
+  before: []
+  after: []
+  related:
+    - scheduled-job-extractor
+    - mcp-opportunity-mapper
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+    - execute
+  scripts: []
+  timeBudgetMinutes: 40
+qualityRules:
+  - Numbers come from run history where it exists; estimates are labelled as estimates.
+  - Each proposal says what it costs and what it saves.
+scenarios:
+  - given: the Jenkins agents-nightly job at 66-70 minutes
+    expect: stage timings, the slowest three, caching and parallelism proposals with expected savings
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

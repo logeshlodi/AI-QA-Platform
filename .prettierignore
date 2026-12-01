@@ -31,3 +31,20 @@ apps/documentation/src/content/docs/*
 # Mutation testing (pnpm test:mutation): its report and working copy
 reports/mutation
 .stryker-tmp
+
+# Written by pnpm ai-kit:sync from ai-kit/ (which Prettier does check); pnpm ai-kit:check guards them
+.github/copilot-instructions.md
+.github/instructions
+.github/prompts
+.github/agents
+.github/skills
+.github/hooks
+.claude
+.codex
+AGENTS.md
+CLAUDE.md
+# The seeded review eval keeps its planted mistakes as they are
+ai-kit/skills/playwright-spec-review/evals
+# Domain records: one JSON object per line, written by the knowledge scripts
+memories/repo/domain
+review-output

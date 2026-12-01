@@ -43,6 +43,27 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## AI engineering kit (Phase 3, 1 Dec)
+
+**Built.** One source, `ai-kit/`, synced by `pnpm ai-kit:sync` to GitHub Copilot (`.github/`), Claude
+Code (`CLAUDE.md`, `.claude/`) and Codex (`AGENTS.md`, `.codex/`): general and six path-scoped
+instructions (Mandatory, Forbidden, one error-message template), 8 prompts, 6 agents, 28 skills (each
+with a validated skill card and examples; schemas, references and scripts where they help), and 3
+hooks (guard unsafe commands, log every tool call with secrets masked, format after each edit).
+Domain knowledge memory in `memories/repo/domain/` (83 records: 70 from `pnpm knowledge:scan`, 13
+written by hand) with a validator and a token-budgeted summary. `pnpm review:uncommitted` (plus `.ps1`
+and `.sh`), `CODE_REVIEW_GUIDE.md`, `QUICKSTART_REVIEW.md`, `CODEOWNERS`, and
+[docs/ai-kit](ai-kit/README.md) with a [samples log](ai-kit/samples.md). CI (all three systems) runs
+`pnpm ai-kit:check` (drift and cards) and `pnpm knowledge:check`.
+
+**Run.** Linux workspace: 312 generated files in step, 28 skills valid, 83 records valid; the seeded
+review eval finds all 13 planted rule findings and skips the opted-out line; Prettier, ESLint,
+type-check, 475 unit tests, docs site build (65 pages, every link resolves). Hooks checked by feeding
+them Claude Code and VS Code style events.
+
+**Still to do.** The gate's Claude Code and Copilot runs of `/review-code` on the seeded spec (by hand,
+after the first sync on the laptop), and green pipelines on the Phase 3 commit.
+
 ## Docs, set-up and strategy (1 Dec)
 
 **Built.**

@@ -81,6 +81,10 @@ jobs:
         displayName: Lint
       - script: $(PNPM) test:unit
         displayName: Unit tests
+      - script: $(PNPM) ai-kit:check
+        displayName: AI kit in step with ai-kit/
+      - script: $(PNPM) knowledge:check
+        displayName: Domain knowledge records valid
 
       - script: $(PNPM) test:api
         displayName: API specs

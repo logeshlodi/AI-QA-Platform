@@ -1,0 +1,53 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: extraction-gap-analyzer
+title: Extraction gap analyzer
+version: 1.0.0
+status: beta
+summary:
+  'Compare the domain memory with the code and list what has no record: endpoints, topics, schemas, config,
+  services, plus stale records whose source moved.'
+discovery:
+  tags:
+    - knowledge
+    - coverage
+    - gaps
+  triggers:
+    - what is missing from the memory
+    - are the records up to date
+    - knowledge coverage
+  notFor:
+    - writing the records (use domain-knowledge-looper)
+inputs:
+  - name: memory
+    required: false
+    description: Folder of records; default memories/repo/domain
+outputs:
+  - name: gaps
+    format: markdown
+    description: Missing and stale items by kind, with file:line
+workflow:
+  before:
+    - memory-synthesizer
+  after:
+    - domain-knowledge-looper
+  related: []
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+  scripts:
+    - scripts/ai-kit/knowledge/scan.mjs
+    - scripts/ai-kit/knowledge/validate.mjs
+  timeBudgetMinutes: 15
+qualityRules:
+  - Stale means the cited line no longer contains the named thing; checked, not assumed.
+  - 'Gaps are ranked: interfaces (endpoints, topics) before internals.'
+scenarios:
+  - given: a new endpoint added without a scan
+    expect: reported as missing with its file and line
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

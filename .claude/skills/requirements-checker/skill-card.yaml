@@ -1,0 +1,58 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: requirements-checker
+title: Requirements checker (criteria vs code and tests)
+version: 1.0.0
+status: beta
+summary:
+  Compare a story's acceptance criteria with the code and tests, and report each criterion as implemented,
+  tested, both or missing, as JSON for the Jira memory.
+discovery:
+  tags:
+    - requirements
+    - traceability
+    - coverage
+  triggers:
+    - are all acceptance criteria tested
+    - check the story against the code
+    - traceability for this ticket
+  notFor:
+    - writing the missing tests (use test-generation-repo-style)
+inputs:
+  - name: story
+    required: true
+    description: Story id, title and acceptance criteria
+  - name: paths
+    required: false
+    description: Where the feature lives
+outputs:
+  - name: coverage
+    format: json
+    description: One entry per criterion, matching assets/REQUIREMENTS_SCHEMA.json
+    schema: assets/REQUIREMENTS_SCHEMA.json
+  - name: summary
+    format: markdown
+    description: A table and the gaps
+workflow:
+  before:
+    - writing-plans
+  after: []
+  related:
+    - memory-synthesizer
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - 'Every status cites evidence: file and line of the code, and the test title and path.'
+  - '"tested" means a test asserts the criterion, not that a test touches the page.'
+  - Output validates against the schema; unknown is a status, guesses are not.
+scenarios:
+  - given: AC "expired codes are refused" with code but no test
+    expect: status implemented, gap noted, evidence cites the check in code
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

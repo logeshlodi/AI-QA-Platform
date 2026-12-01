@@ -1,0 +1,55 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: writing-plans
+title: Writing a test plan
+version: 1.0.0
+status: stable
+summary:
+  Turn brainstormed ideas and acceptance criteria into a prioritised, levelled test plan table that reuses
+  existing tests and names the data each case needs.
+discovery:
+  tags:
+    - planning
+    - test-plan
+  triggers:
+    - write the test plan
+    - turn these ideas into cases
+    - prioritise these tests
+  notFor:
+    - generating code (use test-generation-repo-style)
+inputs:
+  - name: ideas
+    required: true
+    description: Output of brainstorming or a list of cases
+  - name: criteria
+    required: true
+    description: Acceptance criteria
+outputs:
+  - name: plan
+    format: markdown
+    description: The plan table plus coverage of each criterion and open questions
+workflow:
+  before:
+    - brainstorming
+  after:
+    - test-generation-repo-style
+  related:
+    - test-data-design
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+    - todo
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - Every acceptance criterion maps to at least one P1 or P2 case.
+  - Each case sits at the lowest level that can prove it (unit < API < UI).
+  - Existing tests to extend are named by path.
+scenarios:
+  - given: ten brainstormed ideas for a discount code
+    expect: a table of cases with levels and priorities, each criterion covered
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

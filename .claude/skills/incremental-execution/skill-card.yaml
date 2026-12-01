@@ -1,0 +1,52 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: incremental-execution
+title: Incremental test execution
+version: 1.0.0
+status: stable
+summary:
+  Run only the tests affected by a change (by file, impact map or tag), then widen step by step, so feedback
+  takes seconds instead of the whole suite.
+discovery:
+  tags:
+    - execution
+    - ci
+    - speed
+  triggers:
+    - which tests should I run
+    - run only what changed
+    - fast feedback
+  notFor:
+    - deciding why a test fails (use flaky-test-investigation)
+inputs:
+  - name: change
+    required: true
+    description: Changed files, a diff or a base ref
+outputs:
+  - name: run-plan
+    format: markdown
+    description: The commands in order, with what each proves, and their results
+workflow:
+  before: []
+  after:
+    - flaky-test-investigation
+  related:
+    - test-generation-repo-style
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+  scripts: []
+  timeBudgetMinutes: 30
+qualityRules:
+  - The first command runs in under two minutes.
+  - Each widening step is only taken if the previous one passed.
+  - The plan ends with the check CI will run, so nothing is left to surprise.
+scenarios:
+  - given: a change to the cart page object
+    expect: run the specs importing it, then @smoke, then the package suite
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

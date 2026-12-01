@@ -1,0 +1,24 @@
+{
+  "$comment": "What a review of seeded.spec.ts.txt must report. `rules` are found by the CLI (pnpm aiqa agents review --no-model) and checked by scripts/tests/ai-kit.test.ts; an assistant running the skill must report those plus `judgement`. `accepted` must not be reported as a finding.",
+  "reviewedAs": "packages/playwright-framework/tests/journeys/seeded.spec.ts",
+  "rules": [
+    { "line": 3, "rule": "fixtures-import", "severity": "should" },
+    { "line": 5, "rule": "no-serial", "severity": "should" },
+    { "line": 6, "rule": "title-says-what-user-gets", "severity": "should" },
+    { "line": 8, "rule": "no-fixed-wait", "severity": "must" },
+    { "line": 9, "rule": "no-visibility-branch", "severity": "must" },
+    { "line": 12, "rule": "no-xpath", "severity": "must" },
+    { "line": 12, "rule": "raw-locator-in-journey", "severity": "should" },
+    { "line": 13, "rule": "position-needs-reason", "severity": "should" },
+    { "line": 13, "rule": "raw-locator-in-journey", "severity": "should" },
+    { "line": 14, "rule": "no-force", "severity": "should" },
+    { "line": 15, "rule": "no-literal-token", "severity": "must" },
+    { "line": 17, "rule": "no-literal-password", "severity": "should" },
+    { "line": 18, "rule": "no-console", "severity": "should" }
+  ],
+  "judgement": [
+    { "line": 6, "rule": "one-behaviour-per-test", "about": "the test logs in, closes a promo, checks out and pays: split it, or use test.step" },
+    { "line": 16, "rule": "wrong-data", "about": "the password field is filled with the API key" }
+  ],
+  "accepted": [{ "line": 24, "reason": "review-ok: the payment provider's sandbox needs two seconds to settle" }]
+}

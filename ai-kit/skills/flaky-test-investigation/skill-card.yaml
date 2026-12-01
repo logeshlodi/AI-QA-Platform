@@ -1,0 +1,57 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: flaky-test-investigation
+title: Flaky test investigation
+version: 1.0.0
+status: stable
+summary:
+  'Find why a test fails intermittently: reproduce it, classify the cause (product, test, data, order, environment)
+  from traces and history, and propose the smallest honest fix.'
+discovery:
+  tags:
+    - flaky
+    - debugging
+    - stability
+  triggers:
+    - this test is flaky
+    - fails sometimes in CI
+    - why did this test fail
+  notFor:
+    - a locator that changed for good (use locator-healing)
+inputs:
+  - name: test
+    required: true
+    description: Spec path and title
+  - name: evidence
+    required: false
+    description: CI run links, traces, error messages
+outputs:
+  - name: diagnosis
+    format: markdown
+    description: Cause, evidence, fix and how the fix was verified
+workflow:
+  before:
+    - incremental-execution
+  after:
+    - locator-healing
+  related:
+    - test-data-design
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+    - edit
+  scripts: []
+  timeBudgetMinutes: 45
+qualityRules:
+  - The cause is backed by evidence (trace step, timing, log line), not a guess.
+  - A fix never adds a fixed wait, a retry around an assertion, or a weaker assertion.
+  - Verified with --repeat-each and the suite parallelism before calling it fixed.
+scenarios:
+  - given: a test that fails one run in ten on "element not visible"
+    expect: 'cause: animation/response race; fix: wait for the response; verified 20/20'
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

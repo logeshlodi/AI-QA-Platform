@@ -1,0 +1,54 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: design-review
+title: Design review of a change
+version: 1.0.0
+status: beta
+summary:
+  'Review the structure of a change: responsibilities, coupling, layering (spec, flow, page object, client),
+  duplication, error handling and testability, against the architecture docs.'
+discovery:
+  tags:
+    - review
+    - architecture
+    - design
+  triggers:
+    - review the design
+    - is this the right place for this code
+    - should this be a fixture
+  notFor:
+    - line-level style (use playwright-spec-review or diff-hygiene-review)
+inputs:
+  - name: diff
+    required: true
+    description: The change to review
+  - name: goal
+    required: false
+    description: What the change is meant to do
+outputs:
+  - name: findings
+    format: json
+    description: Findings in the review schema, rule ids starting with design-
+workflow:
+  before:
+    - naming-review
+  after:
+    - merged-review-report
+  related:
+    - service-boundary-mapper
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - Every finding names the architecture principle and the doc section it comes from.
+  - Suggest the smallest restructure that fixes the problem; no rewrites.
+scenarios:
+  - given: a spec that builds HTTP requests by hand
+    expect: 'a should finding: move the call into the service client'
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

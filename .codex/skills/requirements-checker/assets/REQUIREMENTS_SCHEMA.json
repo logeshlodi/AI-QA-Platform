@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Requirements coverage",
+  "type": "object",
+  "required": ["story", "criteria"],
+  "properties": {
+    "story": {
+      "type": "object",
+      "required": ["id", "title"],
+      "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "url": { "type": "string" } }
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "text", "status", "code", "tests"],
+        "properties": {
+          "id": { "type": "string" },
+          "text": { "type": "string" },
+          "status": { "enum": ["both", "implemented", "tested", "missing", "unknown"] },
+          "code": { "type": "array", "items": { "type": "object", "required": ["file", "line"] } },
+          "tests": { "type": "array", "items": { "type": "object", "required": ["file", "title"] } },
+          "gap": { "type": "string" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  }
+}

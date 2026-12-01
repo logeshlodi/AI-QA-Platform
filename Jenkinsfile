@@ -22,6 +22,7 @@ pipeline {
         stage('Type-check') { steps { sh 'pnpm typecheck' } }
         stage('Lint') { steps { sh 'pnpm lint' } }
         stage('Unit tests') { steps { sh 'pnpm test:unit' } }
+        stage('AI kit and knowledge') { steps { sh 'pnpm ai-kit:check && pnpm knowledge:check' } }
         stage('API specs') {
           steps { sh 'pnpm test:api' }
           post {

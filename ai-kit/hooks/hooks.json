@@ -1,0 +1,27 @@
+{
+  "$comment": "Source of the assistants' hooks. sync.mjs writes .claude/settings.json and .github/hooks/ai-kit.json from it. Scripts run from the repository root.",
+  "events": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "script": "scripts/ai-kit/hooks/guard-command.mjs",
+        "timeoutSeconds": 10,
+        "why": "Block commands that destroy work, publish, push, skip hooks or write secrets."
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "script": "scripts/ai-kit/hooks/record-tool-use.mjs",
+        "timeoutSeconds": 10,
+        "why": "Append every tool call, with secrets masked, to .aiqa/ai-kit/tool-use/<session>.jsonl."
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "script": "scripts/ai-kit/hooks/after-edit.mjs",
+        "timeoutSeconds": 60,
+        "why": "Format the edited file with Prettier and apply ESLint's safe fixes."
+      }
+    ]
+  }
+}

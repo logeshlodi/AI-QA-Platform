@@ -32,6 +32,10 @@ stages:
             displayName: Lint
           - script: pnpm test:unit
             displayName: Unit tests
+          - script: pnpm ai-kit:check
+            displayName: AI kit in step with ai-kit/
+          - script: pnpm knowledge:check
+            displayName: Domain knowledge records valid
 
   - stage: tests
     displayName: API, UI and data suites

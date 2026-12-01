@@ -1,0 +1,50 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: mcp-opportunity-mapper
+title: MCP opportunity mapper
+version: 1.0.0
+status: experimental
+summary:
+  'Find repeated manual steps in testing work that an MCP server tool could do (look-ups, data set-up, environment
+  checks) and sketch the tool: name, inputs, outputs, safety.'
+discovery:
+  tags:
+    - mcp
+    - automation
+    - tooling
+  triggers:
+    - what should our MCP server do
+    - which steps could an agent tool do
+    - MCP ideas
+  notFor:
+    - building the server (see packages/mcp-server)
+inputs:
+  - name: workflows
+    required: true
+    description: Descriptions, runbooks or tool-use logs of the manual work
+outputs:
+  - name: opportunities
+    format: markdown
+    description: Ranked tool ideas with a sketch each
+workflow:
+  before: []
+  after: []
+  related:
+    - ops-workflow-analyzer
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 30
+qualityRules:
+  - Each idea cites how often the step happens (from logs or the person) and the time it costs.
+  - Each tool sketch states its blast radius and whether it is read-only.
+  - Ideas that duplicate a tool in packages/mcp-server are dropped.
+scenarios:
+  - given: tool-use logs showing repeated psql look-ups of order status
+    expect: a read-only get_order_status tool sketch
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

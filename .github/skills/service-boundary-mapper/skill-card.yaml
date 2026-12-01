@@ -1,0 +1,55 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: service-boundary-mapper
+title: Service boundary mapper
+version: 1.0.0
+status: beta
+summary:
+  'Map the services and packages: what each owns, its public interface (HTTP, gRPC, topics, exports), what
+  it depends on, and who calls it.'
+discovery:
+  tags:
+    - knowledge
+    - architecture
+    - services
+  triggers:
+    - what services are there
+    - who calls this service
+    - map the boundaries
+  notFor:
+    - detailed endpoint lists (the scanner writes those)
+inputs:
+  - name: root
+    required: false
+    description: Folder to map; default apps/ and packages/
+outputs:
+  - name: records
+    format: jsonl
+    description: service-boundary records
+  - name: map
+    format: markdown
+    description: A table and a mermaid diagram
+workflow:
+  before:
+    - domain-knowledge-looper
+  after: []
+  related:
+    - design-review
+    - ops-workflow-analyzer
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts:
+    - scripts/ai-kit/knowledge/scan.mjs
+  timeBudgetMinutes: 30
+qualityRules:
+  - Records follow the shape in scripts/ai-kit/knowledge/schema.mjs and pass pnpm knowledge:check.
+  - Dependencies come from package.json and imports, not from guesses.
+scenarios:
+  - given: this repository
+    expect: order-service owns orders and products; exposes HTTP, gRPC, Kafka topics; web calls it; tests call both
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

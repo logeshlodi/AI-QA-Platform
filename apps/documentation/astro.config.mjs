@@ -61,6 +61,8 @@ export default defineConfig({
             { label: 'Playwright cheat sheet', link: '/cheat-sheet/' },
             { label: 'From Selenium to Playwright', link: '/migration-from-selenium/' },
             { label: 'Playwright MCP', link: '/playwright-mcp/' },
+            { label: 'AI engineering kit', link: '/ai-kit/' },
+            { label: 'AI kit samples log', link: '/ai-kit/samples/' },
             { label: 'Troubleshooting', link: '/troubleshooting/' },
             { label: 'Lessons from CI', link: '/ci-lessons/' },
           ],

@@ -1,0 +1,51 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: skill-catalog-router
+title: Skill catalog router
+version: 1.0.0
+status: stable
+summary:
+  Pick the right skill, prompt or agent for a request from the kit catalog, explain why, and name the order
+  to run them in.
+discovery:
+  tags:
+    - routing
+    - catalog
+    - meta
+  triggers:
+    - which skill should I use
+    - what can the kit do
+    - where do I start
+  notFor:
+    - doing the work itself
+inputs:
+  - name: request
+    required: true
+    description: What the person wants to do
+outputs:
+  - name: route
+    format: markdown
+    description: The chosen skills or agent in order, with one line of why each
+workflow:
+  before: []
+  after: []
+  related:
+    - brainstorming
+    - playwright-spec-review
+    - domain-knowledge-looper
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 5
+qualityRules:
+  - Choose from skill cards (discovery.triggers and notFor), not from names alone.
+  - Say when no skill fits instead of forcing one.
+scenarios:
+  - given: '"my checkout test fails sometimes"'
+    expect: flaky-test-investigation, then locator-healing if the cause is a locator, then incremental-execution
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

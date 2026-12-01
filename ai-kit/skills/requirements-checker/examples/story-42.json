@@ -1,0 +1,25 @@
+{
+  "story": { "id": "SHOP-42", "title": "Apply one discount code" },
+  "criteria": [
+    {
+      "id": "AC1",
+      "text": "A valid code reduces the total",
+      "status": "both",
+      "code": [{ "file": "apps/order-service/src/discounts.ts", "line": 18 }],
+      "tests": [
+        {
+          "file": "packages/api-framework/tests/cart.spec.ts",
+          "title": "a valid code takes 10 % off the total"
+        }
+      ]
+    },
+    {
+      "id": "AC2",
+      "text": "Expired codes are refused with a reason",
+      "status": "implemented",
+      "code": [{ "file": "apps/order-service/src/discounts.ts", "line": 25 }],
+      "tests": [],
+      "gap": "No test asserts the refusal message."
+    }
+  ]
+}

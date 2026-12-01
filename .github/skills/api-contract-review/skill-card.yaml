@@ -1,0 +1,55 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: api-contract-review
+title: API contract review
+version: 1.0.0
+status: beta
+summary:
+  Review changes to API schemas, OpenAPI paths, zod contracts, clients and Pact files for breaking changes,
+  missing validation and consumer impact.
+discovery:
+  tags:
+    - review
+    - api
+    - contract
+  triggers:
+    - is this API change breaking
+    - review the contract
+    - check the OpenAPI change
+  notFor:
+    - load-testing an API (use k6-load-design)
+inputs:
+  - name: diff
+    required: true
+    description: Changes to schemas, OpenAPI, clients or pacts
+  - name: consumers
+    required: false
+    description: Known consumers of the API
+outputs:
+  - name: findings
+    format: json
+    description: Findings in the review schema, rule ids starting with contract-
+workflow:
+  before: []
+  after:
+    - merged-review-report
+  related:
+    - pattern-extractor
+    - service-boundary-mapper
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - Each breaking change names the field or path and at least one consumer it breaks, or says none is known.
+  - Suggest the compatible alternative (add optional field, new version) for every breaking change.
+scenarios:
+  - given: a required field added to the placed-order request schema
+    expect: 'a must finding: existing clients fail with 400; make it optional with a default'
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

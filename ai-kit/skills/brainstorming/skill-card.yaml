@@ -1,0 +1,52 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: brainstorming
+title: Brainstorming test ideas and risks
+version: 1.0.0
+status: stable
+summary:
+  'Explore a feature, story or change before planning: risks, edge cases, failure paths, users, data, environments
+  and the questions nobody has asked yet.'
+discovery:
+  tags:
+    - planning
+    - risk
+    - exploration
+  triggers:
+    - what could go wrong
+    - help me think of test cases
+    - brainstorm edge cases
+  notFor:
+    - writing the final plan (use writing-plans)
+inputs:
+  - name: subject
+    required: true
+    description: A story, feature description, diff or page
+outputs:
+  - name: ideas
+    format: markdown
+    description: Grouped risks and test ideas, plus open questions
+workflow:
+  before: []
+  after:
+    - writing-plans
+  related:
+    - test-data-design
+    - requirements-checker
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 15
+qualityRules:
+  - Ideas are grouped by heuristic (see references/heuristics.md) so gaps show.
+  - Every idea is one line a tester could act on.
+  - Open questions are separated from ideas; nothing is assumed silently.
+scenarios:
+  - given: the story "a shopper can apply one discount code"
+    expect: ideas covering invalid, expired, second code, case, whitespace, concurrency, a11y of the error
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

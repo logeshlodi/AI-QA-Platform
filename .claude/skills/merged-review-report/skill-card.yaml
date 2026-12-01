@@ -1,0 +1,55 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: merged-review-report
+title: Merged review report
+version: 1.0.0
+status: stable
+summary:
+  Combine findings from several review skills and tools into one de-duplicated, ranked report with a verdict,
+  in markdown and JSON.
+discovery:
+  tags:
+    - review
+    - report
+  triggers:
+    - combine the review
+    - one review report
+    - summarise the review findings
+  notFor:
+    - finding issues (run the review skills first)
+inputs:
+  - name: findings
+    required: true
+    description: Findings from the other review skills and the CLI, in the review schema
+outputs:
+  - name: report
+    format: markdown
+    description: Verdict, counts by severity, then one table ordered by severity and file
+  - name: report-json
+    format: json
+    description: The merged findings in the review schema
+workflow:
+  before:
+    - playwright-spec-review
+    - diff-hygiene-review
+    - naming-review
+    - design-review
+    - api-contract-review
+  after: []
+  related: []
+execution:
+  mode: read-only
+  tools:
+    - read
+  scripts: []
+  timeBudgetMinutes: 5
+qualityRules:
+  - Two findings on the same line and rule become one, keeping the clearer message.
+  - The verdict is "changes needed" if any must finding remains, otherwise "ready" or "ready with suggestions".
+  - No finding is dropped silently; merged ones list their sources.
+scenarios:
+  - given: the CLI and the spec review both report no-fixed-wait on line 18
+    expect: one finding, sources [rules, model]
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

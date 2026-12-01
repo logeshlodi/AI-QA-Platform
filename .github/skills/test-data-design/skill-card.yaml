@@ -1,0 +1,58 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: test-data-design
+title: Test data design
+version: 1.0.0
+status: stable
+summary:
+  'Design the data tests need: builders, seeded generators, boundary values, per-test isolation and clean-up,
+  without real personal data.'
+discovery:
+  tags:
+    - test-data
+    - planning
+    - data
+  triggers:
+    - what data do I need
+    - make a data builder
+    - test data for this case
+  notFor:
+    - load-test data volume (use k6-load-design)
+inputs:
+  - name: cases
+    required: true
+    description: The cases or plan needing data
+  - name: schema
+    required: false
+    description: The data model or zod schema
+outputs:
+  - name: data-plan
+    format: markdown
+    description: Data per case and the builders to add
+  - name: builders
+    format: typescript
+    description: Builder or factory code in the repo style
+workflow:
+  before:
+    - writing-plans
+  after: []
+  related:
+    - test-generation-repo-style
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - Data is created per test from a seed so a failure replays with AIQA_SEED.
+  - No real names, emails, card numbers or addresses; use the faker-based generators.
+  - Every created record has a clean-up path in a fixture.
+scenarios:
+  - given: cases needing an expired and a valid discount code
+    expect: a builder with defaults and overrides, two named presets, clean-up in the fixture
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

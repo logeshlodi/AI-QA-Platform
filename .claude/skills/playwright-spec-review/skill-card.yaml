@@ -1,0 +1,71 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: playwright-spec-review
+title: Playwright spec review (changed lines only)
+version: 1.0.0
+status: stable
+summary:
+  'Review the changed lines of Playwright specs and page objects against the repository standards: locators,
+  waiting, assertions, structure, independence, targets, titles.'
+discovery:
+  tags:
+    - review
+    - playwright
+    - quality
+  triggers:
+    - review my spec
+    - is this test ok
+    - check this page object
+    - review the diff of the tests
+  notFor:
+    - reviewing non-test application code (use diff-hygiene-review and design-review)
+    - fixing a failing test (use flaky-test-investigation)
+inputs:
+  - name: diff
+    required: true
+    description: A unified diff, a base ref, or a list of spec / page-object files
+  - name: scope
+    required: false
+    description: changed-lines (default) or whole-file
+outputs:
+  - name: findings
+    format: json
+    description: Findings matching assets/REPORT_SCHEMA.json
+    schema: assets/REPORT_SCHEMA.json
+  - name: report
+    format: markdown
+    description: The same findings as a table for a person
+workflow:
+  before: []
+  after:
+    - merged-review-report
+  related:
+    - diff-hygiene-review
+    - locator-healing
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+  scripts:
+    - scripts/ai-kit/review-uncommitted.mjs
+  timeBudgetMinutes: 15
+qualityRules:
+  - Only lines the diff added or changed get findings; context lines are read, not judged.
+  - Every finding has file, line, rule id, severity, consequence and fix.
+  - Rule ids come from references/rules.md; a judgement outside them is severity consider.
+  - 'Opt-outs (// review-ok: reason) are respected and reported as accepted, not as findings.'
+scenarios:
+  - given: a spec that adds page.waitForTimeout(3000)
+    expect: one must finding, rule no-fixed-wait, on that line
+  - given: a page object that adds expect(total).toHaveText("$10")
+    expect: one should finding, rule assert-in-specs
+  - given: a diff with no test files
+    expect: an empty findings list and a one-line note
+evals:
+  fixture: evals/seeded.spec.ts.txt
+  expected: evals/expected.json
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

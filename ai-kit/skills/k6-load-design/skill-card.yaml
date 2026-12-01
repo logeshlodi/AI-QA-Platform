@@ -1,0 +1,59 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: k6-load-design
+title: k6 load test design
+version: 1.0.0
+status: beta
+summary:
+  'Design a k6 load test for our own services: the question it answers, scenario shape, arrival rate, thresholds,
+  data and how to read the result.'
+discovery:
+  tags:
+    - performance
+    - k6
+    - load
+  triggers:
+    - load test this endpoint
+    - how many users can it take
+    - design a soak test
+  notFor:
+    - any public demo site or third-party API (never load-test those)
+inputs:
+  - name: endpoint
+    required: true
+    description: The order-service or web-app operation
+  - name: goal
+    required: true
+    description: 'The question: capacity, latency under X, stability over time'
+outputs:
+  - name: script
+    format: typescript
+    description: A k6 script in packages/load-tests
+  - name: plan
+    format: markdown
+    description: Question, shape, thresholds and how to run
+workflow:
+  before: []
+  after: []
+  related:
+    - test-data-design
+    - api-contract-review
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+    - execute
+  scripts: []
+  timeBudgetMinutes: 30
+qualityRules:
+  - The target is our own service only; the script refuses other hosts.
+  - Thresholds (p95 latency, error rate) make the run pass or fail by itself.
+  - The scenario shape matches the question (smoke, load, stress, spike, soak).
+scenarios:
+  - given: '"can POST /orders take 50 req/s with p95 < 300 ms"'
+    expect: constant-arrival-rate 50/s for 5 min, thresholds http_req_duration p(95)<300 and http_req_failed rate<0.01
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

@@ -1,0 +1,56 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: pattern-extractor
+title: Pattern extractor (API, testing and data code)
+version: 1.0.0
+status: beta
+summary:
+  Extract the recurring patterns in API, testing and data code into a patterns catalog, with one canonical
+  example each, so generated code copies the house style.
+discovery:
+  tags:
+    - knowledge
+    - patterns
+    - style
+  triggers:
+    - what patterns does this repo use
+    - build a patterns catalog
+    - how do we usually write clients
+  notFor:
+    - reviewing a change (use design-review)
+inputs:
+  - name: area
+    required: true
+    description: api, testing or data
+outputs:
+  - name: catalog
+    format: markdown
+    description: 'memories/repo/patterns/<area>.md: pattern, when, canonical file, skeleton'
+  - name: records
+    format: jsonl
+    description: pattern records
+workflow:
+  before:
+    - test-generation-repo-style
+  after: []
+  related:
+    - domain-knowledge-looper
+    - naming-review
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+  scripts: []
+  timeBudgetMinutes: 40
+qualityRules:
+  - A pattern needs at least two occurrences; one-offs are not patterns.
+  - Each pattern cites its canonical file and line.
+  - Records follow the shape in scripts/ai-kit/knowledge/schema.mjs and pass pnpm knowledge:check.
+scenarios:
+  - given: area api
+    expect: client-per-service, zod-parse-response, fixture-provides-client, error-includes-operation
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

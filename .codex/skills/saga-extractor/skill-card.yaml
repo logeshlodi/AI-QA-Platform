@@ -1,0 +1,56 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: saga-extractor
+title: Saga and event-flow extractor
+version: 1.0.0
+status: experimental
+summary:
+  'Trace multi-step business flows across services and messages (Kafka, RabbitMQ, HTTP): steps, events, compensations,
+  dead letters and the states an entity passes through.'
+discovery:
+  tags:
+    - knowledge
+    - events
+    - kafka
+    - state-machine
+  triggers:
+    - how does an order flow through the system
+    - trace this event
+    - what happens when a step fails
+  notFor:
+    - a single endpoint (the scanner records those)
+inputs:
+  - name: flow
+    required: true
+    description: The business flow or the first event or call
+outputs:
+  - name: records
+    format: jsonl
+    description: state-machine and integration records
+  - name: diagram
+    format: markdown
+    description: A mermaid sequence or state diagram
+workflow:
+  before:
+    - domain-knowledge-looper
+  after: []
+  related:
+    - schema-collection-extractor
+    - service-boundary-mapper
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+  scripts: []
+  timeBudgetMinutes: 40
+qualityRules:
+  - Records follow the shape in scripts/ai-kit/knowledge/schema.mjs and pass pnpm knowledge:check.
+  - Every failure path (reject, retry, dead letter) is traced, not just the happy path.
+scenarios:
+  - given: an order placed on orders.placed
+    expect: states placed → confirmed | rejected, dead letter orders.dlq on poison messages, diagram and records
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

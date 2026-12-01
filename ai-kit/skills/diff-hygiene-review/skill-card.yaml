@@ -1,0 +1,54 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: diff-hygiene-review
+title: Diff hygiene review
+version: 1.0.0
+status: stable
+summary:
+  'Check any diff for things that should not be committed: debug leftovers, secrets, focused tests, commented-out
+  code, unrelated changes, generated files, large binaries.'
+discovery:
+  tags:
+    - review
+    - git
+    - hygiene
+  triggers:
+    - is my diff clean
+    - check before commit
+    - anything I forgot to remove
+  notFor:
+    - judging the design of the change (use design-review)
+inputs:
+  - name: diff
+    required: true
+    description: The diff to check (uncommitted by default)
+outputs:
+  - name: findings
+    format: json
+    description: Findings in the playwright-spec-review report schema
+workflow:
+  before: []
+  after:
+    - merged-review-report
+  related:
+    - playwright-spec-review
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+  scripts: []
+  timeBudgetMinutes: 10
+qualityRules:
+  - Secrets are reported with the value masked, never repeated in full.
+  - A change unrelated to the stated goal is a should finding, not silently ignored.
+  - Generated files (lockfile, .github from ai-kit sync) are checked for a matching source change.
+scenarios:
+  - given: a diff adding test.only
+    expect: a must finding naming the file and line
+  - given: a diff that changes .github/agents but not ai-kit/agents
+    expect: 'a must finding: edit the source and run pnpm ai-kit:sync'
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

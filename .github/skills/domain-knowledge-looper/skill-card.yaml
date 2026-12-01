@@ -1,0 +1,66 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: domain-knowledge-looper
+title: Domain knowledge looper
+version: 1.0.0
+status: beta
+summary:
+  Run the extractors over the repository service by service, append validated JSONL records to memories/repo/domain,
+  and track which services are done.
+discovery:
+  tags:
+    - knowledge
+    - memory
+    - orchestration
+  triggers:
+    - build the domain knowledge
+    - extract knowledge for every service
+    - refresh the memory
+  notFor:
+    - answering a single question about the code (just search)
+inputs:
+  - name: services
+    required: false
+    description: Services to cover; default every app and package
+outputs:
+  - name: records
+    format: jsonl
+    description: Records in memories/repo/domain/*.jsonl
+  - name: progress
+    format: markdown
+    description: Services done, records added, gaps
+workflow:
+  before: []
+  after:
+    - extraction-gap-analyzer
+    - memory-synthesizer
+  related:
+    - service-boundary-mapper
+    - pattern-extractor
+    - schema-collection-extractor
+    - scheduled-job-extractor
+    - saga-extractor
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - edit
+    - execute
+    - todo
+  scripts:
+    - scripts/ai-kit/knowledge/scan.mjs
+    - scripts/ai-kit/knowledge/validate.mjs
+  timeBudgetMinutes: 90
+qualityRules:
+  - Records follow the shape in scripts/ai-kit/knowledge/schema.mjs and pass pnpm knowledge:check.
+  - One service at a time; validate after each before moving on.
+  - Records cite source.file and source.line that exist.
+scenarios:
+  - given: a fresh clone
+    expect:
+      scan finds endpoints, topics, schemas, config; the looper adds business rules and state machines for order-service;
+      check passes
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

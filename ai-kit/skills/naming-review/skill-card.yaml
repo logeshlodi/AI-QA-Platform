@@ -1,0 +1,50 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: naming-review
+title: Naming review
+version: 1.0.0
+status: beta
+summary:
+  Review new or renamed identifiers, files and test titles for names that say what a thing is or does in
+  the domain, consistently with the rest of the repository.
+discovery:
+  tags:
+    - review
+    - naming
+    - readability
+  triggers:
+    - are these names good
+    - review naming
+    - what should I call this
+  notFor:
+    - reviewing behaviour or tests (use playwright-spec-review)
+inputs:
+  - name: diff
+    required: true
+    description: The diff or files with new names
+outputs:
+  - name: findings
+    format: json
+    description: Findings in the review schema, rule ids starting with naming-
+workflow:
+  before: []
+  after:
+    - merged-review-report
+  related:
+    - design-review
+execution:
+  mode: read-only
+  tools:
+    - read
+    - search
+  scripts: []
+  timeBudgetMinutes: 10
+qualityRules:
+  - Each suggestion gives the new name, not just "unclear".
+  - Suggestions follow the names already used for the same idea elsewhere in the repo (search first).
+scenarios:
+  - given: a page object method named clickBtn2
+    expect: a should finding suggesting a name for the user intent, e.g. submitOrder
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

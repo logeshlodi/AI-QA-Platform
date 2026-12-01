@@ -16,3 +16,8 @@ packages/contract-tests/pacts/
 # Mutation testing (pnpm test:mutation): its report and working copy
 reports/mutation/
 .stryker-tmp/
+
+# pnpm review:uncommitted writes its reports here
+review-output/
+# Claude Code's per-person settings (permissions, local hooks); the shared ones are .claude/settings.json
+.claude/settings.local.json

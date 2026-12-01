@@ -333,6 +333,14 @@ agents, created with `npx playwright init-agents --loop=claude`. They start from
 (a logged-in SauceDemo session on this project's fixtures) and write plans to `specs/`.
 See `packages/playwright-framework/specs/README.md` for other tools (VS Code, Copilot, Codex).
 
+## Your coding assistant's kit
+
+GitHub Copilot, Claude Code and Codex all read the same rules, prompts, agents and 28 skills, written
+once in [`ai-kit/`](ai-kit/README.md) and copied into each tool's folders by `pnpm ai-kit:sync` (CI fails
+if the copies drift). Hooks stop unsafe commands and log each tool call; `memories/repo/` gives assistants
+the system's facts as checked records. Try `/story-to-test-plan` or `/review-code` in Copilot or Claude
+Code chat, and `pnpm review:uncommitted` before a commit. Guide: [docs/ai-kit](docs/ai-kit/README.md).
+
 ## Agents and the MCP server
 
 Eleven agents, each with one job, a tool budget and a rules fallback, and a memory of people's decisions; [ADR 0014](docs/adr/0014-agents-rules-first-on-the-ai-sdk.md) sets the rules.

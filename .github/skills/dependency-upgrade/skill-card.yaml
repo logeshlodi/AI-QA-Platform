@@ -1,0 +1,57 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: dependency-upgrade
+title: Dependency upgrade
+version: 1.0.0
+status: beta
+summary:
+  'Upgrade a dependency safely in the pnpm catalog: read the changelog, find breaking changes that touch
+  this repo, update, run the affected checks, and write the migration note.'
+discovery:
+  tags:
+    - dependencies
+    - maintenance
+    - pnpm
+  triggers:
+    - upgrade playwright
+    - bump this package
+    - renovate PR review
+  notFor:
+    - adding a new dependency without a reason
+inputs:
+  - name: package
+    required: true
+    description: Package name and target version
+outputs:
+  - name: note
+    format: markdown
+    description: Breaking changes found, files changed, checks run
+  - name: patch
+    format: patch
+    description: The catalog and code changes
+workflow:
+  before: []
+  after:
+    - incremental-execution
+  related:
+    - diff-hygiene-review
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - edit
+    - execute
+    - web
+  scripts: []
+  timeBudgetMinutes: 60
+qualityRules:
+  - Breaking changes are checked against actual usage in the repo (search), not just listed.
+  - Licence still allowed (pnpm security:licences) and no new high advisories (pnpm security:audit).
+  - Lockfile changes match the catalog change only.
+scenarios:
+  - given: '@playwright/test minor upgrade'
+    expect: catalog bump, browsers reinstalled, ui and api suites pass, note lists new deprecations
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

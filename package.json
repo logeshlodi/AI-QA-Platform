@@ -68,7 +68,13 @@
     "gallery": "pnpm --filter @aiqa/dashboard gallery",
     "docs": "pnpm --filter @aiqa/documentation dev",
     "docs:build": "pnpm --filter @aiqa/documentation build",
-    "test:mutation": "stryker run"
+    "test:mutation": "stryker run",
+    "ai-kit:sync": "node scripts/ai-kit/sync.mjs",
+    "ai-kit:check": "node scripts/ai-kit/sync.mjs --check && node scripts/ai-kit/validate.mjs",
+    "knowledge:scan": "node scripts/ai-kit/knowledge/scan.mjs",
+    "knowledge:check": "node scripts/ai-kit/knowledge/validate.mjs",
+    "knowledge:summary": "node scripts/ai-kit/knowledge/summary.mjs",
+    "review:uncommitted": "node scripts/ai-kit/review-uncommitted.mjs"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
@@ -87,7 +93,9 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
   },
   "lint-staged": {
     "*.{ts,mjs}": [

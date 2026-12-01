@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Review report",
+  "type": "object",
+  "required": ["skill", "findings"],
+  "properties": {
+    "skill": { "type": "string" },
+    "base": { "type": "string", "description": "The ref the diff was taken against" },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "line", "rule", "severity", "message", "fix"],
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "integer", "minimum": 1 },
+          "rule": { "type": "string" },
+          "severity": { "enum": ["must", "should", "consider"] },
+          "section": { "type": "string" },
+          "message": { "type": "string", "description": "What breaks the rule and the consequence" },
+          "fix": { "type": "string" },
+          "source": { "enum": ["rules", "model", "person"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "accepted": {
+      "type": "array",
+      "description": "Lines that break a rule with a written review-ok reason",
+      "items": { "type": "object", "required": ["file", "line", "reason"] }
+    }
+  }
+}

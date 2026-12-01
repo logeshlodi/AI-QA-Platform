@@ -1,0 +1,54 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: memory-synthesizer
+title: Token-budgeted memory synthesizer
+version: 1.0.0
+status: beta
+summary:
+  Compress the domain records into a summary that fits a token budget (domain-summary.jsonl and .md), most
+  important first, for assistants to load at the start of a task.
+discovery:
+  tags:
+    - knowledge
+    - memory
+    - summary
+  triggers:
+    - summarise the domain memory
+    - make the memory fit the context
+    - build the domain summary
+  notFor:
+    - adding new facts (use domain-knowledge-looper)
+inputs:
+  - name: budget
+    required: false
+    description: Token budget; default 4000
+outputs:
+  - name: summary
+    format: jsonl
+    description: memories/repo/domain/domain-summary.jsonl
+  - name: summary-md
+    format: markdown
+    description: memories/repo/domain/domain-summary.md
+workflow:
+  before:
+    - extraction-gap-analyzer
+  after: []
+  related:
+    - requirements-checker
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - execute
+  scripts:
+    - scripts/ai-kit/knowledge/summary.mjs
+  timeBudgetMinutes: 5
+qualityRules:
+  - The summary stays under the budget (estimated at 4 characters per token).
+  - 'Order: services, endpoints, topics, schemas, rules, then the rest; each line cites its record id.'
+scenarios:
+  - given: 400 records and a 4000-token budget
+    expect: a summary of about 16 000 characters with every service and endpoint and as many rules as fit
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

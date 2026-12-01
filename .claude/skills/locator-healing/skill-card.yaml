@@ -1,0 +1,60 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: locator-healing
+title: Locator healing
+version: 1.0.0
+status: stable
+summary:
+  'Repair a locator broken by a UI change: find the element by its user-facing role and name, update the
+  page object once, and record the change for the self-healing engine.'
+discovery:
+  tags:
+    - locators
+    - healing
+    - playwright
+  triggers:
+    - the locator broke
+    - element not found after the redesign
+    - heal this selector
+  notFor:
+    - intermittent failures (use flaky-test-investigation)
+inputs:
+  - name: failure
+    required: true
+    description: The failing step, old locator and error
+  - name: page
+    required: false
+    description: URL or snapshot of the current page
+outputs:
+  - name: patch
+    format: patch
+    description: The page-object change
+  - name: note
+    format: markdown
+    description: Old and new locator, why, and the run result
+workflow:
+  before:
+    - flaky-test-investigation
+  after:
+    - incremental-execution
+  related:
+    - playwright-spec-review
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+    - execute
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - The new locator is user-facing (role+name, label, test id) and matches exactly one element.
+  - Only the page object changes; specs stay the same.
+  - A missing element that users also cannot find is reported as a product bug, not healed.
+scenarios:
+  - given: button text changed from "Checkout" to "Go to checkout"
+    expect: 'getByRole("button", { name: /checkout/i }) in the page object; tests pass'
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

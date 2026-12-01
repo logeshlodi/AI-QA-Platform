@@ -1,0 +1,51 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: scheduled-job-extractor
+title: Scheduled job extractor
+version: 1.0.0
+status: experimental
+summary:
+  Find scheduled and recurring work (cron, timers, CI schedules, nightly pipelines) and record what runs,
+  when, what it touches and how to tell it failed.
+discovery:
+  tags:
+    - knowledge
+    - jobs
+    - operations
+  triggers:
+    - what runs on a schedule
+    - list the nightly jobs
+    - when does this job run
+  notFor:
+    - changing a schedule (that is a pipeline change)
+inputs:
+  - name: root
+    required: false
+    description: Folder to search; default the whole repository
+outputs:
+  - name: records
+    format: jsonl
+    description: scheduled-job records
+workflow:
+  before:
+    - domain-knowledge-looper
+  after: []
+  related:
+    - ops-workflow-analyzer
+execution:
+  mode: writes-files
+  tools:
+    - read
+    - search
+    - edit
+  scripts: []
+  timeBudgetMinutes: 20
+qualityRules:
+  - Records follow the shape in scripts/ai-kit/knowledge/schema.mjs and pass pnpm knowledge:check.
+  - Times are recorded with their time zone (cron in UTC unless stated).
+scenarios:
+  - given: this repository
+    expect: the GitHub nightly workflows, the Jenkins agents-nightly job, the Azure DevOps 02:00 IST schedule
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

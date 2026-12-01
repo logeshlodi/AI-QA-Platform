@@ -1,0 +1,27 @@
+// Seeded review fixture: planted issues the review must find. Reviewed as
+// packages/playwright-framework/tests/journeys/seeded.spec.ts. Do not fix it; expected.json lists them.
+import { test, expect } from '@playwright/test';
+
+test.describe.serial('checkout', () => {
+  test('test 3', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForTimeout(2000);
+    if (await page.getByText('Promo').isVisible()) {
+      await page.getByRole('button', { name: 'Close' }).click();
+    }
+    await page.locator('//button[text()="Checkout"]').click();
+    await page.locator('.cart-item').first().click();
+    await page.getByRole('button', { name: 'Pay' }).click({ force: true });
+    const apiKey = 'sk_live_51HaBcDeFgHiJkLmN';
+    await page.getByLabel('Password').fill(apiKey);
+    const login = { user: 'standard_user', password: 'Sup3rS3cret!' };
+    console.log('logged in as', login.user);
+    await expect(page.getByRole('heading', { name: 'Thank you' })).toBeVisible();
+  });
+
+  test('a shopper who pays sees the order number', async ({ page }) => {
+    // review-ok: the payment provider's sandbox needs two seconds to settle; no event to wait for
+    await page.waitForTimeout(2000);
+    await expect(page.getByText(/Order #\d+/)).toBeVisible();
+  });
+});

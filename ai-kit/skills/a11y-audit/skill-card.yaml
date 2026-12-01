@@ -1,0 +1,54 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: a11y-audit
+title: Accessibility audit
+version: 1.0.0
+status: beta
+summary:
+  Audit a page or flow for WCAG 2.2 AA with axe-core and keyboard and screen-reader checks, and turn findings
+  into actionable issues and tests.
+discovery:
+  tags:
+    - accessibility
+    - a11y
+    - wcag
+  triggers:
+    - is this page accessible
+    - run an a11y audit
+    - check keyboard navigation
+  notFor:
+    - visual design review
+inputs:
+  - name: target
+    required: true
+    description: URL or spec of the page or flow
+outputs:
+  - name: findings
+    format: markdown
+    description: Violations grouped by impact with WCAG reference and fix
+  - name: tests
+    format: typescript
+    description: An @a11y spec for the page
+workflow:
+  before: []
+  after: []
+  related:
+    - playwright-spec-review
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - execute
+    - edit
+  scripts: []
+  timeBudgetMinutes: 30
+qualityRules:
+  - Automated results are combined with manual keyboard and name checks; axe alone is not called "accessible".
+  - Every finding names the element, the WCAG criterion and the fix.
+scenarios:
+  - given: the checkout page
+    expect: axe results by impact, tab order checked, an @a11y spec that fails on serious violations
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.

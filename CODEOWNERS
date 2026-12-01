@@ -1,0 +1,19 @@
+# Who reviews what. GitHub requests a review from the owners of every file a pull request changes.
+# One maintainer today; the areas are listed so a team can split them later.
+
+*                               @logeshlodi
+
+# The assistants' kit: edit ai-kit/, never the generated copies
+/ai-kit/                        @logeshlodi
+/scripts/ai-kit/                @logeshlodi
+/memories/                      @logeshlodi
+
+# Pipelines and infrastructure
+/.github/workflows/             @logeshlodi
+/Jenkinsfile                    @logeshlodi
+/azure-pipelines.yml            @logeshlodi
+/infrastructure/                @logeshlodi
+
+# Services under test and the frameworks
+/apps/                          @logeshlodi
+/packages/                      @logeshlodi

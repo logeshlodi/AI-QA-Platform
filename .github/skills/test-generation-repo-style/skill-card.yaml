@@ -1,0 +1,66 @@
+# Skill card: read by validate.mjs (schema in scripts/ai-kit/card-schema.mjs) and by assistants choosing a skill.
+schemaVersion: 1
+name: test-generation-repo-style
+title: Test generation in the repository style
+version: 1.0.0
+status: stable
+summary:
+  'Write Playwright specs and Vitest unit tests that match this repository: same fixtures, page objects,
+  data builders, titles, tags and folder layout as the nearest existing tests.'
+discovery:
+  tags:
+    - generation
+    - playwright
+    - vitest
+  triggers:
+    - write a test for this
+    - generate a spec
+    - add unit tests for this function
+  notFor:
+    - planning which tests to write (use writing-plans)
+    - fixing a failing test (use flaky-test-investigation)
+inputs:
+  - name: cases
+    required: true
+    description: Cases from a plan or a story
+  - name: target
+    required: true
+    description: The page, API or module under test
+outputs:
+  - name: tests
+    format: typescript
+    description: New or extended spec / test files
+  - name: summary
+    format: markdown
+    description: Files changed and the run result
+workflow:
+  before:
+    - writing-plans
+    - test-data-design
+  after:
+    - playwright-spec-review
+    - incremental-execution
+  related:
+    - locator-healing
+execution:
+  mode: runs-commands
+  tools:
+    - read
+    - search
+    - edit
+    - execute
+    - todo
+  scripts: []
+  timeBudgetMinutes: 45
+qualityRules:
+  - A new spec sits next to the most similar existing one and copies its imports and fixtures.
+  - The generated tests run and pass before the skill reports done.
+  - playwright-spec-review on the new files reports no must finding.
+scenarios:
+  - given: cases T1-T3 for a cart total
+    expect: tests in apps/web/tests/e2e using existing page objects, passing on chromium
+  - given: a pure function with three branches
+    expect: a Vitest file in the package tests/ folder with one test per branch
+inspiredBy:
+  Skill-card and folder anatomy pattern from the GitHub Copilot customisation samples; content written
+  for this repository.
