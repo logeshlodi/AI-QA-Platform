@@ -96,8 +96,12 @@ link included) and Jenkins #62, whose Allure report merged UI (217), API (18), d
   `.mcp.json` and `packages/mcp-server` files, with a lockfile Dependabot could not resolve) is removed.
   Playwright MCP itself is unchanged: root `.mcp.json`, `packages/mcp-server`, all eight capabilities.
 
-**Still to do.** Installing the Jenkins Allure plugin (steps in [reports.md](reports.md)); an Azure
-DevOps report tab needs a Marketplace extension.
+**Closed (2 Dec).** The Jenkins Allure plugin is set up (Allure 3.16.0, installed automatically) and
+Jenkins #66 and #67 show the Allure Report link; the Pages sample report from `main` holds every suite
+(364 results). The gate: CI run by hand with `demo_failure` failed only the demo test (70 passed, 1
+failed) and its Allure report carried the service's log lines; `pnpm k8s:trace` followed one request to
+Loki and Tempo in the Kubernetes workflow. Azure DevOps keeps the Allure summary on its Summary tab (a
+full report tab would need a Marketplace extension, not planned).
 
 ## AI engineering kit (Phase 3, 1 Dec)
 
@@ -129,8 +133,15 @@ changes only: `pnpm review:staged` / `-Staged` / `--staged`, and `aiqa agents re
 reviews the staged content, not the working tree. Linux workspace: 36 evals pass offline, 515 unit tests
 plus 1 skipped, Prettier, ESLint, type-check, docs build.
 
-**Still to do.** The gate's Claude Code and Copilot runs of `/review-code` on the seeded spec (by hand,
-on the laptop), and the first nightly run of the kit evals with the local model.
+The kit evals ran with the local model in the agents nightly #3 and #4: 17 of 36 pass with
+`qwen2.5-coder:7b` (recorded per skill and version, suite `kit-evals`); the stage fails below 40 %.
+
+**Gate met (2 Dec).** `/review-code` on the seeded spec, run by hand in Claude Code and in Copilot
+(agent mode), found all 13 planted rule breaks and both judgement findings and left the opted-out line
+24 alone; the CLI does the same in CI. Claude Code added two fair extra findings (the second test
+depends on the first; the seeded copy must not be committed). Copilot's terminal had no `pnpm` on its
+PATH, so the prompt (1.2.0) now falls back to `node scripts/ai-kit/review-uncommitted.mjs`. Phase 3
+closed.
 
 ## Docs, set-up and strategy (1 Dec)
 
