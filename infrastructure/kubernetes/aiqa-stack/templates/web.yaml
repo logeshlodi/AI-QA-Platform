@@ -26,6 +26,8 @@ spec:
   template:
     metadata: { labels: { app: web } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext: { runAsNonRoot: true, runAsUser: 1000 }
       {{- if .Values.keycloak.enabled }}
@@ -59,6 +61,7 @@ spec:
             - { name: results, mountPath: {{ .Values.resultsHostPath }} }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
       volumes:
         {{- include "aiqa.resultsVolume" . | nindent 8 }}
 ---

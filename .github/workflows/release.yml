@@ -1,0 +1,35 @@
+name: Release
+# A pushed tag vX.Y.Z (after pnpm release:version, docs/releasing.md) becomes a GitHub release: its
+# notes are that version's section of CHANGELOG.md, and a CycloneDX SBOM of every dependency is
+# attached. The tag must match package.json's version, or nothing is published.
+on:
+  push: { tags: ['v*.*.*'] }
+
+permissions: { contents: read }
+
+jobs:
+  release:
+    name: GitHub release with notes and SBOM
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release/notes.mjs "$GITHUB_REF_NAME" > release-notes.md
+      # Syft reads pnpm-lock.yaml and every package.json: the SBOM lists the exact versions released.
+      - name: CycloneDX SBOM
+        uses: anchore/sbom-action@cbc38865ddc58538a945a03d89c790e960422bf2 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: ai-qa-platform-${{ github.ref_name }}.cdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Publish the release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: >-
+          gh release create "$GITHUB_REF_NAME" --verify-tag
+          --title "AI-QA-Platform $GITHUB_REF_NAME"
+          --notes-file release-notes.md
+          "ai-qa-platform-$GITHUB_REF_NAME.cdx.json"

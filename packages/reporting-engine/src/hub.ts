@@ -297,7 +297,9 @@ export interface Lineage {
 export function lineage(results: AllureResult[], runs: StoredRun[], found: FoundReport[]): Lineage {
   const nodes: Lineage['nodes'] = [];
   const edges: Lineage['edges'] = [];
-  const suites = [...new Set(results.map((r) => label(r, 'parentSuite') ?? 'Other'))].sort();
+  const suites = [...new Set(results.map((r) => label(r, 'parentSuite') ?? 'Other'))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const present = found.filter((f) => f.status === 'present');
   const historyName: Record<string, string> = {
     UI: 'ui',
@@ -339,7 +341,7 @@ export function lineage(results: AllureResult[], runs: StoredRun[], found: Found
   const kinds: [string, RegExp][] = [
     ['traces', /trace/i],
     ['videos', /video/i],
-    ['screenshots', /screenshot|\.png$/i],
+    ['screenshots', /screenshot|(?:\.png$)/i],
     ['service logs', /log lines|api-calls/i],
   ];
   const attachments = results.flatMap((r) => [

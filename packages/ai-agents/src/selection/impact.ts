@@ -3,6 +3,9 @@ import path from 'node:path';
 import { outcomesOf, type StoredRun } from '@aiqa/reporting-engine';
 import { isSpec, reachableSpecs, reachedByUnitTest, type ImportGraph } from './graph';
 
+/** Code-point order: the same on every machine and locale, so lists of paths never reorder. */
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /** test-impact.json: what reading imports cannot see. */
 export interface ImpactMap {
   runEverything: string[];
@@ -220,7 +223,7 @@ export function selectByRules(changedFiles: readonly string[], options: SelectOp
   const picked = new Map<string, Reason[]>();
   const add = (spec: string, reason: Reason) =>
     (picked.get(spec) ?? picked.set(spec, []).get(spec)!).push(reason);
-  const changed = [...new Set(changedFiles.map((f) => f.replaceAll('\\', '/')))].sort();
+  const changed = [...new Set(changedFiles.map((f) => f.replaceAll('\\', '/')))].sort(byCodePoint);
   const ignored: string[] = [];
   const uncovered: string[] = [];
   const unitTested: string[] = [];

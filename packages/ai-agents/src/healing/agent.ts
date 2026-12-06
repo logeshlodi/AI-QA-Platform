@@ -183,3 +183,6 @@ export async function reviewHeals(
   }
   return reviews;
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { description as healingOutputSchema };

@@ -1,0 +1,25 @@
+# gitleaks (the security workflow): the default rules, plus the planted and published dev-only
+# values this repository keeps on purpose. Anything else that looks like a secret fails the scan.
+title = "AI-QA-Platform"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Planted secrets: the kit's eval fixtures (and their synced copies) and the labs"
+paths = [
+  '''(^|/)skills/[^/]+/evals/''',
+  '''(^|/)prompts/evals/''',
+  '''^packages/examples/labs/''',
+]
+
+[[allowlists]]
+description = "Published, dev-only values: local Keycloak realm, test users, SauceDemo's public password"
+regexes = [
+  '''dev-only-[a-z0-9-]+''',
+  '''test-only-[a-z0-9-]+''',
+  '''unit-test-[a-z0-9-]+''',
+  '''not-a-real-key''',
+  '''secret_sauce''',
+  '''sk-live-0123456789abcdef''',
+]

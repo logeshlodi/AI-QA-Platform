@@ -49,7 +49,8 @@ export function toTestRows(stored: StoredRun): TestRow[] {
   }));
 }
 
-export const suitesOf = (runs: StoredRun[]) => [...new Set(runs.map((r) => r.run.suite))].sort();
+export const suitesOf = (runs: StoredRun[]) =>
+  [...new Set(runs.map((r) => r.run.suite))].sort((a, b) => a.localeCompare(b));
 
 /** "22 Nov 09:30": short enough for a chart axis, in UTC like every time on the dashboard. */
 function shortLabel(iso: string): string {
@@ -70,7 +71,7 @@ export function suiteTrends(
     .filter((r) => r.run.suite === suite)
     .slice(0, last)
     .reverse()
-    .map(summarize);
+    .map((run) => summarize(run));
   return {
     passRate: ofSuite.map((s) => ({ label: shortLabel(s.startedAt), value: s.passRate })),
     duration: ofSuite.map((s) => ({
@@ -105,7 +106,7 @@ export function loadHealEvents(): HealEvent[] {
   }
 }
 
-export const loadHeals = (): HealRow[] => loadHealEvents().map(toHealRow);
+export const loadHeals = (): HealRow[] => loadHealEvents().map((event) => toHealRow(event));
 
 export function toHealRow(e: HealEvent, i = 0): HealRow {
   return {

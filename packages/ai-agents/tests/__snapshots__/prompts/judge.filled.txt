@@ -1,0 +1,13 @@
+<task>
+Summarise run 42 for a team lead
+</task>
+
+<output>
+**Verdict: red.** 2 of 208 failed.
+</output>
+
+<criteria>
+- verdict-first: Does the first line say pass or fail?
+</criteria>
+
+Score every criterion, using its id as "criterion".

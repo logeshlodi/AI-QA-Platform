@@ -1,12 +1,13 @@
 {
   "name": "@aiqa/playwright-framework",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
     "test": "playwright test",
     "test:history": "cross-env AIQA_HISTORY=ui playwright test",
+    "test:quarantine": "cross-env AIQA_QUARANTINE=only AIQA_HISTORY=ui-quarantine ALLURE_LABEL_tag=quarantine playwright test --grep-invert @audit",
     "test:chromium": "playwright test --project=chromium",
     "test:chrome": "cross-env PW_BRANDED_BROWSERS=chrome playwright test --project=chrome",
     "test:edge": "cross-env PW_BRANDED_BROWSERS=msedge playwright test --project=msedge",

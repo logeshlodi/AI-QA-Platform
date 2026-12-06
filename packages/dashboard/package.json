@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/dashboard",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "React components shared by the web app's dashboard, chat and admin areas, with stories for Playwright component tests",
   "main": "./src/index.ts",

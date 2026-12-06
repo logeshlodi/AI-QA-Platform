@@ -12,6 +12,8 @@ spec:
   template:
     metadata: { labels: { app: order-service } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       enableServiceLinks: false
       # The service exits when a dependency is missing at start-up; waiting here avoids a crash loop
       # with growing back-off while Kafka (the slowest) starts.
@@ -49,6 +51,7 @@ spec:
             failureThreshold: 40
           resources:
             requests: { cpu: 200m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
 ---
 apiVersion: v1
 kind: Service

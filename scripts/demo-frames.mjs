@@ -29,6 +29,8 @@ const tsxCli = createRequire(path.join(root, 'package.json')).resolve('tsx/cli')
 const AIQA = `"${process.execPath}" "${tsxCli}" packages/cli/src/bin.ts`;
 
 function run(command) {
+  // Fixed commands from this script's own list of demo steps.
+  // nosemgrep
   const r = spawnSync(command.replace(/^pnpm -s aiqa\b/, AIQA), {
     cwd: root,
     shell: true,

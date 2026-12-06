@@ -14,6 +14,8 @@ spec:
   template:
     metadata: { labels: { app: postgres } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       containers:
         - name: postgres
           image: {{ .Values.images.postgres }}
@@ -27,6 +29,7 @@ spec:
             periodSeconds: 3
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
       volumes: [{ name: data, emptyDir: {} }]
 ---

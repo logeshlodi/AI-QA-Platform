@@ -1,6 +1,6 @@
 {
   "name": "ai-qa-platform",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "AI-assisted enterprise Playwright automation platform (working core)",
   "license": "Apache-2.0",
@@ -13,6 +13,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:unit": "vitest run",
+    "changeset": "changeset",
+    "release:version": "node scripts/release/version.mjs",
+    "test:coverage": "vitest run --coverage && node scripts/coverage-badge.mjs",
     "browsers": "pnpm --filter @aiqa/playwright-framework exec playwright install chromium firefox webkit",
     "quickstart": "node scripts/quickstart.mjs",
     "test:shuffle": "pnpm --filter @aiqa/playwright-framework test:shuffle",
@@ -21,6 +24,7 @@
     "test:edge": "pnpm --filter @aiqa/playwright-framework test:edge",
     "test:smoke": "pnpm --filter @aiqa/playwright-framework exec playwright test --grep @smoke",
     "test:ui": "pnpm --filter @aiqa/playwright-framework test:history",
+    "test:quarantine": "pnpm --filter @aiqa/playwright-framework test:quarantine",
     "test:debug": "pnpm --filter @aiqa/playwright-framework test:debug",
     "test:api": "pnpm --filter @aiqa/api-framework test:history",
     "test": "pnpm test:unit && pnpm test:api && pnpm test:ui",
@@ -101,17 +105,10 @@
     "tsx": "catalog:",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:",
+    "@changesets/cli": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "vitest": "catalog:",
     "yaml": "catalog:",
     "zod": "catalog:"
-  },
-  "lint-staged": {
-    "*.{ts,mjs}": [
-      "eslint --fix",
-      "prettier --write"
-    ],
-    "*.{json,md,yml,yaml}": [
-      "prettier --write"
-    ]
   }
 }

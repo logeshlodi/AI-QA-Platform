@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
+  "baseBranch": "main",
+  "access": "restricted",
+  "fixed": [["@aiqa/*"]],
+  "linked": [],
+  "ignore": [],
+  "privatePackages": { "version": true, "tag": false },
+  "updateInternalDependencies": "patch",
+  "commit": false,
+  "changelog": "@changesets/cli/changelog"
+}

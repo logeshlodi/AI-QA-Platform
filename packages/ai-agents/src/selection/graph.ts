@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+/** Code-point order: the same on every machine and locale, so lists of paths never reorder. */
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 /**
  * Which files each source file depends on, across the workspace: relative imports, workspace
  * packages (`@aiqa/shared` -> packages/shared/src/index.ts) and data files a file names
@@ -143,7 +146,7 @@ export function buildImportGraph(root: string, scan: readonly string[] = ['packa
       for (const f of local.length ? local : matches) link(file, f);
     }
   }
-  return { deps, dependents, specs: files.filter(isSpec).sort() };
+  return { deps, dependents, specs: files.filter(isSpec).sort(byCodePoint) };
 }
 
 /** Whether a unit test reaches the file (or is the file), through the same graph. */

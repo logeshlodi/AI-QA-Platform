@@ -160,14 +160,16 @@ export async function installChromedriver(
     const expected = md5FromGoogHash(response.headers.get('x-goog-hash'));
     if (!expected) throw new Error(`${pick.url}: the server sent no MD5 to check the download against`);
     await pipeline(Readable.fromWeb(response.body as WebReadableStream), fs.createWriteStream(zip));
-    const actual = createHash('md5').update(fs.readFileSync(zip)).digest('base64');
+    // MD5 because it is the checksum Google's storage sends (x-goog-hash); an integrity check of a
+    // download over HTTPS, not a security hash. The binary must also report the expected version.
+    const actual = createHash('md5').update(fs.readFileSync(zip)).digest('base64'); // NOSONAR
     if (actual !== expected)
       throw new Error(`${pick.url}: MD5 ${actual}, the server says ${expected}. Not kept.`);
 
     unzip(zip, work);
     const binary = findFile(work, platform.startsWith('win') ? 'chromedriver.exe' : 'chromedriver');
     if (!binary) throw new Error(`${pick.url}: no chromedriver inside the zip`);
-    fs.chmodSync(binary, 0o755);
+    fs.chmodSync(binary, 0o755); // NOSONAR an executable the owner runs; others may read and run it, not change it
     if (!reportsVersion(binary, pick.version)) {
       throw new Error(`${binary} does not report version ${pick.version}. Not kept.`);
     }

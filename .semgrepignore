@@ -1,0 +1,17 @@
+# Semgrep (the security workflow) skips these.
+# Dependencies and build output
+node_modules/
+**/dist/
+reports/
+.stryker-tmp/
+# Planted mistakes on purpose: the kit's eval fixtures, and the labs that teach by fixing them
+ai-kit/skills/*/evals/
+ai-kit/prompts/evals/
+packages/examples/labs/
+# Generated copies of ai-kit/ (pnpm ai-kit:sync); the source is scanned once
+.claude/
+.codex/
+.github/skills/
+.github/prompts/
+.github/agents/
+.github/instructions/

@@ -16,6 +16,7 @@ describe('Allure configuration (allurerc.mjs)', () => {
     expect(CATEGORY_PATTERNS.test.source).toBe(LOCATOR.source);
     expect(CATEGORY_PATTERNS.product.source).toBe(ASSERTION.source);
     expect(config.categories.rules.map((r: { id: string }) => r.id)).toEqual([
+      'quarantine',
       'flaky',
       'environment',
       'test',
@@ -36,7 +37,7 @@ describe('Allure configuration (allurerc.mjs)', () => {
     try {
       const results = path.join(dir, 'results');
       fs.mkdirSync(results);
-      const failure = (uuid: string, message: string) =>
+      const failure = (uuid: string, message: string, labels: { name: string; value: string }[] = []) =>
         fs.writeFileSync(
           path.join(results, `${uuid}-result.json`),
           JSON.stringify({
@@ -49,6 +50,7 @@ describe('Allure configuration (allurerc.mjs)', () => {
             start: 1,
             stop: 2,
             statusDetails: { message },
+            labels,
           }),
         );
       failure('down', 'page.goto: net::ERR_CONNECTION_REFUSED at https://www.saucedemo.com/');
@@ -58,6 +60,8 @@ describe('Allure configuration (allurerc.mjs)', () => {
         'expect(locator).toHaveText(expected) failed\nExpected: "$29.98"\nReceived: "$14.99"',
       );
       failure('other', 'TypeError: cannot read properties of undefined');
+      // A quarantined test fails with a locator timeout, but counts as quarantined, not a test defect.
+      failure('held', 'locator.click: Timeout 5000ms exceeded.', [{ name: 'tag', value: 'quarantine' }]);
       const cfg = path.join(dir, 'allurerc.mjs');
       // A file URL: an ES module import of a bare Windows path (D:/...) reads "D:" as a URL scheme.
       fs.writeFileSync(
@@ -85,8 +89,10 @@ describe('Allure configuration (allurerc.mjs)', () => {
         'Environment',
         'Not classified yet',
         'Product defect',
+        'Quarantined',
         'Test defect',
       ]);
+      expect(counts['Test defect']).toBe(1);
       expect(fs.readFileSync(path.join(dir, 'history.jsonl'), 'utf8').trim().split('\n')).toHaveLength(1);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });

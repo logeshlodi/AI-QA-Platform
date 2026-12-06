@@ -26,5 +26,17 @@ export default defineConfig({
       'scripts/tests/**/*.test.ts',
     ],
     environment: 'node',
+    // `pnpm test:coverage` (CI's quality job). Thresholds start at the figures of 2 Dec 2026 (statements
+    // 49 %, branches 47.3 %, functions 51.9 %, lines 48.9 %) rounded down, so coverage can only go up:
+    // raise them as tests are added (the ratchet), never lower them. Browser, API and data specs run
+    // in Playwright and are not counted here.
+    coverage: {
+      provider: 'v8',
+      include: ['packages/*/src/**/*.{ts,tsx}', 'apps/*/src/**/*.{ts,tsx}', 'scripts/**/*.mjs'],
+      exclude: ['**/*.d.ts', '**/index.ts', 'apps/documentation/**', 'scripts/tests/**'],
+      reporter: ['text-summary', 'json-summary', 'lcov', 'html'],
+      reportsDirectory: 'reports/coverage',
+      thresholds: { statements: 48, branches: 46, functions: 51, lines: 48 },
+    },
   },
 });

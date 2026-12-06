@@ -1,6 +1,6 @@
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig, devices } from '@playwright/test';
-import { loadEnv, targetUrl } from '@aiqa/shared';
+import { loadEnv, playwrightQuarantine, targetUrl } from '@aiqa/shared';
 import type { Options } from './src/fixtures';
 
 const env = loadEnv();
@@ -29,6 +29,9 @@ const ready = ['setup', 'auth'];
 const channel = process.env.PW_CHANNEL || undefined;
 // PW_BRANDED_BROWSERS=chrome,msedge adds smoke runs in real Chrome and Edge.
 const branded = (process.env.PW_BRANDED_BROWSERS ?? '').split(',').filter(Boolean);
+// Flaky quarantine (quarantine.json, @quarantine): left out of the browser projects unless
+// AIQA_QUARANTINE=only (the non-blocking quarantine job) or include. Setup projects always run.
+const quarantine = playwrightQuarantine('ui');
 
 export default defineConfig<Options>({
   testDir: './tests',
@@ -66,7 +69,7 @@ export default defineConfig<Options>({
     video: 'retain-on-failure',
     actionTimeout: 10_000,
     navigationTimeout: 30_000,
-    // PW_WS_ENDPOINT=ws://host:port/ runs the browsers on a shared Playwright browser server
+    // PW_WS_ENDPOINT=<the server's ws URL> runs the browsers on a shared Playwright browser server
     // (`playwright run-server`, as in the Kubernetes setup) instead of launching them here.
     // The server must run the same Playwright version as this package. exposeNetwork tunnels the
     // remote browser's localhost traffic back to this machine, so specs that start a local server work.
@@ -82,18 +85,21 @@ export default defineConfig<Options>({
     { name: 'auth', testMatch: '**/auth.setup.ts', dependencies: ['setup'] },
     {
       name: 'chromium',
+      ...quarantine,
       use: { ...devices['Desktop Chrome'], channel },
       dependencies: ready,
       testIgnore: [AUDITS, PERF],
     },
     {
       name: 'firefox',
+      ...quarantine,
       use: { ...devices['Desktop Firefox'] },
       dependencies: ready,
       testIgnore: [...LABS, AUDITS, PERF],
     },
     {
       name: 'webkit',
+      ...quarantine,
       use: { ...devices['Desktop Safari'] },
       dependencies: ready,
       testIgnore: [...LABS, AUDITS, PERF],
@@ -118,20 +124,34 @@ export default defineConfig<Options>({
           },
         ]
       : []),
-    { name: 'mobile-chrome', use: { ...devices['Pixel 7'] }, dependencies: ready, testMatch: '**/smoke/**' },
+    {
+      name: 'mobile-chrome',
+      use: { ...devices['Pixel 7'] },
+      dependencies: ready,
+      testMatch: '**/smoke/**',
+      ...quarantine,
+    },
     {
       name: 'mobile-safari',
       use: { ...devices['iPhone 14'] },
       dependencies: ready,
       testMatch: '**/smoke/**',
+      ...quarantine,
     },
     // A tablet: an iPad in WebKit, touch and a portrait viewport between phone and desktop.
-    { name: 'tablet', use: { ...devices['iPad Pro 11'] }, dependencies: ready, testMatch: '**/smoke/**' },
+    {
+      name: 'tablet',
+      use: { ...devices['iPad Pro 11'] },
+      dependencies: ready,
+      testMatch: '**/smoke/**',
+      ...quarantine,
+    },
     ...branded.map((name) => ({
       name,
       use: { ...devices['Desktop Chrome'], channel: name },
       dependencies: ready,
       testMatch: '**/smoke/**',
+      ...quarantine,
     })),
   ],
 });

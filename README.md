@@ -5,6 +5,10 @@
 [![Mobile (fake driver)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/mobile-fake.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/mobile-fake.yml)
 [![Kubernetes](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/kubernetes.yml)
 [![Docs site](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/docs.yml/badge.svg)](https://logeshlodi.github.io/AI-QA-Platform/)
+[![Security](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/security.yml/badge.svg)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/security.yml)
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=logeshlodi_AI-QA-Platform&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=logeshlodi_AI-QA-Platform)
+[![Coverage](https://img.shields.io/endpoint?url=https://logeshlodi.github.io/AI-QA-Platform/badges/coverage.json)](https://github.com/logeshlodi/AI-QA-Platform/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/logeshlodi/AI-QA-Platform?sort=semver)](https://github.com/logeshlodi/AI-QA-Platform/releases)
 ![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
 An AI-assisted Playwright + TypeScript automation platform, built as a pnpm monorepo and tested
@@ -46,6 +50,8 @@ This repository is a working answer to each, in one place:
   [`docs/STATUS.md`](docs/STATUS.md) for what has actually run.
 
 **What is production-ready and what is experimental**
+
+The summary below; every feature with its label is in [`docs/features.md`](docs/features.md).
 
 | Maturity     | Parts                                                                                                                                                                                                                  |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -427,6 +433,13 @@ known vulnerabilities with `pnpm audit` and OSV-Scanner; accepted findings are i
 with a reason and an expiry date. `pnpm security:zap` runs OWASP ZAP's API scan against the order
 service from its own OpenAPI document, logged in; injection-class findings fail it. CI runs both.
 
+`.github/workflows/security.yml` adds static and supply-chain checks on every push and pull request:
+CodeQL (TypeScript and the workflows themselves), Semgrep, gitleaks over the full history (with
+GitHub push protection in front of it), dependency review on pull requests, and OWASP
+Dependency-Check weekly. SonarCloud analyses every push and pull request against its quality gate.
+Every release carries a CycloneDX SBOM. Where secrets live in each CI system:
+[docs/secrets.md](docs/secrets.md).
+
 ## Kubernetes and monitoring
 
 The whole stack also runs on a local [kind](https://kind.sigs.k8s.io) cluster from one Helm chart
@@ -467,8 +480,15 @@ installed Playwright version and cached per version, so a Playwright update neve
 change. Each run page shows a summary with the recent runs and the flaky list.
 
 `.github/workflows/mutation.yml` runs weekly: Stryker changes the self-healing engine and the triage
-rules one small way at a time and checks the unit tests notice (`pnpm test:mutation`; 75.4% of
-changes caught on 30 Nov, up from 61.6% before the tests it pointed at).
+rules one small way at a time and checks the unit tests notice (`pnpm test:mutation`; 87.3% of
+changes caught, up from 61.6% before the tests it pointed at; below 80% fails the job). Unit tests
+run with coverage (`pnpm test:coverage`), with a floor per metric in `vitest.config.ts` and the
+coverage badge above published with the docs site. How the platform tests itself, from snapshots of
+every prompt to adapters over real HTTP: [docs/testing-pyramid.md](docs/testing-pyramid.md).
+
+A test the flaky hunter confirms can be quarantined (`pnpm aiqa quarantine`): it leaves the
+blocking run, runs in its own non-blocking job and Allure category, and is released after 10 green
+runs in a row. See [Quarantined tests](docs/reports.md#quarantined-tests).
 
 A second workflow (`.github/workflows/kubernetes.yml`) runs nightly and on request: it builds the
 whole stack on a kind cluster with `pnpm k8s:up`, exactly as on a laptop, then runs the data, UI and
@@ -481,7 +501,7 @@ record history in the Actions cache and upload the dashboard as an artifact (`ap
 `ui-dashboard`).
 
 The same stages run on **Azure DevOps** (`azure-pipelines.yml`, templates in
-`infrastructure/azure-devops/`; kept disabled, as Microsoft-hosted jobs need Azure billing) and **Jenkins** (`Jenkinsfile`, set-up notes in
+`infrastructure/azure-devops/`; kept disabled, as Microsoft-hosted jobs need Azure billing) and **Jenkins** (`infrastructure/jenkins/Jenkinsfile.windows`, set-up notes in
 `infrastructure/jenkins/README.md`). Dependabot (`.github/dependabot.yml`) groups weekly updates.
 
 On the Windows laptop, `infrastructure/jenkins/Jenkinsfile.windows` and
@@ -529,10 +549,16 @@ pnpm aiqa quiz --topic api    # interview questions; --list prints them with ans
 | -     | Learning                | Learning path and ten guides, eight break-it labs, interview question bank and `aiqa quiz`           | Done  |
 | 5     | 9-14                    | Nine agents, MCP server, web app (dashboard, chat, admin), docs site, project templates              | Done  |
 | -     | Mobile M1-M3            | Native Android through Appium in Playwright Test; in Jenkins, Azure DevOps and GitHub Actions        | Done  |
+| -     | Hardening (v1.0.0)      | Mutation 87%, coverage gate, flaky quarantine, CodeQL/Semgrep/gitleaks/SonarCloud, SBOM, Changesets  | Done  |
 
 `docs/architecture.md` explains how the parts fit together, and `docs/adr/` records the decisions
 behind them. To show it to someone, follow the [ten-minute walkthrough](docs/walkthrough.md). To work on the repository, start with [`CONTRIBUTING.md`](CONTRIBUTING.md); the docs
 site also has a Playwright cheat sheet, a Selenium-to-Playwright guide and a troubleshooting page.
+
+## Releases
+
+Versions and changelogs come from Changesets; a `v*` tag publishes a GitHub release with notes and
+an SBOM. See [docs/releasing.md](docs/releasing.md) and [CHANGELOG.md](CHANGELOG.md).
 
 ## Start your own project
 

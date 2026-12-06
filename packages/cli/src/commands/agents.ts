@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import type { AgentRunRecord, HealingReview, SpecCheck, TriageContext, TriageVerdict } from '@aiqa/ai-agents';
+import { insideDir } from './paths';
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -59,7 +60,10 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
   const playwright = require.resolve('@playwright/test/cli', { paths: [framework] });
   const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
   return async (code, attempt) => {
-    const target = path.join(framework, file);
+    // The name comes from a model or the command line: a plain relative path only, and never one that
+    // could be read as an option by the tools it is passed to.
+    if (!/^\w[\w./-]*$/.test(file)) throw new Error(`${file}: not a plain relative spec path`);
+    const target = insideDir(framework, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, code);
     console.log(`  attempt ${attempt}: wrote ${file}; linting, type-checking and running it ${runs} times…`);

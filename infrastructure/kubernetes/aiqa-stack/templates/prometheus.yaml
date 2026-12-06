@@ -25,6 +25,8 @@ spec:
       # A changed configuration restarts Prometheus on `helm upgrade`.
       annotations: { checksum/config: {{ .Files.Get "files/prometheus/prometheus.yml" | sha256sum }} }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       containers:
         - name: prometheus
           image: {{ .Values.images.prometheus }}
@@ -37,6 +39,7 @@ spec:
             httpGet: { path: /-/ready, port: 9090 }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: config, mountPath: /etc/prometheus }
             - { name: data, mountPath: /prometheus }

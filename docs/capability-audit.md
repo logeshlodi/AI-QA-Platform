@@ -330,7 +330,7 @@ Also `toPass()` for retried blocks.
 | ------------------ | ------ | -------------------------------------------------------- |
 | GitHub Actions     | ✅     | `.github/workflows/ci.yml`, `docs.yml`, `kubernetes.yml` |
 | Azure DevOps       | ✅     | `azure-pipelines.yml` (run result not yet confirmed)     |
-| Jenkins            | ✅     | `Jenkinsfile` (Windows one has run)                      |
+| Jenkins            | ✅     | `infrastructure/jenkins/Jenkinsfile.windows` (runs)      |
 | Docker             | ✅     | `infrastructure/docker/Dockerfile` (Playwright image)    |
 | Docker Compose     | ✅     | `infrastructure/docker/stack.compose.yml`                |
 | Kubernetes         | ✅     | Helm chart, suites as Jobs                               |

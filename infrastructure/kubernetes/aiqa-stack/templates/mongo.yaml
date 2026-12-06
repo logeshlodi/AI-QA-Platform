@@ -13,6 +13,8 @@ spec:
   template:
     metadata: { labels: { app: mongo } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       containers:
         - name: mongo
           image: {{ .Values.images.mongo }}
@@ -23,6 +25,7 @@ spec:
             timeoutSeconds: 5
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts: [{ name: data, mountPath: /data/db }]
       volumes: [{ name: data, emptyDir: {} }]
 ---

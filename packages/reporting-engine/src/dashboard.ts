@@ -203,7 +203,7 @@ export interface DashboardOptions {
 export function renderDashboard(history: StoredRun[], options: DashboardOptions = {}): string {
   const title = options.title ?? 'AI-QA-Platform test history';
   const runs = [...history].sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt));
-  const suites = [...new Set(runs.map((r) => r.run.suite))].sort();
+  const suites = [...new Set(runs.map((r) => r.run.suite))].sort((a, b) => a.localeCompare(b));
   const latestBySuite = suites.map((suite) => runs.filter((r) => r.run.suite === suite).at(-1) as StoredRun);
   const latestOutcomes: (TestOutcome & { suite: string })[] = latestBySuite.flatMap((stored) =>
     outcomesOf(stored.results).map((o) => ({ ...o, suite: stored.run.suite })),

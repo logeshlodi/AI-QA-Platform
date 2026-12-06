@@ -55,9 +55,21 @@ else if (!navigator.webdriver) {
     const ids: string[] = [];
     for (const [file, load] of Object.entries(stories))
       for (const name of Object.keys(await load())) ids.push(`${pathOf(file)}/${name}`);
-    rootEl.innerHTML = `<main style="padding:24px;font-family:system-ui"><h1>Stories</h1><ul>${ids
-      .sort()
-      .map((id) => `<li><a href="?story=${encodeURIComponent(id)}">${id}</a></li>`)
-      .join('')}</ul></main>`;
+    // Built with DOM nodes, not innerHTML: a story name is shown as text, never parsed as markup.
+    const main = document.createElement('main');
+    main.style.cssText = 'padding:24px;font-family:system-ui';
+    const list = document.createElement('ul');
+    for (const id of ids.sort((a, b) => a.localeCompare(b))) {
+      const link = document.createElement('a');
+      link.href = `?story=${encodeURIComponent(id)}`;
+      link.textContent = id;
+      const item = document.createElement('li');
+      item.append(link);
+      list.append(item);
+    }
+    const heading = document.createElement('h1');
+    heading.textContent = 'Stories';
+    main.append(heading, list);
+    rootEl.replaceChildren(main);
   })();
 }

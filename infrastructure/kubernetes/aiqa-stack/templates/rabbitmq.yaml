@@ -15,6 +15,8 @@ spec:
   template:
     metadata: { labels: { app: rabbitmq } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       # The pod's own hostname names RabbitMQ's node; keep it fixed so its data folder matches.
       hostname: rabbitmq
       containers:
@@ -30,6 +32,7 @@ spec:
             failureThreshold: 30
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts: [{ name: data, mountPath: /var/lib/rabbitmq }]
       volumes: [{ name: data, emptyDir: {} }]
 ---

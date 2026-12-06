@@ -106,6 +106,32 @@ The web app's **KPIs** page (`/kpis`) shows, over the 30 days up to the newest r
 - **failure categories by day**: each failed test counted once per run, after retries;
 - **flaky tests**: the count, and flaky outcomes per day.
 
+## Quarantined tests
+
+A test the flaky hunter has confirmed as flaky can be quarantined instead of retried forever or
+deleted. Quarantine keeps it running, out of the way:
+
+- `quarantine.json` at the repository root lists the tests (title, suite, reason, who, since). Edit
+  it with the CLI, not by hand:
+
+  ```bash
+  pnpm aiqa agents flaky --quarantine        # add the hunter's confirmed findings
+  pnpm aiqa quarantine add --title "checkout completes" --reason "Finish click times out under load"
+  pnpm aiqa quarantine list
+  pnpm aiqa quarantine review                # who has passed 10 runs in a row
+  pnpm aiqa quarantine review --apply        # release them
+  ```
+
+- The normal UI run leaves quarantined tests out (and any test tagged `@quarantine`), so they cannot
+  fail the build.
+- `pnpm test:quarantine` runs only them, recorded in the run history as suite `ui-quarantine`. CI
+  runs it as a separate job that never fails the pipeline (GitHub Actions `quarantine` job, the
+  Jenkins "Quarantined tests" stage, marked unstable at worst).
+- In Allure they sit in their own category, "Quarantined: known flaky, not blocking", so a held
+  failure is not mistaken for a new one.
+- A test is released after 10 green runs in a row (`releaseAfter` per test). Releasing is a
+  reviewed change to `quarantine.json`, like adding.
+
 ## In CI
 
 |                 | GitHub Actions                                                | Jenkins (Windows)                                      | Azure DevOps (Windows)                                        |

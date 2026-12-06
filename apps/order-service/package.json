@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/order-service",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "System under test for the data and messaging suites: Kafka in, Postgres and MongoDB writes, Kafka out",
   "main": "./src/main.ts",

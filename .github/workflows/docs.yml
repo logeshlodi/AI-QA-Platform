@@ -37,6 +37,18 @@ jobs:
               echo "Allure report from CI run $id"; break
             fi
           done
+      # The coverage badge (shields.io endpoint JSON) from the same CI runs, served at /badges/coverage.json.
+      - name: Latest coverage badge from CI on main
+        continue-on-error: true
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for id in $(gh run list --workflow ci.yml --branch main --limit 10 --json databaseId --jq '.[].databaseId'); do
+            if gh run download "$id" --name coverage --dir coverage-artifact; then
+              mkdir -p apps/documentation/dist/badges
+              cp coverage-artifact/badge.json apps/documentation/dist/badges/coverage.json
+              echo "Coverage badge from CI run $id"; break
+            fi
+          done
       - uses: actions/upload-pages-artifact@v5
         with: { path: apps/documentation/dist }
 

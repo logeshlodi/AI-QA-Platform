@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/templates",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Starter projects for `aiqa new project`: a UI suite, an API suite, or both, on this platform's patterns",
   "main": "./src/index.ts",

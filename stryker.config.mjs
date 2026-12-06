@@ -26,9 +26,12 @@ export default {
   htmlReporter: { fileName: 'reports/mutation/mutation.html' },
   jsonReporter: { fileName: 'reports/mutation/mutation.json' },
   // First run 61.6%; 75 to 77% after the tests it pointed at (30 Nov; mutants that time out count as
-  // caught, and how many do varies). `break` sits under that, so a
-  // change that lets bugs through fails the run. Next weak spots: scoring.ts and report.ts.
-  thresholds: { high: 85, low: 70, break: 70 },
+  // caught, and how many do varies). 2 Dec: scoring.ts 53 → 96 % and report.ts 27 → 100 % after
+  // tests that pin each weight and every report line (tests/scoring-weights.test.ts); `break` moved
+  // from 70 to 80, so a change that lets bugs through fails the run. The survivors left in
+  // scoring.ts are equivalent mutants (a loop bound and a guard that cannot change the result).
+  // With the store and similarity tests added the same day: 87.3 % overall (was 77 %).
+  thresholds: { high: 85, low: 80, break: 80 },
   tempDirName: '.stryker-tmp',
   concurrency: 4,
   timeoutMS: 10_000,

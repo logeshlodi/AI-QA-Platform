@@ -29,7 +29,21 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test:unit
+      # Unit tests with coverage; fails below the thresholds in vitest.config.ts (they only go up).
+      - run: pnpm test:coverage
+      - name: Coverage summary
+        if: always()
+        continue-on-error: true
+        run: |
+          node -e "
+            const t = require('./reports/coverage/coverage-summary.json').total;
+            console.log('### Unit-test coverage\n\n| Lines | Statements | Branches | Functions |\n| --- | --- | --- | --- |');
+            console.log('| ' + ['lines', 'statements', 'branches', 'functions'].map((k) => t[k].pct + '%').join(' | ') + ' |');
+          " >> "$GITHUB_STEP_SUMMARY"
+      # The badge file (and lcov for anyone who wants it); the docs workflow publishes the badge.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: coverage, path: 'reports/coverage/*.json', retention-days: 30 }
       - run: pnpm exec prettier --check .
       # The assistants' files in .github, .claude and .codex match ai-kit/, and every skill card is valid.
       - run: pnpm ai-kit:check
@@ -452,9 +466,9 @@ jobs:
       - name: Install, typecheck and test the generated project
         working-directory: ${{ runner.temp }}/generated
         run: |
-          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund --ignore-scripts
           npm run typecheck
-          npx playwright install chromium
+          npx --no-install playwright install chromium
           npm test
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -506,6 +520,38 @@ jobs:
         with:
           {
             name: 'allure-results-${{ matrix.shard }}',
+            path: packages/playwright-framework/allure-results,
+            retention-days: 3,
+          }
+
+  quarantine:
+    # Flaky quarantine (quarantine.json, `aiqa quarantine`): the tests the other jobs leave out run
+    # here on their own, and never block the build. Their runs are recorded as "ui-quarantine", which
+    # `aiqa quarantine review` reads to release a test after 10 green runs in a row.
+    name: Quarantined tests (not blocking)
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Anything in quarantine?
+        id: q
+        run: echo "count=$(node -p "require('./quarantine.json').tests.length")" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/setup
+        if: steps.q.outputs.count != '0'
+        with: { browsers: chromium firefox webkit }
+      - name: Run only the quarantined tests
+        if: steps.q.outputs.count != '0'
+        run: pnpm test:quarantine
+      - name: Progress towards release
+        if: always() && steps.q.outputs.count != '0'
+        run: pnpm -s aiqa quarantine review | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.q.outputs.count != '0'
+        with:
+          {
+            name: allure-results-quarantine,
             path: packages/playwright-framework/allure-results,
             retention-days: 3,
           }

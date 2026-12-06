@@ -1,0 +1,15 @@
+# CodeQL (the security workflow): the security-extended queries over our own code. Planted
+# mistakes (eval fixtures, labs) and generated copies of ai-kit/ are not scanned.
+name: AI-QA-Platform
+queries:
+  - uses: security-extended
+paths-ignore:
+  - '**/node_modules/**'
+  - '**/dist/**'
+  - reports
+  - ai-kit/skills/*/evals
+  - ai-kit/prompts/evals
+  - packages/examples/labs
+  - .claude
+  - .codex
+  - .github/skills

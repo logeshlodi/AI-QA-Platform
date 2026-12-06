@@ -51,6 +51,10 @@ export default defineConfig({
             { label: 'Enterprise readiness', link: '/enterprise-readiness/' },
             { label: 'Security and AI guardrails', link: '/security-and-guardrails/' },
             { label: 'Threat model', link: '/threat-model/' },
+            { label: 'Testing pyramid (the platform)', link: '/testing-pyramid/' },
+            { label: 'Secrets management', link: '/secrets/' },
+            { label: 'Releasing', link: '/releasing/' },
+            { label: 'Feature maturity', link: '/features/' },
           ],
         },
         {

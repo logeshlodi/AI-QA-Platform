@@ -117,7 +117,8 @@ function main(args) {
   }
   steps.forEach((step, i) => {
     console.log(`\n[${i + 1}/${steps.length}] ${step.title}\n  > ${step.command}`);
-    const result = spawnSync(step.command, { stdio: 'inherit', shell: true });
+    // The commands are fixed strings in this file (shown to the person first), never outside input.
+    const result = spawnSync(step.command, { stdio: 'inherit', shell: true }); // nosemgrep
     if (result.status !== 0) {
       console.log(`\nThat step failed. Try it by hand: ${step.command}`);
       console.log('Common causes and fixes: docs/troubleshooting.md');

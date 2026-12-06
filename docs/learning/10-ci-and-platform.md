@@ -7,7 +7,7 @@ Kubernetes.
 ## CI
 
 The same stages run on GitHub Actions (`.github/workflows/ci.yml`), Azure DevOps (`azure-pipelines.yml`)
-and Jenkins (`Jenkinsfile`). On GitHub:
+and Jenkins (`infrastructure/jenkins/Jenkinsfile.windows`). On GitHub:
 
 - One shared setup action (`.github/actions/setup`): Node, pnpm, a cached install, and Playwright
   browsers matched to the installed Playwright version, so an update needs no workflow change.

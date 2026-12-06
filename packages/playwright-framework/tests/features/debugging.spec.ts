@@ -112,7 +112,7 @@ test('page.pause() opens the Inspector only when debugging', async ({ page }) =>
   // open: step through, try locators, then resume. A normal run carries on.
   if (process.env.PWDEBUG) {
     // eslint-disable-next-line playwright/no-page-pause -- the point of this example, behind PWDEBUG
-    await page.pause();
+    await page.pause(); // NOSONAR the point of this example, and only when PWDEBUG is set
   }
   await expect(page.getByRole('heading')).toHaveText('Stop here and look around');
 });

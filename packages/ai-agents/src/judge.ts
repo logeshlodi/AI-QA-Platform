@@ -114,3 +114,6 @@ export async function judge(
 export function judgeIsDiscriminating(goodMean: number, poorMean: number, gate: number, margin = 1): boolean {
   return goodMean >= gate && poorMean < gate && goodMean - poorMean >= margin;
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { verdictSchema as judgeOutputSchema };

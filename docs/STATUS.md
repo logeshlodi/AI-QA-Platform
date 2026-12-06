@@ -43,6 +43,51 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Hardening and v1.0.0 (Phase 5, 2 to 6 Dec)
+
+**Built.**
+
+- **Mutation weak spots.** New tests pin the healing scores' weights, the report's lines, the
+  store's files and the exact similarity values. `scoring.ts` went from 53% to 96% of mutants
+  caught, `report.ts` from 27% to 100%, the whole engine from 77% to **87.3%**. Stryker now breaks
+  below 80 (was 70).
+- **Flaky quarantine.** `quarantine.json` at the root, written by `aiqa agents flaky --quarantine`
+  and `aiqa quarantine add|release|review [--apply]`. The UI projects leave quarantined tests (and
+  `@quarantine`) out; `pnpm test:quarantine` runs only them as suite `ui-quarantine`; a non-blocking
+  `quarantine` job in GitHub Actions and an unstable-at-worst stage in Jenkins; an Allure category of
+  its own; release after 10 green runs in a row.
+- **Linux Jenkinsfile deleted.** It had never run; Jenkins runs
+  `infrastructure/jenkins/Jenkinsfile.windows`. Docs, CODEOWNERS and the image-tag check updated.
+- **Coverage gate.** `pnpm test:coverage` (Vitest, V8): statements 48.7%, branches 47.2%, functions
+  51.7%, lines 48.6% against floors of 48/46/51/48; a shields endpoint badge published with the docs
+  site.
+- **Security scanners** (`security.yml`): CodeQL (TypeScript and Actions, security-extended),
+  Semgrep, gitleaks over the full history, dependency review on pull requests, OWASP
+  Dependency-Check weekly. Semgrep's errors were fixed or marked one by one (path checks in the CLI
+  and the report server, pinned `pnpm` with `--ignore-scripts` in the Dockerfiles, a non-root user
+  for the order service). SonarCloud's first analysis (105 vulnerabilities, 16 bugs) led to path
+  containment in the CLI, sorts with explicit comparers, memory and storage limits on every
+  Kubernetes container and service-account tokens off; what remains is documented in
+  `.sonarcloud.properties`.
+- **Secrets page** ([secrets.md](secrets.md)): where each CI system keeps them, OIDC for cloud, what
+  catches a leak, what to do after one.
+- **Releases.** Changesets (one fixed version for every `@aiqa/*` package), `pnpm release:version`
+  for versions and changelogs, and a release workflow that builds notes from `CHANGELOG.md` and
+  attaches a CycloneDX SBOM. Every feature labelled stable, beta or experimental in
+  [features.md](features.md), checked by a test. Version **1.0.0**.
+- **The platform's own pyramid** ([testing-pyramid.md](testing-pyramid.md)): file snapshots of
+  every system prompt and every project template, a zod contract per agent answer (with a test that
+  every model caller has one), and the model adapters tested over real HTTP against a local
+  Ollama/OpenAI-compatible server.
+
+**Run in the Linux workspace.** Type-check and lint clean; 616 unit tests passed, 1 skipped, coverage
+above every floor; Stryker 87.32% (break 80); `ai-kit:check`, `knowledge:check`, Prettier and the
+docs build (every internal link resolves) clean. Semgrep run locally from the open rule set; CodeQL,
+gitleaks, dependency review, Dependency-Check and SonarCloud run first in CI.
+
+**Gate.** Every new scanner green on `main`, and `v1.0.0` tagged with release notes: waiting for the
+push and the tag.
+
 ## Allure, report hub, KPIs and logging (Phase 4, 1 Dec)
 
 **Built.**
@@ -1199,9 +1244,6 @@ Not yet seen: both Azure pipelines' new jobs and the Jenkins `RUN_PERF` / `LOAD_
 
 ## Not run yet
 
-- **The Linux Jenkinsfile.** The root `Jenkinsfile` (Linux Jenkins with Docker) has not run; the
-  Windows one (`infrastructure/jenkins/Jenkinsfile.windows`) runs on the laptop, every stage green on
-  30 Nov. Azure DevOps, once listed here, has run green too (self-hosted agent on the laptop, 30 Nov).
 - **The Playwright test agents** are initialised (`.claude/agents`, `.mcp.json`, `tests/seed.spec.ts`,
   which passes) and the comparison with ours is ready (`docs/agents-vs-playwright.md`,
   `pnpm aiqa agents compare`). Our side has run; theirs needs a person in Claude Code.

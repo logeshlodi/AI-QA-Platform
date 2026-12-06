@@ -23,6 +23,8 @@ spec:
   template:
     metadata: { labels: { app: aiqa-tests, suite: load } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       restartPolicy: Never
       enableServiceLinks: false
       containers:
@@ -49,6 +51,7 @@ spec:
             - { name: K6_OTEL_EXPORT_INTERVAL, value: 5s }
           resources:
             requests: { cpu: 500m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: scripts, mountPath: /scripts }
             - { name: results, mountPath: /results }

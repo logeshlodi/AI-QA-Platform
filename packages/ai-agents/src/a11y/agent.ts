@@ -71,3 +71,6 @@ export async function rankA11yFindings(
     })
     .sort((a, b) => order[a.priority] - order[b.priority] || b.nodes - a.nodes);
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { answer as a11yOutputSchema };

@@ -1,7 +1,8 @@
 # Built from the repository root (docker compose does this): docker build -f apps/order-service/Dockerfile .
 FROM node:24-slim
 WORKDIR /work
-RUN npm install -g pnpm@10
+# pnpm pinned to the root package.json's devDependency, installed without lifecycle scripts.
+RUN npm install -g --ignore-scripts pnpm@10.34.9
 
 # Every workspace manifest, because a frozen install checks the whole lockfile;
 # only the order service's own dependencies are then installed (--filter).
@@ -22,6 +23,8 @@ RUN pnpm install --frozen-lockfile --filter @aiqa/order-service --ignore-scripts
 COPY apps/order-service apps/order-service
 WORKDIR /work/apps/order-service
 ENV NODE_ENV=production
+# Run as the image's unprivileged user: the service only reads its files and writes nowhere on disk.
+USER node
 EXPOSE 8080 9464 50051
 # Node itself is the container's main process, so the service's own SIGTERM handler closes Kafka,
 # Postgres and MongoDB and exits 0. Through pnpm and the tsx CLI, a clean stop was reported as exit 1.

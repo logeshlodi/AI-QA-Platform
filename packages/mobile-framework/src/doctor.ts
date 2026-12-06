@@ -163,7 +163,7 @@ export function installedDrivers(): string[] {
   return Object.keys({ ...manifest.dependencies, ...manifest.devDependencies })
     .filter((name) => /appium-.*-driver$|^@appium\/.*-driver$/.test(name))
     .filter((name) => fs.existsSync(path.join(PACKAGE_DIR, 'node_modules', name, 'package.json')))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 }
 
 function readDevices(adb: string) {

@@ -19,6 +19,7 @@ export default tseslint.config(
       'apps/documentation/.astro/**',
       '**/next-env.d.ts',
       'reports/mutation/**',
+      'reports/coverage/**',
       // pnpm report:allure and report:hub output (generated, git-ignored)
       'reports/allure/**',
       'reports/hub/**',

@@ -36,6 +36,8 @@ spec:
       annotations:
         checksum/dashboards: {{ (.Files.Glob "files/grafana/dashboards/*.json").AsConfig | sha256sum }}
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       containers:
         - name: grafana
           image: {{ .Values.images.grafana }}
@@ -47,6 +49,7 @@ spec:
             httpGet: { path: /api/health, port: 3000 }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: datasources, mountPath: /etc/grafana/provisioning/datasources }
             - { name: providers, mountPath: /etc/grafana/provisioning/dashboards }

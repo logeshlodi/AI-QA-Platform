@@ -31,6 +31,8 @@ spec:
         # A changed realm file restarts Keycloak, which imports it again into its fresh dev database.
         checksum/realm: {{ .Values.keycloak.realm | sha256sum | trunc 16 }}
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       enableServiceLinks: false
       containers:
         - name: keycloak
@@ -55,6 +57,7 @@ spec:
             - { name: realm, mountPath: /opt/keycloak/data/import, readOnly: true }
           resources:
             requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi, ephemeral-storage: 2Gi }
       volumes:
         - name: realm
           configMap: { name: keycloak-realm }

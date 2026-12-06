@@ -24,6 +24,8 @@ spec:
       labels: { app: loki }
       annotations: { checksum/config: {{ .Files.Get "files/loki/loki.yaml" | sha256sum }} }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       securityContext: { fsGroup: 10001 }
       containers:
         - name: loki
@@ -35,6 +37,7 @@ spec:
             initialDelaySeconds: 10
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: config, mountPath: /etc/loki }
             - { name: data, mountPath: /loki }
@@ -103,6 +106,7 @@ spec:
             httpGet: { path: /-/ready, port: 12345 }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: config, mountPath: /etc/alloy }
             - { name: data, mountPath: /var/lib/alloy/data }

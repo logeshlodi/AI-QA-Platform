@@ -24,6 +24,8 @@ spec:
       labels: { app: tempo }
       annotations: { checksum/config: {{ .Files.Get "files/tempo/tempo.yaml" | sha256sum }} }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       securityContext: { fsGroup: 10001 }
       containers:
         - name: tempo
@@ -38,6 +40,7 @@ spec:
             initialDelaySeconds: 10
           resources:
             requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: config, mountPath: /etc/tempo }
             - { name: data, mountPath: /var/tempo }

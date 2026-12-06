@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/mcp-server",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "The platform's MCP server (run history, flaky tests, perf trends, heal audit, test data and triage as tools), and the config for Playwright MCP",
   "main": "./src/index.ts",

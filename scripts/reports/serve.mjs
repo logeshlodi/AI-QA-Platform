@@ -36,10 +36,16 @@ const TYPES = {
 };
 http
   .createServer((req, res) => {
-    const url = decodeURIComponent((req.url ?? '/').split('?')[0]);
-    let file = path.join(dir, url);
-    // Only files inside the folder, and only to this machine (the server listens on 127.0.0.1).
-    if (!file.startsWith(dir)) return void res.writeHead(403).end();
+    let url;
+    try {
+      url = decodeURIComponent((req.url ?? '/').split('?')[0]);
+    } catch {
+      return void res.writeHead(400).end();
+    }
+    // Only files inside the folder (resolved, so ".." cannot climb out), and only to this machine
+    // (the server listens on 127.0.0.1).
+    let file = path.resolve(dir, `.${path.posix.normalize(`/${url}`)}`);
+    if (file !== dir && !file.startsWith(dir + path.sep)) return void res.writeHead(403).end();
     if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
     if (!fs.existsSync(file)) return void res.writeHead(404).end('not found');
     res.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' });

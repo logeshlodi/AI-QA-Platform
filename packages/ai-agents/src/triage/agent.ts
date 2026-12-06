@@ -209,3 +209,6 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
   );
   return verdict;
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { answerSchema as triageOutputSchema };

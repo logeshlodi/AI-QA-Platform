@@ -4,7 +4,8 @@
 FROM mcr.microsoft.com/playwright:v1.65.1-noble
 
 WORKDIR /work
-RUN npm install -g pnpm@10
+# pnpm pinned to the root package.json's devDependency, installed without lifecycle scripts.
+RUN npm install -g --ignore-scripts pnpm@10.34.9
 
 # Dependency layer first, so code changes do not reinstall packages. List every workspace package:
 # a frozen install fails when a package the lockfile names is missing.
@@ -34,4 +35,7 @@ RUN pnpm --filter @aiqa/playwright-framework exec playwright install chromium fi
 
 COPY . .
 ENV CI=true
+# Root on purpose: this is the test runner, and CI mounts the result folders (allure-results,
+# test-results) into it and hands them back afterwards; it is never deployed as a service.
+# nosemgrep
 CMD ["pnpm", "test"]

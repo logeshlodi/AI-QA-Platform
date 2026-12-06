@@ -22,6 +22,11 @@ const NETWORK = process.env.ZAP_NETWORK ?? 'aiqa-stack_default';
 const TOKEN_URL =
   process.env.AUTH_TOKEN_URL ?? 'http://localhost:8180/realms/aiqa/protocol/openid-connect/token';
 const TARGET = process.env.ZAP_TARGET ?? 'http://order-service:8080/openapi.json';
+// These reach docker's command line: a network name and an http(s) URL, nothing else.
+if (!/^[\w.-]+$/.test(NETWORK)) throw new Error(`ZAP_NETWORK "${NETWORK}" is not a Docker network name`);
+for (const url of [TOKEN_URL, TARGET])
+  if (!/^https?:\/\/[\w.-]+(:\d+)?\/[\w./%-]*$/.test(url))
+    throw new Error(`"${url}" is not a plain http(s) URL`);
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, '.aiqa', 'zap');

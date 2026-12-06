@@ -3,6 +3,9 @@ import { detectFlaky, metricTrends, outcomesOf, summarize, type StoredRun } from
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { firstLine } from '../triage/context';
 
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export const reporterOutputSchema = z.object({ markdown: z.string().min(20).max(2000) });
+
 /** Every fact the summary may state, computed from the run history by code. */
 export interface RunFacts {
   suite: string;
@@ -147,7 +150,7 @@ export async function reportRun(facts: RunFacts, options: AgentCallOptions = {})
     {
       system: REPORTER_SYSTEM,
       prompt: `<run-facts>\n${JSON.stringify(facts, null, 2)}\n</run-facts>`,
-      output: z.object({ markdown: z.string().min(20).max(2000) }),
+      output: reporterOutputSchema,
       logInput: { suite: facts.suite, runId: facts.runId },
       logOutput: (o) => ({ words: o.markdown.split(/\s+/).length }),
     },

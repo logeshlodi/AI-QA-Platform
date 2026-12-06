@@ -10,7 +10,6 @@
 
 # Pipelines and infrastructure
 /.github/workflows/             @logeshlodi
-/Jenkinsfile                    @logeshlodi
 /azure-pipelines.yml            @logeshlodi
 /infrastructure/                @logeshlodi
 

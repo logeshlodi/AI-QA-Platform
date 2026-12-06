@@ -59,7 +59,9 @@ export async function traceCheck({
   console.log(`> request ${probe.requestId}, trace ${probe.traceId}: ${res.status}, request id returned`);
   const urls = grafanaUrls(grafana, probe);
   const lines = await poll('Loki', async () => lokiLines(await (await fetch(urls.loki)).json()), timeoutMs);
-  console.log(`> Loki: ${lines.length} line(s) with the request id, e.g. ${lines[0].slice(0, 160)}`);
+  // A log line is outside data: control characters are replaced so it cannot forge terminal output.
+  const sample = lines[0].slice(0, 160).replace(/[\u0000-\u001f\u007f]/g, ' ');
+  console.log(`> Loki: ${lines.length} line(s) with the request id, e.g. ${sample}`);
   const spans = await poll(
     'Tempo',
     async () => tempoSpans(await (await fetch(urls.tempo)).json()),

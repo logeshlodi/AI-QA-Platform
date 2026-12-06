@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/cli",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "aiqa: generate page objects and specs, read run history, print test data, run agents, practise interview questions",
   "main": "./src/index.ts",

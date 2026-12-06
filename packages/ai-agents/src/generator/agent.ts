@@ -165,3 +165,6 @@ export function errorSummary(errors: string | undefined): string {
   );
   return (useful.length ? useful : lines).join(' | ').slice(0, 600);
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { specSchema as generatorOutputSchema };

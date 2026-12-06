@@ -126,7 +126,9 @@ export function computeKpis(history: StoredRun[], options: { now?: Date; windowD
   const failuresByDay = [...days.entries()]
     .map(([day, counts]) => ({ day, counts, total: Object.values(counts).reduce((a, b) => a + b, 0) }))
     .sort((a, b) => a.day.localeCompare(b.day));
-  const categories = [...new Set(failuresByDay.flatMap((d) => Object.keys(d.counts)))].sort();
+  const categories = [...new Set(failuresByDay.flatMap((d) => Object.keys(d.counts)))].sort((a, b) =>
+    a.localeCompare(b),
+  );
 
   return {
     windowDays,

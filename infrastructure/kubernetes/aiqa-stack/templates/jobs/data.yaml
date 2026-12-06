@@ -13,6 +13,8 @@ spec:
   template:
     metadata: { labels: { app: aiqa-tests, suite: data } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       restartPolicy: Never
       enableServiceLinks: false
       containers:
@@ -32,6 +34,7 @@ spec:
             {{- include "aiqa.testEnv" . | nindent 12 }}
           resources:
             requests: { cpu: 500m, memory: 512Mi }
+            limits: { memory: 2Gi, ephemeral-storage: 2Gi }
           volumeMounts: [{ name: results, mountPath: /work/.aiqa }]
       volumes:
         {{- include "aiqa.resultsVolume" . | nindent 8 }}

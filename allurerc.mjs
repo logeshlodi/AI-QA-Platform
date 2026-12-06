@@ -43,6 +43,13 @@ export default {
   },
   categories: {
     rules: [
+      // Flaky quarantine (quarantine.json): tagged @quarantine, or run by the quarantine job, which
+      // sets ALLURE_LABEL_tag=quarantine. First, so a known flaky test is not counted as a new defect.
+      {
+        id: 'quarantine',
+        name: 'Quarantined: known flaky, not blocking (aiqa quarantine list)',
+        matchers: { labels: { tag: /^@?quarantine$/i } },
+      },
       { id: 'flaky', name: 'Flaky: passed on a retry', matchers: { flaky: true } },
       {
         id: 'environment',

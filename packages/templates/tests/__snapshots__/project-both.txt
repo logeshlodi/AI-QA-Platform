@@ -1,0 +1,219 @@
+=== .gitignore ===
+node_modules/
+playwright-report/
+test-results/
+blob-report/
+.env
+
+=== README.md ===
+# demo-suite
+
+Playwright tests started from AI-QA-Platform's `both` template (2026-12-02).
+
+```bash
+npm install
+npx playwright install chromium   # once per Playwright version
+npm test                          # everything
+npm run test:smoke                # the @smoke tests only
+npm run report                    # the HTML report of the last run
+```
+
+Two suites, two Playwright projects:
+
+- `tests/ui`: SauceDemo sign-in and cart, with page objects in `tests/ui/pages` and fixtures in `tests/ui/fixtures.ts`. Point it elsewhere with `UI_BASE_URL`.
+- `tests/api`: Restful-Booker, read-only smoke checks on status codes and response shapes. Point it elsewhere with `API_BASE_URL`.
+
+## Conventions carried over from AI-QA-Platform
+
+- Locators by role, label or test id; CSS only when nothing else names the element.
+- Page objects hold locators and steps; specs hold assertions. Fixtures hand page objects to specs.
+- No fixed waits: Playwright's assertions retry until they pass or time out.
+- Every test is independent: it signs in or creates data for itself.
+
+=== package.json ===
+{
+  "name": "demo-suite",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Playwright tests, started from AI-QA-Platform's both template",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test --grep @smoke",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^22.0.0",
+    "typescript": "6.0.3"
+  }
+}
+
+=== playwright.config.ts ===
+import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 2 : 0,
+  reporter: [['list'], ['html', { open: 'never' }]],
+  use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
+  projects: [
+    {
+      name: 'ui',
+      testDir: './tests/ui',
+      use: {
+        ...devices['Desktop Chrome'],
+        baseURL: process.env.UI_BASE_URL ?? 'https://www.saucedemo.com',
+        testIdAttribute: 'data-test', // SauceDemo marks its elements with data-test
+      },
+    },
+    {
+      name: 'api',
+      testDir: './tests/api',
+      use: { baseURL: process.env.API_BASE_URL ?? 'https://restful-booker.herokuapp.com' },
+    },
+  ],
+});
+
+=== tests/api/booking.spec.ts ===
+import { expect, test } from '@playwright/test';
+
+// Restful-Booker, a public practice API. Read-only here: these smoke tests create nothing.
+
+test('the API is up @smoke', async ({ request }) => {
+  const response = await request.get('/ping');
+  expect(response.status()).toBe(201);
+});
+
+test('bookings are listed by id @smoke', async ({ request }) => {
+  const response = await request.get('/booking');
+  expect(response.ok()).toBe(true);
+  const ids = (await response.json()) as { bookingid: number }[];
+  expect(ids.length).toBeGreaterThan(0);
+  expect(ids[0]).toEqual({ bookingid: expect.any(Number) });
+});
+
+test('one booking has the documented shape', async ({ request }) => {
+  const [first] = (await (await request.get('/booking')).json()) as { bookingid: number }[];
+  const response = await request.get(`/booking/${first!.bookingid}`, {
+    headers: { Accept: 'application/json' },
+  });
+  // Other people use this API too: a booking can disappear between the two calls.
+  test.skip(response.status() === 404, 'the booking was deleted meanwhile');
+  expect(response.ok()).toBe(true);
+  expect(await response.json()).toEqual(
+    expect.objectContaining({
+      firstname: expect.any(String),
+      lastname: expect.any(String),
+      totalprice: expect.any(Number),
+      depositpaid: expect.any(Boolean),
+      bookingdates: { checkin: expect.any(String), checkout: expect.any(String) },
+    }),
+  );
+});
+
+=== tests/ui/fixtures.ts ===
+import { test as base } from '@playwright/test';
+import { InventoryPage } from './pages/inventory.page';
+import { LoginPage } from './pages/login.page';
+
+/** Page objects as fixtures: a spec asks for what it uses, and each test gets fresh ones. */
+export const test = base.extend<{ loginPage: LoginPage; inventoryPage: InventoryPage }>({
+  loginPage: async ({ page }, use) => use(new LoginPage(page)),
+  inventoryPage: async ({ page }, use) => use(new InventoryPage(page)),
+});
+
+export { expect } from '@playwright/test';
+
+=== tests/ui/pages/inventory.page.ts ===
+import type { Locator, Page } from '@playwright/test';
+
+/** The product list a signed-in user lands on. */
+export class InventoryPage {
+  readonly title: Locator;
+  readonly items: Locator;
+  readonly cartBadge: Locator;
+
+  constructor(private readonly page: Page) {
+    this.title = page.getByTestId('title');
+    this.items = page.getByTestId('inventory-item');
+    this.cartBadge = page.getByTestId('shopping-cart-badge');
+  }
+
+  async addToCart(productName: string) {
+    await this.items.filter({ hasText: productName }).getByRole('button', { name: 'Add to cart' }).click();
+  }
+}
+
+=== tests/ui/pages/login.page.ts ===
+import type { Locator, Page } from '@playwright/test';
+
+/** SauceDemo's sign-in page. Locators by placeholder and role, as a person finds them. */
+export class LoginPage {
+  readonly username: Locator;
+  readonly password: Locator;
+  readonly submit: Locator;
+  readonly error: Locator;
+
+  constructor(private readonly page: Page) {
+    this.username = page.getByPlaceholder('Username');
+    this.password = page.getByPlaceholder('Password');
+    this.submit = page.getByRole('button', { name: 'Login' });
+    this.error = page.getByTestId('error');
+  }
+
+  async open() {
+    await this.page.goto('/');
+  }
+
+  async signIn(username: string, password: string) {
+    await this.username.fill(username);
+    await this.password.fill(password);
+    await this.submit.click();
+  }
+}
+
+=== tests/ui/smoke.spec.ts ===
+import { expect, test } from './fixtures';
+
+// SauceDemo's published demo accounts.
+// review-ok: the demo site's published password, in a generated starter project
+const PASSWORD = 'secret_sauce';
+
+test.describe('sign-in', () => {
+  test('a standard user sees the products @smoke', async ({ loginPage, inventoryPage }) => {
+    await loginPage.open();
+    await loginPage.signIn('standard_user', PASSWORD);
+    await expect(inventoryPage.title).toHaveText('Products');
+    await expect(inventoryPage.items).toHaveCount(6);
+  });
+
+  test('a locked-out user is refused with a reason @smoke', async ({ loginPage }) => {
+    await loginPage.open();
+    await loginPage.signIn('locked_out_user', PASSWORD);
+    await expect(loginPage.error).toContainText('this user has been locked out');
+  });
+});
+
+test('adding a product shows it in the cart badge', async ({ loginPage, inventoryPage }) => {
+  await loginPage.open();
+  await loginPage.signIn('standard_user', PASSWORD);
+  await inventoryPage.addToCart('Sauce Labs Backpack');
+  await expect(inventoryPage.cartBadge).toHaveText('1');
+});
+
+=== tsconfig.json ===
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["tests", "playwright.config.ts"]
+}

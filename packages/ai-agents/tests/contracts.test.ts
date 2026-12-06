@@ -1,0 +1,192 @@
+// Contract tests (the platform's own test pyramid, docs/testing-pyramid.md): what each agent accepts
+// from a model. A valid answer passes; an answer with a wrong enum, a missing field or a value out of
+// range fails, so a model's bad output is refused before it reaches a report, a patch or a ticket.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { AGENT_OUTPUT_CONTRACTS, type ContractedAgent } from '../src';
+
+const text = (n: number) => 'x'.repeat(n);
+
+const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
+  a11y: {
+    valid: {
+      findings: [
+        { id: 'color-contrast', priority: 'fix-now', userImpact: 'Low-vision users cannot read the price' },
+      ],
+    },
+    invalid: [{ findings: [{ id: 'x', priority: 'urgent', userImpact: 'cannot read it' }] }, {}],
+  },
+  api: {
+    valid: {
+      cases: [
+        {
+          name: 'a valid order is accepted',
+          path: '/orders',
+          body: { qty: 1 },
+          expectedStatus: 202,
+          why: 'happy path',
+        },
+      ],
+    },
+    invalid: [
+      { cases: [] },
+      { cases: [{ name: 'no body', path: '/orders', expectedStatus: 202, why: 'the operation has a body' }] },
+      {
+        cases: [
+          { name: 'relative path', path: 'orders', body: {}, expectedStatus: 202, why: 'must start with /' },
+        ],
+      },
+      {
+        cases: [{ name: 'bad status code', path: '/orders', body: {}, expectedStatus: 700, why: 'not HTTP' }],
+      },
+    ],
+  },
+  data: {
+    valid: { records: [{ name: 'A', price: 0.01 }] },
+    invalid: [{ records: [] }, { records: Array.from({ length: 11 }, () => ({})) }],
+  },
+  flaky: {
+    valid: {
+      cause: 'timing',
+      explanation: 'The total is read before the cart call returns.',
+      fix: 'Wait for the /api/cart response.',
+    },
+    invalid: [
+      { cause: 'cosmic rays', explanation: text(20), fix: text(20) },
+      { cause: 'timing', explanation: 'short', fix: text(20) },
+    ],
+  },
+  generator: {
+    valid: { code: `import { test } from '../../src/fixtures';\n${text(40)}` },
+    invalid: [{ code: 'test()' }, { code: text(12001) }],
+  },
+  healing: {
+    valid: {
+      title: 'Heal CartPage.checkout',
+      body: 'The checkout button lost its id; it is found by role and name now.',
+    },
+    invalid: [
+      { title: 'x', body: text(30) },
+      { title: 'Heal it', body: 'too short' },
+    ],
+  },
+  judge: {
+    valid: {
+      scores: [{ criterion: 'names the failing test', score: 4, reason: 'It does, in the first line.' }],
+    },
+    invalid: [
+      { scores: [] },
+      { scores: [{ criterion: 'x', score: 6, reason: 'out of range' }] },
+      { scores: [{ criterion: 'x', score: 2.5, reason: 'not an integer' }] },
+    ],
+  },
+  planner: {
+    valid: {
+      title: 'Inventory page',
+      overview: 'Sorting and adding items to the cart.',
+      scenarios: [{ title: 'Sort by price', steps: ['Open the inventory'], expected: ['Cheapest first'] }],
+    },
+    invalid: [
+      { title: 'Inventory page', overview: 'Sorting and adding.', scenarios: [] },
+      { title: 'I', overview: 'Sorting and adding.', scenarios: [{ title: 'x', steps: [], expected: [] }] },
+    ],
+  },
+  reporter: {
+    valid: { markdown: '**Verdict: green.** 208 tests passed in 9 minutes.' },
+    invalid: [{ markdown: 'ok' }, { markdown: text(2001) }],
+  },
+  review: {
+    valid: {
+      findings: [
+        {
+          check: 'weak-assertion',
+          line: 12,
+          severity: 'should',
+          message: 'toBeTruthy on a locator always passes.',
+        },
+      ],
+    },
+    invalid: [
+      {
+        findings: [
+          { check: 'weak-assertion', line: 0, severity: 'should', message: 'line numbers start at 1' },
+        ],
+      },
+      {
+        findings: [
+          { check: 'weak-assertion', line: 3, severity: 'must', message: 'the model may not say must' },
+        ],
+      },
+      {
+        findings: Array.from({ length: 7 }, () => ({
+          check: 'weak-assertion',
+          line: 1,
+          severity: 'consider',
+          message: text(12),
+        })),
+      },
+    ],
+  },
+  selection: {
+    valid: { add: [{ spec: 'tests/journeys/checkout.spec.ts', why: 'It uses the changed cart page.' }] },
+    invalid: [
+      { add: [{ spec: '', why: 'empty spec' }] },
+      { add: Array.from({ length: 9 }, () => ({ spec: 'a', why: 'too many' })) },
+    ],
+  },
+  triage: {
+    valid: {
+      label: 'test',
+      confidence: 'high',
+      reason: 'A locator timed out after the redesign.',
+      evidence: ["waiting for getByRole('button')"],
+    },
+    invalid: [
+      { label: 'unknown', confidence: 'high', reason: 'not a label', evidence: [] },
+      { label: 'test', confidence: 'certain', reason: 'not a confidence', evidence: [] },
+      {
+        label: 'test',
+        confidence: 'low',
+        reason: 'too much evidence',
+        evidence: Array.from({ length: 6 }, () => 'e'),
+      },
+    ],
+  },
+};
+
+describe('agent output contracts', () => {
+  for (const [agent, schema] of Object.entries(AGENT_OUTPUT_CONTRACTS) as [ContractedAgent, z.ZodType][]) {
+    describe(agent, () => {
+      it('accepts a valid answer', () => {
+        expect(schema.safeParse(cases[agent].valid).error?.issues).toBeUndefined();
+      });
+
+      it('refuses each invalid answer', () => {
+        for (const bad of cases[agent].invalid)
+          expect(schema.safeParse(bad).success, JSON.stringify(bad).slice(0, 80)).toBe(false);
+      });
+
+      it('converts to the JSON schema the model is given', () => {
+        expect(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })).toMatchObject({
+          type: 'object',
+        });
+      });
+    });
+  }
+
+  it('every agent that asks a model has a contract here', () => {
+    const src = path.join(__dirname, '..', 'src');
+    const callers = fs
+      .readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.ts'))
+      .filter((f) => /\b(askModel|runAgent)\(/.test(fs.readFileSync(path.join(src, f), 'utf8')))
+      .map((f) => f.replaceAll('\\', '/'))
+      // The runtime and the shared one-shot call are the plumbing; the kit evals ask for any JSON
+      // object on purpose (a skill's own schema scores the answer).
+      .filter((f) => !['runtime.ts', 'agent-call.ts', 'kit-eval.ts'].includes(f))
+      .map((f) => (f.includes('/') ? f.split('/')[0]! : f.replace(/\.ts$/, '')));
+    expect([...new Set(callers)].filter((c) => !(c in AGENT_OUTPUT_CONTRACTS))).toEqual([]);
+  });
+});

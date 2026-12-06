@@ -16,6 +16,8 @@ spec:
   template:
     metadata: { labels: { app: kafka } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       # A Service named "kafka" would give the pod KAFKA_* variables that the image reads as settings.
       enableServiceLinks: false
       containers:
@@ -48,6 +50,7 @@ spec:
             failureThreshold: 30
           resources:
             requests: { cpu: 200m, memory: 768Mi }
+            limits: { memory: 3Gi, ephemeral-storage: 2Gi }
 ---
 apiVersion: v1
 kind: Service

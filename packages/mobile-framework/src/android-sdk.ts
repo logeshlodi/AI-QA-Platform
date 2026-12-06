@@ -101,7 +101,7 @@ export function systemImages(sdk: string): string[] {
       for (const abi of safeDirs(path.join(root, api, tag))) found.push(`${api}/${tag}/${abi}`);
     }
   }
-  return found.sort();
+  return found.sort((a, b) => a.localeCompare(b));
 }
 
 function safeDirs(dir: string): string[] {

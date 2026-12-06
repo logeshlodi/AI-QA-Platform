@@ -52,7 +52,7 @@ jobs:
           key: avd-34-playstore-x86_64-pixel_7
       - name: Create the emulator once, for the cache
         if: steps.avd.outputs.cache-hit != 'true'
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis_playstore
@@ -74,7 +74,7 @@ jobs:
             aiqa-history-mobile-main-
 
       - name: Android suite
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis_playstore

@@ -50,6 +50,7 @@ playwrightServer:
   enabled: true
   resources:
     requests: { cpu: '1', memory: 2Gi }
+    limits: { memory: 6Gi, ephemeral-storage: 4Gi }
   shmSize: 2Gi
 
 # Where test Jobs write reports and run history on the node; the kind config mounts the repository's

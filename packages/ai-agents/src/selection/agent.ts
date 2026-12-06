@@ -117,3 +117,6 @@ export function runCommands(root: string, selected: readonly SelectedSpec[]): st
     return `pnpm --filter ${name} exec playwright test ${specs.join(' ')}`;
   });
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { answer as selectionOutputSchema };

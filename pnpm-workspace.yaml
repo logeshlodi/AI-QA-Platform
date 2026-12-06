@@ -133,6 +133,8 @@ catalog:
   # Types match the oldest Node the project runs on (22, as in CI), so code cannot use newer APIs by mistake.
   '@types/node': ^22.20.7
   'vitest': 5.1.2
+  '@vitest/coverage-v8': 5.1.2
+  '@changesets/cli': 3.1.0
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
   'eslint': 10.15.0

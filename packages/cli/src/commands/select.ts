@@ -1,6 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import type { Reason, SelectTestsResult } from '@aiqa/ai-agents';
 
+/** Code-point order: the same on every machine and locale, so lists of paths never reorder. */
+const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+
 const git = (root: string, args: string[]): string => {
   const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr.trim() || 'failed'}`);
@@ -32,7 +35,7 @@ export function changedFiles(root: string, base: string): { files: string[]; dif
     ...lines(git(root, ['ls-files', '--others', '--exclude-standard'])),
   ]);
   const diff = git(root, ['diff', '--unified=2', mergeBase, '--', ...files].filter(Boolean));
-  return { files: [...files].sort(), diff, base: from };
+  return { files: [...files].sort(byCodePoint), diff, base: from };
 }
 
 /**
@@ -40,7 +43,7 @@ export function changedFiles(root: string, base: string): { files: string[]; dif
  * staged content, which may differ from the working tree when only part of a file was added.
  */
 export function stagedFiles(root: string): { files: string[]; content: (file: string) => string } {
-  const files = lines(git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR'])).sort();
+  const files = lines(git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR'])).sort(byCodePoint);
   return { files, content: (file) => git(root, ['show', `:${file}`]) };
 }
 

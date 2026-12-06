@@ -149,3 +149,6 @@ export async function huntFlaky(
   }
   return findings;
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { answer as flakyOutputSchema };

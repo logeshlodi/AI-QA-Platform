@@ -2,7 +2,8 @@
 #   docker build -f apps/web/Dockerfile .
 FROM node:24-slim AS build
 WORKDIR /work
-RUN npm install -g pnpm@10
+# pnpm pinned to the root package.json's devDependency, installed without lifecycle scripts.
+RUN npm install -g --ignore-scripts pnpm@10.34.9
 
 # Every workspace manifest, because a frozen install checks the whole lockfile; then only the web
 # app and the workspace packages it uses are installed.

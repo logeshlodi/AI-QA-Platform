@@ -1,6 +1,6 @@
 {
   "name": "@aiqa/web",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "The platform's web app: dashboard of run history, trends, flaky tests, heal audit and agent runs, signed in through Keycloak",
   "scripts": {

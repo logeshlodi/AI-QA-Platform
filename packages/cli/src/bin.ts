@@ -3,7 +3,16 @@ import { PROJECT_KINDS, renderProject, writeProject, type ProjectKind } from '@a
 import { changedTrackedFiles, commitHealBranch, writeHealPatches } from './commands/heal-branch';
 import { formatPlanScore, HEAL_TASK, HEAL_TASK_FILE, scoreHeal, scorePlan } from './commands/compare';
 import { chromium } from '@playwright/test';
-import { targetNames, targetUrl, type TargetName } from '@aiqa/shared';
+import {
+  quarantineFile,
+  readQuarantine,
+  targetNames,
+  targetUrl,
+  writeQuarantine,
+  type TargetName,
+} from '@aiqa/shared';
+import { formatQuarantine } from './commands/quarantine';
+import { insideDir } from './commands/paths';
 import { Argument, Command, InvalidArgumentError, Option } from 'commander';
 import { ENTITIES, makeData, type Entity } from './commands/data';
 import { formatFlaky, formatHistory, formatPerf, loadRuns } from './commands/history';
@@ -69,6 +78,8 @@ import {
   runTriageEval,
   triage,
   checkKit,
+  quarantineFromFindings,
+  reviewQuarantine,
   formatKitEval,
   kitEvalPassed,
   runKitEvals,
@@ -206,6 +217,77 @@ program
   .description('tests that passed only on retry or flipped between runs')
   .action(() => console.log(formatFlaky(loadRuns())));
 
+// Flaky quarantine: quarantine.json (see packages/shared/src/quarantine.ts).
+const quarantine = program
+  .command('quarantine')
+  .description('tests taken out of the gate because they are flaky: list, add, release, review');
+
+quarantine
+  .command('list', { isDefault: true })
+  .description('the quarantined tests, with their progress towards release')
+  .action(() => {
+    const tests = readQuarantine();
+    console.log(formatQuarantine(tests, reviewQuarantine(tests, loadRuns())));
+  });
+
+quarantine
+  .command('add')
+  .description('quarantine a test by its title')
+  .requiredOption('--title <title>', "the test's title as in test('…')")
+  .requiredOption('--reason <reason>', 'why: the evidence, and the ticket that fixes it')
+  .option('--suite <suite>', 'its suite', 'ui')
+  .option('--file <file>', 'its spec file')
+  .option('--by <name>', 'who decided', process.env.USERNAME ?? process.env.USER ?? 'unknown')
+  .action((opts: { title: string; reason: string; suite: string; file?: string; by: string }) => {
+    const tests = readQuarantine();
+    if (tests.some((t) => t.suite === opts.suite && t.title === opts.title))
+      return console.log(`"${opts.title}" is already in quarantine.`);
+    tests.push({
+      title: opts.title,
+      file: opts.file,
+      suite: opts.suite,
+      reason: opts.reason,
+      addedBy: opts.by,
+      since: new Date().toISOString(),
+      releaseAfter: 10,
+    });
+    writeQuarantine(tests);
+    console.log(
+      `Quarantined "${opts.title}" in ${path.relative(process.cwd(), quarantineFile())}. Commit the file.`,
+    );
+  });
+
+quarantine
+  .command('release')
+  .description('take a test out of quarantine (it is fixed, or it passed its green runs)')
+  .argument('<title>', "the test's title")
+  .action((title: string) => {
+    const tests = readQuarantine();
+    const rest = tests.filter((t) => t.title !== title);
+    if (rest.length === tests.length) {
+      process.exitCode = 1;
+      return console.log(`"${title}" is not in quarantine.`);
+    }
+    writeQuarantine(rest);
+    console.log(`Released "${title}". Commit quarantine.json.`);
+  });
+
+quarantine
+  .command('review')
+  .description('release every test that passed its quarantine runs in a row (10 by default)')
+  .option('--apply', 'write the releases to quarantine.json (otherwise only report them)')
+  .action((opts: { apply?: boolean }) => {
+    const tests = readQuarantine();
+    const reviews = reviewQuarantine(tests, loadRuns());
+    console.log(formatQuarantine(tests, reviews));
+    const released = reviews.filter((r) => r.release);
+    if (!released.length) return console.log('\nNothing to release yet.');
+    if (opts.apply) {
+      writeQuarantine(tests.filter((t) => !released.some((r) => r.test === t)));
+      console.log(`\nReleased ${released.length}. Commit quarantine.json.`);
+    } else console.log(`\n${released.length} ready to release: run with --apply.`);
+  });
+
 program
   .command('perf')
   .description('performance metrics against their usual level: regressions first')
@@ -282,7 +364,8 @@ program
           return console.log('\nEverything is affected: run "pnpm test:ui" and the other suites.');
         for (const command of commands) {
           console.log(`\n> ${command}`);
-          const r = spawnSync(command, { cwd: root, stdio: 'inherit', shell: true });
+          // runCommands builds these from the repository's own test map, not from the request.
+          const r = spawnSync(command, { cwd: root, stdio: 'inherit', shell: true }); // nosemgrep
           if (r.status !== 0) process.exitCode = r.status ?? 1;
         }
       }
@@ -680,7 +763,11 @@ agents
   .option('--suite <suite>', "which suite's history", 'ui')
   .option('--rerun <n>', 'rerun each candidate n times (0 = history only)', (v) => Number(v), 5)
   .option('--limit <n>', 'at most this many tests', positiveInt, 5)
-  .action(async (opts: { suite: string; rerun: number; limit: number }) => {
+  .option(
+    '--quarantine',
+    'add the confirmed flaky tests (passed and failed in the reruns) to quarantine.json',
+  )
+  .action(async (opts: { suite: string; rerun: number; limit: number; quarantine?: boolean }) => {
     const env = loadEnv();
     const runs = loadRuns().filter((r) => r.run.suite === opts.suite);
     const findings = await huntFlaky(runs, {
@@ -702,6 +789,16 @@ agents
         `\n${f.verdict.toUpperCase().padEnd(10)} ${f.test.title}  (cause: ${f.diagnosis.cause}, ${f.diagnosis.source})`,
       );
       console.log(`  ${f.diagnosis.explanation}\n  fix: ${f.diagnosis.fix}`);
+    }
+    if (opts.quarantine) {
+      const tests = readQuarantine();
+      const added = quarantineFromFindings(findings, tests, { suite: opts.suite });
+      if (added.length) writeQuarantine([...tests, ...added]);
+      console.log(
+        added.length
+          ? `\nQuarantined ${added.length}: ${added.map((t) => t.title).join('; ')}. Commit quarantine.json.`
+          : '\nNothing new to quarantine (only confirmed flaky tests are, and only once).',
+      );
     }
   });
 
@@ -866,10 +963,10 @@ agents
   .option('--scenario <n>', 'only this scenario number', positiveInt)
   .option('--runs <n>', 'runs in a row a spec must pass', positiveInt, 3)
   .action(async (planFile: string, opts: { scenario?: number; runs: number }) => {
-    const plan = parsePlan(fs.readFileSync(path.join(FRAMEWORK, planFile), 'utf8'));
+    const plan = parsePlan(fs.readFileSync(insideDir(FRAMEWORK, planFile), 'utf8'));
     const model = chooseModel(loadEnv());
     if (!model.model) throw new Error('The generator needs a model: set AI_ENABLED=true or AGENT_PROVIDER.');
-    const url = /^Page: (\S+)/m.exec(fs.readFileSync(path.join(FRAMEWORK, planFile), 'utf8'))?.[1] ?? '';
+    const url = /^Page: (\S+)/m.exec(fs.readFileSync(insideDir(FRAMEWORK, planFile), 'utf8'))?.[1] ?? '';
     const examples = [
       'tests/seed.spec.ts',
       'tests/journeys/checkout.spec.ts',
@@ -898,7 +995,7 @@ agents
         const rejected = path.join(FRAMEWORK_STATE, 'agents', 'rejected', path.basename(file));
         fs.mkdirSync(path.dirname(rejected), { recursive: true });
         if (result.code) fs.writeFileSync(rejected, result.code);
-        fs.rmSync(path.join(FRAMEWORK, file), { force: true });
+        fs.rmSync(insideDir(FRAMEWORK, file), { force: true });
         console.log(
           `  FAILED after ${result.attempts} attempt(s); kept for review at ${path.relative(process.cwd(), rejected)}`,
         );
@@ -1122,7 +1219,7 @@ compare
   .action(async (plans: string[], opts: { loggedIn?: boolean }) => {
     let failed = 0;
     for (const file of plans) {
-      const markdown = fs.readFileSync(path.join(FRAMEWORK, file), 'utf8');
+      const markdown = fs.readFileSync(insideDir(FRAMEWORK, file), 'utf8');
       const url =
         /^Page: (\S+)/m.exec(markdown)?.[1] ?? /https?:\/\/\S+/.exec(markdown)?.[0]?.replace(/[).,]+$/, '');
       if (!url) throw new Error(`${file} names no page (a "Page: <url>" line or any URL).`);
@@ -1140,12 +1237,12 @@ compare
   .argument('<spec>', 'spec file, relative to packages/playwright-framework')
   .option('--runs <n>', 'runs in a row', positiveInt, 3)
   .action(async (file: string, opts: { runs: number }) => {
-    const code = fs.readFileSync(path.join(FRAMEWORK, file), 'utf8');
+    const code = fs.readFileSync(insideDir(FRAMEWORK, file), 'utf8');
     const result = await specCheck(FRAMEWORK, file, opts.runs)(code, 1);
     console.log(
       result.ok
         ? `${file}: PASS (lint clean, ${opts.runs} runs in a row)`
-        : `${file}: FAIL\n${result.errors}`,
+        : `${file}: FAIL\n${result.errors}`, // NOSONAR the lint and test errors of the spec the person asked about
     );
     process.exitCode = result.ok ? 0 : 1;
   });

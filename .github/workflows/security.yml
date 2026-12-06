@@ -1,0 +1,131 @@
+name: Security
+# Static analysis, secrets and dependencies, beside the existing licence check, pnpm audit and
+# OSV-Scanner in CI. Findings go to the Security tab (Code scanning), where they are triaged.
+#   CodeQL       JavaScript/TypeScript and the workflows themselves (security-extended queries)
+#   Semgrep      SAST rule packs; fails on ERROR-severity findings (.semgrepignore lists what it skips)
+#   gitleaks     secrets in the whole git history (.gitleaks.toml allows the planted, dev-only ones);
+#                GitHub secret scanning and push protection are on for the repository too
+#   Dependency review      pull requests only: fails when a change adds a known-vulnerable package
+#   OWASP Dependency-Check weekly and on request, beside OSV: the NVD's view of the same dependencies
+on:
+  push: { branches: [main] }
+  pull_request:
+  schedule: [{ cron: '0 22 * * 0' }] # Sundays 22:00 UTC (Monday 03:30 IST)
+  workflow_dispatch:
+
+permissions: { contents: read }
+
+concurrency: { group: 'security-${{ github.workflow }}-${{ github.ref }}', cancel-in-progress: true }
+
+jobs:
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, security-events: write, actions: read }
+    strategy:
+      fail-fast: false
+      matrix: { language: [javascript-typescript, actions] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@v4
+        with: { category: '/language:${{ matrix.language }}' }
+
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, security-events: write }
+    container: { image: 'semgrep/semgrep:1.187.0' }
+    steps:
+      - uses: actions/checkout@v7
+      # mcp-ssrf-typescript is left out: it treats any call with a tool argument as an HTTP request
+      # (its sink pattern is `$AXIOS($URL, ...)`), and the MCP server makes no outbound requests.
+      - name: Scan
+        run: >-
+          semgrep scan --metrics off
+          --config p/javascript --config p/typescript --config p/dockerfile
+          --config p/github-actions --config p/secrets
+          --exclude-rule typescript.mcp.security.mcp-ssrf-typescript.mcp-ssrf-typescript
+          --sarif --output semgrep.sarif
+          --severity ERROR --error
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('semgrep.sarif') != ''
+        with: { sarif_file: semgrep.sarif, category: semgrep }
+
+  gitleaks:
+    name: gitleaks (secrets in history)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Scan the whole history
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" -w /repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git . --config .gitleaks.toml --redact --no-banner --exit-code 1 --verbose
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure
+
+  dependency-check:
+    name: OWASP Dependency-Check
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The NVD data, kept between runs: the first download takes long, later ones only fetch changes.
+      # An NVD API key (free, nvd.nist.gov/developers/request-an-api-key) as the secret NVD_API_KEY
+      # makes the download much faster; without it the job still works, slowly.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.dependency-check-data
+          key: dependency-check-${{ github.run_id }}
+          restore-keys: dependency-check-
+      - name: Scan
+        env: { NVD_API_KEY: '${{ secrets.NVD_API_KEY }}' }
+        run: |
+          mkdir -p ~/.dependency-check-data reports/dependency-check
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$PWD:/src" -v "$HOME/.dependency-check-data:/usr/share/dependency-check/data" \
+            -e NVD_API_KEY owasp/dependency-check:12.1.0 \
+            --scan /src --project AI-QA-Platform --out /src/reports/dependency-check \
+            --format HTML --format JSON \
+            --disableYarnAudit --disableNodeAudit --disablePnpmAudit \
+            --exclude '**/evals/**' --exclude '**/.stryker-tmp/**' \
+            ${NVD_API_KEY:+--nvdApiKey "$NVD_API_KEY"}
+      # A second opinion beside OSV-Scanner (which gates CI): this job reports, it does not fail.
+      # It reads every installed package's package.json under node_modules (pnpm-lock.yaml is not a
+      # format it parses), and the audit analyzers are off because OSV already covers that source.
+      - name: Summary
+        if: always()
+        continue-on-error: true
+        run: |
+          node -e "
+            const r = require('./reports/dependency-check/dependency-check-report.json');
+            const vulns = r.dependencies.flatMap((d) => (d.vulnerabilities ?? []).map((v) => ({ d: d.fileName, v })));
+            const by = {};
+            for (const { v } of vulns) by[v.severity] = (by[v.severity] ?? 0) + 1;
+            console.log('### OWASP Dependency-Check\n\n' + r.dependencies.length + ' dependencies scanned; ' + vulns.length + ' vulnerability matches: ' + (JSON.stringify(by) || '{}'));
+          " >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: dependency-check-report, path: reports/dependency-check, retention-days: 30 }

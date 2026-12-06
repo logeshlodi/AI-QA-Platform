@@ -14,6 +14,8 @@ spec:
   template:
     metadata: { labels: { app: playwright-server } }
     spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
       containers:
         - name: playwright-server
           image: {{ .Values.images.tests }}

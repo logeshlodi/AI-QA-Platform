@@ -140,3 +140,6 @@ export function formatReviewMarkdown(reviews: readonly FileReview[]): string {
   lines.push('', 'A deliberate exception? Say why on the line: `// review-ok: <reason>`.');
   return lines.join('\n');
 }
+
+/** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
+export { answer as reviewOutputSchema };

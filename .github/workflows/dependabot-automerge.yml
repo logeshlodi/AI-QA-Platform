@@ -13,6 +13,8 @@ on:
     types: [completed]
 
 permissions: { contents: write, pull-requests: write }
+# Who triggered the run is not trusted (event context can be forged): the step merges only a pull
+# request whose author, read from the API, is Dependabot, and only the commit CI tested.
 
 jobs:
   merge:
@@ -20,7 +22,7 @@ jobs:
       vars.DEPENDABOT_AUTOMERGE == 'true' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.actor.login == 'dependabot[bot]'
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

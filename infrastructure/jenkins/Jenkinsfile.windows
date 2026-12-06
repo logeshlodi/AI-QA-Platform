@@ -81,6 +81,24 @@ pipeline {
       post { always { junit allowEmptyResults: true, testResults: 'packages/playwright-framework/test-results/junit.xml' } }
     }
 
+    stage('Quarantined tests') {
+      // Flaky quarantine (quarantine.json): the tests the UI stage leaves out run here on their own and
+      // never fail the build. This machine keeps the run history, so `aiqa quarantine review` can count
+      // their green runs in a row and say which to release.
+      when {
+        expression {
+          params.RUN_UI != false &&
+            bat(returnStdout: true, script: '@node -p "require(\'./quarantine.json\').tests.length"').trim() != '0'
+        }
+      }
+      steps {
+        catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+          bat 'node_modules\\.bin\\pnpm.cmd test:quarantine'
+        }
+        bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa quarantine review')
+      }
+    }
+
     stage('Browser performance') {
       when { expression { params.RUN_PERF != false } }
       steps { bat 'node_modules\\.bin\\pnpm.cmd test:perf' }

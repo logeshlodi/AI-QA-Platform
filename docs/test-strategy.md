@@ -15,21 +15,22 @@ team can actually keep up to date.
 
 ## Levels, and what each is for
 
-| Level              | Tool                            | Checks                                                         | Speed            |
-| ------------------ | ------------------------------- | -------------------------------------------------------------- | ---------------- |
-| Unit               | Vitest                          | engines, agents' rules, CLI, scripts: decisions in isolation   | seconds          |
-| Mutation           | Stryker                         | that the unit tests notice small changes (75% today)           | minutes, weekly  |
-| Component          | Playwright components           | the web app's React parts, a story per state, axe, screenshots | a minute         |
-| Contract           | Pact                            | consumers' expectations of the order service, HTTP and Kafka   | a minute         |
-| API                | Playwright `request`            | REST, GraphQL, SOAP, schemas, auth refusals                    | a minute         |
-| Integration (data) | Playwright, no browser          | the service with real databases and brokers                    | minutes          |
-| End to end (UI)    | Playwright, three engines       | user journeys, accessibility, visual, browser features         | minutes, sharded |
-| Mobile             | Playwright + Appium             | native and hybrid Android flows                                | 10 to 15 minutes |
-| Non-functional     | k6, Lighthouse, ZAP, Web Vitals | load, page quality, security, performance budgets              | minutes          |
-| AI                 | labelled evals, a judge model   | that each agent meets its pass mark                            | an hour, nightly |
+| Level              | Tool                            | Checks                                                            | Speed            |
+| ------------------ | ------------------------------- | ----------------------------------------------------------------- | ---------------- |
+| Unit               | Vitest                          | engines, agents' rules, CLI, scripts: decisions in isolation      | seconds          |
+| Mutation           | Stryker                         | that the unit tests notice small changes (87% today, break at 80) | minutes, weekly  |
+| Component          | Playwright components           | the web app's React parts, a story per state, axe, screenshots    | a minute         |
+| Contract           | Pact                            | consumers' expectations of the order service, HTTP and Kafka      | a minute         |
+| API                | Playwright `request`            | REST, GraphQL, SOAP, schemas, auth refusals                       | a minute         |
+| Integration (data) | Playwright, no browser          | the service with real databases and brokers                       | minutes          |
+| End to end (UI)    | Playwright, three engines       | user journeys, accessibility, visual, browser features            | minutes, sharded |
+| Mobile             | Playwright + Appium             | native and hybrid Android flows                                   | 10 to 15 minutes |
+| Non-functional     | k6, Lighthouse, ZAP, Web Vitals | load, page quality, security, performance budgets                 | minutes          |
+| AI                 | labelled evals, a judge model   | that each agent meets its pass mark                               | an hour, nightly |
 
 Most checks sit low in this table, where they are fast and exact; the journeys at the top cover what
-only a real browser can show.
+only a real browser can show. The platform's own code has a pyramid too: see
+[the testing pyramid](testing-pyramid.md).
 
 ## Risk-based priorities
 
@@ -67,7 +68,7 @@ only a real browser can show.
 | Pass rate per suite        | run history                                 | drops between runs                   |
 | Flaky tests                | run history, `aiqa flaky`                   | any test that flips on the same code |
 | Duration per suite         | run history                                 | growth that is not new tests         |
-| Mutation score             | Stryker, weekly                             | below 70% fails the job              |
+| Mutation score             | Stryker, weekly                             | below 80% fails the job              |
 | Agent accuracy and quality | nightly evals and judge                     | below each agent's gate              |
 | Defect escape rate         | bugs found after a release ÷ all bugs found | planned, once issues are tracked     |
 | Defect removal efficiency  | bugs found before release ÷ all bugs found  | planned, with the escape rate        |
