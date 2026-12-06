@@ -11,8 +11,11 @@ images:
   rabbitmq: rabbitmq:4.4.1-management
   prometheus: prom/prometheus:v3.16.0
   pushgateway: prom/pushgateway:v1.11.4
+  kafkaExporter: danielqsj/kafka-exporter:v1.12.0
   grafana: grafana/grafana:13.2.6
   k6: grafana/k6:2.4.0
+  # k6 with Chromium, for the browser load profile
+  k6Browser: grafana/k6:2.4.0-with-browser
   loki: grafana/loki:3.7.10
   tempo: grafana/tempo:3.1.1
   alloy: grafana/alloy:v1.22.0
@@ -63,12 +66,10 @@ job:
   id: ''
   # Extra arguments for the Playwright command (ui Job).
   args: '--project=chromium'
-  # k6 profile (load Job): smoke | load | stress
+  # k6 profile (load Job): any of pnpm perf:load --list
   profile: smoke
-
-# The k6 script, passed with --set-file k6.script=packages/load-tests/scripts/order-flow.js.
-k6:
-  script: ''
+  # Number of k6 runners through the k6 operator (pnpm k8s:test load <profile> --distributed <n>); 0: one Job.
+  distributed: 0
 
 # The web app (dashboard, chat, admin) and the Keycloak it signs in through. Keycloak takes the
 # realm file with --set-file keycloak.realm=infrastructure/docker/keycloak/aiqa-realm.json.

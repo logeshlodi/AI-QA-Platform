@@ -5,7 +5,10 @@ import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 5 });
+export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
+// An idle connection that breaks (Postgres restarted) emits 'error' on the pool; without a handler
+// that would end the process. The next query opens a fresh connection.
+pool.on('error', () => undefined);
 export const mongo = new MongoClient(config.mongoUrl);
 
 export interface AuditEvent {
@@ -43,6 +46,9 @@ export async function migrate(): Promise<void> {
       unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
       PRIMARY KEY (order_id, line_no)
     );
+    -- A customer's orders, newest first (GET /customers/{id}/orders): an index scan, never a sort,
+    -- however many orders there are (the volume profile seeds a million).
+    CREATE INDEX IF NOT EXISTS orders_customer_recent ON orders (customer_id, created_at DESC, id DESC);
   `);
   // One audit event of each kind per order: a redelivered message cannot add a second one.
   await audit().createIndex({ orderId: 1, event: 1 }, { unique: true, name: 'order_event_unique' });
@@ -162,4 +168,53 @@ export async function readOrder(id: string): Promise<OrderView | undefined> {
     rejectionReason: o.rejection_reason,
     lines: lines.rows.map((l) => ({ sku: l.sku, quantity: l.quantity, unitPriceCents: l.unit_price_cents })),
   };
+}
+
+export interface OrderSummary {
+  id: string;
+  status: 'confirmed' | 'rejected';
+  totalCents: number;
+  currency: string;
+  createdAt: string;
+}
+
+/** Where the next page starts: the last order of this page, as an opaque string. */
+export const encodeCursor = (createdAt: string, id: string) =>
+  Buffer.from(`${createdAt}|${id}`, 'utf8').toString('base64url');
+
+/** undefined for a cursor this service did not write. */
+export function decodeCursor(cursor: string): { createdAt: string; id: string } | undefined {
+  const [createdAt, id, extra] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+  if (extra !== undefined || !createdAt || !id) return undefined;
+  if (Number.isNaN(Date.parse(createdAt)) || !/^[0-9a-f-]{36}$/i.test(id)) return undefined;
+  return { createdAt, id };
+}
+
+/**
+ * One page of a customer's orders, newest first. Keyset pagination: the page after a cursor is a
+ * range read on orders_customer_recent, as fast on page 5,000 as on page 1 (OFFSET would read and
+ * throw away every earlier row).
+ */
+export async function listCustomerOrders(
+  customerId: string,
+  limit: number,
+  after?: { createdAt: string; id: string },
+): Promise<{ orders: OrderSummary[]; next?: string }> {
+  const rows = await pool.query(
+    `SELECT id, status, total_cents, currency, created_at FROM orders
+     WHERE customer_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+     ORDER BY created_at DESC, id DESC LIMIT $4`,
+    [customerId, after?.createdAt ?? null, after?.id ?? null, limit + 1],
+  );
+  const page = rows.rows.slice(0, limit).map((r) => ({
+    id: r.id as string,
+    status: r.status as 'confirmed' | 'rejected',
+    totalCents: r.total_cents as number,
+    currency: (r.currency as string).trim(),
+    createdAt: (r.created_at as Date).toISOString(),
+  }));
+  const last = page.at(-1);
+  return rows.rowCount! > limit && last
+    ? { orders: page, next: encodeCursor(last.createdAt, last.id) }
+    : { orders: page };
 }

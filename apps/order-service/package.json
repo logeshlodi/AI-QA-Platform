@@ -29,11 +29,13 @@
     "mongodb": "catalog:",
     "pg": "catalog:",
     "tsx": "catalog:",
+    "ws": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@seriousme/openapi-schema-validator": "catalog:",
     "@types/pg": "catalog:",
+    "@types/ws": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:"
   }

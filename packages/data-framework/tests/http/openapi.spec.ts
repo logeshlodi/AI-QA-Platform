@@ -24,6 +24,7 @@ test.describe('Order service against its OpenAPI document', { tag: '@contract' }
   test('the document is OpenAPI 3.1 and lists every route', ({ contract }) => {
     expect(contract.document.openapi).toBe('3.1.0');
     expect(Object.keys(contract.document.paths).sort()).toEqual([
+      '/customers/{id}/orders',
       '/health',
       '/orders',
       '/orders/{id}',
@@ -91,6 +92,49 @@ test.describe('Order service against its OpenAPI document', { tag: '@contract' }
     await expectToMatch(contract, 'GET', '/orders/{id}', await service.get(`/orders/${order.id}`));
   });
 
+  test('GET /customers/{id}/orders: newest first, a page at a time, refusals', async ({
+    service,
+    contract,
+    seed,
+    stockProducts,
+  }) => {
+    const products = await stockProducts(freshProducts(seed, 2, { stock: 50 }));
+    const customerId = crypto.randomUUID();
+    const orders = [0, 1, 2].map((i) =>
+      anOrder(seed + i)
+        .from(products)
+        .with({ customerId })
+        .build(),
+    );
+    for (const order of orders) {
+      expect((await service.post('/orders', { data: body(order) })).status()).toBe(202);
+      // One at a time, so created_at gives them an order.
+      await expect
+        .poll(async () => (await service.get(`/orders/${order.id}`)).status(), { timeout: 15_000 })
+        .toBe(200);
+    }
+
+    const first = await service.get(`/customers/${customerId}/orders?limit=2`);
+    await expectToMatch(contract, 'GET', '/customers/{id}/orders', first);
+    const page1 = await first.json();
+    expect(page1.orders.map((o: { id: string }) => o.id)).toEqual([orders[2]!.id, orders[1]!.id]);
+    expect(page1.next).toBeTruthy();
+
+    const second = await service.get(
+      `/customers/${customerId}/orders?limit=2&after=${encodeURIComponent(page1.next)}`,
+    );
+    await expectToMatch(contract, 'GET', '/customers/{id}/orders', second);
+    const page2 = await second.json();
+    expect(page2.orders.map((o: { id: string }) => o.id)).toEqual([orders[0]!.id]);
+    expect(page2.next).toBeUndefined();
+
+    for (const query of ['limit=0', 'limit=101', 'after=not-a-cursor']) {
+      const refused = await service.get(`/customers/${customerId}/orders?${query}`);
+      expect(refused.status(), query).toBe(400);
+      await expectToMatch(contract, 'GET', '/customers/{id}/orders', refused);
+    }
+  });
+
   test('GET /orders/{id} for a rejected order carries its reason', async ({
     service,
     contract,
@@ -151,7 +195,7 @@ test.describe('Order service against its OpenAPI document', { tag: '@contract' }
       });
       // A product response checked as if it answered GET /orders/{id}: wrong status for that operation.
       expect((await contract.check('GET', '/orders/{id}', created)).problems).toEqual([
-        'status 201 is not documented (documented: 200, 404)',
+        'status 201 is not documented (documented: 200, 404, 503)',
       ]);
       // And an undocumented route.
       expect((await contract.check('DELETE', '/orders/{id}', created)).ok).toBe(false);

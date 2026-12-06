@@ -33,7 +33,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_iterations_total[30s]))",
+          "expr": "sum(rate(k6_iterations_total{profile=~\"$profile\"}[30s]))",
           "legendFormat": ""
         }
       ],
@@ -75,7 +75,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (increase(k6_order_end_to_end_milliseconds_bucket[$__range])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(k6_order_end_to_end_milliseconds_bucket{profile=~\"$profile\"}[$__range])))",
           "legendFormat": ""
         }
       ],
@@ -116,7 +116,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(increase(k6_http_req_failed_total{condition=\"nonzero\"}[$__range])) or vector(0)) / sum(increase(k6_http_req_failed_total[$__range]))",
+          "expr": "(sum(increase(k6_http_req_failed_total{condition=\"nonzero\",profile=~\"$profile\"}[$__range])) or vector(0)) / sum(increase(k6_http_req_failed_total{profile=~\"$profile\"}[$__range]))",
           "legendFormat": ""
         }
       ],
@@ -158,7 +158,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(sum(increase(k6_orders_confirmed_total{condition=\"nonzero\"}[$__range])) or vector(0)) / sum(increase(k6_orders_confirmed_total[$__range]))",
+          "expr": "(sum(increase(k6_orders_confirmed_total{condition=\"nonzero\",profile=~\"$profile\"}[$__range])) or vector(0)) / sum(increase(k6_orders_confirmed_total{profile=~\"$profile\"}[$__range]))",
           "legendFormat": ""
         }
       ],
@@ -200,7 +200,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(rate(k6_iterations_total[30s]))",
+          "expr": "sum(rate(k6_iterations_total{profile=~\"$profile\"}[30s]))",
           "legendFormat": "orders/s"
         }
       ],
@@ -266,7 +266,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(k6_vus)",
+          "expr": "sum(k6_vus{profile=~\"$profile\"})",
           "legendFormat": "virtual users"
         }
       ],
@@ -332,7 +332,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, name) (rate(k6_http_req_duration_milliseconds_bucket{scenario=\"orders\"}[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le, name) (rate(k6_http_req_duration_milliseconds_bucket{profile=~\"$profile\"}[1m])))",
           "legendFormat": "{{name}}"
         }
       ],
@@ -412,7 +412,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket[1m])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket{profile=~\"$profile\"}[1m])))",
           "legendFormat": "p50"
         },
         {
@@ -421,7 +421,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket[1m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket{profile=~\"$profile\"}[1m])))",
           "legendFormat": "p95"
         },
         {
@@ -430,7 +430,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket[1m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(k6_order_end_to_end_milliseconds_bucket{profile=~\"$profile\"}[1m])))",
           "legendFormat": "p99"
         }
       ],
@@ -568,5 +568,32 @@
         }
       }
     }
-  ]
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "profile",
+        "label": "Profile",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(k6_iterations_total, profile)",
+          "refId": "profile"
+        },
+        "definition": "label_values(k6_iterations_total, profile)",
+        "refresh": 2,
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "allValue": ".*",
+        "sort": 1
+      }
+    ]
+  }
 }

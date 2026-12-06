@@ -4,6 +4,10 @@ export const config = {
   /** The gRPC API (proto/orders.proto). */
   grpcPort: Number(process.env.GRPC_PORT ?? 50051),
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://aiqa:aiqa@localhost:5432/shop',
+  /** Postgres connections the service may hold. The bottleneck board shows how many are busy. */
+  pgPoolMax: Number(process.env.PG_POOL_MAX ?? 10),
+  /** How long a message is retried while Postgres, MongoDB or Kafka is unreachable (resilience.ts). */
+  dependencyRetryMs: Number(process.env.DEPENDENCY_RETRY_MS ?? 300_000),
   mongoUrl: process.env.MONGO_URL ?? 'mongodb://localhost:27017',
   mongoDb: process.env.MONGO_DB ?? 'shop',
   kafkaBrokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),

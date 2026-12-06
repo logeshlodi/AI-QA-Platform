@@ -1,13 +1,17 @@
 name: Kubernetes
 # The whole stack on a kind cluster, as `pnpm k8s:up` builds it on a laptop, and every suite as a
-# Kubernetes Job. Nightly and on request only: it takes about 25 minutes and needs no secrets.
+# Kubernetes Job. Nightly and on request only: it takes about 30 minutes and needs no secrets.
+# Weekly (Sunday) it runs the long load profiles instead: breakpoint, a 2-hour soak, and the load
+# profile spread over three runner pods by the k6 operator.
 on:
-  schedule: [{ cron: '0 21 * * *' }] # 02:30 IST, after the nightly CI run has had its turn
+  schedule:
+    - cron: '0 21 * * *' # nightly, 02:30 IST, after the nightly CI run has had its turn
+    - cron: '30 18 * * 6' # weekly, Sunday 00:00 IST
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Suites to run, space-separated (data ui load)'
-        default: 'data ui load'
+        description: 'Suites to run, space-separated (data ui load browser weekly)'
+        default: 'data ui load browser'
 
 concurrency: { group: kubernetes, cancel-in-progress: false }
 permissions: { contents: read }
@@ -16,13 +20,14 @@ env:
   # Kept in step with the versions the laptop runs (infrastructure/kubernetes/README.md).
   KIND_VERSION: v0.33.0
   HELM_VERSION: v4.3.2
-  SUITES: ${{ inputs.suites || 'data ui load' }}
+  SUITES: ${{ inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || 'data ui load browser' }}
 
 jobs:
   cluster:
     name: Stack and suites on kind
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # The weekly soak alone is two hours.
+    timeout-minutes: ${{ contains(inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || '', 'weekly') && 240 || 60 }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -63,6 +68,18 @@ jobs:
       - name: Load smoke against the order service
         if: (success() || failure()) && contains(env.SUITES, 'load')
         run: pnpm k8s:test load smoke
+      - name: Browser load on the web app (k6 browser, Web Vitals)
+        if: (success() || failure()) && contains(env.SUITES, 'browser')
+        run: pnpm k8s:test load browser
+      - name: Weekly - breakpoint
+        if: (success() || failure()) && contains(env.SUITES, 'weekly')
+        run: pnpm k8s:test load breakpoint
+      - name: Weekly - load spread over three runners (k6 operator)
+        if: (success() || failure()) && contains(env.SUITES, 'weekly')
+        run: pnpm k8s:test load load --distributed 3
+      - name: Weekly - soak, two hours
+        if: (success() || failure()) && contains(env.SUITES, 'weekly')
+        run: pnpm k8s:test load soak
 
       - name: What was running
         if: failure()

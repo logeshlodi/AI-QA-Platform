@@ -71,3 +71,13 @@ ttlSecondsAfterFinished: 86400
 - name: PLAYWRIGHT_HTML_OUTPUT_DIR
   value: /work/.aiqa/k8s/{{ .Values.job.name }}-{{ .Values.job.id }}/report
 {{- end -}}
+
+{{/* OpenTelemetry metrics from k6 into Prometheus's OTLP receiver; trends arrive as histograms. */}}
+{{- define "aiqa.k6OtelEnv" -}}
+- { name: K6_OTEL_EXPORTER_PROTOCOL, value: http/protobuf }
+- { name: K6_OTEL_HTTP_EXPORTER_ENDPOINT, value: 'prometheus:9090' }
+- { name: K6_OTEL_HTTP_EXPORTER_URL_PATH, value: /api/v1/otlp/v1/metrics }
+- { name: K6_OTEL_HTTP_EXPORTER_INSECURE, value: 'true' }
+- { name: K6_OTEL_METRIC_PREFIX, value: k6_ }
+- { name: K6_OTEL_EXPORT_INTERVAL, value: 5s }
+{{- end -}}

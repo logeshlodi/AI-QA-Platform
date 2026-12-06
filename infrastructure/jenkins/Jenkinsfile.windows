@@ -12,7 +12,7 @@ pipeline {
     booleanParam(name: 'RUN_UI', defaultValue: true, description: 'Full UI suite (Chromium, Firefox, WebKit, mobile)')
     booleanParam(name: 'RUN_DATA', defaultValue: true, description: 'Postgres, MongoDB and Kafka suites (needs Docker Desktop running)')
     booleanParam(name: 'RUN_PERF', defaultValue: true, description: 'Browser performance: Web Vitals, page weight, memory (Chromium)')
-    choice(name: 'LOAD_PROFILE', choices: ['none', 'smoke', 'load', 'stress'], description: 'k6 load test against the order service, run with the data suites')
+    choice(name: 'LOAD_PROFILE', choices: ['none', 'smoke', 'pr', 'load', 'stress', 'spike', 'soak', 'breakpoint', 'volume', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka'], description: 'k6 load profile against the order service, run with the data suites (pnpm perf:load --list)')
     booleanParam(name: 'RUN_MOBILE', defaultValue: false, description: 'Android suite on this machine\'s emulator (about 15 minutes headless; needs the Android SDK and the aiqa_api34 emulator)')
   }
 

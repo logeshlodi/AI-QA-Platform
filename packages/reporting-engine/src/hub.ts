@@ -87,6 +87,12 @@ export const REPORT_TYPES: ReportType[] = [
     derived: 'k6',
   },
   {
+    id: 'k6-dashboard',
+    title: 'k6 web dashboard',
+    about: "The last load run's request rate, latency and errors over time (k6's own HTML report)",
+    candidates: ['packages/load-tests/results/dashboard.html'],
+  },
+  {
     id: 'lighthouse',
     title: 'Lighthouse',
     about: 'Performance, accessibility and best-practice scores',

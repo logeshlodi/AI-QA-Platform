@@ -66,7 +66,9 @@ services:
   # http://localhost:15672, guest / guest (the official image lets guest connect from other hosts).
   rabbitmq:
     image: rabbitmq:4.4.1-management
-    ports: ['5672:5672', '15672:15672']
+    # 15674: Web-STOMP (STOMP over WebSocket), which the rabbitmq load profile uses.
+    ports: ['5672:5672', '15672:15672', '15674:15674']
+    volumes: ['./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro']
     environment:
       # No busy-waiting: by default the Erlang schedulers spin on idle CPUs, which in Docker's shared
       # VM took 2 to 3.3 CPUs with every queue empty and slowed the order service beside it (30 Nov).
@@ -110,9 +112,10 @@ services:
 
   order-service:
     build: { context: ../.., dockerfile: apps/order-service/Dockerfile }
-    # Right after Kafka turns healthy its group coordinator may not be ready yet, and the consumer
-    # gives up joining after four tries. Starting again a few seconds later always works.
-    restart: on-failure:5
+    # Restarted whenever it stops on its own: right after Kafka turns healthy its group coordinator
+    # may not be ready yet, and during the dependency-failure load profile (Kafka stopped for 30 s)
+    # the consumer gives up. Docker's growing pause between restarts rides out either.
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgres://aiqa:aiqa@postgres:5432/shop
       MONGO_URL: mongodb://mongo:27017
@@ -121,6 +124,9 @@ services:
       AUTH_ISSUER: http://localhost:8180/realms/aiqa
       AUTH_JWKS_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/certs
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      # POST /debug/cpu-profile, for the flame graph of a load run (pnpm perf:load <profile> --flame).
+      # Local stack only.
+      DEBUG_PROFILING: 'true'
     # Host port 8088, not 8080: Jenkins and many dev tools already listen on 8080.
     ports: ['8088:8080', '9464:9464', '50051:50051']
     depends_on:
@@ -171,6 +177,15 @@ services:
     ports: ['9090:9090']
     depends_on: [order-service]
 
+  # Consumer lag of the order service's group on orders.placed, for the bottleneck board.
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:v1.12.0
+    command: ['--kafka.server=kafka:19092']
+    ports: ['9308:9308']
+    restart: unless-stopped
+    depends_on:
+      kafka: { condition: service_healthy }
+
   # Test runs push pass rates, durations and performance numbers here (AIQA_PUSHGATEWAY);
   # Prometheus scrapes it for Grafana's "Test runs" dashboard.
   pushgateway:
@@ -189,9 +204,10 @@ services:
     ports: ['3000:3000']
     depends_on: [prometheus]
 
-  # Only with --profile perf, through `pnpm perf:load [smoke|load|stress]` once the stack is up:
-  # k6 places orders over HTTP, streams its metrics to Prometheus (Grafana: "Load tests" dashboard)
-  # and writes its summary to packages/load-tests/results for the run history.
+  # Only with --profile perf, through `pnpm perf:load <profile>` once the stack is up (the runner
+  # chooses the script and passes the profile): k6 streams its metrics to Prometheus (Grafana: "Load
+  # tests" and "Bottleneck" dashboards) and writes its summary and HTML dashboard to
+  # packages/load-tests/results/<profile> for the run history.
   k6:
     profiles: [perf]
     image: grafana/k6:2.4.0
@@ -199,6 +215,10 @@ services:
     environment:
       ORDER_SERVICE_URL: http://order-service:8080
       PROFILE: smoke
+      GRPC_ADDR: order-service:50051
+      EDGE_URL: https://edge:8443
+      KAFKA_BROKERS: kafka:19092
+      STOMP_URL: ws://rabbitmq:15674/ws
       # setup() creates products, which needs a catalog-admin token.
       AUTH_TOKEN_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/token
       # OpenTelemetry metrics straight into Prometheus's OTLP receiver. Trends arrive as histograms
@@ -213,10 +233,36 @@ services:
     user: '0'
     volumes:
       - ../../packages/load-tests/scripts:/scripts:ro
+      - ../../packages/load-tests/data:/data:ro
+      - ../../apps/order-service/proto:/proto:ro
       - ../../packages/load-tests/results:/results
     depends_on:
       order-service: { condition: service_healthy }
       prometheus: { condition: service_started }
+
+  # k6 built with xk6-kafka (infrastructure/docker/k6/Dockerfile): the kafka load profile writes
+  # orders straight onto orders.placed. Same settings as k6 above.
+  k6-kafka:
+    profiles: [perf]
+    build: { context: ./k6 }
+    image: aiqa/k6-kafka:2.4.0
+    environment:
+      ORDER_SERVICE_URL: http://order-service:8080
+      AUTH_TOKEN_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/token
+      KAFKA_BROKERS: kafka:19092
+      K6_OTEL_EXPORTER_PROTOCOL: http/protobuf
+      K6_OTEL_HTTP_EXPORTER_ENDPOINT: prometheus:9090
+      K6_OTEL_HTTP_EXPORTER_URL_PATH: /api/v1/otlp/v1/metrics
+      K6_OTEL_HTTP_EXPORTER_INSECURE: 'true'
+      K6_OTEL_METRIC_PREFIX: k6_
+      K6_OTEL_EXPORT_INTERVAL: 5s
+    user: '0'
+    volumes:
+      - ../../packages/load-tests/scripts:/scripts:ro
+      - ../../packages/load-tests/data:/data:ro
+      - ../../packages/load-tests/results:/results
+    depends_on:
+      order-service: { condition: service_healthy }
 
   # Only with --profile test (pnpm stack:test): the data suites, run inside the compose network.
   data-tests:

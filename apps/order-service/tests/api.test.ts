@@ -39,7 +39,27 @@ describe('the OpenAPI document', () => {
   });
 
   it('documents every route the service serves', () => {
-    expect(Object.keys(doc.paths).sort()).toEqual(['/health', '/orders', '/orders/{id}', '/products/{sku}']);
+    expect(Object.keys(doc.paths).sort()).toEqual([
+      '/customers/{id}/orders',
+      '/health',
+      '/orders',
+      '/orders/{id}',
+      '/products/{sku}',
+    ]);
+  });
+
+  it("describes a customer's page of orders, with next only when there are more", () => {
+    const check = ajv.compile(responseSchema('/customers/{id}/orders', 'get', '200'));
+    const order = {
+      id: '0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11',
+      status: 'confirmed',
+      totalCents: 2400,
+      currency: 'USD',
+      createdAt: '2026-12-07T10:00:00.000Z',
+    };
+    expect(check({ orders: [order], next: 'abc' }), JSON.stringify(check.errors)).toBe(true);
+    expect(check({ orders: [] })).toBe(true);
+    expect(check({ orders: [{ ...order, createdAt: 'yesterday' }] })).toBe(false);
   });
 
   // A schema that accepts everything would make every contract check pass. These prove the

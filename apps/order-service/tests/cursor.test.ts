@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { decodeCursor, encodeCursor } from '../src/db';
+
+describe('page cursors', () => {
+  it('round-trip the last order of a page', () => {
+    const at = '2026-12-07T10:00:00.123Z';
+    const id = '0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11';
+    expect(decodeCursor(encodeCursor(at, id))).toEqual({ createdAt: at, id });
+  });
+  it('refuse anything this service did not write', () => {
+    expect(decodeCursor('garbage')).toBeUndefined();
+    expect(
+      decodeCursor(Buffer.from('2026-12-07T10:00:00Z|not-a-uuid').toString('base64url')),
+    ).toBeUndefined();
+    expect(
+      decodeCursor(Buffer.from('soon|0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11').toString('base64url')),
+    ).toBeUndefined();
+    expect(
+      decodeCursor(
+        Buffer.from('2026-12-07T10:00:00Z|0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11|x').toString('base64url'),
+      ),
+    ).toBeUndefined();
+  });
+});

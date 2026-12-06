@@ -1,3 +1,4 @@
+import { monitorEventLoopDelay, PerformanceObserver } from 'node:perf_hooks';
 import { metrics } from '@opentelemetry/api';
 import { PrometheusExporter } from '@opentelemetry/exporter-prometheus';
 import { MeterProvider } from '@opentelemetry/sdk-metrics';
@@ -25,5 +26,67 @@ export const processingSeconds = meter.createHistogram('order_processing_seconds
 export const transactionRetries = meter.createCounter('order_transaction_retries', {
   description: 'Order transactions retried after Postgres chose them as a deadlock or serialization victim',
 });
+
+export const handlingRetries = meter.createCounter('order_handling_retries', {
+  description: 'Retries of an order message while a dependency (Postgres, MongoDB, Kafka) was unreachable',
+});
+
+/**
+ * The service's own vital signs, for the bottleneck board (latency next to what may cause it):
+ * CPU, memory, event-loop delay, garbage-collection pauses and Postgres connections in use.
+ */
+export function observeRuntime(pool: { totalCount: number; idleCount: number; waitingCount: number }): void {
+  const loop = monitorEventLoopDelay({ resolution: 10 });
+  loop.enable();
+  const gc = meter.createHistogram('process_gc_pause_seconds', {
+    description: 'Garbage-collection pauses, by kind',
+    advice: { explicitBucketBoundaries: [0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25] },
+  });
+  const kinds: Record<number, string> = { 1: 'minor', 2: 'major', 4: 'incremental', 8: 'weakcb' };
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries())
+      gc.record(entry.duration / 1000, {
+        kind:
+          kinds[(entry as PerformanceEntry & { detail?: { kind?: number } }).detail?.kind ?? 0] ?? 'other',
+      });
+  }).observe({ entryTypes: ['gc'] });
+
+  meter
+    .createObservableCounter('process_cpu_seconds', {
+      description: 'CPU time used, user and system',
+    })
+    .addCallback((result) => {
+      const { user, system } = process.cpuUsage();
+      result.observe(user / 1e6, { mode: 'user' });
+      result.observe(system / 1e6, { mode: 'system' });
+    });
+  meter
+    .createObservableGauge('process_memory_bytes', { description: 'Resident set and V8 heap' })
+    .addCallback((result) => {
+      const m = process.memoryUsage();
+      result.observe(m.rss, { kind: 'rss' });
+      result.observe(m.heapUsed, { kind: 'heap_used' });
+      result.observe(m.heapTotal, { kind: 'heap_total' });
+    });
+  meter
+    .createObservableGauge('nodejs_event_loop_delay_seconds', {
+      description: 'Event-loop delay since the last scrape',
+    })
+    .addCallback((result) => {
+      result.observe(loop.percentile(50) / 1e9, { quantile: '0.5' });
+      result.observe(loop.percentile(99) / 1e9, { quantile: '0.99' });
+      result.observe(loop.max / 1e9, { quantile: '1' });
+      loop.reset();
+    });
+  meter
+    .createObservableGauge('pg_pool_connections', {
+      description: 'Postgres connections: in use, idle, and queries waiting for one',
+    })
+    .addCallback((result) => {
+      result.observe(pool.totalCount - pool.idleCount, { state: 'busy' });
+      result.observe(pool.idleCount, { state: 'idle' });
+      result.observe(pool.waitingCount, { state: 'waiting' });
+    });
+}
 
 export const shutdownMetrics = () => provider.shutdown();

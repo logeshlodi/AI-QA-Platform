@@ -316,9 +316,10 @@ jobs:
             aiqa-history-load-${{ github.ref_name }}-
             aiqa-history-load-main-
       - run: pnpm stack:up
-      # 2 orders a second for 30 seconds: is everything wired up, and do the thresholds hold?
-      # The heavier `load` and `stress` profiles are for a machine you control: pnpm perf:load load.
-      - run: pnpm perf:load smoke
+      # Pull requests: the `pr` profile, a minute of the full traffic mix with every endpoint held to
+      # its objective, compared with earlier runs. Pushes: `smoke`, 30 seconds. The heavier profiles
+      # (pnpm perf:load --list) run on the laptop pipelines and in the cluster.
+      - run: pnpm perf:load ${{ github.event_name == 'pull_request' && 'pr' || 'smoke' }}
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service
@@ -328,9 +329,13 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          { echo '### Load test metrics against their usual level'; echo '```'; pnpm -s aiqa perf --all; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo '### Load test against earlier runs'; echo '```'; cat packages/load-tests/results/*/comparison.txt 2>/dev/null; echo '```'
+            echo '### Load test metrics against their usual level'; echo '```'; pnpm -s aiqa perf --all; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: always()
+        # Summary, comparison and k6's HTML dashboard (dashboard.html: rates and latency over time).
         with: { name: k6-summary, path: packages/load-tests/results, retention-days: 14 }
 
   visual:

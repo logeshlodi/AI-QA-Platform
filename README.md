@@ -229,11 +229,17 @@ Two halves, because Playwright measures one user in great detail but cannot gene
   garbage-collected JavaScript heap.
 - Optional Chrome performance traces (`PERF_TRACE=1`) for DevTools' Performance panel.
 
-**Many users, against our own service** (`pnpm perf:load [smoke|load|stress]`, `packages/load-tests/`):
-k6 places orders through `POST /orders` and times each one until `GET /orders/:id` reads
-confirmed, through Kafka, Postgres and MongoDB. Thresholds fail the run; k6 streams its metrics
-to Prometheus over OpenTelemetry, where the **Load tests (k6)** Grafana dashboard shows them next to the service's own
-processing time. Load is only ever aimed at the order service, never at a public demo site.
+**Many users, against our own service** (`pnpm perf:load <profile>`, `packages/load-tests/`): every
+kind of load test as a k6 profile: smoke, a per-pull-request check, load, stress, spike, a two-hour
+soak, breakpoint, a million-order volume test, dependency failure (Kafka and Postgres stopped under
+load, no order lost), a closed-model comparison, and HTTP/2, gRPC, WebSocket, RabbitMQ and Kafka
+producer load, plus Chromium users on the web app in the cluster. A realistic workload (open model,
+a traffic mix, unique customers from a file, tokens fetched once per user), SLOs with p50 to p99,
+Apdex and an error budget per endpoint, a statistical comparison with earlier runs that flags a real
+regression and lets noise through, a Bottleneck board in Grafana (CPU, memory, event loop, GC,
+Postgres pool, Kafka lag), a flame graph of the service under load, and a capacity note by Little's
+law. The same scenario also runs in JMeter, Gatling and Locust (`pnpm perf:compare`). Load is only
+ever aimed at the order service, never at a public demo site. Guide: [docs/load-testing.md](docs/load-testing.md).
 
 Both record their numbers in the run history. `aiqa perf` and the dashboard compare each metric's
 latest value with the median of its previous runs and flag regressions.

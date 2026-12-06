@@ -1,6 +1,8 @@
 // First: tracing patches pg and mongodb as they load.
 import { currentTraceId, inMessageSpan, shutdownTracing, traceHeaders } from './tracing';
 import http from 'node:http';
+import { Session } from 'node:inspector/promises';
+import { WebSocketServer } from 'ws';
 import {
   Admin,
   Consumer,
@@ -15,8 +17,24 @@ import { openApiDocument, type OrderAccepted, type ProductView } from './api';
 import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
 import { placedOrder, productUpsert } from './contract';
 import { confirmedEvent, deadLetterEvent, rejectedEvent } from './events';
-import { migrate, mongo, pool, readOrder, recordAudit, saveOrder } from './db';
-import { ordersProcessed, processingSeconds, shutdownMetrics } from './metrics';
+import {
+  decodeCursor,
+  listCustomerOrders,
+  migrate,
+  mongo,
+  pool,
+  readOrder,
+  recordAudit,
+  saveOrder,
+} from './db';
+import {
+  handlingRetries,
+  observeRuntime,
+  ordersProcessed,
+  processingSeconds,
+  shutdownMetrics,
+} from './metrics';
+import { isTransient, retryTransient } from './resilience';
 import { PartitionWorkers } from './partitions';
 import { startGrpc } from './grpc';
 import { rabbitNotifier, ROUTING_KEYS, silentNotifier } from './notifications';
@@ -139,6 +157,21 @@ async function readJson(req: http.IncomingMessage): Promise<unknown> {
   }
 }
 
+/** Samples the service's own CPU for a while with V8's profiler (node:inspector). */
+async function cpuProfile(seconds: number): Promise<unknown> {
+  const session = new Session();
+  session.connect();
+  try {
+    await session.post('Profiler.enable');
+    await session.post('Profiler.start');
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    const { profile } = await session.post('Profiler.stop');
+    return profile;
+  } finally {
+    session.disconnect();
+  }
+}
+
 const issues = (error: { issues: { message: string }[] }) => error.issues.map((i) => i.message).join('; ');
 
 const server = http.createServer((req, res) => {
@@ -176,7 +209,15 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
       if (!ready) return json(res, 503, { error: 'not ready' });
       const parsed = placedOrder.safeParse(await readJson(req));
       if (!parsed.success) return json(res, 400, { error: issues(parsed.error) });
-      await publish(TOPICS.placed, parsed.data.id, parsed.data);
+      try {
+        await publish(TOPICS.placed, parsed.data.id, parsed.data);
+      } catch (error) {
+        // Kafka unreachable: the order was not taken, and the caller is told so and may try again.
+        // Never 202 for an order that is not on the topic: that would be an order lost.
+        if (!isTransient(error)) throw error;
+        log('order not accepted: kafka unavailable', { error: (error as Error).message });
+        return json(res, 503, { error: 'orders are paused, try again shortly' }, { 'retry-after': '5' });
+      }
       return json(res, 202, { orderId: parsed.data.id, status: 'accepted' } satisfies OrderAccepted);
     }
 
@@ -213,6 +254,29 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
       } satisfies ProductView);
     }
 
+    // A customer's orders, newest first, a page at a time: ?limit=1..100 (20) and ?after=<next>.
+    const customer = /^\/customers\/([0-9a-f-]{36})\/orders(?:\?(.*))?$/i.exec(req.url ?? '');
+    if (req.method === 'GET' && customer) {
+      const query = new URLSearchParams(customer[2] ?? '');
+      const limit = Number(query.get('limit') ?? 20);
+      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+        return json(res, 400, { error: 'limit must be a whole number from 1 to 100' });
+      const afterParam = query.get('after');
+      const after = afterParam ? decodeCursor(afterParam) : undefined;
+      if (afterParam && !after) return json(res, 400, { error: 'after is not a cursor from this service' });
+      return json(res, 200, await listCustomerOrders(customer[1]!, limit, after));
+    }
+
+    // CPU profile of the next N seconds (1 to 120), as a .cpuprofile: for the flame graph a load run
+    // takes (pnpm perf:load <profile> --flame). Only when DEBUG_PROFILING=true: the local stack
+    // sets it; never in a deployment anyone else can reach.
+    const prof = /^\/debug\/cpu-profile\?seconds=(\d{1,3})$/.exec(req.url ?? '');
+    if (req.method === 'POST' && prof && process.env.DEBUG_PROFILING === 'true') {
+      const seconds = Number(prof[1]);
+      if (seconds < 1 || seconds > 120) return json(res, 400, { error: 'seconds must be 1 to 120' });
+      return json(res, 200, await cpuProfile(seconds));
+    }
+
     const match = /^\/orders\/([0-9a-f-]{36})$/i.exec(req.url ?? '');
     if (req.method === 'GET' && match) {
       const order = await readOrder(match[1]!);
@@ -222,6 +286,12 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
   } catch (error) {
     const status = (error as { status?: number }).status;
     if (status) return json(res, status, { error: (error as Error).message }); // ours, e.g. 413
+    // A dependency that is down for a while (Postgres restarting) is not a fault of this request:
+    // 503 with Retry-After tells the caller to come back, where a 500 says something is broken.
+    if (isTransient(error)) {
+      log('dependency unavailable', { method: req.method, url: req.url, error: (error as Error).message });
+      return json(res, 503, { error: 'temporarily unavailable, try again shortly' }, { 'retry-after': '5' });
+    }
     // Anything else is a fault: log it with the trace id, and tell the caller nothing about the internals.
     log('request failed', { method: req.method, url: req.url, error: (error as Error).message });
     return json(res, 500, { error: 'internal error' });
@@ -277,23 +347,43 @@ const commitHandled = async () => {
 
 const workers = new PartitionWorkers<PlacedMessage>(
   async (message) => {
-    await inMessageSpan(
-      `${message.topic} process`,
-      message.headers,
-      {
-        'messaging.system': 'kafka',
-        'messaging.destination.name': message.topic,
-        'messaging.destination.partition.id': String(message.partition),
-        'messaging.kafka.offset': String(message.offset),
-      },
+    await retryTransient(
       () =>
-        withRequestContext(
+        inMessageSpan(
+          `${message.topic} process`,
+          message.headers,
           {
-            requestId: message.headers?.get('x-request-id') ?? `kafka-${message.partition}-${message.offset}`,
-            callerTraceId: traceIdFrom(message.headers?.get('traceparent')),
+            'messaging.system': 'kafka',
+            'messaging.destination.name': message.topic,
+            'messaging.destination.partition.id': String(message.partition),
+            'messaging.kafka.offset': String(message.offset),
           },
-          () => handle(message.value ?? undefined, message.key || undefined),
+          () =>
+            withRequestContext(
+              {
+                requestId:
+                  message.headers?.get('x-request-id') ?? `kafka-${message.partition}-${message.offset}`,
+                callerTraceId: traceIdFrom(message.headers?.get('traceparent')),
+              },
+              () => handle(message.value ?? undefined, message.key || undefined),
+            ),
         ),
+      {
+        // Postgres, MongoDB or Kafka gone for a while: keep this message (its offset is not committed)
+        // and try again, instead of ending the process. Saving is idempotent, so a retry after a
+        // partial write is safe.
+        maxMs: config.dependencyRetryMs,
+        onRetry: (error, attempt, pauseMs) => {
+          handlingRetries.add(1);
+          log('dependency unavailable; retrying order', {
+            error: (error as Error).message,
+            attempt,
+            pauseMs,
+            partition: message.partition,
+            offset: String(message.offset),
+          });
+        },
+      },
     );
     lastHandled.set(message.partition, message);
     if (Date.now() - (lastCommitAt.get(message.partition) ?? 0) >= 1000) {
@@ -314,6 +404,40 @@ const workers = new PartitionWorkers<PlacedMessage>(
   },
 );
 
+/**
+ * WebSocket GET /orders/{id}/updates: "pending" at once, then "confirmed" or "rejected" as soon as
+ * the order is decided, then the socket closes (1000). Like gRPC WatchOrder, for clients that cannot
+ * speak gRPC (a browser). Closes with 4408 after 30 s undecided; 4404 for an id that is not a UUID.
+ */
+const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+server.on('upgrade', (req, socket, head) => {
+  const id = /^\/orders\/([0-9a-f-]{36})\/updates$/i.exec(req.url ?? '')?.[1];
+  sockets.handleUpgrade(req, socket, head, (ws) => {
+    if (!id) return ws.close(4404, 'no such order stream');
+    let last = '';
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const order = await readOrder(id);
+        const status = order?.status ?? 'pending';
+        if (status !== last) {
+          last = status;
+          ws.send(JSON.stringify({ orderId: id, status, rejectionReason: order?.rejectionReason ?? null }));
+        }
+        if (order) return ws.close(1000, 'decided');
+        if (Date.now() - started > 30_000) return ws.close(4408, 'not decided within 30 s');
+        timer = setTimeout(tick, 200);
+      } catch (error) {
+        log('order stream failed', { orderId: id, error: (error as Error).message });
+        ws.close(1011, 'internal error');
+      }
+    };
+    let timer = setTimeout(tick, 0);
+    ws.on('close', () => clearTimeout(timer));
+  });
+});
+
+observeRuntime(pool);
 server.listen(config.port);
 let stopGrpc: (() => Promise<void>) | undefined;
 startGrpc(config.grpcPort, {

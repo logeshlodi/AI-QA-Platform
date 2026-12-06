@@ -5,7 +5,8 @@
 //   pnpm k8s:test data               Postgres, MongoDB and Kafka suites, inside the cluster
 //   pnpm k8s:test ui [playwright args]   UI suite on the shared browser server (default --project=chromium)
 //   pnpm k8s:test ui all-browsers         the same on Chromium, Firefox and WebKit
-//   pnpm k8s:test load [smoke|load|stress]   k6 against the order service
+//   pnpm k8s:test load [profile] [--distributed <n>]   k6 against the order service (pnpm perf:load --list);
+//                                    --distributed: n runner pods through the k6 operator
 //   pnpm k8s:status                  what is running
 //   pnpm k8s:down                    delete the cluster
 //
@@ -25,6 +26,8 @@ const STATE = path.join(DATA, 'k8s', 'images.json');
 // Keep in step with nodePorts in the chart's values.yaml: kind publishes each on localhost.
 const NODE_PORTS = [30088, 30464, 30432, 30017, 30092, 30090, 30091, 30300, 30333, 30180, 30200];
 const SUITES = ['data', 'ui', 'load'];
+// Grafana's k6-operator Helm chart, pinned like every image.
+const K6_OPERATOR_CHART = '4.7.0';
 // `ui all-browsers`: every desktop engine the browser server has (the tests image holds all three).
 const ALL_BROWSERS = ['--project=chromium', '--project=firefox', '--project=webkit'];
 
@@ -218,6 +221,106 @@ async function exitCodeOf(job) {
   return 1;
 }
 
+/** The profile's script, its modules and its data as one k6 archive, in ConfigMap aiqa-load-<id>. */
+function loadArchive(profile, id) {
+  const scripts = path.join(ROOT, 'packages', 'load-tests', 'scripts');
+  const data = path.join(ROOT, 'packages', 'load-tests', 'data');
+  const script = profile === 'browser' ? 'browser-load.js' : 'order-flow.js';
+  const out = path.join(DATA, 'k8s', `load-${id}`);
+  fs.mkdirSync(out, { recursive: true });
+  // k6 archive follows the imports and open() calls; PROFILE is set so the right options are kept.
+  run('docker', [
+    'run',
+    '--rm',
+    '-e',
+    `PROFILE=${profile}`,
+    '-v',
+    `${scripts}:/scripts:ro`,
+    '-v',
+    `${data}:/data:ro`,
+    '-v',
+    `${out}:/out`,
+    '--user',
+    '0',
+    'grafana/k6:2.4.0',
+    'archive',
+    '-e',
+    `PROFILE=${profile}`,
+    '-O',
+    '/out/archive.tar',
+    `/scripts/${script}`,
+  ]);
+  const cm = kubectl(
+    [
+      'create',
+      'configmap',
+      `aiqa-load-${id}`,
+      `--from-file=archive.tar=${path.join(out, 'archive.tar')}`,
+      '--dry-run=client',
+      '-o',
+      'yaml',
+    ],
+    { capture: true },
+  );
+  kubectl(['apply', '-f', '-'], { input: cm });
+}
+
+/** The k6 operator (Grafana's Helm chart), once: runs a test across several pods. */
+function ensureK6Operator() {
+  const crd = kubectl(['get', 'crd', 'testruns.k6.io', '-o', 'name'], { capture: true, allowFail: true });
+  if (crd) return;
+  console.log('> installing the k6 operator');
+  run('helm', ['repo', 'add', 'grafana', 'https://grafana.github.io/helm-charts'], { allowFail: true });
+  run('helm', ['repo', 'update', 'grafana']);
+  run('helm', [
+    'upgrade',
+    '--install',
+    'k6-operator',
+    'grafana/k6-operator',
+    '--version',
+    K6_OPERATOR_CHART,
+    '-n',
+    'k6-operator-system',
+    '--create-namespace',
+    '--wait',
+  ]);
+}
+
+/** Waits for a k6 operator TestRun to finish; 0 when every runner passed its thresholds. */
+async function testRunFinished(name) {
+  for (let i = 0; i < 7200; i++) {
+    const stage = kubectl(['get', 'testrun', name, '-o', 'jsonpath={.status.stage}'], {
+      capture: true,
+      allowFail: true,
+    });
+    if (stage === 'finished' || stage === 'error') {
+      const codes = kubectl(
+        [
+          'get',
+          'pods',
+          '-l',
+          `k6_cr=${name},runner=true`,
+          '-o',
+          'jsonpath={.items[*].status.containerStatuses[0].state.terminated.exitCode}',
+        ],
+        { capture: true, allowFail: true },
+      );
+      console.log(`> ${name}: ${stage}; runner exit codes: ${codes || 'unknown'}`);
+      return stage === 'error'
+        ? 1
+        : codes
+              .split(' ')
+              .filter(Boolean)
+              .some((c) => c !== '0')
+          ? 99
+          : 0;
+    }
+    if (i % 30 === 0) console.log(`> ${name}: ${stage || 'starting'}`);
+    await sleep(1000);
+  }
+  return 1;
+}
+
 async function test(suite, extra) {
   if (!SUITES.includes(suite)) throw new Error(`Unknown suite "${suite}". Use one of: ${SUITES.join(', ')}`);
   const tags = images();
@@ -227,11 +330,12 @@ async function test(suite, extra) {
   if (suite === 'ui' && extra[0] === 'all-browsers') extra = [...ALL_BROWSERS, ...extra.slice(1)];
   if (suite === 'ui' && extra.length > 0) set.push('--set-string', `job.args=${extra.join(' ')}`);
   const profile = suite === 'load' ? (extra[0] ?? 'smoke') : undefined;
+  const distributedAt = extra.indexOf('--distributed');
+  const runners = distributedAt >= 0 ? Number(extra[distributedAt + 1] ?? 3) : 0;
   if (profile) {
-    set.push('--set', `job.profile=${profile}`);
-    // Helm reads backslashes in --set values as escapes, so Windows paths go in with forward slashes.
-    const script = path.join(ROOT, 'packages', 'load-tests', 'scripts', 'order-flow.js');
-    set.push('--set-file', `k6.script=${script.replaceAll('\\', '/')}`);
+    set.push('--set', `job.profile=${profile}`, '--set', `job.distributed=${runners}`);
+    loadArchive(profile, id);
+    if (runners) ensureK6Operator();
   }
   const manifest = run(
     'helm',
@@ -240,10 +344,15 @@ async function test(suite, extra) {
   );
   const startedAt = new Date();
   kubectl(['apply', '-f', '-'], { input: manifest });
-  console.log(`> ${job}: waiting for its pod`);
-  await waitForPod(job);
-  kubectl(['logs', '-f', `job/${job}`], { allowFail: true });
-  const code = await exitCodeOf(job);
+  let code;
+  if (runners) {
+    code = await testRunFinished(job);
+  } else {
+    console.log(`> ${job}: waiting for its pod`);
+    await waitForPod(job);
+    kubectl(['logs', '-f', `job/${job}`], { allowFail: true });
+    code = await exitCodeOf(job);
+  }
 
   if (suite === 'load') {
     // The k6 Job wrote its summary into .aiqa; record it in the run history here, as `pnpm perf:load` does.

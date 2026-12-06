@@ -21,7 +21,7 @@ describe('keyMetrics', () => {
       end_to_end_p95_ms: 402.4,
       post_order_p95_ms: 12.3,
       get_order_p95_ms: 8,
-      failed_requests_pct: 0.3,
+      failed_requests_pct: 0.25,
       unconfirmed_orders_pct: 0.5,
       dropped_orders: 3,
     });

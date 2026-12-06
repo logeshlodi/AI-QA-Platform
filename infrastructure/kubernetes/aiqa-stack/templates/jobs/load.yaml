@@ -1,15 +1,32 @@
 {{- if eq .Values.job.name "load" }}
-# The k6 load test against the order service. Rendered by `pnpm k8s:test load [profile]`, which
-# passes the script with --set-file and records the summary in the run history afterwards.
-apiVersion: v1
-kind: ConfigMap
+{{- $browser := eq .Values.job.profile "browser" }}
+{{- $args := list "-e" (printf "PROFILE=%s" .Values.job.profile) "-e" "ORDER_SERVICE_URL=http://order-service:8080" "-e" "AUTH_TOKEN_URL=$(AUTH_TOKEN_URL)" "-e" (printf "WEB_URL=http://localhost:%v" .Values.nodePorts.web) }}
+{{- if .Values.job.distributed }}
+# The k6 load test spread over several pods by the k6 operator (pnpm k8s:test load <profile>
+# --distributed <n>): each runner takes its share of the arrival rate (k6 execution segments).
+# The runners stream to Prometheus like a single run; per-runner summaries are not merged.
+apiVersion: k6.io/v1alpha1
+kind: TestRun
 metadata:
   name: aiqa-load-{{ .Values.job.id }}
   labels: { app: aiqa-tests, suite: load }
-data:
-  order-flow.js: |-
-{{ required "set k6.script with --set-file" .Values.k6.script | indent 4 }}
----
+spec:
+  parallelism: {{ .Values.job.distributed }}
+  script:
+    configMap: { name: aiqa-load-{{ .Values.job.id }}, file: archive.tar }
+  arguments: {{ (concat $args (list "-o" "opentelemetry" "--tag" (printf "testid=%s" .Values.job.id))) | join " " | quote }}
+  runner:
+    image: {{ .Values.images.k6 }}
+    env:
+      {{- include "aiqa.tokenEnv" . | nindent 6 }}
+      {{- include "aiqa.k6OtelEnv" . | nindent 6 }}
+    resources:
+      requests: { cpu: 500m, memory: 256Mi }
+      limits: { memory: 1Gi, ephemeral-storage: 2Gi }
+{{- else }}
+# The k6 load test against the order service. Rendered by `pnpm k8s:test load [profile]`, which puts
+# the script, its modules and its data in one k6 archive (ConfigMap aiqa-load-<id>) and records the
+# summary in the run history afterwards.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -27,34 +44,38 @@ spec:
       automountServiceAccountToken: false
       restartPolicy: Never
       enableServiceLinks: false
+      {{- if $browser }}
+      # The browser profile runs on the node's network: the web app sends the browser to Keycloak at
+      # localhost:<nodePort>, which only the node can reach. Cluster DNS still works for the rest.
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
       containers:
         - name: k6
-          image: {{ .Values.images.k6 }}
+          image: {{ if $browser }}{{ .Values.images.k6Browser }}{{ else }}{{ .Values.images.k6 }}{{ end }}
           # Root, to write the summary into the results folder.
           securityContext: { runAsUser: 0 }
           args:
             - run
+            {{- range $args }}
+            - {{ . | quote }}
+            {{- end }}
             - --summary-export=/results/k8s/load-{{ .Values.job.id }}/summary.json
             - -o
             - opentelemetry
-            - /scripts/order-flow.js
+            - /scripts/archive.tar
           env:
-            - { name: ORDER_SERVICE_URL, value: 'http://order-service:8080' }
             {{- include "aiqa.tokenEnv" . | nindent 12 }}
-            - { name: PROFILE, value: {{ .Values.job.profile | quote }} }
-            # OpenTelemetry into Prometheus's OTLP receiver; trends arrive as histograms.
-            - { name: K6_OTEL_EXPORTER_PROTOCOL, value: http/protobuf }
-            - { name: K6_OTEL_HTTP_EXPORTER_ENDPOINT, value: 'prometheus:9090' }
-            - { name: K6_OTEL_HTTP_EXPORTER_URL_PATH, value: /api/v1/otlp/v1/metrics }
-            - { name: K6_OTEL_HTTP_EXPORTER_INSECURE, value: 'true' }
-            - { name: K6_OTEL_METRIC_PREFIX, value: k6_ }
-            - { name: K6_OTEL_EXPORT_INTERVAL, value: 5s }
+            {{- include "aiqa.k6OtelEnv" . | nindent 12 }}
           resources:
-            requests: { cpu: 500m, memory: 256Mi }
-            limits: { memory: 1Gi, ephemeral-storage: 2Gi }
+            requests: { cpu: 500m, memory: {{ if $browser }}1Gi{{ else }}256Mi{{ end }} }
+            limits: { memory: {{ if $browser }}4Gi{{ else }}1Gi{{ end }}, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: scripts, mountPath: /scripts }
             - { name: results, mountPath: /results }
+            {{- if $browser }}
+            - { name: shm, mountPath: /dev/shm }
+            {{- end }}
       initContainers:
         # k6 does not create the folder for --summary-export.
         - name: results-folder
@@ -63,5 +84,9 @@ spec:
           volumeMounts: [{ name: results, mountPath: /results }]
       volumes:
         - { name: scripts, configMap: { name: aiqa-load-{{ .Values.job.id }} } }
+        {{- if $browser }}
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 1Gi } }
+        {{- end }}
         {{- include "aiqa.resultsVolume" . | nindent 8 }}
+{{- end }}
 {{- end }}

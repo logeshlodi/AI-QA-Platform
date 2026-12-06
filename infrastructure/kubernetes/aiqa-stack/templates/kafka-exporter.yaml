@@ -1,0 +1,27 @@
+# Kafka consumer lag (the order service's group on orders.placed), scraped by Prometheus for
+# Grafana's Bottleneck board.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-exporter
+  labels:
+    app: kafka-exporter
+    {{- include "aiqa.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: kafka-exporter } }
+  template:
+    metadata: { labels: { app: kafka-exporter } }
+    spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
+      containers:
+        - name: kafka-exporter
+          image: {{ .Values.images.kafkaExporter }}
+          args: ['--kafka.server=kafka:19092']
+          ports: [{ containerPort: 9308 }]
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi, ephemeral-storage: 1Gi }
+---
+{{ include "aiqa.service" (dict "name" "kafka-exporter" "port" 9308) }}

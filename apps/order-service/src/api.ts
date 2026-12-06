@@ -28,6 +28,18 @@ export const orderView = z.object({
 export const orderAccepted = z.object({ orderId: z.uuid(), status: z.literal('accepted') });
 export const productView = productUpsert.extend({ sku: z.string().min(1) });
 export const apiError = z.object({ error: z.string().min(1) });
+export const customerOrders = z.object({
+  orders: z.array(
+    z.object({
+      id: z.uuid(),
+      status: z.enum(['confirmed', 'rejected']),
+      totalCents: z.number().int().nonnegative(),
+      currency: z.literal('USD'),
+      createdAt: z.iso.datetime({ offset: true }),
+    }),
+  ),
+  next: z.string().min(1).optional(),
+});
 export const health = z.object({ ready: z.boolean() });
 
 export type OrderView = z.infer<typeof orderView>;
@@ -89,7 +101,7 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             '202': json(orderAccepted, 'Accepted and published to orders.placed'),
             '400': error('Not JSON, or not a valid order (including a total that does not match its lines)'),
             '413': error('Request body over 64 KB'),
-            '503': error('The service is still starting'),
+            '503': error('The service is still starting, or Kafka is unavailable (Retry-After)'),
           },
         },
       },
@@ -100,7 +112,36 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           parameters: [
             { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
           ],
-          responses: { '200': json(orderView, 'The order'), '404': error('No order with that id') },
+          responses: {
+            '200': json(orderView, 'The order'),
+            '404': error('No order with that id'),
+            '503': error('The database is unavailable for a moment (Retry-After)'),
+          },
+        },
+      },
+      '/customers/{id}/orders': {
+        get: {
+          operationId: 'listCustomerOrders',
+          summary: "A customer's orders, newest first, a page at a time",
+          parameters: [
+            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+            {
+              name: 'limit',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100, default: 20 },
+            },
+            {
+              name: 'after',
+              in: 'query',
+              description: 'The `next` of the previous page',
+              schema: { type: 'string' },
+            },
+          ],
+          responses: {
+            '200': json(customerOrders, 'One page; `next` is there when there are more'),
+            '400': error('limit out of range, or a cursor this service did not write'),
+            '503': error('The database is unavailable for a moment (Retry-After)'),
+          },
         },
       },
       '/products/{sku}': {
