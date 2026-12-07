@@ -26,10 +26,16 @@ const PAGE = html(
    </script>`,
 );
 
-/** Waits until the clock shows a new time: proof the page changed between two captures. */
+/**
+ * Moves the page's (installed) clock one tick on and checks the clock text changed: proof the page
+ * changed between two captures. Time only moves when a test says so, so nothing else changes in
+ * between, and a capture never lands mid-update.
+ */
 const nextTick = async (page: Page) => {
   const clock = page.getByTestId('clock');
-  await expect(clock).not.toHaveText((await clock.textContent()) ?? '');
+  const shown = (await clock.textContent()) ?? '';
+  await page.clock.runFor(100);
+  await expect(clock).not.toHaveText(shown);
 };
 
 /** Width and height from a PNG's IHDR header. */
@@ -38,6 +44,7 @@ const sizeOf = (png: Buffer) => ({ width: png.readUInt32BE(16), height: png.read
 test.use({ viewport: { width: 800, height: 600 } });
 
 test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: new Date('2030-01-01T09:00:00Z') });
   await serveLocal(page, { '/': PAGE });
   await page.goto(`${LOCAL_ORIGIN}/`);
 });

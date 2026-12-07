@@ -16,24 +16,24 @@ Load the order service only, never a public site.
 
 ## The profiles
 
-| Profile    | Shape                                                       | Gate                                                              | Runs where           |
-| ---------- | ----------------------------------------------------------- | ----------------------------------------------------------------- | -------------------- |
-| smoke      | 2 orders/s, 30 s                                            | every endpoint within its SLO, 0 errors                           | every CI run         |
-| pr         | 5 orders/s, 1 min, full traffic mix                         | every endpoint within its SLO; compared                           | every pull request   |
-| load       | ramp to 20 orders/s, hold 2 min                             | p95 within SLO, errors under 1%                                   | Azure DevOps nightly |
-| stress     | ramp past normal to 150 orders/s                            | no errors, no lost orders; latency recorded                       | Azure DevOps by hand |
-| spike      | 2 to 20 orders/s in 10 s, 30 s, back down                   | no lost orders; within SLO 60 s after the spike                   | Azure DevOps nightly |
-| soak       | 12 orders/s for 2 h                                         | memory growth over the second half under 10%, p95 drift under 20% | cluster, weekly      |
-| breakpoint | +10 orders/s every 30 s until it fails                      | records `breakpoint_rate`, trended                                | cluster, weekly      |
-| volume     | a million orders seeded; reads, history pages, new orders   | reads and pages within SLO at that size                           | by hand or weekly    |
-| deps       | 10 orders/s, 5 min; Kafka, then Postgres, stopped 30 s each | no lost orders; within SLO a minute after                         | Azure DevOps nightly |
-| closed     | 20 looping customers with think time and pacing             | within SLO (compare its throughput with `load`)                   | by hand (learning)   |
-| http2      | 5 orders/s through the TLS edge (Caddy)                     | over HTTP/2, within SLO                                           | Azure DevOps nightly |
-| grpc       | 10 orders/s: PlaceOrder, then the WatchOrder stream         | PlaceOrder p95 < 300 ms, decided p95 < 2 s                        | Azure DevOps nightly |
-| ws         | 10 orders/s followed on `/orders/{id}/updates`              | decided p95 < 2 s, connect p95 < 200 ms                           | Azure DevOps nightly |
-| rabbitmq   | 5 notifications/s and 50 publishes/s over STOMP             | notified p95 < 2.5 s, receipt p95 < 100 ms                        | Azure DevOps nightly |
-| kafka      | 100 orders/s written straight to `orders.placed`            | write p95 < 100 ms, no lost orders                                | Azure DevOps nightly |
-| browser    | 2 to 4 Chromium users on the web app (`BROWSER_USERS`)      | Web Vitals "good" at p75 (LCP, CLS, FCP, TTFB)                    | cluster, nightly     |
+| Profile    | Shape                                                       | Gate                                                                                                                               | Runs where           |
+| ---------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| smoke      | 2 orders/s, 30 s                                            | every endpoint within its SLO, 0 errors                                                                                            | every CI run         |
+| pr         | 5 orders/s, 1 min, full traffic mix                         | every endpoint within its SLO; compared                                                                                            | every pull request   |
+| load       | ramp to 20 orders/s, hold 2 min                             | p95 within SLO, errors under 1%                                                                                                    | Azure DevOps nightly |
+| stress     | ramp past normal to 150 orders/s                            | no errors, no lost orders; latency recorded                                                                                        | Azure DevOps by hand |
+| spike      | 2 to 20 orders/s in 10 s, 30 s, back down                   | no lost orders; within SLO 60 s after the spike                                                                                    | Azure DevOps nightly |
+| soak       | 12 orders/s for 2 h                                         | memory growth over the second half (after a 40-min warm-up; shorter than 50 min: shown, not judged) under 10%, p95 drift under 20% | cluster, weekly      |
+| breakpoint | +10 orders/s every 30 s until it fails                      | records `breakpoint_rate`, trended                                                                                                 | cluster, weekly      |
+| volume     | a million orders seeded; reads, history pages, new orders   | reads and pages within SLO at that size                                                                                            | by hand or weekly    |
+| deps       | 10 orders/s, 5 min; Kafka, then Postgres, stopped 30 s each | no lost orders; within SLO a minute after                                                                                          | Azure DevOps nightly |
+| closed     | 20 looping customers with think time and pacing             | within SLO (compare its throughput with `load`)                                                                                    | by hand (learning)   |
+| http2      | 5 orders/s through the TLS edge (Caddy)                     | over HTTP/2, within SLO                                                                                                            | Azure DevOps nightly |
+| grpc       | 10 orders/s: PlaceOrder, then the WatchOrder stream         | PlaceOrder p95 < 300 ms, decided p95 < 2 s                                                                                         | Azure DevOps nightly |
+| ws         | 10 orders/s followed on `/orders/{id}/updates`              | decided p95 < 2 s, connect p95 < 200 ms                                                                                            | Azure DevOps nightly |
+| rabbitmq   | 5 notifications/s and 50 publishes/s over STOMP             | notified p95 < 2.5 s, receipt p95 < 100 ms                                                                                         | Azure DevOps nightly |
+| kafka      | 100 orders/s written straight to `orders.placed`            | write p95 < 100 ms, no lost orders                                                                                                 | Azure DevOps nightly |
+| browser    | 2 to 4 Chromium users on the web app (`BROWSER_USERS`)      | Web Vitals "good" at p75 (LCP, CLS, FCP, TTFB)                                                                                     | cluster, nightly     |
 
 Each profile is its own test in the run history (`k6-order-flow-<profile>`), so each has its own
 trend in the dashboard, in `aiqa perf` and in Grafana (the Load tests board's Profile filter).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { keyMetrics, otherContainers } from '../src/run';
+import { keyMetrics, otherContainers, soakWindowStart } from '../src/run';
 
 // Shape of k6's --summary-export file: trends carry their summaryTrendStats, rates a value,
 // counters a count. Tagged sub-metrics appear under their threshold names.
@@ -43,5 +43,18 @@ describe('otherContainers', () => {
     const ps = 'aiqa-stack-kafka-1\r\naiqa-control-plane\naiqa-stack-order-service-1\n\nbuildkit\n';
     expect(otherContainers(ps)).toEqual(['aiqa-control-plane', 'buildkit']);
     expect(otherContainers('aiqa-stack-kafka-1\n')).toEqual([]);
+  });
+});
+
+describe('soak memory window', () => {
+  it('starts half-way through a full soak, after the 40-minute warm-up', () => {
+    expect(soakWindowStart(125)).toEqual({ minutes: 62.5, judged: true });
+    expect(soakWindowStart(60)).toEqual({ minutes: 40, judged: true });
+    expect(soakWindowStart(50)).toEqual({ minutes: 40, judged: true });
+  });
+
+  it('reports but does not judge a soak too short to get past the warm-up', () => {
+    expect(soakWindowStart(30)).toEqual({ minutes: 15, judged: false });
+    expect(soakWindowStart(1)).toEqual({ minutes: 1, judged: false });
   });
 });

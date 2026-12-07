@@ -27,7 +27,7 @@ describe('the all-performance pipelines run every load profile', () => {
   it('Jenkins: the profile loop, then breakpoint and soak', () => {
     const jenkinsfile = read('infrastructure/jenkins/Jenkinsfile.performance');
     const list = /def LOAD_PROFILES = \[([^\]]*)\]/.exec(jenkinsfile)?.[1] ?? '';
-    expect(listed(list)).toEqual(expected);
+    expect([...listed(list)].sort()).toEqual([...expected].sort()); // Jenkins orders them for one machine
     for (const p of CAPACITY) expect(jenkinsfile).toContain(`perf:load ${p}`);
     for (const p of CLUSTER) expect(jenkinsfile).toContain(`k8s:test load ${p}`);
   });
