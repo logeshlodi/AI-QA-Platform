@@ -8,16 +8,20 @@ import { PROFILES } from '../src/profiles';
 const ROOT = path.resolve(__dirname, '..', '..', '..');
 const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const CAPACITY = ['breakpoint', 'soak'];
-const expected = PROFILES.map((p) => p.name).filter((n) => !CAPACITY.includes(n));
+// Cluster-only profiles (browser) run through `pnpm k8s:test load <name>` in a job or stage of their own.
+const CLUSTER = PROFILES.filter((p) => p.clusterOnly).map((p) => p.name);
+const expected = PROFILES.map((p) => p.name).filter((n) => !CAPACITY.includes(n) && !CLUSTER.includes(n));
 const listed = (text: string) =>
   [...text.matchAll(/'([a-z0-9]+)'/g)].map((m) => m[1]).filter((n) => PROFILES.some((p) => p.name === n));
 
 describe('the all-performance pipelines run every load profile', () => {
+  it('has a cluster-only profile to route (browser)', () => expect(CLUSTER).toEqual(['browser']));
   it('GitHub Actions: one matrix job per profile, breakpoint and soak in the capacity job', () => {
     const workflow = read('.github/workflows/performance.yml');
     const matrix = /profile:\s*\[([^\]]*)\]/.exec(workflow)?.[1] ?? '';
     expect(matrix.split(',').map((s) => s.trim())).toEqual(expected);
     for (const p of CAPACITY) expect(workflow).toContain(`pnpm perf:load ${p}`);
+    for (const p of CLUSTER) expect(workflow).toContain(`pnpm k8s:test load ${p}`);
   });
 
   it('Jenkins: the profile loop, then breakpoint and soak', () => {
@@ -25,5 +29,6 @@ describe('the all-performance pipelines run every load profile', () => {
     const list = /def LOAD_PROFILES = \[([^\]]*)\]/.exec(jenkinsfile)?.[1] ?? '';
     expect(listed(list)).toEqual(expected);
     for (const p of CAPACITY) expect(jenkinsfile).toContain(`perf:load ${p}`);
+    for (const p of CLUSTER) expect(jenkinsfile).toContain(`k8s:test load ${p}`);
   });
 });

@@ -74,10 +74,10 @@ jobs:
     strategy:
       fail-fast: false
       # Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity
-      # job runs those two together). packages/load-tests/tests/pipelines.test.ts keeps this list whole.
+      # job runs those two together) and browser (cluster only: the browser-load job).
+      # packages/load-tests/tests/pipelines.test.ts keeps this list whole.
       matrix:
-        profile:
-          [smoke, pr, load, stress, spike, volume, deps, closed, http2, grpc, ws, rabbitmq, kafka, browser]
+        profile: [smoke, pr, load, stress, spike, volume, deps, closed, http2, grpc, ws, rabbitmq, kafka]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -148,6 +148,36 @@ jobs:
           echo "breakpoint: $BREAKPOINT, soak: $SOAK"
           exit 1
 
+  browser-load:
+    name: 'Load: browser (k6 browser in the kind cluster)'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KIND_VERSION: v0.33.0
+      HELM_VERSION: v4.3.2
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Install kind and Helm
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSLo "$HOME/.local/bin/kind" "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          chmod +x "$HOME/.local/bin/kind"
+          curl --proto '=https' --tlsv1.2 -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/linux-amd64/helm" "$HOME/.local/bin/helm"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # The browser profile drives the web app with k6's browser module, so it runs as a Job in the
+      # cluster next to the app (as the Kubernetes workflow does), not against the compose stack.
+      - run: pnpm k8s:up
+      - name: pnpm k8s:test load browser
+        run: pnpm k8s:test load browser
+      - name: Give the runner back what the Jobs wrote
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .aiqa packages/load-tests/results 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: load-browser, path: packages/load-tests/results, retention-days: 14 }
+
   compare:
     name: Same scenario in k6, JMeter, Gatling and Locust
     runs-on: ubuntu-latest
@@ -165,7 +195,7 @@ jobs:
 
   summary:
     name: Summary
-    needs: [browser, load, capacity, compare]
+    needs: [browser, load, browser-load, capacity, compare]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -176,6 +206,7 @@ jobs:
         env:
           BROWSER: ${{ needs.browser.result }}
           LOAD: ${{ needs.load.result }}
+          BROWSER_LOAD: ${{ needs.browser-load.result }}
           CAPACITY: ${{ needs.capacity.result }}
           COMPARE: ${{ needs.compare.result }}
         run: |
@@ -186,6 +217,7 @@ jobs:
             echo '| --- | --- |'
             echo "| Browser performance and Lighthouse | $BROWSER |"
             echo "| Load profiles (one job each) | $LOAD |"
+            echo "| Browser load in the kind cluster | $BROWSER_LOAD |"
             echo "| Breakpoint, soak, capacity note | $CAPACITY |"
             echo "| k6, JMeter, Gatling, Locust | $COMPARE |"
             for f in results/load-*/*/comparison.txt; do
