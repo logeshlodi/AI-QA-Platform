@@ -1,5 +1,5 @@
 // On every page: counts the words, marks paragraphs longer than the threshold, and tells the popup.
-(async () => {
+void (async () => {
   const { threshold } = await chrome.runtime.sendMessage({ type: 'settings' });
   const words = (text) => (text.trim().match(/\S+/g) ?? []).length;
   const total = words(document.body.innerText);

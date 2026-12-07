@@ -1,0 +1,148 @@
+// Every kind of performance test in one build, on this Windows machine: browser performance and
+// Lighthouse, each k6 load profile against the order service, breakpoint and soak with the capacity
+// note, and the same scenario in k6, JMeter, Gatling and Locust. Jenkinsfile.windows keeps its
+// one-profile LOAD_PROFILE choice; this job runs the whole set.
+//
+// Job: New Item > Pipeline > "Pipeline script from SCM" > Git > this repository, branch main,
+// Script Path infrastructure/jenkins/Jenkinsfile.performance. Plugins: Pipeline, Git, JUnit.
+// No trigger: build it by hand ("Build with Parameters"). It takes about 4 hours with the full
+// 125-minute soak, about 2 hours with a 30-minute one.
+
+// Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak, which run in the
+// capacity stage. packages/load-tests/tests/pipelines.test.ts fails if this list misses one.
+def LOAD_PROFILES = ['smoke', 'pr', 'load', 'stress', 'spike', 'volume', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka', 'browser']
+
+pipeline {
+  agent any
+
+  parameters {
+    string(name: 'SOAK_MINUTES', defaultValue: '125', description: 'Soak length in minutes (125 is the profile\'s own; less keeps the build short)')
+    string(name: 'VOLUME_ORDERS', defaultValue: '', description: 'Orders the volume profile seeds first (empty: the profile default)')
+    booleanParam(name: 'FLAME', defaultValue: true, description: 'Record a CPU flame graph of the service during the load profile')
+    booleanParam(name: 'COMPARE_TOOLS', defaultValue: true, description: 'Run the same scenario in k6, JMeter, Gatling and Locust (pulls their images once)')
+  }
+
+  options {
+    // Up to 180 minutes waiting for the machine, then the run itself (a full soak is 125 minutes).
+    timeout(time: 540, unit: 'MINUTES')
+    buildDiscarder(logRotator(numToKeepStr: '20'))
+    disableConcurrentBuilds()
+  }
+
+  environment {
+    CI = 'true'
+    DOCKER_BIN = "${env.LOCALAPPDATA ?: env.USERPROFILE + '\\AppData\\Local'}\\Programs\\DockerDesktop\\resources\\bin"
+    AIQA_CI_LOCK_WAIT_MIN = '180'
+  }
+
+  stages {
+    // The nightlies and the per-push build share this machine's Docker stack: one build at a time.
+    stage('Wait for the machine') {
+      steps { bat "node scripts\\ci-lock.mjs acquire jenkins-perf-${env.BUILD_NUMBER}" }
+    }
+
+    stage('Install') {
+      steps {
+        powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
+        bat 'node_modules\\.bin\\pnpm.cmd report:clean'
+        bat 'node_modules\\.bin\\pnpm.cmd browsers'
+      }
+    }
+
+    stage('Browser performance') {
+      // Each part marks its own stage red and the build failed, and the next part still runs.
+      steps {
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          bat 'node_modules\\.bin\\pnpm.cmd test:perf'
+        }
+      }
+      post { always { junit allowEmptyResults: true, testResults: 'packages/playwright-framework/test-results/junit.xml' } }
+    }
+
+    stage('Lighthouse') {
+      steps {
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          bat 'node_modules\\.bin\\pnpm.cmd test:lighthouse'
+        }
+      }
+    }
+
+    stage('Load profiles') {
+      steps {
+        script {
+          def docker = bat(returnStatus: true, script: "\"${env.DOCKER_BIN}\\docker.exe\" version --format \"{{.Server.Version}}\"")
+          if (docker != 0) {
+            error('Docker Desktop is not running: the load profiles need the order-service stack. Start it and build again.')
+          }
+          withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
+            try {
+              bat 'node_modules\\.bin\\pnpm.cmd stack:up'
+              for (String profile : LOAD_PROFILES) {
+                stage("Load: ${profile}") {
+                  def flame = (profile == 'load' && params.FLAME != false) ? ' --flame' : ''
+                  def extra = (profile == 'volume' && params.VOLUME_ORDERS?.trim()) ? ["VOLUME_ORDERS=${params.VOLUME_ORDERS.trim()}"] : []
+                  withEnv(extra) {
+                    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                      bat "node_modules\\.bin\\pnpm.cmd perf:load ${profile}${flame}"
+                    }
+                  }
+                }
+              }
+
+              stage('Breakpoint, soak and the capacity note') {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  bat 'node_modules\\.bin\\pnpm.cmd perf:load breakpoint'
+                }
+                withEnv(["SOAK_MINUTES=${params.SOAK_MINUTES?.trim() ?: '125'}"]) {
+                  catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    bat 'node_modules\\.bin\\pnpm.cmd perf:load soak'
+                  }
+                }
+                catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+                  bat 'node_modules\\.bin\\pnpm.cmd perf:capacity'
+                }
+              }
+
+              if (params.COMPARE_TOOLS != false) {
+                stage('k6, JMeter, Gatling and Locust') {
+                  catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    bat 'node_modules\\.bin\\pnpm.cmd perf:compare'
+                  }
+                }
+              }
+            } finally {
+              bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd stack:logs')
+              bat 'node_modules\\.bin\\pnpm.cmd stack:down'
+            }
+          }
+        }
+      }
+    }
+  }
+
+  post {
+    always {
+      // Free the machine before the reports, which only read files (as Jenkinsfile.windows does).
+      bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-perf-${env.BUILD_NUMBER}")
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf --all')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:hub')
+      script {
+        try {
+          allure includeProperties: false, results: [[path: 'reports/allure/results']]
+        } catch (NoSuchMethodError ignored) {
+          echo 'Allure Jenkins plugin not installed: the report is in the build artifacts (reports/allure/report).'
+        }
+      }
+      archiveArtifacts allowEmptyArchive: true, artifacts: [
+        '.aiqa/logs/**',
+        'packages/playwright-framework/playwright-report/**',
+        'packages/playwright-framework/lighthouse-report/**',
+        'packages/load-tests/results/**',
+        'reports/allure/report/**',
+        'reports/hub/**',
+        'reports/allure/summary.md',
+      ].join(', ')
+    }
+  }
+}

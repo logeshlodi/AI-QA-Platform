@@ -425,8 +425,11 @@ export function hubEntryName(f: FoundReport): string {
 
 /** Adds the navigation bar right after <body>, replacing an older one; pages without a body get it first. */
 export function injectNav(html: string, nav: string): string {
-  const cleaned = html.replace(/<nav id="aiqa-hub-nav"[\s\S]*?<\/nav>/, '');
-  const at = /<body[^>]*>/i.exec(cleaned);
+  // String search, not a lazy regex: linear on any input.
+  const start = html.indexOf('<nav id="aiqa-hub-nav"');
+  const end = start < 0 ? -1 : html.indexOf('</nav>', start);
+  const cleaned = end < 0 ? html : html.slice(0, start) + html.slice(end + '</nav>'.length);
+  const at = /<body[^<>]*>/i.exec(cleaned);
   return at
     ? cleaned.slice(0, at.index + at[0].length) + nav + cleaned.slice(at.index + at[0].length)
     : nav + cleaned;

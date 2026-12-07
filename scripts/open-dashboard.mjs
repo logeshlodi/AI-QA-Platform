@@ -10,7 +10,7 @@ if (!existsSync(file)) {
 }
 const [command, args] =
   process.platform === 'win32'
-    ? ['cmd', ['/c', 'start', '', file]]
+    ? ['explorer.exe', [file]] // no shell: the file is an argument, never part of a command line
     : [process.platform === 'darwin' ? 'open' : 'xdg-open', [file]];
 spawn(command, args, { stdio: 'ignore', detached: true }).unref();
 console.log(file);

@@ -21,7 +21,14 @@ export function emulatorArgs(avd: string, noWindow: boolean): string[] {
 
 /** The window in front, from `dumpsys window`: an app's activity, or a system dialog. */
 export function focusedWindow(dumpsysWindow: string): string | undefined {
-  return /mCurrentFocus=Window\{\S+ \S+ ([^}]+)\}/.exec(dumpsysWindow)?.[1]?.trim();
+  // "mCurrentFocus=Window{<hash> u0 <name>}": the name is everything after the second space.
+  const marker = 'mCurrentFocus=Window{';
+  const at = dumpsysWindow.indexOf(marker);
+  const end = at < 0 ? -1 : dumpsysWindow.indexOf('}', at);
+  if (end < 0) return undefined;
+  const [hash, user, ...name] = dumpsysWindow.slice(at + marker.length, end).split(' ');
+  if (!hash || !user || /\s/.test(hash + user)) return undefined;
+  return name.join(' ').trim() || undefined;
 }
 
 /** Whether a system error dialog ("Application Not Responding", "... has stopped") is in front. */

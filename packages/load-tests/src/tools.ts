@@ -32,7 +32,7 @@ export interface ToolResult {
 
 /** 95th percentile by nearest rank. */
 export function p95(values: number[]): number {
-  if (!values.length) return NaN;
+  if (!values.length) return Number.NaN;
   const s = [...values].sort((a, b) => a - b);
   return s[Math.max(0, Math.ceil(0.95 * s.length) - 1)]!;
 }
@@ -89,7 +89,7 @@ export function fromLocust(csv: string): Omit<ToolResult, 'tool' | 'seconds'> {
   const post = rowOf('POST /orders');
   const e2e = rowOf('order end to end');
   const agg = rowOf('Aggregated');
-  const num = (r: string[] | undefined, c: string) => Number(r?.[cols.indexOf(c)] ?? NaN);
+  const num = (r: string[] | undefined, c: string) => Number(r?.[cols.indexOf(c)] ?? Number.NaN);
   return {
     orders: num(post, 'Request Count'),
     failedPct: (num(agg, 'Failure Count') / num(agg, 'Request Count')) * 100,
@@ -104,7 +104,7 @@ export function fromLocust(csv: string): Omit<ToolResult, 'tool' | 'seconds'> {
  */
 export function fromGatling(indexHtml: string): Omit<ToolResult, 'tool' | 'seconds'> {
   const rows = [...indexHtml.matchAll(/<tr id="req_[^"]*"[^>]*>([\s\S]*?)<\/tr>/g)].map(([, row]) => {
-    const cell = (n: number) => Number(new RegExp(`col-${n}">([^<]*)<`).exec(row!)?.[1] ?? NaN);
+    const cell = (n: number) => Number(new RegExp(`col-${n}">([^<]*)<`).exec(row!)?.[1] ?? Number.NaN);
     return {
       name: /class="ellipsed-name">([^<]+)</.exec(row!)?.[1],
       total: cell(2),
@@ -117,7 +117,7 @@ export function fromGatling(indexHtml: string): Omit<ToolResult, 'tool' | 'secon
   return {
     orders: post?.total ?? 0,
     failedPct: total ? (rows.reduce((n, r) => n + r.ko, 0) / total) * 100 : 0,
-    postP95Ms: post?.p95 ?? NaN,
+    postP95Ms: post?.p95 ?? Number.NaN,
   };
 }
 

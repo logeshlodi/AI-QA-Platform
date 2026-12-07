@@ -11,7 +11,7 @@
 //
 // The lock is a file created with O_EXCL, so taking it is atomic. It lives in ProgramData on Windows
 // (every account can write there, and Jenkins and the agent run as different accounts), otherwise in
-// the temp folder. A lock older than AIQA_CI_LOCK_TTL_MIN (default 210, the pipelines' own time
+// the user's home (~/.aiqa). A lock older than AIQA_CI_LOCK_TTL_MIN (default 210, the pipelines' own time
 // limit, so no live build is older) is a build that died without releasing it, and is taken over.
 // A build known to be gone can be freed at once: node scripts/ci-lock.mjs release <its owner>.
 // A lock held by an earlier build of the same system (jenkins-40 when jenkins-41 asks) is taken over
@@ -22,12 +22,13 @@
 // build, and the agents skip even their always() steps when the OS shuts down (30 Nov: Windows
 // restarted itself during ado-60's UI specs and left its lock behind).
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir, uptime } from 'node:os';
+import { homedir, uptime } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export function lockFile(env = process.env) {
-  const dir = env.AIQA_CI_LOCK_DIR ?? path.join(env.ProgramData ?? tmpdir(), 'aiqa');
+  // ProgramData on Windows (shared by every agent's account); elsewhere the user's home, not the shared temp folder.
+  const dir = env.AIQA_CI_LOCK_DIR ?? path.join(env.ProgramData ?? path.join(homedir(), '.aiqa'), 'aiqa');
   return path.join(dir, 'ci-machine.lock');
 }
 

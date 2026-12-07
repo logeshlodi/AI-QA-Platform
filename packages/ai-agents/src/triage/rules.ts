@@ -16,7 +16,14 @@ const DEVICE =
 /** Appium's way of saying a locator found nothing. */
 const MOBILE_LOCATOR =
   /still not (displayed|existing) after|An element could not be located|no such element/i;
-const ASSERTION = /expect\(.*\)\.(not\.)?to\w+|Expected:[\s\S]*Received:/i;
+/** An expect(...).toX matcher failed, or the message shows Expected: ... Received:. Linear string search. */
+function isAssertionFailure(message: string): boolean {
+  const text = message.toLowerCase();
+  const call = text.indexOf('expect(');
+  if (call >= 0 && /\)\.(?:not\.)?to\w/.test(text.slice(call))) return true;
+  const expected = text.indexOf('expected:');
+  return expected >= 0 && text.includes('received:', expected);
+}
 
 const greenRedFlips = (ctx: TriageContext): number => {
   const green = [...ctx.previous.map((p) => p.outcome !== 'failed'), false];
@@ -76,7 +83,7 @@ export function triageByRules(ctx: TriageContext): RuleVerdict | undefined {
       evidence: [`error: ${ctx.errorMessage.split('\n')[0]}`],
     };
   }
-  if (ASSERTION.test(ctx.errorMessage)) {
+  if (isAssertionFailure(ctx.errorMessage)) {
     return {
       label: 'product',
       reason:

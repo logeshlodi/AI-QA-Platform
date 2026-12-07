@@ -21,7 +21,7 @@ spec:
           args: ['--kafka.server=kafka:19092']
           ports: [{ containerPort: 9308 }]
           resources:
-            requests: { cpu: 20m, memory: 32Mi }
+            requests: { cpu: 20m, memory: 32Mi, ephemeral-storage: 64Mi }
             limits: { memory: 128Mi, ephemeral-storage: 1Gi }
 ---
 {{ include "aiqa.service" (dict "name" "kafka-exporter" "port" 9308) }}

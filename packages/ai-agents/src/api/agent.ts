@@ -88,7 +88,7 @@ export function caseProblem(
   if (!op) return `no operation "${c.operationId}"`;
   if (!op.statuses.includes(c.expectedStatus))
     return `${c.expectedStatus} is not a documented answer of ${op.operationId} (${op.statuses.join(', ')})`;
-  const template = new RegExp(`^${op.path.replace(/\{[^}]+\}/g, '[^/]+')}$`);
+  const template = new RegExp(`^${op.path.replace(/\{[^{}]+\}/g, '[^/]+')}$`);
   if (!template.test(c.path)) return `path ${c.path} does not match ${op.path}`;
   if (c.expectedStatus === 401 && !op.secured)
     return `${op.operationId} needs no token, so it cannot answer 401`;
@@ -115,7 +115,7 @@ export function fallbackCase(op: ApiOperation): CheckedCase | undefined {
     secured: op.secured,
     source: 'rules' as const,
   };
-  const path = op.path.replace(/\{[^}]+\}/g, '00000000-0000-4000-8000-000000000000');
+  const path = op.path.replace(/\{[^{}]+\}/g, '00000000-0000-4000-8000-000000000000');
   if (op.requestSchema && op.statuses.includes(400)) {
     return {
       ...base,

@@ -3,8 +3,18 @@
   "name": "AIQA Word Count",
   "version": "1.0.0",
   "description": "Counts the words on a page and marks long paragraphs: the browser extension the extension specs test.",
-  "action": { "default_popup": "popup.html", "default_title": "Word count" },
-  "background": { "service_worker": "background.js" },
-  "permissions": ["storage", "activeTab"],
-  "content_scripts": [{ "matches": ["https://*/*", "http://*/*"], "js": ["content.js"] }]
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Word count"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["storage", "activeTab", "tabs"],
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"]
+    }
+  ]
 }

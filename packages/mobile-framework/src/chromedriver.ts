@@ -212,9 +212,14 @@ export function trustForAppium(binary: string, trustDir: string = appiumTrustDir
   return sha256;
 }
 
+/** Runs only a file this module named itself: chromedriver(.exe) from the zip, or chromedriver-<version>. */
+const DRIVER_NAME = /^chromedriver(?:-\d+(?:\.\d+){0,3})?(?:\.exe)?$/;
+
 function reportsVersion(binary: string, version: string): boolean {
+  const file = path.resolve(binary);
+  if (!DRIVER_NAME.test(path.basename(file))) return false;
   try {
-    return execFileSync(binary, ['--version'], { encoding: 'utf8', timeout: 30_000 }).includes(version);
+    return execFileSync(file, ['--version'], { encoding: 'utf8', timeout: 30_000 }).includes(version);
   } catch {
     return false;
   }
