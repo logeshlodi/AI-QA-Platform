@@ -31,7 +31,12 @@ const pkg = fs.readFileSync(pkgFile, 'utf8');
 fs.writeFileSync(pkgFile, pkg.replace(/"version": "[^"]+"/, `"version": "${version}"`));
 
 const changelogFile = path.join(root, 'CHANGELOG.md');
-const existing = fs.existsSync(changelogFile) ? fs.readFileSync(changelogFile, 'utf8') : '# Changelog\n';
+let existing = '# Changelog\n';
+try {
+  existing = fs.readFileSync(changelogFile, 'utf8');
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error; // the first release starts the changelog
+}
 const date = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(changelogFile, prependSection(existing, changelogSection(version, date, changesets)));
 

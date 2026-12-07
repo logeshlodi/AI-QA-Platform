@@ -21,7 +21,12 @@ document.getElementById('add').addEventListener('submit', async (event) => {
 });
 
 window.notes.onCleared(render);
-window.notes.info().then((i) => {
-  document.getElementById('about').textContent = `${i.name} ${i.version}, Electron ${i.electron}`;
-});
-render();
+window.notes
+  .info()
+  .then((i) => {
+    document.getElementById('about').textContent = `${i.name} ${i.version}, Electron ${i.electron}`;
+  })
+  .catch((error) => {
+    document.getElementById('error').textContent = `Could not read the app details: ${error.message}`;
+  });
+void render();

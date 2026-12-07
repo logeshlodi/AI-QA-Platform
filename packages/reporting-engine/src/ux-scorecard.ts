@@ -83,7 +83,12 @@ export function uxScorecard(
       const areas = UX_AREAS.map((a) => e.areas.get(a.area)).filter((a): a is UxAreaScore => !!a);
       const checks = areas.reduce((n, a) => n + a.checks, 0);
       const passed = areas.reduce((n, a) => n + a.passed, 0);
-      return { surface, score: pct(passed, checks), areas, newFindings: [...e.newFindings].sort() };
+      return {
+        surface,
+        score: pct(passed, checks),
+        areas,
+        newFindings: [...e.newFindings].sort((x, y) => x.localeCompare(y)),
+      };
     })
     .sort((a, b) => a.surface.localeCompare(b.surface));
   const checks = surfaces.flatMap((s) => s.areas).reduce((n, a) => n + a.checks, 0);

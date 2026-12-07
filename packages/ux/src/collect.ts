@@ -140,7 +140,9 @@ export function measureMotion(page: Page): Promise<Motion[]> {
     const seconds = (v: string) =>
       Math.max(
         0,
-        ...v.split(',').map((t) => (t.trim().endsWith('ms') ? parseFloat(t) / 1000 : parseFloat(t)) || 0),
+        ...v
+          .split(',')
+          .map((t) => (t.trim().endsWith('ms') ? Number.parseFloat(t) / 1000 : Number.parseFloat(t)) || 0),
       );
     const out: Motion[] = [];
     for (const el of document.querySelectorAll('*')) {

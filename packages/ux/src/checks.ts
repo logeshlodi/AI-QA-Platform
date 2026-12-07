@@ -163,7 +163,14 @@ export async function checkEscapeCloses(
     );
   if (!(await shown('visible'))) return [finding('escape', 'escape-closes', name, 'the dialog did not open')];
   await page.keyboard.press('Escape');
-  return (await shown('hidden'))
-    ? []
-    : [finding('escape', 'escape-closes', name, 'Escape left the dialog open')];
+  // Closed means gone for everyone: not drawn, or drawn off-screen but hidden from assistive tech
+  // (a drawer that slides out keeps its box but gets aria-hidden).
+  const isClosed = () =>
+    dialog
+      .evaluate((el) => !el.checkVisibility() || el.closest('[aria-hidden="true"]') !== null)
+      .catch(() => true);
+  let closed = await isClosed();
+  for (const deadline = Date.now() + 3_000; !closed && Date.now() < deadline; closed = await isClosed())
+    await page.waitForTimeout(100);
+  return closed ? [] : [finding('escape', 'escape-closes', name, 'Escape left the dialog open')];
 }

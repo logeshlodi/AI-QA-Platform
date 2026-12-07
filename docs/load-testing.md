@@ -140,6 +140,24 @@ Prometheus like one run. The browser profile runs in k6's browser image on the n
 Kubernetes workflow runs browser nightly, and breakpoint, the distributed load and a two-hour soak
 weekly.
 
+## Every type in one run
+
+Two pipelines run the whole set at once, by hand, instead of one profile chosen from a list:
+
+- **GitHub Actions, "Performance (every type)"** (`.github/workflows/performance.yml`, Run workflow):
+  browser performance and Lighthouse; every load profile on its own runner, in parallel; breakpoint,
+  soak and the capacity note together; and the same scenario in k6, JMeter, Gatling and Locust. Inputs:
+  the soak length (30 minutes by default, 125 at most), the volume profile's order count and the flame
+  graph. About an hour with a 30-minute soak. One summary page lists every part and each profile's
+  comparison with its earlier runs.
+- **Jenkins, `Jenkinsfile.performance`** (a job of its own, Build with Parameters): the same parts one
+  after another on the laptop, each profile a stage of its own that turns red without stopping the
+  rest. It waits for the machine like the other laptop pipelines. About 4 hours with the full soak.
+
+The per-push CI keeps its quick `smoke` (pushes) and `pr` (pull requests) load job, and
+`Jenkinsfile.windows` its one-profile `LOAD_PROFILE` choice. A unit test fails if a profile added to
+`profiles.ts` is missing from either pipeline.
+
 ## Reports
 
 Each run leaves `results/<profile>/`: `summary.json`, `dashboard.html` (k6's own HTML report: rates,

@@ -1,0 +1,29 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { PROFILES } from '../src/profiles';
+
+// The "every type of performance test" pipelines list the load profiles by hand (a GitHub matrix and
+// a Jenkins loop). A profile added to profiles.ts and not to them would silently never run there.
+const ROOT = path.resolve(__dirname, '..', '..', '..');
+const read = (file: string) => fs.readFileSync(path.join(ROOT, file), 'utf8');
+const CAPACITY = ['breakpoint', 'soak'];
+const expected = PROFILES.map((p) => p.name).filter((n) => !CAPACITY.includes(n));
+const listed = (text: string) =>
+  [...text.matchAll(/'([a-z0-9]+)'/g)].map((m) => m[1]).filter((n) => PROFILES.some((p) => p.name === n));
+
+describe('the all-performance pipelines run every load profile', () => {
+  it('GitHub Actions: one matrix job per profile, breakpoint and soak in the capacity job', () => {
+    const workflow = read('.github/workflows/performance.yml');
+    const matrix = /profile:\s*\[([^\]]*)\]/.exec(workflow)?.[1] ?? '';
+    expect(matrix.split(',').map((s) => s.trim())).toEqual(expected);
+    for (const p of CAPACITY) expect(workflow).toContain(`pnpm perf:load ${p}`);
+  });
+
+  it('Jenkins: the profile loop, then breakpoint and soak', () => {
+    const jenkinsfile = read('infrastructure/jenkins/Jenkinsfile.performance');
+    const list = /def LOAD_PROFILES = \[([^\]]*)\]/.exec(jenkinsfile)?.[1] ?? '';
+    expect(listed(list)).toEqual(expected);
+    for (const p of CAPACITY) expect(jenkinsfile).toContain(`perf:load ${p}`);
+  });
+});

@@ -26,7 +26,15 @@ export interface SourceFile {
  * Locators live in page objects, components and flows, and in the mobile framework's screen
  * objects. Specs and assertions are never patched.
  */
-export const PATCHABLE = /(^|\/)src\/(pages|components|flows|screens)\/.+\.ts$/;
+const PATCHABLE_DIRS = new Set(['pages', 'components', 'flows', 'screens']);
+
+/** A page object, component, flow or screen under some src/ folder: the code a heal may patch. */
+export function isPatchable(file: string): boolean {
+  if (!file.endsWith('.ts')) return false;
+  const parts = file.split('/');
+  // src/<dir>/ followed by at least the file itself; checked segment by segment, without a regex.
+  return parts.some((p, i) => p === 'src' && PATCHABLE_DIRS.has(parts[i + 1] ?? '') && i + 2 < parts.length);
+}
 
 const swapQuotes = (s: string) => s.replace(/['"]/g, (q) => (q === "'" ? '"' : "'"));
 
@@ -48,7 +56,7 @@ export function proposeLocatorPatch(event: HealEvent, sources: readonly SourceFi
 
   const hits: { file: string; line: number; text: string; needle: string }[] = [];
   for (const source of sources) {
-    if (!PATCHABLE.test(source.path) || source.path.endsWith('.spec.ts')) continue;
+    if (!isPatchable(source.path) || source.path.endsWith('.spec.ts')) continue;
     source.text.split(/\r?\n/).forEach((text, i) => {
       const needle = needles.find((n) => text.includes(n));
       if (needle) hits.push({ file: source.path, line: i + 1, text, needle });
@@ -97,7 +105,7 @@ export function readPatchableSources(root: string): SourceFile[] {
   const files: SourceFile[] = [];
   for (const entry of fs.readdirSync(root, { recursive: true, encoding: 'utf8' })) {
     const rel = entry.split(path.sep).join('/');
-    if (rel.includes('node_modules/') || !PATCHABLE.test(rel)) continue;
+    if (rel.includes('node_modules/') || !isPatchable(rel)) continue;
     files.push({ path: rel, text: fs.readFileSync(path.join(root, entry), 'utf8') });
   }
   return files;

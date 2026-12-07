@@ -79,10 +79,10 @@ export interface TaggedSource {
 /** Tags and requirement ids a spec's source uses (in `tag:` options, --grep, and requirement(...)). */
 export function scanSpec(source: string): { tags: string[]; requirements: string[] } {
   const tags = new Set<string>();
-  for (const [, opt] of source.matchAll(/tag:\s*(\[[^\]]*\]|'[^']*'|"[^"]*")/g))
+  for (const [, opt] of source.matchAll(/tag:\s*(\[[^[\]]*\]|'[^']*'|"[^"]*")/g))
     for (const [t] of opt!.matchAll(/@[a-z][a-z0-9-]*/g)) tags.add(t);
   const requirements = new Set<string>();
-  for (const [, args] of source.matchAll(/requirement\(([^)]*)\)/g))
+  for (const [, args] of source.matchAll(/requirement\(([^()]*)\)/g))
     for (const [, id] of args!.matchAll(/'([A-Z]+-\d+)'/g)) requirements.add(id!);
   return { tags: [...tags], requirements: [...requirements] };
 }

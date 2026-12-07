@@ -1,0 +1,197 @@
+name: Performance (every type)
+# Every kind of performance test in one run, on request: browser performance and Lighthouse, each k6
+# load profile against the order service (one runner per profile, so they do not slow each other),
+# breakpoint and soak with the capacity note, and the same scenario in k6, JMeter, Gatling and Locust.
+# The per-push CI keeps its quick `smoke`/`pr` load job; this is the full set, chosen as a whole.
+on:
+  workflow_dispatch:
+    inputs:
+      soak-minutes:
+        description: 'Soak length in minutes (the profile runs 125; less keeps the run short)'
+        default: '30'
+      volume-orders:
+        description: 'Orders the volume profile seeds first (empty: the profile default)'
+        default: ''
+      flame:
+        description: 'Record a CPU flame graph of the service during the load profile'
+        type: boolean
+        default: true
+
+concurrency: { group: performance, cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  browser:
+    name: Browser performance and Lighthouse
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - uses: actions/cache@v6
+        with:
+          path: .aiqa/history
+          key: aiqa-history-perf-browser-${{ github.run_id }}
+          restore-keys: |
+            aiqa-history-perf-browser-
+            aiqa-history-perf-main-
+      # Web Vitals, page weight and memory, then Lighthouse scores: both run even if the first fails.
+      - name: Web Vitals, page weight, memory
+        id: perf
+        continue-on-error: true
+        run: pnpm test:perf
+      - name: Lighthouse
+        id: lighthouse
+        continue-on-error: true
+        run: pnpm test:lighthouse
+      - name: Metrics against their usual level
+        if: always()
+        continue-on-error: true
+        run: |
+          { echo '### Browser metrics against their usual level'; echo '```'; pnpm -s aiqa perf --all; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-browser
+          path: |
+            packages/playwright-framework/playwright-report
+            packages/playwright-framework/lighthouse-report
+          retention-days: 14
+      - name: Fail if either failed
+        if: steps.perf.outcome == 'failure' || steps.lighthouse.outcome == 'failure'
+        env:
+          PERF: ${{ steps.perf.outcome }}
+          LIGHTHOUSE: ${{ steps.lighthouse.outcome }}
+        run: |
+          echo "Browser performance: $PERF, Lighthouse: $LIGHTHOUSE"
+          exit 1
+
+  load:
+    name: 'Load: ${{ matrix.profile }}'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity
+      # job runs those two together). packages/load-tests/tests/pipelines.test.ts keeps this list whole.
+      matrix:
+        profile:
+          [smoke, pr, load, stress, spike, volume, deps, closed, http2, grpc, ws, rabbitmq, kafka, browser]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v6
+        with:
+          path: .aiqa/history
+          key: aiqa-history-perf-${{ matrix.profile }}-${{ github.run_id }}
+          restore-keys: |
+            aiqa-history-perf-${{ matrix.profile }}-
+            aiqa-history-load-main-
+      - run: pnpm stack:up
+      - name: pnpm perf:load ${{ matrix.profile }}
+        env:
+          PROFILE: ${{ matrix.profile }}
+          FLAME: ${{ matrix.profile == 'load' && inputs.flame && '--flame' || '' }}
+          VOLUME_ORDERS: ${{ inputs.volume-orders }}
+        run: |
+          [ -n "$VOLUME_ORDERS" ] || unset VOLUME_ORDERS
+          pnpm perf:load "$PROFILE" $FLAME
+      - name: Order service logs
+        if: failure()
+        run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service
+      - if: always()
+        run: pnpm stack:down
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'load-${{ matrix.profile }}', path: packages/load-tests/results, retention-days: 14 }
+
+  capacity:
+    name: Breakpoint, soak and the capacity note
+    runs-on: ubuntu-latest
+    # Breakpoint takes 16 minutes; the soak as long as asked (125 at most) plus its checks.
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/cache@v6
+        with:
+          path: .aiqa/history
+          key: aiqa-history-perf-capacity-${{ github.run_id }}
+          restore-keys: |
+            aiqa-history-perf-capacity-
+            aiqa-history-load-main-
+      - run: pnpm stack:up
+      - name: pnpm perf:load breakpoint
+        id: breakpoint
+        continue-on-error: true
+        run: pnpm perf:load breakpoint
+      - name: pnpm perf:load soak
+        id: soak
+        continue-on-error: true
+        env: { SOAK_MINUTES: '${{ inputs.soak-minutes }}' }
+        run: pnpm perf:load soak
+      - name: Capacity note
+        continue-on-error: true
+        run: pnpm perf:capacity
+      - if: always()
+        run: pnpm stack:down
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: load-capacity, path: packages/load-tests/results, retention-days: 14 }
+      - name: Fail if a profile failed
+        if: steps.breakpoint.outcome == 'failure' || steps.soak.outcome == 'failure'
+        env:
+          BREAKPOINT: ${{ steps.breakpoint.outcome }}
+          SOAK: ${{ steps.soak.outcome }}
+        run: |
+          echo "breakpoint: $BREAKPOINT, soak: $SOAK"
+          exit 1
+
+  compare:
+    name: Same scenario in k6, JMeter, Gatling and Locust
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm stack:up
+      - run: pnpm perf:compare
+      - if: always()
+        run: pnpm stack:down
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: load-compare, path: packages/load-tests/results/compare, retention-days: 14 }
+
+  summary:
+    name: Summary
+    needs: [browser, load, capacity, compare]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'load-*', path: results }
+      - name: One page for the whole run
+        env:
+          BROWSER: ${{ needs.browser.result }}
+          LOAD: ${{ needs.load.result }}
+          CAPACITY: ${{ needs.capacity.result }}
+          COMPARE: ${{ needs.compare.result }}
+        run: |
+          {
+            echo '## Performance run'
+            echo
+            echo '| Part | Result |'
+            echo '| --- | --- |'
+            echo "| Browser performance and Lighthouse | $BROWSER |"
+            echo "| Load profiles (one job each) | $LOAD |"
+            echo "| Breakpoint, soak, capacity note | $CAPACITY |"
+            echo "| k6, JMeter, Gatling, Locust | $COMPARE |"
+            for f in results/load-*/*/comparison.txt; do
+              [ -f "$f" ] || continue
+              echo; echo "### $(basename "$(dirname "$f")") against earlier runs"; echo '```'; cat "$f"; echo '```'
+            done
+            if [ -f results/load-capacity/capacity.md ]; then echo; cat results/load-capacity/capacity.md; fi
+            if [ -f results/load-compare/comparison.md ]; then echo; cat results/load-compare/comparison.md; fi
+          } >> "$GITHUB_STEP_SUMMARY"

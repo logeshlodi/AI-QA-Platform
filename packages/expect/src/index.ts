@@ -31,7 +31,7 @@ async function retry(probe: () => Promise<{ pass: boolean; actual: unknown }>, t
 }
 
 /** The text of each cell of each row, keyed by its column header. */
-async function tableRows(table: Locator): Promise<Record<string, string>[]> {
+function tableRows(table: Locator): Promise<Record<string, string>[]> {
   return table.evaluate((el) => {
     const rows = [...el.querySelectorAll('tr')];
     const headerRow = rows.find((r) => r.querySelector('th'));

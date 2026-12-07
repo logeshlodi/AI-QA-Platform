@@ -37,15 +37,22 @@ export async function runEval<I, L extends string>(
     const { label, source } = await answer(c.input);
     outcomes.push({ id: c.id, expected: c.expected, actual: label, correct: label === c.expected, source });
   }
-  const confusion: Record<string, Record<string, number>> = {};
-  const bySource: Record<string, { total: number; correct: number }> = {};
+  // Maps, not plain objects: labels come from the model, and "__proto__" must stay just a label.
+  const confusionMap = new Map<string, Map<string, number>>();
+  const sourceMap = new Map<string, { total: number; correct: number }>();
   for (const o of outcomes) {
-    const row = (confusion[o.expected] ??= {});
-    row[o.actual] = (row[o.actual] ?? 0) + 1;
-    const s = (bySource[o.source] ??= { total: 0, correct: 0 });
+    const row = confusionMap.get(o.expected) ?? new Map<string, number>();
+    confusionMap.set(o.expected, row);
+    row.set(o.actual, (row.get(o.actual) ?? 0) + 1);
+    const s = sourceMap.get(o.source) ?? { total: 0, correct: 0 };
+    sourceMap.set(o.source, s);
     s.total++;
     if (o.correct) s.correct++;
   }
+  const confusion: Record<string, Record<string, number>> = Object.fromEntries(
+    [...confusionMap].map(([expected, row]) => [expected, Object.fromEntries(row)]),
+  );
+  const bySource: Record<string, { total: number; correct: number }> = Object.fromEntries(sourceMap);
   const correct = outcomes.filter((o) => o.correct).length;
   return {
     total: outcomes.length,

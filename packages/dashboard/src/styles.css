@@ -153,6 +153,9 @@ h2 {
   margin: 0 auto;
   padding: 24px;
   display: grid;
+  /* One column that may shrink below its content: a wide table then scrolls in its own frame
+     (.aiqa-table-wrap) instead of widening the page on a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 .aiqa-main:focus {
@@ -613,7 +616,7 @@ button:disabled {
 }
 .aiqa-facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 4px 16px;
   margin: 0 0 8px;
 }
@@ -660,6 +663,22 @@ button:disabled {
   padding: 0;
   display: grid;
   gap: 12px;
+}
+
+/* Single-column lists may shrink below their content, and long unbroken text (file paths, errors, model
+   names) breaks anywhere, so a 320 px screen never scrolls sideways (WCAG 1.4.10). */
+.aiqa-tests,
+.aiqa-chat,
+.aiqa-chat-panel,
+.aiqa-requests {
+  grid-template-columns: minmax(0, 1fr);
+}
+.aiqa-test__title,
+.aiqa-test__file,
+.aiqa-test__error,
+.aiqa-facts dd,
+.aiqa-chat__msg {
+  overflow-wrap: anywhere;
 }
 
 /* Touch screens (under 900 px: phones and tablets): every target at least 44 px each way (WCAG 2.5.5), checked by the

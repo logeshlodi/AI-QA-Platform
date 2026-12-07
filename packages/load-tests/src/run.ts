@@ -13,7 +13,7 @@ import {
   type StoredRun,
 } from '@aiqa/reporting-engine';
 import { capacityNote } from './capacity';
-import { flameGraphSvg, type CpuProfile } from './flame';
+import { cleanCpuProfile, flameGraphSvg } from './flame';
 import { compareRun, formatComparison } from './compare';
 import { keyMetrics, type K6Summary } from './metrics';
 import { PROFILES, profileNamed, profileTable, type Profile } from './profiles';
@@ -317,7 +317,7 @@ async function main(): Promise<void> {
           async () => {
             try {
               const url = `${process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088'}/debug/cpu-profile?seconds=30`;
-              const cpu = (await (await fetch(url, { method: 'POST' })).json()) as CpuProfile;
+              const cpu = cleanCpuProfile(await (await fetch(url, { method: 'POST' })).json());
               fs.writeFileSync(path.join(dir, 'service.cpuprofile'), JSON.stringify(cpu));
               fs.writeFileSync(
                 path.join(dir, 'flame.svg'),

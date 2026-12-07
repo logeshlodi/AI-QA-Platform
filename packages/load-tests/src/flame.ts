@@ -13,6 +13,32 @@ export interface CpuProfile {
   }[];
 }
 
+/**
+ * A CPU profile rebuilt field by field from what the service sent: only numbers and strings of the
+ * expected shape are kept, so nothing else from the network reaches the file written to disk.
+ */
+export function cleanCpuProfile(raw: unknown): CpuProfile {
+  const nodes = (raw as { nodes?: unknown })?.nodes;
+  if (!Array.isArray(nodes)) throw new Error('not a CPU profile: no nodes');
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    nodes: nodes.map((n: Record<string, unknown>) => {
+      const frame = (n?.callFrame ?? {}) as Record<string, unknown>;
+      return {
+        id: num(n?.id),
+        callFrame: {
+          functionName: str(frame.functionName),
+          url: str(frame.url),
+          lineNumber: num(frame.lineNumber),
+        },
+        hitCount: num(n?.hitCount),
+        children: Array.isArray(n?.children) ? n.children.map(num) : [],
+      };
+    }),
+  };
+}
+
 interface Frame {
   name: string;
   self: number;

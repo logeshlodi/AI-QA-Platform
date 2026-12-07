@@ -251,9 +251,10 @@ export function mergeAllureResults(o: MergeOptions): MergeSummary {
     const dir = path.join(o.root, source.dir);
     if (!fs.existsSync(dir)) continue;
     let count = 0;
-    for (const file of fs.readdirSync(dir)) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const file = entry.name;
       const from = path.join(dir, file);
-      if (!fs.statSync(from).isFile()) continue;
       if (!file.endsWith('-result.json')) {
         // Attachments and containers keep their (unique) names; results point at them by name.
         fs.copyFileSync(from, path.join(o.outDir, file));

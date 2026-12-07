@@ -65,15 +65,42 @@ export function renderPlan(plan: TestPlan, input: Pick<PlanInput, 'url' | 'seed'
  * ours (`### 1. Title` with `#### Steps`), and Playwright's planner agent (`### 1. Group` with
  * `#### 1.1 Title` scenarios under it, sections labelled `**Steps:**` and `**Expected Results:**`).
  */
+/**
+ * The text of a `## ` section, up to the next `## ` heading: found by string search, not a lazy regex,
+ * so a long or hostile plan cannot make it backtrack. `toEnd` lets the last section run to the end.
+ */
+function sectionText(markdown: string, heading: string, toEnd: boolean): string | undefined {
+  const at = markdown.indexOf(heading);
+  if (at < 0) return undefined;
+  let start = at + heading.length;
+  if (!toEnd && !/\s/.test(markdown[start] ?? '')) return undefined; // the heading must end there
+  // Skip the blank space after the heading; the text starts after its last line break.
+  let i = start;
+  while (i < markdown.length && /\s/.test(markdown[i]!)) i++;
+  const lastBreak = markdown.lastIndexOf('\n', i - 1);
+  if (toEnd) {
+    if (lastBreak < start) return undefined;
+    start = lastBreak + 1;
+  } else start = i;
+  const end = markdown.indexOf('\n## ', start - 1);
+  if (end < 0) return toEnd ? markdown.slice(start) : undefined;
+  return markdown.slice(start, end);
+}
+
+/** Drops a trailing "Page: <url>" line, which the planner adds to the overview. */
+function withoutPageLine(text: string): string {
+  const lines = text.trimEnd().split('\n');
+  if (lines.length > 1 && /^Page: \S+$/.test(lines.at(-1)!.trimEnd())) lines.pop();
+  return lines.join('\n');
+}
+
 export function parsePlan(markdown: string): TestPlan {
   const title = /^# (.+)$/m.exec(markdown)?.[1]?.trim() ?? 'Test plan';
-  const overview = (/## Application Overview\s+([\s\S]*?)\n## /.exec(markdown)?.[1] ?? '')
-    .replace(/\n+Page: \S+\s*$/, '')
-    .trim();
+  const overview = withoutPageLine(sectionText(markdown, '## Application Overview', false) ?? '').trim();
   // Only the scenarios part of the document: later sections (notes for the generator) are not scenarios.
-  const body = /## Test Scenarios\s*\n([\s\S]*?)(?=\n## |(?![\s\S]))/.exec(markdown)?.[1] ?? markdown;
+  const body = sectionText(markdown, '## Test Scenarios', true) ?? markdown;
   const nested = /^#### \d+\.\d+\.?\s/m.test(body);
-  const heading = nested ? /^#### \d+\.\d+\.?\s*(.+)$/gm : /^### \d+\.\s*(.+)$/gm;
+  const heading = nested ? /^#### \d+\.\d+\.?[ \t]*(\S.*)$/gm : /^### \d+\.[ \t]*(\S.*)$/gm;
   const starts = [...body.matchAll(heading)];
   const scenarios = starts.map((m, k) => {
     const end = starts[k + 1]?.index ?? body.length;
