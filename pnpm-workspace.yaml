@@ -140,12 +140,12 @@ catalog:
   '@changesets/cli': 3.1.0
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
-  'eslint': 10.15.0
+  'eslint': 10.16.0
   'typescript-eslint': 8.74.0
   'eslint-plugin-playwright': 2.12.2
   'eslint-plugin-react-hooks': 7.1.1
-  'prettier': 3.10.1
+  'prettier': 3.10.2
   'husky': 9.1.7
-  'lint-staged': 17.6.2
-  '@commitlint/cli': 21.2.4
-  '@commitlint/config-conventional': 21.2.4
+  'lint-staged': 17.6.3
+  '@commitlint/cli': 21.3.0
+  '@commitlint/config-conventional': 21.3.0
