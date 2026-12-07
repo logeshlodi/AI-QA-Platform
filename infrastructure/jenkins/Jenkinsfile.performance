@@ -5,12 +5,16 @@
 //
 // Job: New Item > Pipeline > "Pipeline script from SCM" > Git > this repository, branch main,
 // Script Path infrastructure/jenkins/Jenkinsfile.performance. Plugins: Pipeline, Git, JUnit.
+// Tick "Lightweight checkout" under Pipeline: without it Jenkins first checks the whole repository
+// out into a workspace@script\<64-character id> folder, and the longest screenshot paths pass
+// Windows' 260-character limit ("Filename too long").
 // No trigger: build it by hand ("Build with Parameters"). It takes about 4 hours with the full
 // 125-minute soak, about 2 hours with a 30-minute one.
 
-// Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak, which run in the
-// capacity stage. packages/load-tests/tests/pipelines.test.ts fails if this list misses one.
-def LOAD_PROFILES = ['smoke', 'pr', 'load', 'stress', 'spike', 'volume', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka', 'browser']
+// Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity stage)
+// and browser (cluster only: its own stage, in the kind cluster). packages/load-tests/tests/
+// pipelines.test.ts fails if this list misses one.
+def LOAD_PROFILES = ['smoke', 'pr', 'load', 'stress', 'spike', 'volume', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka']
 
 pipeline {
   agent any
@@ -19,6 +23,7 @@ pipeline {
     string(name: 'SOAK_MINUTES', defaultValue: '125', description: 'Soak length in minutes (125 is the profile\'s own; less keeps the build short)')
     string(name: 'VOLUME_ORDERS', defaultValue: '', description: 'Orders the volume profile seeds first (empty: the profile default)')
     booleanParam(name: 'FLAME', defaultValue: true, description: 'Record a CPU flame graph of the service during the load profile')
+    booleanParam(name: 'BROWSER_LOAD', defaultValue: true, description: 'Run the browser load profile in the kind cluster (pnpm k8s:up starts or reuses it; it is left running)')
     booleanParam(name: 'COMPARE_TOOLS', defaultValue: true, description: 'Run the same scenario in k6, JMeter, Gatling and Locust (pulls their images once)')
   }
 
@@ -114,6 +119,20 @@ pipeline {
               bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd stack:logs')
               bat 'node_modules\\.bin\\pnpm.cmd stack:down'
             }
+          }
+        }
+      }
+    }
+
+    // k6's browser module drives the web app, so this profile runs as a Job in the kind cluster next
+    // to the app, after the compose stack is down (the machine cannot hold both well).
+    stage('Load: browser (kind cluster)') {
+      when { expression { params.BROWSER_LOAD != false } }
+      steps {
+        withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
+          catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+            bat 'node_modules\\.bin\\pnpm.cmd k8s:up'
+            bat 'node_modules\\.bin\\pnpm.cmd k8s:test load browser'
           }
         }
       }

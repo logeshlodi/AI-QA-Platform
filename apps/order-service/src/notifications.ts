@@ -58,6 +58,13 @@ export function rabbitNotifier(
     return channel;
   };
 
+  // Declare the exchange at start-up, not on the first order: a subscriber that binds before any
+  // order was confirmed (the rabbitmq load profile on a fresh stack) would otherwise find no
+  // exchange and be refused. A broker that is not up yet is retried on the first publish.
+  open().catch((error: unknown) =>
+    log('rabbitmq not reachable at start-up', { error: (error as Error).message }),
+  );
+
   return {
     async publish(routingKey, messageId, body, headers = {}) {
       try {

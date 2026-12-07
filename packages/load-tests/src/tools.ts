@@ -203,6 +203,9 @@ function runTool(tool: Tool): ToolResult {
       `${dir('compare/locust')}:/mnt/locust:ro`,
       '-v',
       `${out}:/out`,
+      // Locust's image runs as its own user (uid 1000), which cannot write to a folder of the CI
+      // runner's user (uid 1001): run it as whoever owns the results. Docker Desktop maps any user.
+      ...(process.getuid ? ['--user', `${process.getuid()}:${process.getgid?.() ?? 0}`] : []),
       IMAGES.locust,
       '-f',
       '/mnt/locust/locustfile.py',
