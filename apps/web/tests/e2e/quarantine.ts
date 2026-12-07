@@ -13,3 +13,15 @@ export function quarantinedIds(): string[] {
     return [];
   }
 }
+
+/** The changes waiting for an admin, read straight from disk. */
+export function waitingRequestIds(): string[] {
+  try {
+    const entries = JSON.parse(fs.readFileSync(path.join(FIXTURE_DIR, 'change-requests.json'), 'utf8')) as {
+      id: string;
+    }[];
+    return entries.map((e) => e.id);
+  } catch {
+    return [];
+  }
+}

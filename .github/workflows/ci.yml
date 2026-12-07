@@ -346,7 +346,7 @@ jobs:
     # Same image that created the baselines (docker compose ... run --rm snapshots), so fonts and
     # rendering match. If @playwright/test is newer than the tag, the setup step adds the matching
     # browser, so a Playwright update does not break this job; bump the tag when the quality job warns.
-    container: { image: 'mcr.microsoft.com/playwright:v1.65.1-noble', options: --ipc=host }
+    container: { image: 'mcr.microsoft.com/playwright:v1.65.2-noble', options: --ipc=host }
     env: { PW_VISUAL: '1', HOME: /root }
     steps:
       - uses: actions/checkout@v7
@@ -363,7 +363,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The image the visual baselines were made in, as for the UI suite's visual job.
-    container: { image: 'mcr.microsoft.com/playwright:v1.65.1-noble', options: --ipc=host }
+    container: { image: 'mcr.microsoft.com/playwright:v1.65.2-noble', options: --ipc=host }
     env: { PW_VISUAL: '1', HOME: /root }
     steps:
       - uses: actions/checkout@v7
@@ -399,12 +399,35 @@ jobs:
         with:
           { name: allure-web, path: apps/web/allure-results, retention-days: 3, if-no-files-found: ignore }
 
+  desktop:
+    # The Electron demo app and the browser extension (packages/playwright-framework/demo-apps).
+    # Electron needs a display on Linux (xvfb) and, on Ubuntu 24.04, unprivileged user namespaces
+    # for its sandbox, which the runner's AppArmor restricts by default.
+    name: Desktop app and browser extension
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      # Electron's own install script fetches its binary; run it in case pnpm skipped it (it is idempotent).
+      - run: |
+          node "$(node -p "require.resolve('electron/install.js', { paths: ['packages/playwright-framework'] })")"
+      - run: xvfb-run -a pnpm --filter @aiqa/playwright-framework test:desktop
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          { name: desktop-report, path: packages/playwright-framework/playwright-report, retention-days: 7 }
+
   web-visual:
     # Whole pages of the web app against Linux baselines. The tests run in Playwright's image (where
     # the baselines are made) on the runner's network, so its browser reaches Keycloak on
-    # localhost:8180 as the app expects. With no baselines yet, or when asked (Run workflow >
-    # update_web_baselines), the run makes them and keeps them as the web-baselines artifact: unzip
-    # it into apps/web/tests/e2e/__screenshots__ and commit.
+    # localhost:8180 as the app expects. Chromium, Firefox and WebKit each have their own baselines
+    # (__screenshots__/<project>). Missing ones are made in the run, and all of them are kept as the
+    # web-baselines artifact: unzip it into apps/web/tests/e2e/__screenshots__ and commit. Run
+    # workflow > update_web_baselines remakes every one.
     name: Web app pages (visual)
     needs: quality
     runs-on: ubuntu-latest
@@ -415,18 +438,21 @@ jobs:
       - name: Pages against their baselines, in Playwright's image
         env: { UPDATE: '${{ inputs.update_web_baselines }}' }
         run: |
-          args=""
-          if [ "$UPDATE" = "true" ] || [ ! -d apps/web/tests/e2e/__screenshots__ ]; then
-            args="--update-snapshots"
-            echo "::warning::Making new web app baselines: download the web-baselines artifact and commit it."
-          fi
+          # One folder of baselines per engine: an engine with none yet gets them made in this run.
+          args="--update-snapshots missing"
+          for project in visual visual-firefox visual-webkit; do
+            if [ "$UPDATE" = "true" ]; then args="--update-snapshots"; fi
+            if [ ! -d "apps/web/tests/e2e/__screenshots__/$project" ]; then
+              echo "::warning::Making new $project baselines: download the web-baselines artifact and commit it."
+            fi
+          done
           # The image of the pinned Playwright version (pnpm-workspace.yaml), so its browser matches.
           image="mcr.microsoft.com/playwright:v$(grep -oP "'@playwright/test': \K[0-9.]+" pnpm-workspace.yaml)-noble"
           docker run --rm --network host --ipc host -e CI=true -e PW_VISUAL=1 -e HOME=/root \
             -v "$PWD:/work" -w /work "$image" bash -c "
               npx -y pnpm@\$(node -p \"require('./package.json').devDependencies.pnpm\") install --frozen-lockfile &&
               export PATH=/work/node_modules/.bin:\$PATH &&
-              pnpm --filter @aiqa/web exec playwright test --project=sign-in --project=visual $args"
+              pnpm --filter @aiqa/web exec playwright test --project=sign-in --project=visual --project=visual-firefox --project=visual-webkit $args"
       - name: Give the test output back to the runner user
         if: always()
         run: sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null || true

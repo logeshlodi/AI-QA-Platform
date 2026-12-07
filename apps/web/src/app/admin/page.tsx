@@ -4,8 +4,9 @@ import { formatTime } from '@aiqa/dashboard';
 import { loadEnv } from '@aiqa/shared';
 import { Frame, PageHead } from '../_components/Frame';
 import { listQuarantine } from '@/lib/quarantine';
+import { listRequests } from '@/lib/requests';
 import { readSettings } from '@/lib/settings';
-import { releaseTest, saveSettings } from './actions';
+import { approveRequest, refuseRequest, releaseTest, saveSettings } from './actions';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Admin' };
@@ -14,6 +15,11 @@ const SAVED: Record<string, string> = {
   settings: 'Settings saved. The next chat answer uses them.',
   released: 'The test is back in the gate.',
   invalid: 'Not saved: steps must be 2 to 8 and the time limit 30 to 1800 seconds.',
+  approved: 'Approved: the test is quarantined.',
+  refused: 'Refused: nothing was changed.',
+  'own-request': 'Not approved: someone other than the requester must approve a change.',
+  'writes-off': 'Not approved: changes from the chat are switched off below.',
+  'request-gone': 'That request was already decided.',
 };
 
 export default async function Admin({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
@@ -27,6 +33,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
   }
   const settings = readSettings();
   const quarantined = listQuarantine();
+  const requests = listRequests();
   return (
     <Frame current="/admin" admin>
       <PageHead
@@ -90,6 +97,41 @@ export default async function Admin({ searchParams }: { searchParams: Promise<{ 
           </label>
           <button type="submit">Save settings</button>
         </form>
+      </section>
+
+      <section aria-labelledby="requests-heading">
+        <h2 id="requests-heading">Changes waiting for approval</h2>
+        {requests.length ? (
+          <ul className="aiqa-requests" aria-label="Changes waiting for approval">
+            {requests.map((r) => (
+              <li
+                key={r.id}
+                className="aiqa-card"
+                aria-label={`Quarantine ${r.input.testId}, asked by ${r.requestedBy}`}
+              >
+                <p>
+                  <strong>{r.requestedBy}</strong> asks to quarantine <code>{r.input.testId}</code>:{' '}
+                  {r.input.reason}
+                </p>
+                <p className="aiqa-page-lede">Sent {formatTime(r.at)} from the chat.</p>
+                <div className="aiqa-chat__actions">
+                  <form action={approveRequest}>
+                    <input type="hidden" name="requestId" value={r.id} />
+                    <button type="submit">Approve</button>
+                  </form>
+                  <form action={refuseRequest}>
+                    <input type="hidden" name="requestId" value={r.id} />
+                    <button type="submit" className="aiqa-button--quiet">
+                      Refuse
+                    </button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="aiqa-empty">No change is waiting.</p>
+        )}
       </section>
 
       <section aria-labelledby="quarantine-heading">

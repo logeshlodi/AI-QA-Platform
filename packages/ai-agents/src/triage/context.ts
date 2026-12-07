@@ -1,4 +1,5 @@
 import { outcomesOf, type AttemptStatus, type StoredRun } from '@aiqa/reporting-engine';
+import type { TraceSummary } from '../trace/summary';
 
 export const TRIAGE_LABELS = ['product', 'test', 'flaky', 'environment'] as const;
 export type TriageLabel = (typeof TRIAGE_LABELS)[number];
@@ -31,6 +32,10 @@ export interface TriageContext {
   };
   /** Other failures in the same run, at most 10, for the model's `run_failures` tool. */
   otherFailures: { title: string; error: string }[];
+  /** The last failed attempt's Playwright trace (trace.zip), when one was kept. */
+  tracePath?: string;
+  /** What that trace shows (readTraceSummary), filled in before triage when the file is there. */
+  trace?: TraceSummary;
 }
 
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -73,10 +78,9 @@ export function buildTriageContexts(history: StoredRun[], runId?: string): Triag
         outcome: p.outcome as PastOutcome['outcome'],
         error: p.outcome === 'passed' ? undefined : firstLine(p.errorMessage),
       }));
-    const attempts = current.results
-      .filter((r) => r.testId === o.testId)
-      .sort((a, b) => a.retry - b.retry)
-      .map((r) => r.status);
+    const tries = current.results.filter((r) => r.testId === o.testId).sort((a, b) => a.retry - b.retry);
+    const attempts = tries.map((r) => r.status);
+    const tracePath = tries.filter((r) => r.tracePath).at(-1)?.tracePath;
     const others = failing.filter((f) => f.testId !== o.testId);
     return {
       testId: o.testId,
@@ -94,6 +98,7 @@ export function buildTriageContexts(history: StoredRun[], runId?: string): Triag
         sameError: others.filter((f) => errorSignature(f.errorMessage) === signature).length,
       },
       otherFailures: others.slice(0, 10).map((f) => ({ title: f.title, error: firstLine(f.errorMessage) })),
+      ...(tracePath ? { tracePath } : {}),
     };
   });
 }

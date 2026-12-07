@@ -141,6 +141,11 @@ export default tseslint.config(
     rules: { 'playwright/expect-expect': 'off' },
   },
   {
+    // The demo Electron app is CommonJS: a sandboxed preload can only require('electron').
+    files: ['packages/playwright-framework/demo-apps/electron/**/*.js'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // React components and the web app: the rules of hooks.
     files: ['packages/dashboard/**/*.tsx', 'apps/web/**/*.tsx'],
     plugins: { 'react-hooks': reactHooks },

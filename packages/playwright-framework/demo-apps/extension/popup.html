@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Word count</title>
+    <style>
+      body {
+        font:
+          14px/1.5 system-ui,
+          sans-serif;
+        margin: 12px;
+        min-width: 240px;
+      }
+      label {
+        display: block;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Word count</h1>
+    <p id="result" role="status">Counting…</p>
+    <label>
+      Mark paragraphs longer than (words)
+      <input id="threshold" type="number" min="10" max="500" />
+    </label>
+    <button id="save" type="button">Save</button>
+    <script src="popup.js"></script>
+  </body>
+</html>

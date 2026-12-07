@@ -53,6 +53,16 @@ export const config = {
       'AIQA_QUARANTINE_FILE',
       path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'quarantine.json'),
     ),
+    /** Changes a viewer's chat asked for, sent to the admins to decide (four eyes). */
+    requests: env(
+      'AIQA_REQUESTS_FILE',
+      path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'change-requests.json'),
+    ),
+    /** The UX scorecard the latest Allure merge wrote (pnpm report:allure). */
+    uxScorecard: env(
+      'AIQA_UX_SCORECARD',
+      path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'ux-scorecard.json'),
+    ),
     /** Chat budgets and switches the admin area changes. */
     settings: env(
       'AIQA_WEB_SETTINGS',

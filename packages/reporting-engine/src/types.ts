@@ -29,6 +29,8 @@ export interface ResultRecord {
   failureCategory?: string;
   /** Numbers the test recorded with `metric` annotations, e.g. { lcp_ms: 412, transfer_bytes: 337291 }. */
   metrics?: Record<string, number>;
+  /** The attempt's Playwright trace (trace.zip), when one was kept: the triage agent reads it. */
+  tracePath?: string;
 }
 
 export interface StoredRun {

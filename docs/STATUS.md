@@ -57,7 +57,24 @@ Done and run on the laptop: lint, typecheck, format, unit tests with coverage, `
 | Flakiness controls       | changed specs ×3 on PRs, `--fail-on-flaky-tests` and the time budget on `main`                                      |
 | Playwright canary        | weekly workflow on Playwright's `next` tag                                                                          |
 
-Still to do in Phase 7: the `ux` project (responsive, themes, keyboard, zoom, pseudo-locale, three-engine baselines, UX budgets), multi-user and API+UI hybrid flows, Electron and extension demos, the UX scorecard and the trace analysis agent.
+## UI and UX in depth, steps 2 and 3 (Phase 7, 7 Dec)
+
+| Item                     | What there is now                                                                                                                                                                                                                                                                     | Run                                                       |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `@aiqa/ux`               | Checks for any page: four widths, 44 px targets, overlaps, clipped text, contrast in both themes, reduced motion, keyboard (order, visible focus, traps), Escape, reflow, 200% zoom, text spacing, pseudo-locale, right to left, CLS and INP budgets ([ux-testing.md](ux-testing.md)) | 15 unit tests                                             |
+| `ux` project, demo sites | SauceDemo (login, products, cart) and TodoMVC; 110 reviewed findings in `ux-known.json`, each with its reason                                                                                                                                                                         | 28 of 28 on the laptop                                    |
+| `ux` project, web app    | Every page; the known list is empty, so findings are fixed in the app: targets under 44 px and two grids wider than a 320 px screen, fixed in `styles.css` (under 900 px only)                                                                                                        | to confirm in CI                                          |
+| Screenshot baselines     | The web app's pages in Chromium, Firefox and WebKit, in Playwright's Linux image; one folder per engine                                                                                                                                                                               | Firefox and WebKit made by the next CI run                |
+| Two people at once       | Four-eyes approval: a viewer sends a chat change to the admins, a different admin decides; three tests, two of them API + UI                                                                                                                                                          | to confirm in CI                                          |
+| Electron and extension   | `demo-apps/`: an Electron notes app (main process, preload bridge, menu) and a Manifest V3 extension (content script, popup, settings)                                                                                                                                                | Electron 3 of 3 on the laptop; extension to confirm in CI |
+| UX scorecard             | Every `ux` test's findings by surface and area, in Allure and on the KPIs page                                                                                                                                                                                                        | 3 unit tests                                              |
+| Trace analysis           | Triage reads a failed attempt's `trace.zip`: the failing action, the steps before it, console errors, failed requests                                                                                                                                                                 | 3 unit tests                                              |
+
+Found on the way: the demo-site run showed five false positives in the checks themselves (a styled control over
+its own input, two pixels of rounding, a hidden select's options, todos sharing a name, a menu still sliding in),
+and the web app's run a sixth (the table inside a closed `<details>` still has a box); each is fixed and has a test.
+The Kubernetes run of 7 Dec found `toBeDownloaded` used `download.path()`, which a remote browser cannot give;
+it now uses `saveAs()`.
 
 ## Load testing in depth (Phase 6, 7 Dec)
 

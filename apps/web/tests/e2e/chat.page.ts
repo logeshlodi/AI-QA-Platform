@@ -11,7 +11,7 @@ export class ChatPage {
   readonly answers = () => this.transcript().locator('.aiqa-chat__msg--assistant');
   readonly approvals = () =>
     this.transcript().getByRole('listitem', { name: /^Change waiting for approval/ });
-  readonly send = () => this.page.getByRole('button', { name: 'Send' });
+  readonly send = () => this.page.getByRole('button', { name: 'Send', exact: true });
   readonly stop = () => this.page.getByRole('button', { name: 'Stop' });
 
   async open() {

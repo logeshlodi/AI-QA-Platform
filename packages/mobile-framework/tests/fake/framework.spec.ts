@@ -1,9 +1,22 @@
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { attachEvidence } from '../../src/evidence';
 import { expect, test } from '../../src/fixtures';
 
 // The framework's plumbing against Appium's fake driver: a real Appium server and a real
 // WebdriverIO session, with a pretend app (fixtures/fake-app.xml) instead of a phone. If these pass,
 // a failure on the emulator is about the app or the device, not the framework.
+
+/** The version of the appium package this workspace installed, read from its package.json. */
+function installedAppiumVersion(): string {
+  let dir = path.dirname(createRequire(__filename).resolve('appium'));
+  while (!fs.existsSync(path.join(dir, 'package.json')) || !dir.endsWith(`${path.sep}appium`)) {
+    if (path.dirname(dir) === dir) throw new Error('appium is not installed in this workspace');
+    dir = path.dirname(dir);
+  }
+  return (JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')) as { version: string }).version;
+}
 
 test.describe('The mobile framework, on Appium fake driver', { tag: '@mobile' }, () => {
   test('starts its own Appium server from the pinned packages and opens a W3C session', async ({
@@ -13,7 +26,9 @@ test.describe('The mobile framework, on Appium fake driver', { tag: '@mobile' },
     const status = (await (await fetch(`${appium.url}/status`)).json()) as {
       value: { build: { version: string } };
     };
-    expect(status.value.build.version).toBe('4.0.1');
+    // The server must be the Appium this package installed (the catalog pin), whatever its version:
+    // a hard-coded '4.0.1' failed Dependabot's 4.0.2 bump.
+    expect(status.value.build.version).toBe(installedAppiumVersion());
     expect(driver.sessionId).toMatch(/^[0-9a-f-]{36}$/);
     // WebdriverIO 10 only speaks W3C; the server returns the capabilities it accepted.
     expect(driver.capabilities).toMatchObject({ platformName: 'Fake' });

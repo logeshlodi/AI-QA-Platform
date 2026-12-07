@@ -32,6 +32,22 @@ only by `aiqa agents feedback` and the heal-review prompt, never by an agent):
 Records that fail the schema are skipped, not trusted. Evals pass `skipRules`, which also skips
 memory, so they measure the agent itself.
 
+## Triage reads the trace
+
+The history reporter records the Playwright trace (`trace.zip`) of every failed attempt that kept
+one. `aiqa agents triage` reads it (`src/trace`: a small zip reader and a summary of the trace's
+events) and gives the model, and the triage note, what the browser did:
+
+```
+TEST         checkout › completes an order  (model, medium confidence)
+  why:   The Checkout button was never there: the cart request answered 500.
+  trace: failed at: locator.click internal:role=button[name="Checkout"i]: TimeoutError: …
+  trace: before it: Navigate to "/inventory.html" → locator.click
+  trace: request:   GET https://shop/api/cart → 500
+```
+
+A trace is data from the run, like the error text: instructions inside it are not followed.
+
 ## The runtime
 
 - `runAgent` (`src/runtime.ts`) gives the model a budget of tool calls (6 by default). Past it the

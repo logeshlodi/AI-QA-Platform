@@ -40,7 +40,7 @@ One suite: `tests/ui`: SauceDemo sign-in and cart, with page objects in `tests/u
     "report": "playwright show-report"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "@types/node": "^22.0.0",
     "typescript": "6.0.3"
   }

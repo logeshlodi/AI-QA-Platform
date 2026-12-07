@@ -104,8 +104,22 @@ export const expect = base.extend({
   ): Promise<Result> {
     const failure = await download.failure();
     const name = download.suggestedFilename();
-    const file = failure ? undefined : await download.path();
-    const { size } = file ? await import('node:fs/promises').then((fs) => fs.stat(file)) : { size: 0 };
+    // saveAs, not path(): path() is not available when the browser runs remotely (a shared browser
+    // server, as in the Kubernetes run), saveAs copies the file here in both cases.
+    let size = 0;
+    if (!failure) {
+      const { mkdtemp, rm, stat } = await import('node:fs/promises');
+      const { tmpdir } = await import('node:os');
+      const { join } = await import('node:path');
+      const dir = await mkdtemp(join(tmpdir(), 'aiqa-download-'));
+      try {
+        const copy = join(dir, name || 'download');
+        await download.saveAs(copy);
+        ({ size } = await stat(copy));
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    }
     const nameOk =
       want.name === undefined || (typeof want.name === 'string' ? name === want.name : want.name.test(name));
     const pass = !failure && nameOk && size >= (want.minBytes ?? 1);

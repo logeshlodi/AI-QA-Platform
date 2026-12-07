@@ -148,6 +148,19 @@ describe('buildTriageContexts', () => {
     expect(triageByRules(b)?.label).toBe('flaky');
   });
 
+  it("points at the last failed attempt's trace, when one was kept", () => {
+    const withTrace = [
+      run('r4', '2026-11-04T10:00:00Z', [
+        { ...result('r4', 'a', 'failed', 0, 'boom'), tracePath: '/t/a-0/trace.zip' },
+        { ...result('r4', 'a', 'failed', 1, 'boom'), tracePath: '/t/a-1/trace.zip' },
+        result('r4', 'b', 'failed', 0, 'boom'),
+      ]),
+    ];
+    const contexts = buildTriageContexts(withTrace);
+    expect(contexts.find((c) => c.testId === 'a')?.tracePath).toBe('/t/a-1/trace.zip');
+    expect(contexts.find((c) => c.testId === 'b')).not.toHaveProperty('tracePath');
+  });
+
   it('reads an earlier run when asked', () => {
     expect(buildTriageContexts(history, 'r2').map((c) => c.testId)).toEqual(['a']);
     expect(buildTriageContexts(history, 'missing')).toEqual([]);

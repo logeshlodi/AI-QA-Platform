@@ -75,6 +75,10 @@ export class SqliteRunRepository implements RunRepository {
     if (!columns.some((column) => column.name === 'metrics')) {
       this.db.exec('ALTER TABLE test_result ADD COLUMN metrics TEXT');
     }
+    // ...and before each attempt's Playwright trace was recorded (for the triage agent).
+    if (!columns.some((column) => column.name === 'trace_path')) {
+      this.db.exec('ALTER TABLE test_result ADD COLUMN trace_path TEXT');
+    }
     // ...and before the CI system that ran each run was recorded (for the KPI page).
     if (
       !this.db
@@ -105,7 +109,7 @@ export class SqliteRunRepository implements RunRepository {
           run.pipeline ?? null,
         );
       const insert = this.db.prepare(
-        'INSERT INTO test_result (run_id, test_id, retry, title, file, status, duration_ms, error_message, failure_category, project, metrics) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO test_result (run_id, test_id, retry, title, file, status, duration_ms, error_message, failure_category, project, metrics, trace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       );
       for (const r of results) {
         insert.run(
@@ -120,6 +124,7 @@ export class SqliteRunRepository implements RunRepository {
           r.failureCategory ?? null,
           r.project,
           r.metrics ? JSON.stringify(r.metrics) : null,
+          r.tracePath ?? null,
         );
       }
       this.db.exec('COMMIT');
@@ -157,6 +162,7 @@ export class SqliteRunRepository implements RunRepository {
         errorMessage: optional(r.error_message),
         failureCategory: optional(r.failure_category),
         metrics: parseMetrics(r.metrics),
+        ...(optional(r.trace_path) ? { tracePath: optional(r.trace_path) } : {}),
       })),
     }));
   }

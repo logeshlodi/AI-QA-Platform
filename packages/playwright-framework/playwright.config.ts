@@ -17,6 +17,12 @@ const LABS = [
 ];
 // Lighthouse audits launch their own browser with a debugging port, so they get a dedicated project.
 const AUDITS = '**/audits/**';
+// UX checks (@aiqa/ux) on the demo sites: one project, Chromium at four widths, not per browser.
+const UX = '**/ux/**';
+// The Electron app and the browser extension: their own project, on request (PW_DESKTOP=1, set by
+// `pnpm test:desktop`), because Electron downloads its own binary and Linux needs a display (xvfb).
+const DESKTOP = ['**/desktop/**', '**/extension/**'];
+const desktop = process.env.PW_DESKTOP === '1';
 // Performance specs read DevTools data (throttling, heap), so they run on Chromium only, in their own
 // project, and only on request (PW_PERF=1, set by `pnpm test:perf`, which also passes --workers=1):
 // measured alongside the rest of the suite, tests would slow each other down.
@@ -88,21 +94,38 @@ export default defineConfig<Options>({
       ...quarantine,
       use: { ...devices['Desktop Chrome'], channel },
       dependencies: ready,
-      testIgnore: [AUDITS, PERF],
+      testIgnore: [AUDITS, PERF, UX, ...DESKTOP],
     },
     {
       name: 'firefox',
       ...quarantine,
       use: { ...devices['Desktop Firefox'] },
       dependencies: ready,
-      testIgnore: [...LABS, AUDITS, PERF],
+      testIgnore: [...LABS, AUDITS, PERF, UX, ...DESKTOP],
     },
     {
       name: 'webkit',
       ...quarantine,
       use: { ...devices['Desktop Safari'] },
       dependencies: ready,
-      testIgnore: [...LABS, AUDITS, PERF],
+      testIgnore: [...LABS, AUDITS, PERF, UX, ...DESKTOP],
+    },
+    ...(desktop
+      ? [
+          {
+            // No setup dependency: neither app reaches the demo sites.
+            name: 'desktop',
+            testMatch: DESKTOP,
+            retries: 0,
+          },
+        ]
+      : []),
+    {
+      name: 'ux',
+      use: { ...devices['Desktop Chrome'], channel },
+      dependencies: ready,
+      testMatch: UX,
+      timeout: 90_000,
     },
     {
       name: 'lighthouse',

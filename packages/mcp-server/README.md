@@ -21,7 +21,7 @@ Code as `aiqa`. `triage_failures` uses a model only when one is configured (`AI_
 
 This package also holds the set-up for Playwright's browser MCP server (`@playwright/mcp`):
 `playwright-mcp.config.json` turns every capability on (72 tools), and the root `.mcp.json` registers
-it as `playwright`. It runs on the repository's Playwright 1.65.1 through an override in
+it as `playwright`. It runs on the repository's Playwright 1.65.2 through an override in
 `pnpm-workspace.yaml`. `tests/playwright-mcp.test.ts` checks the tool groups in the unit suite;
 `pnpm test:mcp:playwright` drives a browser through every group. See
 [docs/playwright-mcp.md](../../docs/playwright-mcp.md).

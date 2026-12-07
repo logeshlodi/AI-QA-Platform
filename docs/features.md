@@ -11,35 +11,39 @@ is not one of the three.
 - **experimental**: depends on a language model's answers; measured by evals every night, never
   trusted without a person's review, and free to change in any release.
 
-| Feature                                                                      | Package                      | Stability    |
-| ---------------------------------------------------------------------------- | ---------------------------- | ------------ |
-| UI suite: page objects, fixtures, cross-browser and mobile-viewport projects | `@aiqa/playwright-framework` | stable       |
-| Visual comparison and accessibility (axe) checks                             | `@aiqa/playwright-framework` | stable       |
-| Browser performance: Web Vitals, page weight, memory, Lighthouse             | `@aiqa/playwright-framework` | stable       |
-| API suite: REST, GraphQL, SOAP clients with zod-checked responses            | `@aiqa/api-framework`        | stable       |
-| Data and messaging suites: Postgres, MongoDB, Kafka, RabbitMQ                | `@aiqa/data-framework`       | stable       |
-| Order service (the system under test for data, contract and load suites)     | `@aiqa/order-service`        | stable       |
-| Consumer-driven contracts (Pact, HTTP and Kafka)                             | `@aiqa/contract-tests`       | stable       |
-| k6 load tests (smoke, load, stress profiles)                                 | `@aiqa/load-tests`           | stable       |
-| Test data: seeded builders and generators                                    | `@aiqa/test-data-engine`     | stable       |
-| Shared configuration, targets, logging, correlation ids, flaky quarantine    | `@aiqa/shared`               | stable       |
-| Custom matchers: toast, table row, download, API schema, axe                 | `@aiqa/expect`               | beta         |
-| Run history, flaky detection, KPIs, Allure report of every suite, report hub | `@aiqa/reporting-engine`     | stable       |
-| Rule-based self-healing with an audit of every heal                          | `@aiqa/self-healing-engine`  | stable       |
-| Failure analysis rules (triage categories)                                   | `@aiqa/ai-engine`            | stable       |
-| `aiqa` command line: history, data, quarantine, test selection, generators   | `@aiqa/cli`                  | stable       |
-| Starter projects (`aiqa new project`)                                        | `@aiqa/templates`            | stable       |
-| Security scans: CodeQL, Semgrep, gitleaks, ZAP, OSV, licences, SonarCloud    | `.github/workflows/`         | stable       |
-| Docs site and learning path                                                  | `@aiqa/documentation`        | stable       |
-| Break-it labs                                                                | `@aiqa/examples`             | stable       |
-| Interview question bank                                                      | `@aiqa/interview-learning`   | stable       |
-| AI kit for Copilot, Claude Code and Codex (skills, prompts, agents, evals)   | `ai-kit/`                    | beta         |
-| Android suite through Appium                                                 | `@aiqa/mobile-framework`     | beta         |
-| Kubernetes stack (Helm chart, kind) with Loki and Tempo tracing              | `infrastructure/kubernetes/` | beta         |
-| Web app: dashboard, KPIs, chat with approvals, admin                         | `@aiqa/web`                  | beta         |
-| Dashboard components and their component tests                               | `@aiqa/dashboard`            | beta         |
-| MCP server (run history, flaky tests, triage as tools)                       | `@aiqa/mcp-server`           | beta         |
-| Agents' rule-first decisions (triage, test selection, flaky hunter)          | `@aiqa/ai-agents`            | beta         |
-| Model-written tests, plans, summaries and reviews; the judge model           | `@aiqa/ai-agents`            | experimental |
-| The model tie-breaker in self-healing                                        | `@aiqa/self-healing-engine`  | experimental |
-| Kit evals answered by a local model (`aiqa agents eval kit`)                 | `@aiqa/ai-agents`            | experimental |
+| Feature                                                                                         | Package                      | Stability    |
+| ----------------------------------------------------------------------------------------------- | ---------------------------- | ------------ |
+| UI suite: page objects, fixtures, cross-browser and mobile-viewport projects                    | `@aiqa/playwright-framework` | stable       |
+| Visual comparison and accessibility (axe) checks                                                | `@aiqa/playwright-framework` | stable       |
+| Browser performance: Web Vitals, page weight, memory, Lighthouse                                | `@aiqa/playwright-framework` | stable       |
+| API suite: REST, GraphQL, SOAP clients with zod-checked responses                               | `@aiqa/api-framework`        | stable       |
+| Data and messaging suites: Postgres, MongoDB, Kafka, RabbitMQ                                   | `@aiqa/data-framework`       | stable       |
+| Order service (the system under test for data, contract and load suites)                        | `@aiqa/order-service`        | stable       |
+| Consumer-driven contracts (Pact, HTTP and Kafka)                                                | `@aiqa/contract-tests`       | stable       |
+| k6 load tests (smoke, load, stress profiles)                                                    | `@aiqa/load-tests`           | stable       |
+| Test data: seeded builders and generators                                                       | `@aiqa/test-data-engine`     | stable       |
+| Shared configuration, targets, logging, correlation ids, flaky quarantine                       | `@aiqa/shared`               | stable       |
+| Custom matchers: toast, table row, download, API schema, axe                                    | `@aiqa/expect`               | beta         |
+| UX checks: layout, touch targets, reflow, zoom, text spacing, keyboard, pseudo-locale, RTL      | `@aiqa/ux`                   | beta         |
+| UX scorecard: every ux check by surface and area, in Allure and on the KPIs page                | `@aiqa/reporting-engine`     | beta         |
+| Four-eyes approval: a viewer's chat change decided by a different admin                         | `@aiqa/web`                  | beta         |
+| Trace analysis in triage: the failing action, console errors and failed requests from trace.zip | `@aiqa/ai-agents`            | beta         |
+| Run history, flaky detection, KPIs, Allure report of every suite, report hub                    | `@aiqa/reporting-engine`     | stable       |
+| Rule-based self-healing with an audit of every heal                                             | `@aiqa/self-healing-engine`  | stable       |
+| Failure analysis rules (triage categories)                                                      | `@aiqa/ai-engine`            | stable       |
+| `aiqa` command line: history, data, quarantine, test selection, generators                      | `@aiqa/cli`                  | stable       |
+| Starter projects (`aiqa new project`)                                                           | `@aiqa/templates`            | stable       |
+| Security scans: CodeQL, Semgrep, gitleaks, ZAP, OSV, licences, SonarCloud                       | `.github/workflows/`         | stable       |
+| Docs site and learning path                                                                     | `@aiqa/documentation`        | stable       |
+| Break-it labs                                                                                   | `@aiqa/examples`             | stable       |
+| Interview question bank                                                                         | `@aiqa/interview-learning`   | stable       |
+| AI kit for Copilot, Claude Code and Codex (skills, prompts, agents, evals)                      | `ai-kit/`                    | beta         |
+| Android suite through Appium                                                                    | `@aiqa/mobile-framework`     | beta         |
+| Kubernetes stack (Helm chart, kind) with Loki and Tempo tracing                                 | `infrastructure/kubernetes/` | beta         |
+| Web app: dashboard, KPIs, chat with approvals, admin                                            | `@aiqa/web`                  | beta         |
+| Dashboard components and their component tests                                                  | `@aiqa/dashboard`            | beta         |
+| MCP server (run history, flaky tests, triage as tools)                                          | `@aiqa/mcp-server`           | beta         |
+| Agents' rule-first decisions (triage, test selection, flaky hunter)                             | `@aiqa/ai-agents`            | beta         |
+| Model-written tests, plans, summaries and reviews; the judge model                              | `@aiqa/ai-agents`            | experimental |
+| The model tie-breaker in self-healing                                                           | `@aiqa/self-healing-engine`  | experimental |
+| Kit evals answered by a local model (`aiqa agents eval kit`)                                    | `@aiqa/ai-agents`            | experimental |

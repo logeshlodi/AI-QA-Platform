@@ -5,7 +5,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createRunRepository, type ResultRecord, type StoredRun } from '@aiqa/reporting-engine';
+import {
+  createRunRepository,
+  type ResultRecord,
+  type StoredRun,
+  type UxScorecard,
+} from '@aiqa/reporting-engine';
 import { createHealRepository } from '@aiqa/self-healing-engine/src/store/factory';
 
 export const FIXTURE_DIR = path.resolve(__dirname, '..', '.fixture-data');
@@ -15,6 +20,7 @@ export const AGENT_LOG = path.join(FIXTURE_DIR, 'agents', 'runs.jsonl');
 export const CHAT_LOG = path.join(FIXTURE_DIR, 'agents', 'chat.jsonl');
 export const QUARANTINE_FILE = path.join(FIXTURE_DIR, 'quarantine.json');
 export const SETTINGS_FILE = path.join(FIXTURE_DIR, 'web-settings.json');
+export const UX_SCORECARD = path.join(FIXTURE_DIR, 'ux-scorecard.json');
 
 const UI_TESTS = [
   ['login-standard', 'login › signs in a standard user', 'tests/e2e/login.spec.ts'],
@@ -233,6 +239,30 @@ export function seed(): void {
     },
   ];
   fs.writeFileSync(AGENT_LOG, agentRuns.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+  // A UX scorecard as pnpm report:allure writes it (@aiqa/reporting-engine uxScorecard).
+  const scorecard: UxScorecard = {
+    generatedAt: at(21, 10),
+    score: 88,
+    surfaces: [
+      {
+        surface: 'UI',
+        score: 70,
+        areas: [
+          { area: 'Responsive', checks: 16, passed: 10, known: 6, failed: 0 },
+          { area: 'Keyboard', checks: 4, passed: 4, known: 0, failed: 0 },
+        ],
+        newFindings: [],
+      },
+      {
+        surface: 'Web app',
+        score: 100,
+        areas: [{ area: 'Responsive', checks: 36, passed: 36, known: 0, failed: 0 }],
+        newFindings: [],
+      },
+    ],
+  };
+  fs.writeFileSync(UX_SCORECARD, JSON.stringify(scorecard, null, 2));
 }
 
 if (require.main === module) {
