@@ -91,8 +91,8 @@ catalogs:
       specifier: 0.0.86
       version: 0.0.86
     '@playwright/test':
-      specifier: 1.65.1
-      version: 1.65.1
+      specifier: 1.65.2
+      version: 1.65.2
     '@seriousme/openapi-schema-validator':
       specifier: 2.12.0
       version: 2.12.0
@@ -460,7 +460,7 @@ importers:
         version: 6.2.19
       next:
         specifier: 'catalog:'
-        version: 16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       openid-client:
         specifier: 'catalog:'
         version: 6.9.1
@@ -479,7 +479,7 @@ importers:
         version: 4.14.1(playwright-core@1.65.1)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.7
@@ -491,7 +491,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.1)
+        version: 3.15.0(@playwright/test@1.65.2)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -557,10 +557,10 @@ importers:
         version: 10.6.0
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.1)
+        version: 3.15.0(@playwright/test@1.65.2)
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
@@ -600,7 +600,7 @@ importers:
         version: 4.14.1(playwright-core@1.65.1)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       commander:
         specifier: 'catalog:'
         version: 15.1.0
@@ -619,7 +619,7 @@ importers:
     devDependencies:
       allure-vitest:
         specifier: 'catalog:'
-        version: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))(vitest@5.1.2)
+        version: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))(vitest@5.1.2)
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -631,7 +631,7 @@ importers:
         version: 4.14.1(playwright-core@1.65.1)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -673,7 +673,7 @@ importers:
         version: 2.20.0(supports-color@7.2.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -698,7 +698,7 @@ importers:
         version: 8.23.1
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.1)
+        version: 3.15.0(@playwright/test@1.65.2)
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
@@ -707,7 +707,7 @@ importers:
     dependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       jose:
         specifier: 'catalog:'
         version: 6.2.19
@@ -723,7 +723,7 @@ importers:
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
 
   packages/interview-learning: {}
 
@@ -780,7 +780,7 @@ importers:
         version: link:../shared
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       appium:
         specifier: 'catalog:'
         version: 4.0.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -799,7 +799,7 @@ importers:
         version: 7.0.2(@appium/logger@3.0.0)(appium@4.0.2(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0))(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.1)
+        version: 3.15.0(@playwright/test@1.65.2)
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
@@ -829,10 +829,10 @@ importers:
         version: 4.14.1(playwright-core@1.65.1)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.1)
+        version: 3.15.0(@playwright/test@1.65.2)
       lighthouse:
         specifier: 'catalog:'
         version: 13.7.0(supports-color@7.2.0)(yauzl@3.4.0)
@@ -857,7 +857,7 @@ importers:
         version: link:../ai-engine
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
 
   packages/self-healing-engine:
     dependencies:
@@ -881,7 +881,7 @@ importers:
     dependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.1
+        version: 1.65.2
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -2638,8 +2638,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@playwright/test@1.65.1':
-    resolution: {integrity: sha512-y+NCIRm2LvY4slUVWvGh1nujJ8RF/hEisIsq2mtUPgdQC4L701bq5hZGMhrpeXjACvwvO9tj5dJqhvM6TP9lbw==}
+  '@playwright/test@1.65.2':
+    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -5488,8 +5488,18 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.65.1:
     resolution: {integrity: sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8744,9 +8754,9 @@ snapshots:
       playwright: 1.65.1
       playwright-core: 1.65.1
 
-  '@playwright/test@1.65.1':
+  '@playwright/test@1.65.2':
     dependencies:
-      playwright: 1.65.1
+      playwright: 1.65.2
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
@@ -9384,20 +9394,20 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  allure-js-commons@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1)):
+  allure-js-commons@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2)):
     dependencies:
       md5: 2.3.0
     optionalDependencies:
-      allure-playwright: 3.15.0(@playwright/test@1.65.1)
+      allure-playwright: 3.15.0(@playwright/test@1.65.2)
 
-  allure-playwright@3.15.0(@playwright/test@1.65.1):
+  allure-playwright@3.15.0(@playwright/test@1.65.2):
     dependencies:
-      '@playwright/test': 1.65.1
-      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))
+      '@playwright/test': 1.65.2
+      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))
 
-  allure-vitest@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))(vitest@5.1.2):
+  allure-vitest@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))(vitest@5.1.2):
     dependencies:
-      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.1))
+      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))
       vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@22.20.7)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - allure-playwright
@@ -11555,7 +11565,7 @@ snapshots:
 
   neotraverse@1.0.2: {}
 
-  next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.0(@babel/core@8.0.10)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.0
       '@next/safe-image-optimization': 0.0.5
@@ -11576,7 +11586,7 @@ snapshots:
       '@next/swc-win32-arm64-msvc': 16.5.0
       '@next/swc-win32-x64-msvc': 16.5.0
       '@opentelemetry/api': 1.10.0
-      '@playwright/test': 1.65.1
+      '@playwright/test': 1.65.2
     transitivePeerDependencies:
       - '@babel/core'
       - '@next/safe-image-optimization-wasm32'
@@ -11848,9 +11858,15 @@ snapshots:
 
   playwright-core@1.65.1: {}
 
+  playwright-core@1.65.2: {}
+
   playwright@1.65.1:
     dependencies:
       playwright-core: 1.65.1
+
+  playwright@1.65.2:
+    dependencies:
+      playwright-core: 1.65.2
 
   plist@5.1.2:
     dependencies:
