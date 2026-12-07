@@ -8,6 +8,10 @@ packages:
 ignoredOptionalDependencies:
   - sharp
 
+# Electron's install script downloads its binary, which the desktop specs launch.
+onlyBuiltDependencies:
+  - electron
+
 ignoredBuiltDependencies:
   - pnpm
   # Pact's usage-analytics package phones home from its install script; never run it.
@@ -37,6 +41,8 @@ overrides:
 catalog:
   # Test runner and Playwright plugins
   '@playwright/test': 1.65.1
+  # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
+  'electron': 45.6.1
   'allure-playwright': 3.15.0
   'allure-vitest': 3.15.0
   'allure': 3.33.0
