@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@aiqa/ai-engine": "workspace:*",
+    "@aiqa/expect": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/self-healing-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",

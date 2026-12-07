@@ -3,7 +3,7 @@ import { DataScreen } from '../../src/screens/demo-app';
 
 // Where an app keeps data decides what survives a restart and what "Clear storage" removes.
 
-test.describe('Data the app keeps', { tag: ['@mobile', '@android'] }, () => {
+test.describe('Data the app keeps', { tag: ['@mobile', '@android', '@regression', '@team-mobile'] }, () => {
   test.beforeEach(async ({ app, screens }) => {
     await app.reset();
     // A deep link sent before React Native has loaded is dropped: wait for the first screen.

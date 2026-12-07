@@ -72,3 +72,22 @@ only a real browser can show. The platform's own code has a pyramid too: see
 | Agent accuracy and quality | nightly evals and judge                     | below each agent's gate              |
 | Defect escape rate         | bugs found after a release ÷ all bugs found | planned, once issues are tracked     |
 | Defect removal efficiency  | bugs found before release ÷ all bugs found  | planned, with the escape rate        |
+
+## Flakiness controls
+
+A flaky test is caught at three points, each cheaper than the one after it.
+
+| Where          | What runs                                                                                                               | What fails it                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Pull request   | `changed-specs` job: only the specs the PR changed (`--only-changed`), three times each (`--repeat-each=3`), no retries | any failure in any of the three runs             |
+| Push to `main` | UI shards with `--fail-on-flaky-tests`                                                                                  | a test that failed once and passed on retry      |
+| Every test     | the auto `timeBudget` fixture (60 s default, `timeBudgetMs` option per test or file)                                    | over budget: an annotation; on `main`, a failure |
+| Weekly         | `Playwright canary` workflow: journeys, smoke, patterns and features on Playwright's `next`                             | nothing blocks; a failure is next upgrade's work |
+
+The time budget is a test option, so a slow test says so where it is written:
+
+```ts
+test.use({ timeBudgetMs: 120_000 }); // the PDF export renders a 40-page report
+```
+
+`AIQA_ENFORCE_TIME_BUDGET=1` turns the annotation into a failure; CI sets it on pushes to `main`, not on pull requests, so a slow new test is visible in review before it blocks anyone.

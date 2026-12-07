@@ -35,6 +35,7 @@ test('from the runs list to one run, and its failing test with the error', async
     .getByRole('listitem')
     .filter({ hasText: 'checkout › completes an order with two items' });
   await expect(failed).toContainText('1 retry');
+  // eslint-disable-next-line playwright/no-raw-locators -- the failure text is in a <pre>, which has no role
   await expect(failed.locator('pre')).toContainText('Thank you for your order!');
 });
 

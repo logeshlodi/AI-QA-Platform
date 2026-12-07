@@ -14,7 +14,9 @@ test.describe('cross-site request forgery on the admin settings', () => {
   /** The settings form's hidden fields: the Server Function's id is public, in the page's own HTML. */
   async function settingsFormFields(page: import('@playwright/test').Page) {
     await page.goto('/admin');
+    // eslint-disable-next-line playwright/no-raw-locators -- a form without an accessible name has no role
     const form = page.getByRole('region', { name: 'Chat budget' }).locator('form');
+    // eslint-disable-next-line playwright/no-raw-locators -- hidden inputs have no role: this is what it inspects
     const hidden = await form
       .locator('input[type="hidden"]')
       .evaluateAll((inputs) =>
@@ -108,6 +110,7 @@ test.describe('stored cross-site scripting', () => {
 
     // The title appears exactly as stored: escaped text, not elements.
     await expect(page.getByText(XSS_TITLE, { exact: true })).toBeVisible();
+    // eslint-disable-next-line playwright/no-raw-locators -- the XSS probe: no <img> from the injected title may exist
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     expect(await page.evaluate(() => (window as unknown as { __xss?: number }).__xss)).toBeUndefined();
     expect(dialogs).toEqual([]);

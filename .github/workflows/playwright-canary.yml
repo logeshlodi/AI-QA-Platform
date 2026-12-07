@@ -1,0 +1,48 @@
+name: Playwright canary
+# Weekly: the journeys, smoke and feature specs on Playwright's next version (the `next` npm tag), so
+# a breaking change shows up here, weeks before the upgrade, instead of in the upgrade's pull request.
+# A failure here does not block anything; read it as "what the next upgrade will need".
+on:
+  schedule: [{ cron: '30 3 * * 1' }] # Monday 09:00 IST
+  workflow_dispatch:
+
+concurrency: { group: playwright-canary, cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  canary:
+    name: Specs on Playwright next
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Switch the catalog to Playwright next
+        id: next
+        run: |
+          next="$(npm view @playwright/test@next version)"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+          sed -i -E "s#^(  '@playwright/test': ).*#\1${next}#; s#^(  '@playwright/mcp>playwright-core': ).*#\1${next}#" pnpm-workspace.yaml
+          grep -n "playwright" pnpm-workspace.yaml
+          pnpm install --no-frozen-lockfile
+          pnpm --filter @aiqa/playwright-framework exec playwright --version
+      - run: pnpm --filter @aiqa/playwright-framework exec playwright install --with-deps chromium firefox webkit
+      - name: Type-check against the next version's types
+        run: pnpm typecheck
+      - name: Journeys and smoke in three engines, features in Chromium
+        run: >-
+          pnpm --filter @aiqa/playwright-framework exec playwright test
+          tests/journeys tests/smoke tests/patterns tests/features
+          --project=chromium --project=firefox --project=webkit --grep-invert @audit
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Playwright ${{ steps.next.outputs.version }} (next) against this repository"
+            echo "Current: $(git show HEAD:pnpm-workspace.yaml | grep \"'@playwright/test':\")"
+            echo "Result: ${{ job.status }}. A failure here is the work the next upgrade will need."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          { name: canary-report, path: packages/playwright-framework/playwright-report, retention-days: 14 }

@@ -10,7 +10,7 @@ const granted = async (driver: WebdriverIO.Browser) =>
     appPackage: 'com.wdiodemoapp',
   })) as string[];
 
-test.describe('Runtime permissions', { tag: ['@mobile', '@android'] }, () => {
+test.describe('Runtime permissions', { tag: ['@mobile', '@android', '@regression', '@team-mobile'] }, () => {
   test.beforeEach(async ({ app, screens }) => {
     await app.reset();
     await expect.poll(() => app.state()).toBe(APP_STATE.foreground);

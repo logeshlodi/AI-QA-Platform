@@ -54,6 +54,7 @@ test.describe('AppShell', () => {
       'aria-current',
       'page',
     );
+    // eslint-disable-next-line playwright/no-raw-locators -- checks the aria-current attribute itself
     await expect(nav.locator('[aria-current]')).toHaveCount(1);
     // update() re-renders the same story with new props, without remounting.
     await component.update({ current: '/heals' });

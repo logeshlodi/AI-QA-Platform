@@ -43,6 +43,22 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## UI and UX in depth, step 1 (Phase 7, 7 Dec)
+
+Done and run on the laptop: lint, typecheck, format, unit tests with coverage, `aiqa trace --strict`, ai-kit check, docs build, and 32 of 32 browser specs (journeys, smoke, patterns, matchers) in Chromium with `AIQA_ENFORCE_TIME_BUDGET=1`.
+
+| Item                     | What there is now                                                                                                   |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| eslint-plugin-playwright | 11 rules as errors; every raw locator left has a disable comment with its reason                                    |
+| Tag taxonomy             | level, team and kind tags in `@aiqa/shared`; requirement ids in `requirements.json`; `aiqa trace`: 11 of 11 covered |
+| `@aiqa/expect`           | `toShowToast`, `toHaveTableRow`, `toBeDownloaded`, `toMatchApiSchema`, `toPassAxe`                                  |
+| Fixture architecture     | role fixtures with storage state per role per worker, a time budget, `docs/fixtures.md`                             |
+| Pattern decision record  | ADR 0018: page objects, app actions and screenplay, with the same cart task in all three                            |
+| Flakiness controls       | changed specs ×3 on PRs, `--fail-on-flaky-tests` and the time budget on `main`                                      |
+| Playwright canary        | weekly workflow on Playwright's `next` tag                                                                          |
+
+Still to do in Phase 7: the `ux` project (responsive, themes, keyboard, zoom, pseudo-locale, three-engine baselines, UX budgets), multi-user and API+UI hybrid flows, Electron and extension demos, the UX scorecard and the trace analysis agent.
+
 ## Load testing in depth (Phase 6, 7 Dec)
 
 **Built.** Every kind of load test as a profile of one runner (`pnpm perf:load --list`, guide:
@@ -65,20 +81,22 @@ on the local stack.
 
 **Run on the laptop (7 Dec, Docker stack, one profile after another, each recorded as its own trend).**
 
-| Profile    | Result                                                                                                     |
-| ---------- | ---------------------------------------------------------------------------------------------------------- |
-| smoke, pr  | Passed: every endpoint within its SLO, Apdex 0.98 to 1.0, no error budget spent                            |
-| load       | Passed: ramp to 20 orders/s; end-to-end p95 33 ms                                                          |
-| stress     | Passed on its gate (no errors, 0 of 10,385 accepted orders lost); see below                                |
-| spike      | Passed: within SLO two minutes after a 10x burst                                                           |
-| closed     | Passed                                                                                                     |
-| http2      | Passed: every response over HTTP/2 through the TLS edge                                                    |
-| grpc, ws   | Passed: PlaceOrder and the WatchOrder stream; the WebSocket stream                                         |
-| rabbitmq   | Passed: notifications on orders.events and receipted publishes, over Web-STOMP                             |
-| kafka      | Passed: 12,001 orders written to orders.placed, write p95 8 ms, 0 lost                                     |
-| volume     | Passed: a million orders seeded in 96 s; reads and history pages within SLO                                |
-| deps       | Passed: Kafka, then Postgres, stopped 30 s each; 0 of 2,772 accepted orders lost; p95 72 ms after recovery |
-| breakpoint | 150.5 orders/s, the highest rate still within objective; stopped itself at about 159                       |
+| Profile              | Result                                                                                                                                |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| smoke, pr            | Passed: every endpoint within its SLO, Apdex 0.98 to 1.0, no error budget spent                                                       |
+| load                 | Passed: ramp to 20 orders/s; end-to-end p95 33 ms                                                                                     |
+| stress               | Passed on its gate (no errors, 0 of 10,385 accepted orders lost); see below                                                           |
+| spike                | Passed: within SLO two minutes after a 10x burst                                                                                      |
+| closed               | Passed                                                                                                                                |
+| http2                | Passed: every response over HTTP/2 through the TLS edge                                                                               |
+| grpc, ws             | Passed: PlaceOrder and the WatchOrder stream; the WebSocket stream                                                                    |
+| rabbitmq             | Passed: notifications on orders.events and receipted publishes, over Web-STOMP                                                        |
+| kafka                | Passed: 12,001 orders written to orders.placed, write p95 8 ms, 0 lost                                                                |
+| volume               | Passed: a million orders seeded in 96 s; reads and history pages within SLO                                                           |
+| deps                 | Passed: Kafka, then Postgres, stopped 30 s each; 0 of 2,772 accepted orders lost; p95 72 ms after recovery                            |
+| breakpoint           | 150.5 orders/s, the highest rate still within objective; stopped itself at about 159                                                  |
+| soak                 | Passed: 2 h at 12 orders/s, 263,537 requests, 0 failed, 0 orders lost; p95 drift -2.9%; memory +0.3% over the second half (see below) |
+| browser, distributed | Not run yet: waiting for the cluster                                                                                                  |
 
 Capacity note from those runs: plan at 105 orders/s (70% of the breakpoint), about 3,160 users at
 30 s think time each. The four tools on one scenario (5 orders/s for a minute): POST p95 4 ms (k6),
@@ -95,6 +113,11 @@ Capacity note from those runs: plan at 105 orders/s (70% of the breakpoint), abo
   (`infrastructure/docker/k6/`). xk6-amqp does not build against k6 v2 at all, so RabbitMQ is loaded
   over STOMP.
 - Breakpoint ends by aborting (k6 exit 99) by design; the runner records that as its result.
+- The soak first failed its memory gate: RSS grew 22.4%, measured from five minutes in. The
+  Prometheus series showed why: RSS rose from 236 to 290 MB in the first 40 minutes while V8 sized
+  its heap to the load, then held at 290 to 291 MB for 80 minutes, and heap used fell back to 61 MB
+  at the end. That is warm-up, not a leak. The gate now compares the second half of the run, where a
+  leak would keep climbing; on this run that is +0.3%.
 
 ## Hardening and v1.0.0 (Phase 5, 2 to 6 Dec)
 

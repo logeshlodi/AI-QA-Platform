@@ -31,7 +31,7 @@ describe('per-endpoint numbers', () => {
         'http_req_failed{name:GET /customers/:id/orders}': { value: 0.001 },
         breakpoint_rate: { max: 182.37 },
         grpc_order_decided: { 'p(95)': 410.2 },
-        kafka_writer_write_seconds: { 'p(95)': 0.0123 },
+        kafka_writer_write_seconds: { 'p(95)': 12.34 },
       },
     });
     expect(m).toMatchObject({

@@ -1,1 +1,3 @@
 results/
+# Maven's build output from the Gatling comparison scenario (pnpm perf:compare gatling)
+compare/gatling/target/

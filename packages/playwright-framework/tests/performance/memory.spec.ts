@@ -14,7 +14,7 @@ test.describe('memory', { tag: '@perf' }, () => {
   test('adding and deleting a todo does not leak memory', async ({ page }, testInfo) => {
     await page.goto(targetUrl('todomvc', '/'));
     const input = page.getByPlaceholder('What needs to be done?');
-    const todo = page.locator('.todo-list li');
+    const todo = page.getByTestId('todo-item');
 
     const growth = await measureHeapGrowth(page, async () => {
       await input.fill('temporary todo');

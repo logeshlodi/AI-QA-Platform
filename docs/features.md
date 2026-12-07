@@ -23,6 +23,7 @@ is not one of the three.
 | k6 load tests (smoke, load, stress profiles)                                 | `@aiqa/load-tests`           | stable       |
 | Test data: seeded builders and generators                                    | `@aiqa/test-data-engine`     | stable       |
 | Shared configuration, targets, logging, correlation ids, flaky quarantine    | `@aiqa/shared`               | stable       |
+| Custom matchers: toast, table row, download, API schema, axe                 | `@aiqa/expect`               | beta         |
 | Run history, flaky detection, KPIs, Allure report of every suite, report hub | `@aiqa/reporting-engine`     | stable       |
 | Rule-based self-healing with an audit of every heal                          | `@aiqa/self-healing-engine`  | stable       |
 | Failure analysis rules (triage categories)                                   | `@aiqa/ai-engine`            | stable       |

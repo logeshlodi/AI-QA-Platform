@@ -23,6 +23,8 @@
     "test:chrome": "pnpm --filter @aiqa/playwright-framework test:chrome",
     "test:edge": "pnpm --filter @aiqa/playwright-framework test:edge",
     "test:smoke": "pnpm --filter @aiqa/playwright-framework exec playwright test --grep @smoke",
+    "test:critical": "pnpm --filter @aiqa/playwright-framework exec playwright test --grep @critical",
+    "test:regression": "pnpm --filter @aiqa/playwright-framework exec playwright test --grep @regression",
     "test:ui": "pnpm --filter @aiqa/playwright-framework test:history",
     "test:quarantine": "pnpm --filter @aiqa/playwright-framework test:quarantine",
     "test:debug": "pnpm --filter @aiqa/playwright-framework test:debug",

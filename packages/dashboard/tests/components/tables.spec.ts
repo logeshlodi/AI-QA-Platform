@@ -30,6 +30,7 @@ test.describe('TestTable', () => {
     await expect(items).toHaveCount(5);
     await expect(items.first()).toContainText('Failed');
     await expect(items.first()).toContainText('checkout › completes an order with two items');
+    // eslint-disable-next-line playwright/no-raw-locators -- the failure text is in a <pre>, which has no role
     await expect(items.first().locator('pre')).toContainText('Thank you for your order!');
     await expect(items.nth(1)).toContainText('Flaky');
     await expect(items.last()).toContainText('Skipped');

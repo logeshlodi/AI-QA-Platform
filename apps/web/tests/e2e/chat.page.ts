@@ -7,6 +7,7 @@ export class ChatPage {
   readonly question = () =>
     this.page.getByRole('textbox', { name: 'Ask about runs, failures, flaky tests or heals' });
   readonly transcript = () => this.page.getByRole('list', { name: 'Conversation' });
+  // eslint-disable-next-line playwright/no-raw-locators -- the assistant's messages are told apart only by their class
   readonly answers = () => this.transcript().locator('.aiqa-chat__msg--assistant');
   readonly approvals = () =>
     this.transcript().getByRole('listitem', { name: /^Change waiting for approval/ });

@@ -1,6 +1,6 @@
 import { expect, test } from '../../src/fixtures';
 
-test.describe('Form controls', { tag: ['@mobile', '@android'] }, () => {
+test.describe('Form controls', { tag: ['@mobile', '@android', '@regression', '@team-mobile'] }, () => {
   test.beforeEach(async ({ screens }) => {
     await screens.nav.open('Forms');
     await screens.forms.waitUntilShown();

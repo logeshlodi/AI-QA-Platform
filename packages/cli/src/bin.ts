@@ -12,6 +12,7 @@ import {
   type TargetName,
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
+import { trace } from './commands/trace';
 import { insideDir } from './commands/paths';
 import { Argument, Command, InvalidArgumentError, Option } from 'commander';
 import { ENTITIES, makeData, type Entity } from './commands/data';
@@ -216,6 +217,19 @@ program
   .command('flaky')
   .description('tests that passed only on retry or flipped between runs')
   .action(() => console.log(formatFlaky(loadRuns())));
+
+// Traceability: requirements.json against the specs' requirement() annotations.
+program
+  .command('trace')
+  .description(
+    'each requirement in requirements.json and the specs that cover it (requirement() annotations)',
+  )
+  .option('--strict', 'exit 1 when a requirement has no test')
+  .action((opts: { strict?: boolean }) => {
+    const { text, uncovered } = trace(REPO_ROOT);
+    console.log(text);
+    if (opts.strict && uncovered) process.exitCode = 1;
+  });
 
 // Flaky quarantine: quarantine.json (see packages/shared/src/quarantine.ts).
 const quarantine = program

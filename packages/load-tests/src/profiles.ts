@@ -80,7 +80,7 @@ export const PROFILES: Profile[] = [
     name: 'soak',
     script: 'order-flow.js',
     shape: '12 orders/s for 2 h',
-    gate: 'memory growth under 10%, p95 drift under 20%',
+    gate: 'memory growth over the second half under 10%, p95 drift under 20%',
     minutes: 125,
     runs: 'cluster or laptop, weekly',
     soak: true,

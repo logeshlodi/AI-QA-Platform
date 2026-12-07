@@ -2,7 +2,7 @@ import { APP_STATE, expect, test } from '../../src/fixtures';
 
 test.describe(
   'The app being stopped, started and sent to the background',
-  { tag: ['@mobile', '@android'] },
+  { tag: ['@mobile', '@android', '@regression', '@team-mobile'] },
   () => {
     test('a stopped app is not running, and starting it again opens the home screen', async ({
       app,

@@ -1,5 +1,6 @@
 import { anOrder, type Order } from '@aiqa/test-data-engine';
 import { expect, freshProducts, test } from '../../src/fixtures';
+import { requirement } from '@aiqa/shared';
 
 // The service's HTTP front door, which the k6 load tests drive: catalogue upkeep and placing orders.
 // Placing an order over HTTP goes through the same Kafka path the flow specs test directly.
@@ -12,7 +13,7 @@ const body = ({ id, customerId, currency, totalCents, lines }: Order) => ({
   lines,
 });
 
-test.describe('Order service HTTP API', { tag: '@http' }, () => {
+test.describe('Order service HTTP API', { tag: ['@http', '@regression', '@team-orders'] }, () => {
   test("every response carries the test's request id back, so its log lines can be found", async ({
     service,
     correlation,
@@ -49,25 +50,25 @@ test.describe('Order service HTTP API', { tag: '@http' }, () => {
     expect((await response.json()).error).toMatch(/>=1/);
   });
 
-  test('POST /orders accepts a valid order with 202, and it is then confirmed', async ({
-    service,
-    seed,
-    stockProducts,
-  }) => {
-    const products = await stockProducts(freshProducts(seed, 2, { stock: 10 }));
-    const order = anOrder(seed).from(products).build();
+  test(
+    'POST /orders accepts a valid order with 202, and it is then confirmed',
+    { tag: '@critical', annotation: requirement('ORD-1') },
+    async ({ service, seed, stockProducts }) => {
+      const products = await stockProducts(freshProducts(seed, 2, { stock: 10 }));
+      const order = anOrder(seed).from(products).build();
 
-    const accepted = await service.post('/orders', { data: body(order) });
-    expect(accepted.status()).toBe(202);
-    expect(await accepted.json()).toEqual({ orderId: order.id, status: 'accepted' });
+      const accepted = await service.post('/orders', { data: body(order) });
+      expect(accepted.status()).toBe(202);
+      expect(await accepted.json()).toEqual({ orderId: order.id, status: 'accepted' });
 
-    await expect
-      .poll(async () => {
-        const stored = await service.get(`/orders/${order.id}`);
-        return stored.ok() ? (await stored.json()).status : stored.status();
-      })
-      .toBe('confirmed');
-  });
+      await expect
+        .poll(async () => {
+          const stored = await service.get(`/orders/${order.id}`);
+          return stored.ok() ? (await stored.json()).status : stored.status();
+        })
+        .toBe('confirmed');
+    },
+  );
 
   test('POST /orders refuses an order whose total does not match its lines, before Kafka', async ({
     service,

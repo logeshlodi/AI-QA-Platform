@@ -1,0 +1,21 @@
+{
+  "name": "@aiqa/expect",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright matchers for this platform's checks: toasts, table rows, downloads, API responses against a schema, and accessibility",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "peerDependencies": {
+    "@playwright/test": "catalog:"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:"
+  }
+}

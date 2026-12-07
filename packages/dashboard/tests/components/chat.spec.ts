@@ -9,14 +9,17 @@ test.describe('ChatTranscript', () => {
     await expect(items.nth(0)).toHaveText('You: Why did the last ui run fail?');
     await expect(items.nth(1)).toContainText('Looked up run_failures');
     await items.nth(1).getByText('Looked up').click();
+    // eslint-disable-next-line playwright/no-raw-locators -- the tool result is in a <pre>, which has no role
     await expect(items.nth(1).locator('pre')).toContainText('"suite": "ui"');
     await expect(items.nth(2)).toContainText('checkout › completes an order with two items');
   });
 
   test('a streaming answer is marked busy; a stopped one says so', async ({ mount }) => {
     let component = await mount('ChatTranscript/Streaming');
+    // eslint-disable-next-line playwright/no-raw-locators -- checks the aria-busy attribute itself
     await expect(component.locator('[aria-busy="true"]')).toHaveCount(1);
     component = await mount('ChatTranscript/Stopped');
+    // eslint-disable-next-line playwright/no-raw-locators -- checks the aria-busy attribute itself
     await expect(component.locator('[aria-busy="true"]')).toHaveCount(0);
     await expect(component.getByText('Stopped')).toBeVisible();
   });

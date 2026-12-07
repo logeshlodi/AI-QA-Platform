@@ -47,7 +47,9 @@ test.describe('PDF report', () => {
     await page.emulateMedia({ media: 'print' });
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width).toBeLessThanOrEqual(680);
+    // eslint-disable-next-line playwright/no-raw-locators -- no <script> may survive into the PDF
     await expect(page.locator('script')).toHaveCount(0);
+    // eslint-disable-next-line playwright/no-raw-locators -- the on-screen tip must not reach the PDF; it has no role
     await expect(page.locator('#tip')).toHaveCount(0);
   });
 });

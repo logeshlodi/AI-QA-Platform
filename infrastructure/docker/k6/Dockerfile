@@ -10,4 +10,8 @@ FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=build /tmp/k6 /usr/bin/k6
+# A non-root user by default, like k6's own image; the compose service runs it as root only to write
+# its summary into a folder owned by whoever runs the tests.
+RUN useradd --uid 12345 --create-home k6
+USER k6
 ENTRYPOINT ["k6"]

@@ -1,12 +1,14 @@
 import fs from 'node:fs';
-import { test as base, mergeTests } from '@playwright/test';
+import path from 'node:path';
+import { test as base, mergeTests, type Page } from '@playwright/test';
 import { createProvider } from '@aiqa/ai-engine';
 import { createHealRepository, HealingEngine, LlmStrategy } from '@aiqa/self-healing-engine';
-import { loadEnv, type Env, type HealMode, type TargetName } from '@aiqa/shared';
+import { loadEnv, resolveTarget, type Env, type HealMode, type TargetName } from '@aiqa/shared';
 import { trackConsoleErrors } from '../checks/console';
 import { NetworkLog } from '../checks/network-log';
 import { CheckoutFlow } from '../flows/checkout.flow';
 import { LoginFlow } from '../flows/login.flow';
+import type { SauceUser } from '../data/users';
 import { Healer } from '../healing/healer';
 import { CartPage } from '../pages/saucedemo/cart.page';
 import { CheckoutPage } from '../pages/saucedemo/checkout.page';
@@ -87,10 +89,35 @@ const pages = base.extend<PageFixtures>({
     use(new CheckoutFlow(inventoryPage, cartPage, checkoutPage)),
 });
 
-const checks = base.extend<{ consoleErrors: string[]; networkLog: NetworkLog; slowRequestMs: number }>({
+const checks = base.extend<{
+  consoleErrors: string[];
+  networkLog: NetworkLog;
+  slowRequestMs: number;
+  timeBudgetMs: number;
+  timeBudget: void;
+}>({
   consoleErrors: async ({ page }, use) => use(trackConsoleErrors(page)),
   /** A request slower than this is flagged in the network log. */
   slowRequestMs: [2_000, { option: true }],
+  /** How long one test may take, fixtures included; a spec or project can raise it with test.use(). */
+  timeBudgetMs: [60_000, { option: true }],
+  // Auto: a test over its budget gets an "over-budget" annotation, and fails when
+  // AIQA_ENFORCE_TIME_BUDGET=1 (CI on main). Slow tests are the next flaky tests: they hit timeouts.
+  timeBudget: [
+    async ({ timeBudgetMs }, use, testInfo) => {
+      const started = Date.now();
+      await use();
+      const took = Date.now() - started;
+      if (took <= timeBudgetMs || testInfo.status !== 'passed') return;
+      const note = `${took} ms, budget ${timeBudgetMs} ms`;
+      testInfo.annotations.push({ type: 'over-budget', description: note });
+      if (process.env.AIQA_ENFORCE_TIME_BUDGET === '1')
+        throw new Error(
+          `Over its time budget: ${note}. Make it faster, split it, or raise timeBudgetMs with a reason.`,
+        );
+    },
+    { auto: true },
+  ],
   // Auto: every test keeps a network log; a failed test gets it attached, slow requests named.
   networkLog: [
     async ({ context, slowRequestMs }, use, testInfo) => {
@@ -125,6 +152,63 @@ const healing = core.extend<{ healer: Healer }>({
   },
 });
 
+/** A SauceDemo account that can sign in (the locked-out one cannot). */
+export type SignedInRole = Exclude<SauceUser, 'lockedOut'>;
+
+/**
+ * One role fixture for every kind of user. Each worker signs in once per role it is asked for and
+ * keeps the session (storage state) in a file; every test that wants that role starts already
+ * signed in, from that file, in its own fresh context. The login itself is tested once, in the login
+ * journey, not paid for in every test.
+ *
+ *   test.use({ role: 'problem' });
+ *   test('...', async ({ signedInPage }) => { ... });
+ */
+const roles = base.extend<
+  { role: SignedInRole; signedInPage: Page },
+  { roleState: (role: SignedInRole) => Promise<string> }
+>({
+  role: ['standard', { option: true }],
+  roleState: [
+    async ({ browser }, use, workerInfo) => {
+      const baseURL = resolveTarget('saucedemo').baseUrl;
+      const sessions = new Map<SignedInRole, Promise<string>>();
+      await use((role) => {
+        if (!sessions.has(role))
+          sessions.set(
+            role,
+            (async () => {
+              const file = path.join(
+                workerInfo.project.outputDir,
+                '.auth',
+                `${role}-worker${workerInfo.workerIndex}.json`,
+              );
+              const context = await browser.newContext({ baseURL });
+              const page = await context.newPage();
+              await new LoginFlow(new LoginPage(page)).loginAs(role);
+              await page.waitForURL('**/inventory.html');
+              await context.storageState({ path: file });
+              await context.close();
+              return file;
+            })(),
+          );
+        return sessions.get(role)!;
+      });
+    },
+    { scope: 'worker' },
+  ],
+  signedInPage: async ({ browser, role, roleState }, use) => {
+    const context = await browser.newContext({
+      baseURL: resolveTarget('saucedemo').baseUrl,
+      storageState: await roleState(role),
+    });
+    const page = await context.newPage();
+    await page.goto('/inventory.html');
+    await use(page);
+    await context.close();
+  },
+});
+
 /** mergeTests combines independent fixture sets into the one `test` every spec imports. */
-export const test = mergeTests(healing, pages, checks);
+export const test = mergeTests(healing, pages, checks, roles);
 export { expect } from '@playwright/test';

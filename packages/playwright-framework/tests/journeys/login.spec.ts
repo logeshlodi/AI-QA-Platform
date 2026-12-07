@@ -1,5 +1,6 @@
 import { expect, test } from '../../src/fixtures';
 import { sauceUsers } from '../../src/data/users';
+import { requirement } from '@aiqa/shared';
 
 test.use({ targetName: 'saucedemo' });
 
@@ -16,19 +17,23 @@ const invalidLogins = [
   },
 ];
 
-test.describe('Login', { tag: '@journey' }, () => {
-  for (const row of invalidLogins) {
-    test(`rejects a login with ${row.name}`, async ({ loginPage }) => {
-      await loginPage.goto();
-      await loginPage.login(row.username, row.password);
-      await expect(loginPage.error).toContainText(row.message);
-    });
-  }
+test.describe(
+  'Login',
+  { tag: ['@journey', '@regression', '@team-storefront'], annotation: requirement('SHOP-1') },
+  () => {
+    for (const row of invalidLogins) {
+      test(`rejects a login with ${row.name}`, async ({ loginPage }) => {
+        await loginPage.goto();
+        await loginPage.login(row.username, row.password);
+        await expect(loginPage.error).toContainText(row.message);
+      });
+    }
 
-  test('logging out returns to the login form', async ({ loginFlow, inventoryPage, loginPage, page }) => {
-    await loginFlow.loginAs('standard');
-    await inventoryPage.header.logout();
-    await expect(loginPage.loginButton).toBeVisible();
-    await expect(page).toHaveURL(/saucedemo\.com\/?$/);
-  });
-});
+    test('logging out returns to the login form', async ({ loginFlow, inventoryPage, loginPage, page }) => {
+      await loginFlow.loginAs('standard');
+      await inventoryPage.header.logout();
+      await expect(loginPage.loginButton).toBeVisible();
+      await expect(page).toHaveURL(/saucedemo\.com\/?$/);
+    });
+  },
+);

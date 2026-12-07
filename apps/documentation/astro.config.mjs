@@ -63,6 +63,8 @@ export default defineConfig({
             { label: 'Demo scenarios', link: '/demo-scenarios/' },
             { label: 'Reports: Allure, hub, KPIs', link: '/reports/' },
             { label: 'Load testing', link: '/load-testing/' },
+            { label: 'Tags and traceability', link: '/tags-and-traceability/' },
+            { label: 'Fixture architecture', link: '/fixtures/' },
             { label: 'Walkthrough: a ten-minute demo', link: '/walkthrough/' },
             { label: 'Playwright cheat sheet', link: '/cheat-sheet/' },
             { label: 'From Selenium to Playwright', link: '/migration-from-selenium/' },

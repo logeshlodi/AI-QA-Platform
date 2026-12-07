@@ -302,9 +302,13 @@ async function main(): Promise<void> {
   if (process.env.SOAK_MINUTES) env.SOAK_MINUTES = process.env.SOAK_MINUTES;
   if (process.env.VOLUME_ORDERS) env.VOLUME_ORDERS = process.env.VOLUME_ORDERS;
   const startedAt = new Date();
+  // Memory is compared over the second half of a soak: the first half is V8 sizing its heap to the
+  // load (on the 7 Dec soak RSS rose 236 to 290 MB in 40 minutes, then held at 290-291 MB), which is
+  // not a leak. A leak keeps climbing, so it shows in the second half too.
   let rssStart: number | undefined;
+  const soakMinutes = Number(process.env.SOAK_MINUTES) || profile.minutes;
   const rssTimer = profile.soak
-    ? setTimeout(async () => (rssStart = await serviceRss()), 5 * 60_000)
+    ? setTimeout(async () => (rssStart = await serviceRss()), soakMinutes * 30_000)
     : undefined;
   // --flame: 30 s of the service's CPU, from a minute in (or half-way through a short run).
   const flame = process.argv.includes('--flame')
@@ -354,11 +358,11 @@ async function main(): Promise<void> {
     if (rssStart && rssEnd)
       extra.memory_growth_pct = Math.round(((rssEnd - rssStart) / rssStart) * 1000) / 10;
     console.log(
-      `soak: p95 drift ${extra.p95_drift_pct ?? '?'}%, memory growth ${extra.memory_growth_pct ?? '?'}%`,
+      `soak: p95 drift ${extra.p95_drift_pct ?? '?'}%, memory growth over the second half ${extra.memory_growth_pct ?? '?'}%`,
     );
     if ((extra.p95_drift_pct ?? 0) >= 20) failures.push(`p95 drifted ${extra.p95_drift_pct}% (limit 20%)`);
     if ((extra.memory_growth_pct ?? 0) >= 10)
-      failures.push(`memory grew ${extra.memory_growth_pct}% (limit 10%)`);
+      failures.push(`memory grew ${extra.memory_growth_pct}% over the second half (limit 10%)`);
   }
   // The latest run of any profile is what the report hub and Allure show.
   for (const f of ['summary.json', 'dashboard.html'])

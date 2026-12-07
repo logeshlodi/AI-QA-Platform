@@ -499,6 +499,33 @@ jobs:
         if: failure()
         with: { name: labs-report, path: packages/examples/playwright-report, retention-days: 7 }
 
+  changed-specs:
+    name: New and changed specs, three times each
+    # Pull requests only: the specs this change touches (and the specs that import changed files),
+    # run three times in a row in Chromium with no retries. A new spec that passes once and fails once
+    # is caught here, before it reaches main and becomes everyone's flaky test.
+    if: github.event_name == 'pull_request'
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - run: >-
+          pnpm --filter @aiqa/playwright-framework exec playwright test
+          --only-changed=origin/${{ github.base_ref }} --repeat-each=3 --retries=0
+          --project=chromium --grep-invert @audit --pass-with-no-tests
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          {
+            name: changed-specs-report,
+            path: packages/playwright-framework/playwright-report,
+            retention-days: 7,
+          }
+
   ui:
     name: UI specs (shard ${{ matrix.shard }}/3)
     needs: quality
@@ -511,7 +538,12 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { browsers: chromium firefox webkit }
-      - run: pnpm --filter @aiqa/playwright-framework exec playwright test --shard=${{ matrix.shard }}/3 --grep-invert @audit
+      # On main a test that passed only on retry fails the run (--fail-on-flaky-tests), and a test over
+      # its time budget fails too (AIQA_ENFORCE_TIME_BUDGET): main stays trustworthy. Pull requests
+      # get the same tests with both reported, not enforced, plus the changed-specs job below.
+      - run: pnpm --filter @aiqa/playwright-framework exec playwright test --shard=${{ matrix.shard }}/3 --grep-invert @audit ${{ github.event_name == 'push' && '--fail-on-flaky-tests' || '' }}
+        env:
+          AIQA_ENFORCE_TIME_BUDGET: ${{ github.event_name == 'push' && '1' || '' }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
