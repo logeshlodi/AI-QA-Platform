@@ -266,6 +266,20 @@ function warnAboutOtherContainers(): void {
   console.warn(process.env.TF_BUILD ? `##vso[task.logissue type=warning]${message}` : `warning: ${message}`);
 }
 
+/** V8 sizes its heap to the load in about the first 40 minutes of a soak (7 Dec): not a leak. */
+const SOAK_WARM_UP_MINUTES = 40;
+
+/**
+ * Where a soak's memory window starts: half-way, but not before the warm-up ends. Judged only when
+ * at least 10 minutes are left after that start, so a short soak cannot fail on warm-up growth.
+ */
+export function soakWindowStart(soakMinutes: number): { minutes: number; judged: boolean } {
+  const minutes = Math.max(soakMinutes / 2, SOAK_WARM_UP_MINUTES);
+  return minutes + 10 <= soakMinutes
+    ? { minutes, judged: true }
+    : { minutes: Math.max(soakMinutes / 2, 1), judged: false };
+}
+
 async function main(): Promise<void> {
   const arg = process.argv[2];
   // Record only, for a k6 run that happened elsewhere (a Kubernetes Job):
@@ -304,11 +318,14 @@ async function main(): Promise<void> {
   const startedAt = new Date();
   // Memory is compared over the second half of a soak: the first half is V8 sizing its heap to the
   // load (on the 7 Dec soak RSS rose 236 to 290 MB in 40 minutes, then held at 290-291 MB), which is
-  // not a leak. A leak keeps climbing, so it shows in the second half too.
+  // not a leak. A leak keeps climbing, so it shows in the second half too. The window starts no
+  // earlier than that warm-up; a soak too short to leave 10 minutes after it (SOAK_MINUTES under 50)
+  // reports memory but does not judge it: on 7 Dec a 30-minute soak "grew" 13% while still warming.
   let rssStart: number | undefined;
   const soakMinutes = Number(process.env.SOAK_MINUTES) || profile.minutes;
+  const memoryFrom = soakWindowStart(soakMinutes);
   const rssTimer = profile.soak
-    ? setTimeout(async () => (rssStart = await serviceRss()), soakMinutes * 30_000)
+    ? setTimeout(async () => (rssStart = await serviceRss()), memoryFrom.minutes * 60_000)
     : undefined;
   // --flame: 30 s of the service's CPU, from a minute in (or half-way through a short run).
   const flame = process.argv.includes('--flame')
@@ -358,11 +375,14 @@ async function main(): Promise<void> {
     if (rssStart && rssEnd)
       extra.memory_growth_pct = Math.round(((rssEnd - rssStart) / rssStart) * 1000) / 10;
     console.log(
-      `soak: p95 drift ${extra.p95_drift_pct ?? '?'}%, memory growth over the second half ${extra.memory_growth_pct ?? '?'}%`,
+      `soak: p95 drift ${extra.p95_drift_pct ?? '?'}%, memory growth from minute ${memoryFrom.minutes} ${extra.memory_growth_pct ?? '?'}%` +
+        (memoryFrom.judged
+          ? ''
+          : ` (not judged: ${soakMinutes} minutes is too short to get past the warm-up)`),
     );
     if ((extra.p95_drift_pct ?? 0) >= 20) failures.push(`p95 drifted ${extra.p95_drift_pct}% (limit 20%)`);
-    if ((extra.memory_growth_pct ?? 0) >= 10)
-      failures.push(`memory grew ${extra.memory_growth_pct}% over the second half (limit 10%)`);
+    if (memoryFrom.judged && (extra.memory_growth_pct ?? 0) >= 10)
+      failures.push(`memory grew ${extra.memory_growth_pct}% from minute ${memoryFrom.minutes} (limit 10%)`);
   }
   // The latest run of any profile is what the report hub and Allure show.
   for (const f of ['summary.json', 'dashboard.html'])

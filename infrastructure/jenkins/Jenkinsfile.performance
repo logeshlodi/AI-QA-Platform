@@ -14,7 +14,9 @@
 // Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity stage)
 // and browser (cluster only: its own stage, in the kind cluster). packages/load-tests/tests/
 // pipelines.test.ts fails if this list misses one.
-def LOAD_PROFILES = ['smoke', 'pr', 'load', 'stress', 'spike', 'volume', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka']
+// volume runs last: it leaves a large database behind, and on 7 Dec deps (right after it) missed its
+// recovery objective because Postgres took longer to come back with that much data.
+def LOAD_PROFILES = ['smoke', 'pr', 'load', 'stress', 'spike', 'deps', 'closed', 'http2', 'grpc', 'ws', 'rabbitmq', 'kafka', 'volume']
 
 pipeline {
   agent any

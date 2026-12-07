@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-// Restful-Booker, a public practice API. Read-only here: these smoke tests create nothing.
+// Restful-Booker, a public practice API that anyone can write to. The smoke tests only read; the
+// shape test checks a booking it made itself, since other people's bookings can hold anything
+// (a null price, say).
 
 test('the API is up @smoke', async ({ request }) => {
   const response = await request.get('/ping');
@@ -15,12 +17,23 @@ test('bookings are listed by id @smoke', async ({ request }) => {
   expect(ids[0]).toEqual({ bookingid: expect.any(Number) });
 });
 
-test('one booking has the documented shape', async ({ request }) => {
-  const [first] = (await (await request.get('/booking')).json()) as { bookingid: number }[];
-  const response = await request.get(`/booking/${first!.bookingid}`, {
+test('a booking reads back in the documented shape', async ({ request }) => {
+  const created = await request.post('/booking', {
+    headers: { Accept: 'application/json' },
+    data: {
+      firstname: 'Ada',
+      lastname: 'Lovelace',
+      totalprice: 120,
+      depositpaid: true,
+      bookingdates: { checkin: '2030-01-01', checkout: '2030-01-03' },
+    },
+  });
+  expect(created.ok()).toBe(true);
+  const { bookingid } = (await created.json()) as { bookingid: number };
+  const response = await request.get(`/booking/${bookingid}`, {
     headers: { Accept: 'application/json' },
   });
-  // Other people use this API too: a booking can disappear between the two calls.
+  // Other people use this API too: anyone can delete the booking between the two calls.
   test.skip(response.status() === 404, 'the booking was deleted meanwhile');
   expect(response.ok()).toBe(true);
   expect(await response.json()).toEqual(
