@@ -60,6 +60,10 @@ playwrightServer:
 # .aiqa folder there, so results land on your machine.
 resultsHostPath: /aiqa-data
 
+# Test Jobs reserve 250m CPU each and have no CPU limit, so they use whatever is idle. On a 4-CPU
+# GitHub runner kind's control plane (~950m), the stack (~1.5 CPU) and the browser server (1 CPU) leave
+# about 500m: with 500m per Job, the 20m kafka-exporter added on 6 Dec was enough to leave every Job
+# pod unschedulable ("Insufficient cpu").
 # Test Jobs: rendered only when job.name is set (see scripts/k8s.mjs), never by `helm install`.
 job:
   name: ''

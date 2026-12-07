@@ -168,7 +168,7 @@ export const PROFILES: Profile[] = [
   {
     name: 'browser',
     script: 'browser-load.js',
-    shape: '5 to 10 browser users on the web app',
+    shape: '2 to 4 browser users on the web app (BROWSER_USERS)',
     gate: 'Web Vitals within budget',
     minutes: 4,
     runs: 'cluster, nightly',

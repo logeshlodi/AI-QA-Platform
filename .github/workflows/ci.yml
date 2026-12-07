@@ -513,9 +513,10 @@ jobs:
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
         with: { browsers: chromium }
-      - run: >-
+      - env: { BASE_REF: '${{ github.base_ref }}' }
+        run: >-
           pnpm --filter @aiqa/playwright-framework exec playwright test
-          --only-changed=origin/${{ github.base_ref }} --repeat-each=3 --retries=0
+          --only-changed="origin/$BASE_REF" --repeat-each=3 --retries=0
           --project=chromium --grep-invert @audit --pass-with-no-tests
       - uses: actions/upload-artifact@v7
         if: failure()

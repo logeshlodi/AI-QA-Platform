@@ -9,7 +9,8 @@ import { measureHeapGrowth, recordMetrics } from '../../src/perf';
 const MAX_GROWTH_PER_ROUND_BYTES = 8_192;
 
 test.describe('memory', { tag: '@perf' }, () => {
-  test.use({ targetName: 'todomvc' });
+  // TodoMVC marks its items with data-testid; this project's default is SauceDemo's data-test.
+  test.use({ targetName: 'todomvc', testIdAttribute: 'data-testid' });
 
   test('adding and deleting a todo does not leak memory', async ({ page }, testInfo) => {
     await page.goto(targetUrl('todomvc', '/'));

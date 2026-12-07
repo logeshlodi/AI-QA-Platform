@@ -14,7 +14,8 @@ import { BASE } from './lib/config.js';
 import { nextCustomer } from './lib/data.js';
 import { anOrder, stockProducts } from './lib/orders.js';
 
-const STOMP = __ENV.STOMP_URL || 'ws://rabbitmq:15674/ws';
+// RabbitMQ's Web-STOMP inside the compose network, which has no TLS; the profile never leaves the machine.
+const STOMP = __ENV.STOMP_URL || 'ws://rabbitmq:15674/ws'; // NOSONAR
 const notified = new Trend('rabbitmq_notified', true);
 const published = new Trend('rabbitmq_publish_receipt', true);
 const delivered = new Rate('rabbitmq_notifications_delivered');

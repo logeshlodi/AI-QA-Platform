@@ -106,7 +106,7 @@ jobs:
           mkdir -p ~/.dependency-check-data reports/dependency-check
           docker run --rm --user "$(id -u):$(id -g)" \
             -v "$PWD:/src" -v "$HOME/.dependency-check-data:/usr/share/dependency-check/data" \
-            -e NVD_API_KEY owasp/dependency-check:12.1.0 \
+            -e NVD_API_KEY owasp/dependency-check:12.2.2 \
             --scan /src --project AI-QA-Platform --out /src/reports/dependency-check \
             --format HTML --format JSON \
             --disableYarnAudit --disableNodeAudit --disablePnpmAudit \

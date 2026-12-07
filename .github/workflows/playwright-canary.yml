@@ -24,7 +24,11 @@ jobs:
           echo "version=$next" >> "$GITHUB_OUTPUT"
           sed -i -E "s#^(  '@playwright/test': ).*#\1${next}#; s#^(  '@playwright/mcp>playwright-core': ).*#\1${next}#" pnpm-workspace.yaml
           grep -n "playwright" pnpm-workspace.yaml
-          pnpm install --no-frozen-lockfile
+          # Lock first (only Playwright moves; the rest stays as main's lockfile has it), then install
+          # exactly that lockfile, so this run's versions are recorded and reproducible.
+          pnpm install --lockfile-only
+          git diff --stat pnpm-lock.yaml
+          pnpm install --frozen-lockfile
           pnpm --filter @aiqa/playwright-framework exec playwright --version
       - run: pnpm --filter @aiqa/playwright-framework exec playwright install --with-deps chromium firefox webkit
       - name: Type-check against the next version's types
@@ -36,11 +40,12 @@ jobs:
           --project=chromium --project=firefox --project=webkit --grep-invert @audit
       - name: Summary
         if: always()
+        env: { NEXT_VERSION: '${{ steps.next.outputs.version }}', JOB_STATUS: '${{ job.status }}' }
         run: |
           {
-            echo "### Playwright ${{ steps.next.outputs.version }} (next) against this repository"
+            echo "### Playwright $NEXT_VERSION (next) against this repository"
             echo "Current: $(git show HEAD:pnpm-workspace.yaml | grep \"'@playwright/test':\")"
-            echo "Result: ${{ job.status }}. A failure here is the work the next upgrade will need."
+            echo "Result: $JOB_STATUS. A failure here is the work the next upgrade will need."
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: failure()

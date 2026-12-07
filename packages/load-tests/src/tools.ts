@@ -11,7 +11,8 @@ const ROOT = path.resolve(__dirname, '..', '..', '..');
 const PKG = path.resolve(__dirname, '..');
 const OUT = path.join(PKG, 'results', 'compare');
 const NETWORK = 'aiqa-stack_default';
-const TARGET = 'http://order-service:8080';
+// The order service by its name on the compose network, which has no TLS; nothing leaves the machine.
+const TARGET = 'http://order-service:8080'; // NOSONAR
 export const IMAGES = {
   k6: 'grafana/k6:2.4.0',
   jmeter: 'justb4/jmeter:5.5',

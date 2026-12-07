@@ -33,7 +33,7 @@ Load the order service only, never a public site.
 | ws         | 10 orders/s followed on `/orders/{id}/updates`              | decided p95 < 2 s, connect p95 < 200 ms                           | Azure DevOps nightly |
 | rabbitmq   | 5 notifications/s and 50 publishes/s over STOMP             | notified p95 < 2.5 s, receipt p95 < 100 ms                        | Azure DevOps nightly |
 | kafka      | 100 orders/s written straight to `orders.placed`            | write p95 < 100 ms, no lost orders                                | Azure DevOps nightly |
-| browser    | 5 to 10 Chromium users on the web app                       | Web Vitals "good" at p75 (LCP, CLS, FCP, TTFB)                    | cluster, nightly     |
+| browser    | 2 to 4 Chromium users on the web app (`BROWSER_USERS`)      | Web Vitals "good" at p75 (LCP, CLS, FCP, TTFB)                    | cluster, nightly     |
 
 Each profile is its own test in the run history (`k6-order-flow-<profile>`), so each has its own
 trend in the dashboard, in `aiqa perf` and in Grafana (the Load tests board's Profile filter).

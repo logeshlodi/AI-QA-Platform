@@ -1,6 +1,11 @@
-// Browser load (profile browser): 5 rising to 10 real Chromium users on the web app, each signing in
-// through Keycloak as the dashboard viewer and opening the dashboard, flaky tests and heals pages.
-// k6 records each page's Web Vitals; the gate is Google's "good" line at p75.
+// Browser load (profile browser): real Chromium users on the web app (2 rising to 4 by default,
+// BROWSER_USERS to change the peak), each signing in through Keycloak as the dashboard viewer and
+// opening the dashboard, flaky tests and heals pages. k6 records each page's Web Vitals; the gate is
+// Google's "good" line at p75.
+//
+// Each browser takes about a CPU, and here they share one node with the app they measure. On the
+// 4-core laptop, 10 browsers (7 Dec) left no CPU for the web app: TTFB p75 2.25 s with no errors,
+// which measured the node, not the app. The peak is sized to leave the app its share.
 //
 // Runs in the cluster (pnpm k8s:test load browser), in k6's browser image, on the node's network:
 // the web app sends the browser to Keycloak at localhost:30180, which only the node can reach.
@@ -9,16 +14,17 @@ import { browser } from 'k6/browser';
 import { check } from 'k6';
 
 const WEB = __ENV.WEB_URL || 'http://localhost:30200';
+const PEAK = Number(__ENV.BROWSER_USERS || 4);
 const USER = { username: 'qa-viewer', password: 'dev-only-qa-viewer-password' }; // the realm's published dev-only user
 
 export const options = {
   scenarios: {
     viewers: {
       executor: 'ramping-vus',
-      startVUs: 5,
+      startVUs: Math.ceil(PEAK / 2),
       stages: [
-        { target: 10, duration: '1m' },
-        { target: 10, duration: '2m' },
+        { target: PEAK, duration: '1m' },
+        { target: PEAK, duration: '2m' },
       ],
       options: { browser: { type: 'chromium' } },
     },

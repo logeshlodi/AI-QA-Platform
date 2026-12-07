@@ -14,14 +14,18 @@ spec:
   parallelism: {{ .Values.job.distributed }}
   script:
     configMap: { name: aiqa-load-{{ .Values.job.id }}, file: archive.tar }
-  arguments: {{ (concat $args (list "-o" "opentelemetry" "--tag" (printf "testid=%s" .Values.job.id))) | join " " | quote }}
+  # The operator runs k6 through `sh -c` and passes the runner's env as -e itself, so the
+  # Kubernetes-style $(AUTH_TOKEN_URL) is left out here (sh would read it as a command), and the
+  # numeric id is printed with %v (%s gave "%!s(int64=...)", a syntax error in that shell).
+  {{- $shellArgs := list "-e" (printf "PROFILE=%s" .Values.job.profile) "-e" "ORDER_SERVICE_URL=http://order-service:8080" "-e" (printf "WEB_URL=http://localhost:%v" .Values.nodePorts.web) }}
+  arguments: {{ (concat $shellArgs (list "-o" "opentelemetry" "--tag" (printf "testid=%v" .Values.job.id))) | join " " | quote }}
   runner:
     image: {{ .Values.images.k6 }}
     env:
       {{- include "aiqa.tokenEnv" . | nindent 6 }}
       {{- include "aiqa.k6OtelEnv" . | nindent 6 }}
     resources:
-      requests: { cpu: 500m, memory: 256Mi }
+      requests: { cpu: 250m, memory: 256Mi }
       limits: { memory: 1Gi, ephemeral-storage: 2Gi }
 {{- else }}
 # The k6 load test against the order service. Rendered by `pnpm k8s:test load [profile]`, which puts
@@ -68,7 +72,7 @@ spec:
             {{- include "aiqa.tokenEnv" . | nindent 12 }}
             {{- include "aiqa.k6OtelEnv" . | nindent 12 }}
           resources:
-            requests: { cpu: 500m, memory: {{ if $browser }}1Gi{{ else }}256Mi{{ end }} }
+            requests: { cpu: 250m, memory: {{ if $browser }}1Gi{{ else }}256Mi{{ end }} }
             limits: { memory: {{ if $browser }}4Gi{{ else }}1Gi{{ end }}, ephemeral-storage: 2Gi }
           volumeMounts:
             - { name: scripts, mountPath: /scripts }

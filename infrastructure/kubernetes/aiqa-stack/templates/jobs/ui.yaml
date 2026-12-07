@@ -30,7 +30,7 @@ spec:
             - { name: PW_WS_ENDPOINT, value: 'ws://playwright-server:3000/' } # nosemgrep
             {{- include "aiqa.testEnv" . | nindent 12 }}
           resources:
-            requests: { cpu: 500m, memory: 512Mi }
+            requests: { cpu: 250m, memory: 512Mi } # a quarter CPU reserved, no limit: see values.yaml
             limits: { memory: 2Gi, ephemeral-storage: 2Gi }
           volumeMounts: [{ name: results, mountPath: /work/.aiqa }]
       volumes:

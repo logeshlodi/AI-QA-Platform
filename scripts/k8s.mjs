@@ -133,6 +133,31 @@ const imageArgs = (tags) => [
   `keycloak.realm=${path.join(ROOT, 'infrastructure', 'docker', 'keycloak', 'aiqa-realm.json').replaceAll('\\', '/')}`,
 ];
 
+/**
+ * A kind cluster lives in one Docker container, which stays stopped after Docker Desktop restarts
+ * (7 Dec: `crictl images` then failed with "container ... is not running"). Start it and wait for
+ * its API server instead of failing on the first image load.
+ */
+function startStoppedNode() {
+  const node = `${CLUSTER}-control-plane`;
+  const state = run('docker', ['inspect', '-f', '{{.State.Running}}', node], {
+    capture: true,
+    allowFail: true,
+  });
+  if (state.trim() === 'true') return;
+  console.log(`> starting the stopped kind node "${node}"`);
+  run('docker', ['start', node]);
+  run('kubectl', [
+    '--context',
+    `kind-${CLUSTER}`,
+    'wait',
+    '--for=condition=Ready',
+    'node',
+    '--all',
+    '--timeout=180s',
+  ]);
+}
+
 /** A cluster made before Keycloak and the web app joined the chart lacks their node ports. */
 function missingPorts() {
   const config = run(
@@ -151,7 +176,7 @@ function up() {
   if (!clusterExists()) {
     console.log(`> creating kind cluster "${CLUSTER}"`);
     run('kind', ['create', 'cluster', '--name', CLUSTER, '--config', writeKindConfig(), '--wait', '120s']);
-  }
+  } else startStoppedNode();
   const missing = missingPorts();
   if (missing.length)
     console.warn(

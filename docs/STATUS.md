@@ -81,22 +81,23 @@ on the local stack.
 
 **Run on the laptop (7 Dec, Docker stack, one profile after another, each recorded as its own trend).**
 
-| Profile              | Result                                                                                                                                |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| smoke, pr            | Passed: every endpoint within its SLO, Apdex 0.98 to 1.0, no error budget spent                                                       |
-| load                 | Passed: ramp to 20 orders/s; end-to-end p95 33 ms                                                                                     |
-| stress               | Passed on its gate (no errors, 0 of 10,385 accepted orders lost); see below                                                           |
-| spike                | Passed: within SLO two minutes after a 10x burst                                                                                      |
-| closed               | Passed                                                                                                                                |
-| http2                | Passed: every response over HTTP/2 through the TLS edge                                                                               |
-| grpc, ws             | Passed: PlaceOrder and the WatchOrder stream; the WebSocket stream                                                                    |
-| rabbitmq             | Passed: notifications on orders.events and receipted publishes, over Web-STOMP                                                        |
-| kafka                | Passed: 12,001 orders written to orders.placed, write p95 8 ms, 0 lost                                                                |
-| volume               | Passed: a million orders seeded in 96 s; reads and history pages within SLO                                                           |
-| deps                 | Passed: Kafka, then Postgres, stopped 30 s each; 0 of 2,772 accepted orders lost; p95 72 ms after recovery                            |
-| breakpoint           | 150.5 orders/s, the highest rate still within objective; stopped itself at about 159                                                  |
-| soak                 | Passed: 2 h at 12 orders/s, 263,537 requests, 0 failed, 0 orders lost; p95 drift -2.9%; memory +0.3% over the second half (see below) |
-| browser, distributed | Not run yet: waiting for the cluster                                                                                                  |
+| Profile         | Result                                                                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| smoke, pr       | Passed: every endpoint within its SLO, Apdex 0.98 to 1.0, no error budget spent                                                              |
+| load            | Passed: ramp to 20 orders/s; end-to-end p95 33 ms                                                                                            |
+| stress          | Passed on its gate (no errors, 0 of 10,385 accepted orders lost); see below                                                                  |
+| spike           | Passed: within SLO two minutes after a 10x burst                                                                                             |
+| closed          | Passed                                                                                                                                       |
+| http2           | Passed: every response over HTTP/2 through the TLS edge                                                                                      |
+| grpc, ws        | Passed: PlaceOrder and the WatchOrder stream; the WebSocket stream                                                                           |
+| rabbitmq        | Passed: notifications on orders.events and receipted publishes, over Web-STOMP                                                               |
+| kafka           | Passed: 12,001 orders written to orders.placed, write p95 8 ms, 0 lost                                                                       |
+| volume          | Passed: a million orders seeded in 96 s; reads and history pages within SLO                                                                  |
+| deps            | Passed: Kafka, then Postgres, stopped 30 s each; 0 of 2,772 accepted orders lost; p95 72 ms after recovery                                   |
+| breakpoint      | 150.5 orders/s, the highest rate still within objective; stopped itself at about 159                                                         |
+| soak            | Passed: 2 h at 12 orders/s, 263,537 requests, 0 failed, 0 orders lost; p95 drift -2.9%; memory +0.3% over the second half (see below)        |
+| browser         | Passed in the cluster: 4 Chromium users, TTFB p75 747 ms, FCP 1.19 s, LCP 1.24 s, CLS 0, INP 48 ms, no failed checks (see below)             |
+| load, 3 runners | Passed in the cluster through the k6 operator (chart 4.7.0): end-to-end p95 44 to 80 ms per runner, 3,360 orders, 0 of 8,814 requests failed |
 
 Capacity note from those runs: plan at 105 orders/s (70% of the breakpoint), about 3,160 users at
 30 s think time each. The four tools on one scenario (5 orders/s for a minute): POST p95 4 ms (k6),
@@ -113,6 +114,15 @@ Capacity note from those runs: plan at 105 orders/s (70% of the breakpoint), abo
   (`infrastructure/docker/k6/`). xk6-amqp does not build against k6 v2 at all, so RabbitMQ is loaded
   over STOMP.
 - Breakpoint ends by aborting (k6 exit 99) by design; the runner records that as its result.
+- Browser load first failed its Web Vitals with 10 users: TTFB p75 2.25 s and no errors. Ten
+  Chromium instances on the 4-core laptop's one node left the web app no CPU; with 4 users the same
+  pages are well inside budget. The peak is now 4 (`BROWSER_USERS` to change it).
+- The first distributed run failed twice over. The k6 operator runs k6 through `sh -c`, and the
+  arguments held `testid=%!s(int64=...)` (the id printed with `%s`) and Kubernetes' `$(AUTH_TOKEN_URL)`,
+  both read by that shell as syntax. Fixed in the TestRun template. The next run then missed only its
+  end-to-end p95 (3.3 s, median 41 ms) as the first orders after the cluster started; a single-pod run
+  straight after (p95 42 ms) and the distributed run again (p95 44 to 80 ms) passed.
+- `pnpm k8s:up` now starts a kind node that Docker Desktop left stopped after a restart.
 - The soak first failed its memory gate: RSS grew 22.4%, measured from five minutes in. The
   Prometheus series showed why: RSS rose from 236 to 290 MB in the first 40 minutes while V8 sized
   its heap to the load, then held at 290 to 291 MB for 80 minutes, and heap used fell back to 61 MB
