@@ -41,7 +41,7 @@ catalog:
   'allure-vitest': 3.15.0
   'allure': 3.33.0
   '@axe-core/playwright': 4.14.1
-  'lighthouse': 13.6.0
+  'lighthouse': 13.7.0
   # Google's Core Web Vitals library, injected into pages by the performance specs.
   'web-vitals': 6.2.3
 
@@ -54,20 +54,20 @@ catalog:
   '@seriousme/openapi-schema-validator': 2.12.0
   '@pact-foundation/pact': 17.1.4
   # JWT checks in the order service (signature, expiry, issuer, audience)
-  'jose': 6.2.18
+  'jose': 6.2.19
   'fast-xml-parser': 5.12.1
   '@faker-js/faker': 10.6.0
 
   # Agents (packages/ai-agents) and the platform's MCP server (packages/mcp-server)
-  'ai': 7.0.183
-  'ai-sdk-ollama': 4.6.3
-  '@ai-sdk/openai-compatible': 3.0.96
+  'ai': 7.1.0
+  'ai-sdk-ollama': 4.6.5
+  '@ai-sdk/openai-compatible': 3.0.99
   '@modelcontextprotocol/server': 2.4.0
   '@modelcontextprotocol/client': 2.4.0
   '@playwright/mcp': 0.0.86
 
   # Web app (apps/web) and its shared components (packages/dashboard)
-  'next': 16.4.6
+  'next': 16.5.0
   'react': 19.3.1
   'react-dom': 19.3.1
   '@types/react': 19.3.3
@@ -75,11 +75,11 @@ catalog:
   # OpenID Connect sign-in through the stack's Keycloak
   'openid-client': 6.9.1
   # Serves the component-test story gallery (Playwright's stories model needs a dev server)
-  'vite': 8.4.0
-  '@vitejs/plugin-react': 6.3.0
+  'vite': 8.4.1
+  '@vitejs/plugin-react': 6.3.1
 
   # Docs site (apps/documentation): Astro with Starlight, built from docs/
-  'astro': 7.4.13
+  'astro': 7.4.14
   '@astrojs/starlight': 0.43.2
 
   # Runtime utilities
@@ -94,39 +94,39 @@ catalog:
   # Data and messaging suites, and the order service they test
   'pg': 8.23.1
   '@types/pg': 8.23.1
-  'mongodb': 7.9.1
+  'mongodb': 7.10.0
   # Maintained, pure-TypeScript Kafka client (replaced kafkajs, unmaintained since 2023).
   # Needs Node 22.22+ or 24.6+. Tests reach it only through KafkaBus in data-framework.
   '@platformatic/kafka': 2.20.0
   # The order service's WebSocket stream of order updates (GET /orders/{id}/updates)
   'ws': 8.23.1
   '@types/ws': 8.18.2
-  'amqplib': 2.4.2
+  'amqplib': 2.4.3
   'yaml': 2.9.1
   '@grpc/grpc-js': 1.14.7
   '@grpc/proto-loader': 0.8.1
   '@opentelemetry/api': 1.10.0
-  '@opentelemetry/sdk-metrics': 3.1.1
-  '@opentelemetry/exporter-prometheus': 0.301.2
+  '@opentelemetry/sdk-metrics': 3.1.2
+  '@opentelemetry/exporter-prometheus': 0.302.0
   # Tracing (order service -> Tempo). SDK 3: @opentelemetry/sdk-trace replaces the deprecated
   # sdk-trace-node; contrib instrumentations 0.78 match instrumentation 0.301.
-  '@opentelemetry/context-async-hooks': 3.1.1
-  '@opentelemetry/core': 3.1.1
-  '@opentelemetry/exporter-trace-otlp-http': 0.301.2
-  '@opentelemetry/instrumentation': 0.301.2
-  '@opentelemetry/instrumentation-http': 0.301.2
-  '@opentelemetry/instrumentation-mongodb': 0.78.0
-  '@opentelemetry/instrumentation-pg': 0.78.0
-  '@opentelemetry/resources': 3.1.1
-  '@opentelemetry/sdk-trace': 3.1.1
+  '@opentelemetry/context-async-hooks': 3.1.2
+  '@opentelemetry/core': 3.1.2
+  '@opentelemetry/exporter-trace-otlp-http': 0.302.0
+  '@opentelemetry/instrumentation': 0.302.0
+  '@opentelemetry/instrumentation-http': 0.302.0
+  '@opentelemetry/instrumentation-mongodb': 0.79.1
+  '@opentelemetry/instrumentation-pg': 0.79.1
+  '@opentelemetry/resources': 3.1.2
+  '@opentelemetry/sdk-trace': 3.1.2
   '@opentelemetry/semantic-conventions': 1.45.0
 
   # Mobile (packages/mobile-framework): Appium server and drivers, driven from Playwright Test by
   # WebdriverIO's standalone client. Drivers are found through APPIUM_HOME (the package's own
   # package.json), so there is no `appium driver install`. docs/mobile-plan.md has the reasons.
-  'appium': 4.0.1
-  'appium-uiautomator2-driver': 10.4.0
-  '@appium/fake-driver': 7.0.1
+  'appium': 4.0.2
+  'appium-uiautomator2-driver': 10.4.2
+  '@appium/fake-driver': 7.0.2
   'webdriverio': 10.2.0
 
   # Language, unit tests, quality gates
