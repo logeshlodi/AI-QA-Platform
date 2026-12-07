@@ -69,6 +69,11 @@ test('KPIs: pass rate by pipeline, run time by suite, failure categories by day,
   await expect(categories.getByRole('row', { name: /^2026-11-20/ })).toContainText('1'); // the checkout failure
   await expect(categories.getByRole('columnheader', { name: 'Product' })).toBeVisible();
   await expect(page.getByRole('figure')).toContainText('Flaky outcomes per day');
+  // The UX scorecard from the latest Allure merge: one table per surface, one row per area.
+  await expect(page.getByText('88% of the UX checks passed outright')).toBeVisible();
+  const ui = page.getByRole('table', { name: 'UI: 70% of UX checks passed' });
+  await expect(ui.getByRole('row', { name: /^Responsive/ })).toContainText('161060');
+  await expect(page.getByRole('table', { name: 'Web app: 100% of UX checks passed' })).toBeVisible();
 });
 
 test('flaky tests, heal audit and agent runs come from their own stores', async ({ page }) => {

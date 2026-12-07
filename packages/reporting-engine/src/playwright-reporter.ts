@@ -92,6 +92,10 @@ export default class HistoryReporter implements Reporter {
         ? (classifyByRules({ errorMessage: errorMessage ?? '' })?.category ?? 'unknown')
         : undefined,
       metrics,
+      // Kept on failure or retry (trace: retain-on-failure / on-first-retry); triage reads it.
+      ...(failed && result.attachments.find((a) => a.name === 'trace')?.path
+        ? { tracePath: result.attachments.find((a) => a.name === 'trace')!.path }
+        : {}),
     });
   }
 

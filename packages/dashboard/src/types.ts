@@ -85,7 +85,7 @@ export type ChatItem =
       id: string;
       tool: string;
       input: unknown;
-      state: 'pending' | 'approving' | 'approved' | 'denied' | 'failed';
+      state: 'pending' | 'approving' | 'approved' | 'denied' | 'failed' | 'sent';
       result?: string;
     }
   | { kind: 'error'; id: string; text: string };

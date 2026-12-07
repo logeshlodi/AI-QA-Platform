@@ -6,6 +6,8 @@ export interface ChatTranscriptProps {
   canApprove: boolean;
   onApprove?: (id: string) => void;
   onDeny?: (id: string) => void;
+  /** Someone who cannot approve sends the change to the admins instead (shown only when given). */
+  onSend?: (id: string) => void;
 }
 
 const json = (value: unknown) => JSON.stringify(value, null, 2);
@@ -15,13 +17,14 @@ const STATE: Record<Exclude<Extract<ChatItem, { kind: 'approval' }>['state'], 'p
   approved: 'Approved and done',
   denied: 'Refused: nothing was changed',
   failed: 'Approved, but it failed',
+  sent: 'Sent to an admin',
 };
 
 /**
  * The conversation: questions, streamed answers, the tools an answer used, and any change the
  * assistant asked to make, which waits for a person's decision.
  */
-export function ChatTranscript({ items, canApprove, onApprove, onDeny }: ChatTranscriptProps) {
+export function ChatTranscript({ items, canApprove, onApprove, onDeny, onSend }: ChatTranscriptProps) {
   return (
     <ol className="aiqa-chat" aria-label="Conversation">
       {items.map((item) => {
@@ -76,6 +79,11 @@ export function ChatTranscript({ items, canApprove, onApprove, onDeny }: ChatTra
                     <button type="button" className="aiqa-button--quiet" onClick={() => onDeny?.(item.id)}>
                       Refuse
                     </button>
+                    {canApprove || !onSend ? null : (
+                      <button type="button" onClick={() => onSend(item.id)}>
+                        Send to an admin
+                      </button>
+                    )}
                     {canApprove ? null : (
                       <span className="aiqa-chat__note">Only a platform admin can approve a change.</span>
                     )}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"
+    />
+    <title>AIQA Notes</title>
+    <style>
+      body {
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+        margin: 24px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+      }
+      input {
+        flex: 1;
+        padding: 8px;
+        font: inherit;
+      }
+      button {
+        padding: 8px 16px;
+        font: inherit;
+      }
+      [role='alert'] {
+        color: #b00020;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Notes</h1>
+    <p id="about"></p>
+    <form id="add">
+      <label for="note">New note</label>
+      <input id="note" name="note" autocomplete="off" />
+      <button type="submit">Add</button>
+    </form>
+    <p id="error" role="alert"></p>
+    <ul id="notes" aria-label="Notes"></ul>
+    <script src="renderer.js"></script>
+  </body>
+</html>

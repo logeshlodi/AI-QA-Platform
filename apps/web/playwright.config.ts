@@ -20,6 +20,8 @@ const appEnv = {
   AIQA_AGENT_LOG: path.join(DATA, 'agents', 'runs.jsonl'),
   AIQA_CHAT_LOG: path.join(DATA, 'agents', 'chat.jsonl'),
   AIQA_QUARANTINE_FILE: path.join(DATA, 'quarantine.json'),
+  AIQA_REQUESTS_FILE: path.join(DATA, 'change-requests.json'),
+  AIQA_UX_SCORECARD: path.join(DATA, 'ux-scorecard.json'),
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
   AGENT_PROVIDER: 'openai-compatible',
   AGENT_BASE_URL: `http://localhost:${MODEL_PORT}/v1`,
@@ -43,7 +45,8 @@ export default defineConfig({
     : [['list'], ['allure-playwright', { resultsDir: 'allure-results' }]],
   // Whole-page screenshots (visual.spec.ts): Linux baselines from Playwright's image, so off unless
   // PW_VISUAL=1, as in the dashboard package and the UI suite.
-  snapshotPathTemplate: '{testDir}/__screenshots__/{testFilePath}/{arg}{ext}',
+  // One folder per project, so Chromium, Firefox and WebKit each keep their own baselines.
+  snapshotPathTemplate: '{testDir}/__screenshots__/{projectName}/{testFilePath}/{arg}{ext}',
   grepInvert: process.env.PW_VISUAL ? undefined : /@visual/,
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' } },
   use: {
@@ -67,15 +70,25 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
     },
     {
-      name: 'visual',
+      // UX in depth (@aiqa/ux): four widths, both themes, keyboard, zoom, text spacing, pseudo-locale, RTL.
+      name: 'ux',
+      testMatch: /ux\.spec\.ts/,
+      dependencies: ['sign-in'],
+      use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
+    },
+    // Whole pages against Linux baselines in Chromium, Firefox and WebKit (made in Playwright's image).
+    ...(
+      [
+        ['visual', 'Desktop Chrome'],
+        ['visual-firefox', 'Desktop Firefox'],
+        ['visual-webkit', 'Desktop Safari'],
+      ] as const
+    ).map(([name, device]) => ({
+      name,
       testMatch: /visual\.spec\.ts/,
       dependencies: ['sign-in'],
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 800 },
-        storageState: VIEWER_STATE,
-      },
-    },
+      use: { ...devices[device], viewport: { width: 1280, height: 800 }, storageState: VIEWER_STATE },
+    })),
     {
       // Last: it changes the chat settings (writes off and on), which the chat specs read.
       name: 'admin',
@@ -90,6 +103,14 @@ export default defineConfig({
       testMatch: /security\.spec\.ts/,
       dependencies: ['sign-in', 'admin'],
       use: { ...devices['Desktop Chrome'], storageState: ADMIN_STATE },
+    },
+    {
+      // Last of all: two people at once (a viewer and an admin), changing the quarantine list and
+      // putting it back, so nothing before it sees the change.
+      name: 'multi-user',
+      testMatch: /multi-user\.spec\.ts/,
+      dependencies: ['sign-in', 'security'],
+      use: { ...devices['Desktop Chrome'] },
     },
   ],
   webServer: [

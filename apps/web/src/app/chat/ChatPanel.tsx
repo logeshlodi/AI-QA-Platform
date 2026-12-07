@@ -98,17 +98,18 @@ export function ChatPanel({ canApprove }: { canApprove: boolean }) {
     }
   }
 
-  async function decide(id: string, decision: 'approve' | 'refuse') {
+  async function decide(id: string, decision: 'approve' | 'refuse' | 'send') {
     const token = tokens.current.get(id);
     if (!token) return;
     update(id, (i) => (i.kind === 'approval' ? { ...i, state: 'approving' } : i));
-    const response = await fetch('/api/chat/approve', {
+    // Send: the change goes to the admins, who decide in the admin area (four eyes).
+    const response = await fetch(decision === 'send' ? '/api/chat/request' : '/api/chat/approve', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, decision }),
+      body: JSON.stringify(decision === 'send' ? { token } : { token, decision }),
     });
     const outcome = (await response.json().catch(() => ({}))) as {
-      state?: 'approved' | 'denied' | 'failed';
+      state?: 'approved' | 'denied' | 'failed' | 'sent';
       result?: string;
       error?: string;
     };
@@ -131,6 +132,7 @@ export function ChatPanel({ canApprove }: { canApprove: boolean }) {
         canApprove={canApprove}
         onApprove={(id) => void decide(id, 'approve')}
         onDeny={(id) => void decide(id, 'refuse')}
+        onSend={(id) => void decide(id, 'send')}
       />
       <ChatComposer busy={busy} onSend={(q) => void send(q)} onStop={() => abort.current?.abort()} />
     </section>

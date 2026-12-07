@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { EmptyState, formatDuration, formatTime, StatTile, TrendChart } from '@aiqa/dashboard';
-import { computeKpis } from '@aiqa/reporting-engine';
+import { computeKpis, readUxScorecard } from '@aiqa/reporting-engine';
 import { Frame, PageHead } from '../_components/Frame';
+import { config } from '@/lib/config';
 import { loadRuns } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +30,7 @@ export default async function Kpis() {
   const newest = runs[0]?.run.startedAt;
   const k = computeKpis(runs, { now: newest ? new Date(newest) : new Date(), windowDays: WINDOW_DAYS });
   const failures = k.failuresByDay.reduce((n, d) => n + d.total, 0);
+  const ux = readUxScorecard(config.data.uxScorecard);
   return (
     <Frame current="/kpis">
       <PageHead
@@ -166,6 +168,57 @@ export default async function Kpis() {
           />
         </>
       )}
+
+      <section aria-labelledby="ux-heading">
+        <h2 id="ux-heading">UX scorecard</h2>
+        {ux ? (
+          <>
+            <p className="aiqa-page-lede">
+              {ux.score}% of the UX checks passed outright in the latest report ({formatTime(ux.generatedAt)}
+              ). Known findings are reviewed and accepted for now; failed ones are new.
+            </p>
+            {ux.surfaces.map((s) => (
+              <div className="aiqa-table-wrap" key={s.surface}>
+                <table className="aiqa-table">
+                  <caption>
+                    {s.surface}: {s.score}% of UX checks passed
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Area</th>
+                      <th scope="col" className="num">
+                        Checks
+                      </th>
+                      <th scope="col" className="num">
+                        Passed
+                      </th>
+                      <th scope="col" className="num">
+                        Known
+                      </th>
+                      <th scope="col" className="num">
+                        Failed
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {s.areas.map((a) => (
+                      <tr key={a.area}>
+                        <th scope="row">{a.area}</th>
+                        <td className="num">{a.checks}</td>
+                        <td className="num">{a.passed}</td>
+                        <td className="num">{a.known}</td>
+                        <td className="num">{a.failed}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </>
+        ) : (
+          <EmptyState title="No UX scorecard yet: run the ux projects, then pnpm report:allure" />
+        )}
+      </section>
     </Frame>
   );
 }

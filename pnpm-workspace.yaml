@@ -8,6 +8,10 @@ packages:
 ignoredOptionalDependencies:
   - sharp
 
+# Electron's install script downloads its binary, which the desktop specs launch.
+onlyBuiltDependencies:
+  - electron
+
 ignoredBuiltDependencies:
   - pnpm
   # Pact's usage-analytics package phones home from its install script; never run it.
@@ -21,8 +25,8 @@ ignoredBuiltDependencies:
 # stable Playwright (playwright-core's tools bundle), so it runs on ours: one Playwright, one set of
 # browsers. 0.0.84 is the release built on 1.65.
 overrides:
-  '@playwright/mcp>playwright': 1.65.1
-  '@playwright/mcp>playwright-core': 1.65.1
+  '@playwright/mcp>playwright': 1.65.2
+  '@playwright/mcp>playwright-core': 1.65.2
   # Two moderate advisories in build-time tools, fixed one major ahead of what those tools ask for.
   # Both newer majors keep the same named exports (CommonJS and ESM), so the tools run unchanged.
   # Drop each line once its tool's own range reaches the fixed version.
@@ -37,6 +41,8 @@ overrides:
 catalog:
   # Test runner and Playwright plugins
   '@playwright/test': 1.65.2
+  # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
+  'electron': 45.6.1
   'allure-playwright': 3.15.0
   'allure-vitest': 3.15.0
   'allure': 3.33.0

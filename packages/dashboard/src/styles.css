@@ -172,7 +172,8 @@ h2 {
 }
 .aiqa-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* min(): never wider than the page, so a 320 px screen (or 400% zoom) does not scroll sideways */
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 12px;
 }
 .aiqa-stat {
@@ -462,7 +463,7 @@ h2 {
 }
 .aiqa-grid-2 {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: 16px;
 }
 
@@ -651,4 +652,41 @@ button:disabled {
 .aiqa-chat-panel {
   display: grid;
   gap: 16px;
+}
+
+/* Changes a viewer sent from the chat, waiting in the admin area. */
+.aiqa-requests {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+/* Touch screens (under 900 px: phones and tablets): every target at least 44 px each way (WCAG 2.5.5), checked by the
+   web app's ux project (@aiqa/ux). Desktop layouts and their visual baselines are unchanged. */
+@media (max-width: 899px) {
+  .aiqa-skip,
+  .aiqa-brand,
+  .aiqa-nav a,
+  .aiqa-user a,
+  .aiqa-pill,
+  .aiqa-table a,
+  button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .aiqa-pill {
+    justify-content: center;
+  }
+  /* A summary keeps display: list-item, or it loses its disclosure triangle. */
+  summary {
+    min-height: 44px;
+    padding-block: 12px;
+  }
+  /* Dates as one line: a table this wide scrolls in its own frame rather than stacking words. */
+  .aiqa-table a {
+    white-space: nowrap;
+  }
 }

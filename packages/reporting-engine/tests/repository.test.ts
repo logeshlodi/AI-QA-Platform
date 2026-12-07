@@ -50,6 +50,16 @@ describe.each(stores)('%s run repository', (_name, make, available) => {
     repo.close();
   });
 
+  it.skipIf(!available)('keeps the trace of a failed attempt, for triage', () => {
+    const repo = make();
+    const stored = run({ a: ['failed', 'passed'] });
+    stored.results[0]!.tracePath = '/work/test-results/a/trace.zip';
+    repo.saveRun(stored);
+    const [loaded] = repo.listRuns();
+    expect(loaded?.results.map((r) => r.tracePath)).toEqual(['/work/test-results/a/trace.zip', undefined]);
+    repo.close();
+  });
+
   it.skipIf(!available)('keeps the performance metrics a test recorded', () => {
     const repo = make();
     const stored = run({ a: ['passed'], b: ['passed'] });

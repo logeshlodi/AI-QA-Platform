@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { StoredRun } from './types';
+import { uxScorecardHtml, writeUxScorecard, type UxScorecard } from './ux-scorecard';
 
 /**
  * One Allure report for every suite. Playwright suites (UI, API, data, mobile, web app) and the
@@ -212,6 +213,8 @@ export interface MergeOptions {
    * next to what the service did, even where there is no Loki.
    */
   serviceLogs?: string[];
+  /** Where the UX scorecard (from every `ux` test's findings) is written; none when no ux test ran. */
+  uxScorecardFile?: string;
 }
 
 export interface MergeSummary {
@@ -220,6 +223,8 @@ export interface MergeSummary {
   links: number;
   /** Tests given the service's own log lines as an attachment. */
   logs: number;
+  /** The UX scorecard, when ux tests ran. */
+  ux?: UxScorecard;
 }
 
 /** The lines of the logs that mention a request id, in order. */
@@ -312,6 +317,38 @@ export function mergeAllureResults(o: MergeOptions): MergeSummary {
     for (const r of c.results)
       fs.writeFileSync(path.join(o.outDir, `${r.uuid}-result.json`), JSON.stringify(r));
     summary.suites.push({ suite: c.suite, results: c.results.length, source: c.source });
+  }
+  const ux = writeUxScorecard(
+    o.outDir,
+    readAllureResults(o.outDir),
+    o.uxScorecardFile ?? path.join(o.root, '.aiqa', 'ux-scorecard.json'),
+  );
+  if (ux) {
+    summary.ux = ux;
+    const uuid = randomUUID();
+    const source = `${uuid}-ux-scorecard-attachment.html`;
+    fs.writeFileSync(path.join(o.outDir, source), uxScorecardHtml(ux));
+    const failed = ux.surfaces.some((s) => s.newFindings.length);
+    const scorecard: AllureResult = {
+      uuid,
+      historyId: sha('ux-scorecard'),
+      testCaseId: sha('ux-scorecard'),
+      name: `UX scorecard: ${ux.score}%`,
+      fullName: 'UX scorecard',
+      status: failed ? 'failed' : 'passed',
+      statusDetails: failed ? { message: 'New UX findings: see the scorecard attachment' } : undefined,
+      stage: 'finished',
+      start: Date.parse(ux.generatedAt),
+      stop: Date.parse(ux.generatedAt),
+      labels: [
+        { name: 'parentSuite', value: 'UX scorecard' },
+        { name: 'suite', value: 'UX' },
+      ],
+      parameters: ux.surfaces.map((s) => ({ name: s.surface, value: `${s.score}%` })),
+      attachments: [{ name: 'UX scorecard', source, type: 'text/html' }],
+    };
+    fs.writeFileSync(path.join(o.outDir, `${uuid}-result.json`), JSON.stringify(scorecard));
+    summary.suites.push({ suite: 'UX scorecard', results: 1, source: 'ux tests' });
   }
   return summary;
 }

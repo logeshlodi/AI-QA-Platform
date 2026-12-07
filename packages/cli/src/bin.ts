@@ -44,6 +44,7 @@ import {
 } from './commands/agents';
 import {
   buildTriageContexts,
+  readTraceSummary,
   chooseJudge,
   chooseModel,
   formatEval,
@@ -431,6 +432,8 @@ agents
     const log = new JsonlRunLog();
     const items = [];
     for (const ctx of buildTriageContexts(runs, runId).slice(0, opts.limit)) {
+      // The failed attempt's trace, when it was kept and is still on disk: what the browser did.
+      if (ctx.tracePath && fs.existsSync(ctx.tracePath)) ctx.trace = readTraceSummary(ctx.tracePath);
       items.push({
         ctx,
         verdict: await triage(ctx, {

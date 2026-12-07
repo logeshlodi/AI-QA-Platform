@@ -65,6 +65,7 @@ export default defineConfig({
             { label: 'Load testing', link: '/load-testing/' },
             { label: 'Tags and traceability', link: '/tags-and-traceability/' },
             { label: 'Fixture architecture', link: '/fixtures/' },
+            { label: 'UX testing', link: '/ux-testing/' },
             { label: 'Walkthrough: a ten-minute demo', link: '/walkthrough/' },
             { label: 'Playwright cheat sheet', link: '/cheat-sheet/' },
             { label: 'From Selenium to Playwright', link: '/migration-from-selenium/' },

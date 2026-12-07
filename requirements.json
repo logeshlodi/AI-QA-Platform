@@ -6,13 +6,21 @@
       "area": "storefront",
       "title": "A registered customer can sign in; a locked-out one is told why"
     },
-    { "id": "SHOP-2", "area": "storefront", "title": "Products can be listed, sorted and added to the cart" },
+    {
+      "id": "SHOP-2",
+      "area": "storefront",
+      "title": "Products can be listed, sorted and added to the cart"
+    },
     {
       "id": "SHOP-3",
       "area": "storefront",
       "title": "A customer can check out and is told the order went through"
     },
-    { "id": "SHOP-4", "area": "storefront", "title": "Checkout refuses missing customer details" },
+    {
+      "id": "SHOP-4",
+      "area": "storefront",
+      "title": "Checkout refuses missing customer details"
+    },
     {
       "id": "ORD-1",
       "area": "orders",
@@ -23,14 +31,40 @@
       "area": "orders",
       "title": "An order that cannot be filled is rejected with its reason"
     },
-    { "id": "ORD-3", "area": "orders", "title": "The order API matches its published contract" },
-    { "id": "ORD-4", "area": "orders", "title": "Product writes need a catalogue-admin token" },
+    {
+      "id": "ORD-3",
+      "area": "orders",
+      "title": "The order API matches its published contract"
+    },
+    {
+      "id": "ORD-4",
+      "area": "orders",
+      "title": "Product writes need a catalogue-admin token"
+    },
     {
       "id": "WEB-1",
       "area": "platform",
       "title": "Only signed-in users with the right role see the dashboard and admin"
     },
-    { "id": "WEB-2", "area": "platform", "title": "The web app meets WCAG 2.2 AA on its main pages" },
-    { "id": "MOB-1", "area": "mobile", "title": "The demo Android apps' main flows work on an emulator" }
+    {
+      "id": "WEB-2",
+      "area": "platform",
+      "title": "The web app meets WCAG 2.2 AA on its main pages"
+    },
+    {
+      "id": "WEB-3",
+      "area": "platform",
+      "title": "The web app works at every screen size, in both themes, by keyboard, zoomed and translated"
+    },
+    {
+      "id": "WEB-4",
+      "area": "platform",
+      "title": "A change the chat asks for is approved by a different person: four eyes"
+    },
+    {
+      "id": "MOB-1",
+      "area": "mobile",
+      "title": "The demo Android apps' main flows work on an emulator"
+    }
   ]
 }

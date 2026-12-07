@@ -11,3 +11,4 @@ export * from './pdf';
 export * from './allure';
 export * from './kpis';
 export * from './hub';
+export * from './ux-scorecard';

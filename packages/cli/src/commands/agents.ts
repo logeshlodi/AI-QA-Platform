@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import type { AgentRunRecord, HealingReview, SpecCheck, TriageContext, TriageVerdict } from '@aiqa/ai-agents';
+import { formatTraceSummary } from '@aiqa/ai-agents';
 import { insideDir } from './paths';
 
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -15,6 +16,7 @@ export function formatTriage(items: { ctx: TriageContext; verdict: TriageVerdict
       `${verdict.label.toUpperCase().padEnd(12)} ${ctx.title}  (${verdict.source}, ${verdict.confidence} confidence)`,
       `  why:   ${verdict.reason}`,
       ...verdict.evidence.map((e) => `  seen:  ${clip(e, 140)}`),
+      ...(ctx.trace ? formatTraceSummary(ctx.trace).map((l) => `  trace: ${clip(l, 160)}`) : []),
       `  next:  ${verdict.nextStep}`,
       `  id:    ${ctx.testId}`,
     ].join('\n'),
