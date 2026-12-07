@@ -36,7 +36,7 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.65.1
+  '@playwright/test': 1.65.2
   'allure-playwright': 3.15.0
   'allure-vitest': 3.15.0
   'allure': 3.33.0
