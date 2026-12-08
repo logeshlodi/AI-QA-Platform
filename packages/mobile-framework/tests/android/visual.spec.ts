@@ -41,6 +41,9 @@ test.describe('How the screens look', { tag: ['@mobile', '@android', '@visual'] 
         await screens.nav.open('Login');
         await screens.login.waitUntilShown();
         await screens.login.hideKeyboard();
+        // A density change restarts Android's System UI, which drops demo mode: the first pictures
+        // showed the real clock and notification icons. Frozen again before the picture.
+        await enterDemoMode(driver);
         expect(await appScreenshot(driver)).toMatchSnapshot(`login-${density}dpi.png`, {
           maxDiffPixelRatio: 0.01,
         });
