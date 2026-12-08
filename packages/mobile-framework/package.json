@@ -18,7 +18,8 @@
     "appium": "catalog:",
     "appium-uiautomator2-driver": "catalog:",
     "fast-xml-parser": "catalog:",
-    "webdriverio": "catalog:"
+    "webdriverio": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@appium/fake-driver": "catalog:",

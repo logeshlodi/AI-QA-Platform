@@ -1,5 +1,7 @@
 import { spawn, execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { isGridProvider, uploadApp } from '@aiqa/shared';
 import { androidEnv, findSdk, parseAdbDevices, sdkTools } from './android-sdk';
 import { APPS, appPath, appState, download, type AppName } from './apps';
@@ -12,8 +14,9 @@ import {
   resolveChromedriver,
   trustForAppium,
 } from './chromedriver';
-import { mobileConfig } from './config';
+import { mobileConfig, PACKAGE_DIR } from './config';
 import { checkReadiness, formatChecks } from './doctor';
+import { compareWithBaseline, formatScan, masvsGroups, parseBaseline, scanWithMobsf } from './masvs';
 
 // pnpm mobile doctor            what an Android run needs, and what is missing (changes nothing)
 // pnpm mobile doctor --accel    also asks the emulator whether hardware acceleration works
@@ -25,6 +28,8 @@ import { checkReadiness, formatChecks } from './doctor';
 // pnpm mobile emulator stop     shuts down every running emulator
 // pnpm mobile grid-upload <browserstack|saucelabs|lambdatest> [--app apidemos]
 //                               uploads the pinned app to a cloud grid; the last line is its AIQA_GRID_APP
+// pnpm mobile masvs [--update-baseline]
+//                               static security scan (MobSF in Docker) against masvs-baseline.json
 
 const config = mobileConfig();
 const [command = 'doctor', ...rest] = process.argv.slice(2);
@@ -154,11 +159,89 @@ async function main(): Promise<number> {
       console.log(id);
       return 0;
     }
+    case 'masvs':
+      return masvs(rest.includes('--update-baseline'));
     default:
       console.error(
-        `Unknown command "${command}". Use: doctor [--accel] | apps | chromedriver | emulator [stop] | grid-upload <grid>`,
+        `Unknown command "${command}". Use: doctor [--accel] | apps | chromedriver | emulator [stop] | grid-upload <grid> | masvs`,
       );
       return 2;
+  }
+}
+
+// Pinned, like every other image: a new MobSF release can add rules, which would show up as new
+// findings in an unrelated change. Bump it on purpose and refresh the baseline in the same commit.
+const MOBSF_IMAGE = 'opensecurity/mobile-security-framework-mobsf:v4.5.3';
+const MOBSF_PORT = Number(process.env.AIQA_MOBSF_PORT ?? 8010);
+const BASELINE = path.join(PACKAGE_DIR, 'masvs-baseline.json');
+const MASVS_OUT = path.join(PACKAGE_DIR, 'test-results', 'masvs');
+
+/** Starts MobSF for this scan only (127.0.0.1, a key made for the run), scans the demo app, stops it. */
+async function masvs(updateBaseline: boolean): Promise<number> {
+  const spec = APPS.demo;
+  const file = await appPath(spec, config.appsDir);
+  const key = randomBytes(32).toString('hex');
+  const name = `aiqa-mobsf-${process.pid}`;
+  console.log(`starting ${MOBSF_IMAGE} on 127.0.0.1:${MOBSF_PORT}`);
+  execFileSync(
+    'docker',
+    [
+      'run',
+      '-d',
+      '--rm',
+      '--name',
+      name,
+      '-p',
+      `127.0.0.1:${MOBSF_PORT}:8000`,
+      '-e',
+      `MOBSF_API_KEY=${key}`,
+      MOBSF_IMAGE,
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'] },
+  );
+  try {
+    const base = `http://127.0.0.1:${MOBSF_PORT}`;
+    const started = Date.now();
+    // MobSF migrates its database on first start; a minute or two on a CI runner.
+    for (;;) {
+      const up = await fetch(base).then(
+        (r) => r.ok,
+        () => false,
+      );
+      if (up) break;
+      if (Date.now() - started > 300_000) throw new Error('MobSF did not answer within 5 minutes');
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+    }
+    console.log(`scanning ${spec.title} ${spec.version} (a few minutes for a large app)`);
+    const { scorecard, report } = await scanWithMobsf(base, key, {
+      name: spec.file,
+      bytes: fs.readFileSync(file),
+    });
+    fs.mkdirSync(MASVS_OUT, { recursive: true });
+    fs.writeFileSync(path.join(MASVS_OUT, 'scorecard.json'), JSON.stringify(scorecard, null, 2));
+    fs.writeFileSync(path.join(MASVS_OUT, 'report.json'), JSON.stringify(report));
+    if (updateBaseline) {
+      const titles = [...new Set(scorecard.high.map((f) => f.title))].sort();
+      const baseline = { app: spec.name, version: spec.version, high: titles };
+      fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
+      console.log(`baseline written: ${titles.length} high findings`);
+    }
+    if (!fs.existsSync(BASELINE))
+      throw new Error(
+        'No masvs-baseline.json yet: run pnpm mobile masvs --update-baseline once, and commit it',
+      );
+    const baseline = parseBaseline(JSON.parse(fs.readFileSync(BASELINE, 'utf8')));
+    if (baseline.version !== spec.version)
+      throw new Error(
+        `masvs-baseline.json is for ${baseline.version}, the app is ${spec.version}: run with --update-baseline`,
+      );
+    const comparison = compareWithBaseline(scorecard.high, baseline);
+    const summary = formatScan(scorecard, comparison, masvsGroups(report));
+    fs.writeFileSync(path.join(MASVS_OUT, 'summary.txt'), `${summary}\n`);
+    console.log(summary);
+    return comparison.added.length ? 1 : 0;
+  } finally {
+    execFileSync('docker', ['stop', name], { stdio: 'ignore' });
   }
 }
 
