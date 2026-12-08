@@ -1,5 +1,5 @@
 import { expect, test } from '../../src/fixtures';
-import { auditPageSource, type A11yIssue } from '../../src/a11y';
+import { auditPageSource, readingOrder, type A11yIssue } from '../../src/a11y';
 
 // Every tappable element has something for TalkBack to read and is at least 48 x 48 dp, checked
 // from each screen's UI tree (src/a11y.ts has the rules).
@@ -41,4 +41,22 @@ test.describe('Accessibility of the demo app', { tag: ['@mobile', '@android', '@
       expect(issues.map(({ rule, element }) => ({ rule, element }))).toEqual(known);
     });
   }
+
+  // What TalkBack says as the user swipes through the sign-in form, in order (src/a11y.ts,
+  // readingOrder): the fields come before the button that sends them, and every control says
+  // something. The order is the tree's, which TalkBack's linear navigation follows.
+  test('a screen reader reaches the sign-in fields before the button that sends them', async ({
+    screens,
+    driver,
+  }, testInfo) => {
+    await screens.nav.open('Login');
+    await screens.login.waitUntilShown();
+    const order = readingOrder(await driver.getPageSource());
+    await testInfo.attach('reading-order.txt', { body: order.join('\n'), contentType: 'text/plain' });
+    expect(order.filter((stop) => stop.startsWith('(unlabelled'))).toEqual([]);
+    const at = (label: RegExp) => order.findIndex((stop) => label.test(stop));
+    expect(at(/input-email/)).toBeGreaterThanOrEqual(0);
+    expect(at(/input-email/)).toBeLessThan(at(/input-password/));
+    expect(at(/input-password/)).toBeLessThan(at(/LOGIN/));
+  });
 });

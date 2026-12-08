@@ -1,0 +1,104 @@
+import type { Browser } from 'webdriverio';
+
+/**
+ * The conditions a phone meets in a user's hand, set on the emulator for one test and put back
+ * after it: a slow network, a small phone or a tablet screen, Android reclaiming memory, and Android
+ * killing the app while it is in the background. Each setter returns a function that restores what
+ * it changed, so a spec writes `const restore = await x(); try { ... } finally { await restore(); }`.
+ */
+
+/** The emulator's network speeds (Android emulator console names), slowest first. */
+export const NETWORK_PROFILES = ['gsm', 'gprs', 'edge', 'umts', 'hsdpa', 'lte', 'full'] as const;
+export type NetworkProfile = (typeof NETWORK_PROFILES)[number];
+
+/**
+ * Sets the emulator's network speed (UiAutomator2's `mobile: networkSpeed`; emulators only): `edge`
+ * is about 118 kbit/s down, `umts` (3G) about 384 kbit/s. Returns a function that sets it back to
+ * full speed.
+ */
+export async function setNetworkProfile(
+  driver: Browser,
+  profile: NetworkProfile,
+): Promise<() => Promise<void>> {
+  await driver.execute('mobile: networkSpeed', { speed: profile });
+  return async () => void (await driver.execute('mobile: networkSpeed', { speed: 'full' }));
+}
+
+/** A screen as Android's window manager sets it: pixels and density (dpi). */
+export interface ScreenShape {
+  width: number;
+  height: number;
+  density: number;
+}
+
+/**
+ * Screens the layout is checked on, all on the one emulator (`wm size` and `wm density` change what
+ * the app is told, with no second emulator to boot): a small, low-density phone, and a 10-inch tablet.
+ */
+export const SCREENS = {
+  smallPhone: { width: 720, height: 1280, density: 280 },
+  tablet: { width: 1600, height: 2560, density: 320 },
+} as const satisfies Record<string, ScreenShape>;
+
+async function shell(driver: Browser, command: string, args: string[]): Promise<string> {
+  return String(await driver.execute('mobile: shell', { command, args, timeout: 20_000 }));
+}
+
+/**
+ * Gives the device another screen size and density, as a different phone or a tablet would have.
+ * Returns a function that puts the emulator's own back (`wm size reset`, `wm density reset`).
+ */
+export async function setScreen(driver: Browser, shape: ScreenShape): Promise<() => Promise<void>> {
+  await shell(driver, 'wm', ['size', `${shape.width}x${shape.height}`]);
+  await shell(driver, 'wm', ['density', String(shape.density)]);
+  return async () => {
+    await shell(driver, 'wm', ['size', 'reset']);
+    await shell(driver, 'wm', ['density', 'reset']);
+  };
+}
+
+/** The size and density the window manager reports now ("Override size: 720x1280", or the physical one). */
+export async function screenNow(driver: Browser): Promise<ScreenShape> {
+  const size = await shell(driver, 'wm', ['size']);
+  const density = await shell(driver, 'wm', ['density']);
+  const [width, height] = (
+    /Override size:\s*(\d+)x(\d+)/.exec(size) ??
+    /Physical size:\s*(\d+)x(\d+)/.exec(size) ??
+    []
+  )
+    .slice(1)
+    .map(Number);
+  const dpi = Number(
+    (/Override density:\s*(\d+)/.exec(density) ?? /Physical density:\s*(\d+)/.exec(density))?.[1],
+  );
+  return { width: width ?? 0, height: height ?? 0, density: dpi };
+}
+
+/**
+ * Tells the app that Android is short of memory, as it does before killing apps
+ * (`am send-trim-memory`): `RUNNING_CRITICAL` while it is in front, `COMPLETE` once it is in the
+ * background and next in line to be killed. A well-behaved app frees caches and carries on.
+ */
+export async function trimMemory(
+  driver: Browser,
+  appId: string,
+  level: 'RUNNING_CRITICAL' | 'COMPLETE',
+): Promise<void> {
+  await shell(driver, 'am', ['send-trim-memory', appId, level]);
+}
+
+/**
+ * Kills the app's process while it is in the background, as Android does to reclaim memory (`am
+ * kill` only kills a process that is not in front). The user did not close it: opening it again from
+ * the recent-apps list must bring back a working app, not a crash.
+ */
+export async function killInBackground(driver: Browser, appId: string): Promise<void> {
+  await driver.execute('mobile: backgroundApp', { seconds: -1 }); // -1: stay in the background
+  await shell(driver, 'am', ['kill', appId]);
+}
+
+/** Whether the app has a running process (`pidof`): false after Android killed it. */
+export async function hasProcess(driver: Browser, appId: string): Promise<boolean> {
+  const out = await shell(driver, 'pidof', [appId]).catch(() => '');
+  return /\d+/.test(out);
+}
