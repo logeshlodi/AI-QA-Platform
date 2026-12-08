@@ -1,6 +1,7 @@
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig, devices } from '@playwright/test';
-import { loadEnv, playwrightQuarantine, targetUrl } from '@aiqa/shared';
+import { loadEnv, playwrightGridProjects, playwrightQuarantine, targetUrl } from '@aiqa/shared';
+import { version as playwrightVersion } from '@playwright/test/package.json';
 import type { Options } from './src/fixtures';
 
 const env = loadEnv();
@@ -38,6 +39,9 @@ const branded = (process.env.PW_BRANDED_BROWSERS ?? '').split(',').filter(Boolea
 // Flaky quarantine (quarantine.json, @quarantine): left out of the browser projects unless
 // AIQA_QUARANTINE=only (the non-blocking quarantine job) or include. Setup projects always run.
 const quarantine = playwrightQuarantine('ui');
+// AIQA_GRID=browserstack or lambdatest adds the smoke and journey specs in each browser on the
+// vendor's grid (docs/cloud-grids.md). Unset, nothing changes.
+const grid = playwrightGridProjects(playwrightVersion);
 
 export default defineConfig<Options>({
   testDir: './tests',
@@ -169,6 +173,20 @@ export default defineConfig<Options>({
       testMatch: '**/smoke/**',
       ...quarantine,
     },
+    ...grid.map(({ name, browser, connectOptions }) => ({
+      name,
+      use: {
+        ...devices[
+          { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[browser]
+        ],
+        connectOptions,
+      },
+      dependencies: ready,
+      testMatch: ['**/smoke/**', '**/journeys/**'],
+      // A remote browser is slower to drive than a local one.
+      timeout: 60_000,
+      ...quarantine,
+    })),
     ...branded.map((name) => ({
       name,
       use: { ...devices['Desktop Chrome'], channel: name },

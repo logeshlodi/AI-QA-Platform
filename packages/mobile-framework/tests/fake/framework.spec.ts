@@ -23,7 +23,7 @@ test.describe('The mobile framework, on Appium fake driver', { tag: '@mobile' },
     appium,
     driver,
   }) => {
-    const status = (await (await fetch(`${appium.url}/status`)).json()) as {
+    const status = (await (await fetch(`${appium!.url}/status`)).json()) as {
       value: { build: { version: string } };
     };
     // The server must be the Appium this package installed (the catalog pin), whatever its version:
@@ -88,7 +88,7 @@ test.describe('The mobile framework, on Appium fake driver', { tag: '@mobile' },
     driver,
     appium,
   }, testInfo) => {
-    const result = await attachEvidence(testInfo, { driver, serverLog: () => appium.tail(50) });
+    const result = await attachEvidence(testInfo, { driver, serverLog: () => appium!.tail(50) });
     expect(result.attached).toEqual(expect.arrayContaining(['page-source.xml', 'appium.log']));
     const names = testInfo.attachments.map((a) => a.name);
     expect(names).toEqual(expect.arrayContaining(result.attached));

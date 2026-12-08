@@ -1,6 +1,8 @@
 import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import { isGridProvider, uploadApp } from '@aiqa/shared';
 import { androidEnv, findSdk, parseAdbDevices, sdkTools } from './android-sdk';
-import { APPS, appState, download } from './apps';
+import { APPS, appPath, appState, download, type AppName } from './apps';
 import { emulatorArgs, prepareForTests } from './emulator';
 import {
   BROWSER_PACKAGES,
@@ -21,6 +23,8 @@ import { checkReadiness, formatChecks } from './doctor';
 // pnpm mobile emulator --wait   ...and waits until Android has started and nothing covers the screen
 //                  --no-window  headless, software GPU: for CI services and runners (src/emulator.ts)
 // pnpm mobile emulator stop     shuts down every running emulator
+// pnpm mobile grid-upload <browserstack|saucelabs|lambdatest> [--app apidemos]
+//                               uploads the pinned app to a cloud grid; the last line is its AIQA_GRID_APP
 
 const config = mobileConfig();
 const [command = 'doctor', ...rest] = process.argv.slice(2);
@@ -135,9 +139,24 @@ async function main(): Promise<number> {
       console.error(`Android did not finish starting within ${config.bootTimeoutMs / 1000} s`);
       return 1;
     }
+    case 'grid-upload': {
+      const provider = rest[0];
+      if (!isGridProvider(provider))
+        throw new Error('Name the grid: pnpm mobile grid-upload browserstack | saucelabs | lambdatest');
+      const at = rest.indexOf('--app');
+      const name = (at >= 0 ? rest[at + 1] : 'demo') as AppName;
+      const spec = APPS[name];
+      if (!spec) throw new Error(`No app "${name}": ${Object.keys(APPS).join(', ')}`);
+      // appPath checks the SHA-256, so only the pinned build is ever uploaded.
+      const file = await appPath(spec, config.appsDir);
+      console.error(`uploading ${spec.title} ${spec.version} to ${provider}`);
+      const id = await uploadApp(provider, { name: spec.file, bytes: fs.readFileSync(file) });
+      console.log(id);
+      return 0;
+    }
     default:
       console.error(
-        `Unknown command "${command}". Use: doctor [--accel] | apps | chromedriver | emulator [stop]`,
+        `Unknown command "${command}". Use: doctor [--accel] | apps | chromedriver | emulator [stop] | grid-upload <grid>`,
       );
       return 2;
   }

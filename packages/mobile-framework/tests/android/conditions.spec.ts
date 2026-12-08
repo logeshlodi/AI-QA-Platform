@@ -1,4 +1,4 @@
-import { APP_STATE, expect, test } from '../../src/fixtures';
+import { APP_STATE, expect, onGrid, test } from '../../src/fixtures';
 import {
   hasProcess,
   killInBackground,
@@ -19,6 +19,9 @@ test.describe(
   'The app on a slow network, other screens, and short of memory',
   { tag: ['@mobile', '@android', '@regression', '@team-mobile'] },
   () => {
+    // Every test here changes the device through adb shell, which the cloud grids do not allow.
+    test.skip(onGrid(), 'Needs adb shell: emulator and local devices only.');
+
     test('on an EDGE connection the web page inside the app still loads', async ({ screens, driver }) => {
       test.slow(); // about 118 kbit/s: the page takes tens of seconds
       const restore = await setNetworkProfile(driver, 'edge');

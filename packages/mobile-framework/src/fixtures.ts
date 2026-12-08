@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { test as base, expect } from '@playwright/test';
-import { loadEnv } from '@aiqa/shared';
+import { appiumGrid, gridFromEnv, loadEnv } from '@aiqa/shared';
 import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
 import { APPS, appPath, type AppName, type AppSpec } from './apps';
@@ -48,7 +48,8 @@ interface WorkerOptions {
 }
 
 interface WorkerFixtures {
-  appium: AppiumServer;
+  /** The local Appium server; null when the session is on a cloud grid (AIQA_GRID). */
+  appium: AppiumServer | null;
   /** One session per worker: creating one installs the UiAutomator2 server and takes seconds. */
   driver: Browser;
 }
@@ -65,6 +66,14 @@ interface TestFixtures {
 }
 
 const config = mobileConfig();
+/** A cloud device instead of the local emulator, when AIQA_GRID is set (docs/cloud-grids.md). */
+const grid = gridFromEnv();
+
+/**
+ * True when the session is on a cloud grid. The vendors do not allow `mobile: shell` (adb shell),
+ * so specs that change the device itself (network, screen size, memory) skip there.
+ */
+export const onGrid = (): boolean => grid !== undefined;
 
 export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   platform: ['android', { scope: 'worker', option: true }],
@@ -72,6 +81,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
 
   appium: [
     async ({}, use, workerInfo) => {
+      if (grid) return use(null);
       const server = await AppiumServer.start({
         logFile: path.join(workerInfo.project.outputDir, `appium-worker-${workerInfo.workerIndex}.log`),
         // `mobile: shell` (adb shell) is off by default because it runs any command on the device.
@@ -86,7 +96,23 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   ],
 
   driver: [
-    async ({ appium, platform, appName }, use) => {
+    async ({ appium, platform, appName }, use, workerInfo) => {
+      if (grid) {
+        // One session per worker, named after the project on the vendor's dashboard.
+        const session = appiumGrid(grid.provider, { ...grid.target, name: workerInfo.project.name });
+        const driver = await remote({
+          ...session,
+          logLevel: 'warn',
+          // A cloud device can wait in the vendor's queue before the session starts.
+          connectionRetryTimeout: 300_000,
+          connectionRetryCount: 0,
+          capabilities: session.capabilities as WebdriverIO.Capabilities,
+        });
+        await use(driver);
+        await driver.deleteSession();
+        return;
+      }
+      if (!appium) throw new Error('No Appium server for a local session.');
       const capabilities =
         platform === 'fake'
           ? fakeCapabilities()
@@ -174,7 +200,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
 
   evidence: [
     async ({ driver, appium, platform }, use, testInfo) => {
-      const mark = appium.mark();
+      const mark = appium?.mark() ?? 0;
       const record =
         config.video === 'on' ||
         config.video === 'failure' ||
@@ -184,7 +210,11 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
       const failed = testInfo.status !== testInfo.expectedStatus;
       const video = recording ? await driver.stopRecordingScreen().catch(() => undefined) : undefined;
       if (failed) {
-        await attachEvidence(testInfo, { driver, serverLog: () => appium.since(mark), video });
+        await attachEvidence(testInfo, {
+          driver,
+          serverLog: () => appium?.since(mark) ?? "The Appium log is on the vendor's dashboard.",
+          video,
+        });
       } else if (video && config.video === 'on') {
         await testInfo.attach('screen.mp4', { body: Buffer.from(video, 'base64'), contentType: 'video/mp4' });
       }

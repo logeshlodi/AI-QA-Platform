@@ -1,0 +1,137 @@
+# The suites on a vendor's real devices and browsers: BrowserStack, Sauce Labs or LambdaTest.
+# On demand only ("Run workflow"): every minute on a grid counts against the account's plan, and the
+# free trials are short. Nothing runs here until the vendor's secrets are added (docs/cloud-grids.md):
+#
+#   BROWSERSTACK_USERNAME, BROWSERSTACK_ACCESS_KEY
+#   SAUCE_USERNAME, SAUCE_ACCESS_KEY  (variable SAUCE_REGION if not us-west-1)
+#   LT_USERNAME, LT_ACCESS_KEY
+#
+# native: the pinned demo app uploaded to the vendor, then the @grid specs (sign-in, navigation,
+#         form controls) on the chosen phone. Specs that need adb shell skip there.
+# web:    the SauceDemo smoke and journey specs in Chromium, Firefox and WebKit on the vendor's
+#         machines. BrowserStack and LambdaTest only: Sauce Labs runs Playwright through saucectl.
+name: Cloud grid
+on:
+  workflow_dispatch:
+    inputs:
+      provider:
+        description: Grid vendor
+        type: choice
+        options: [browserstack, saucelabs, lambdatest]
+        default: browserstack
+      suite:
+        description: What to run
+        type: choice
+        options: [native, web, both]
+        default: native
+      platform:
+        description: Native device platform (iOS needs an .ipa uploaded first, as AIQA_GRID_APP)
+        type: choice
+        options: [Android, iOS]
+        default: Android
+      device:
+        description: Device as the vendor names it (empty for Google Pixel 8 / iPhone 15)
+        type: string
+        default: ''
+      os_version:
+        description: OS version (empty for Android 14.0 / iOS 17)
+        type: string
+        default: ''
+      app:
+        description: An app id already on the vendor (bs://, storage:, lt://); empty uploads the pinned demo app
+        type: string
+        default: ''
+
+concurrency: { group: cloud-grid, cancel-in-progress: false }
+permissions: { contents: read }
+
+env:
+  CI: 'true'
+  AIQA_GRID: ${{ inputs.provider }}
+  AIQA_GRID_BUILD: ${{ github.workflow }} ${{ github.run_number }}
+  BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+  BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+  SAUCE_USERNAME: ${{ secrets.SAUCE_USERNAME }}
+  SAUCE_ACCESS_KEY: ${{ secrets.SAUCE_ACCESS_KEY }}
+  SAUCE_REGION: ${{ vars.SAUCE_REGION }}
+  LT_USERNAME: ${{ secrets.LT_USERNAME }}
+  LT_ACCESS_KEY: ${{ secrets.LT_ACCESS_KEY }}
+
+jobs:
+  native:
+    name: Native app on ${{ inputs.provider }}
+    if: inputs.suite != 'web'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AIQA_GRID_PLATFORM: ${{ inputs.platform }}
+      AIQA_GRID_DEVICE: ${{ inputs.device }}
+      AIQA_GRID_OS_VERSION: ${{ inputs.os_version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Cache the apps under test
+        if: inputs.app == ''
+        uses: actions/cache@v6
+        with:
+          path: .aiqa/mobile/apps
+          key: mobile-apps-${{ hashFiles('packages/mobile-framework/src/apps.ts') }}
+      - name: Download the apps (pinned versions, SHA-256 checked)
+        if: inputs.app == ''
+        run: pnpm mobile apps
+
+      - name: Upload the app to ${{ inputs.provider }}
+        id: app
+        env:
+          GIVEN_APP: ${{ inputs.app }}
+        run: |
+          if [ -n "$GIVEN_APP" ]; then
+            echo "id=$GIVEN_APP" >> "$GITHUB_OUTPUT"
+          else
+            # The last line is the app's id; the progress line goes to stderr.
+            id=$(pnpm --silent mobile grid-upload "$AIQA_GRID" | tail -n 1)
+            echo "id=$id" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: "@grid specs on the vendor's device"
+        env:
+          AIQA_GRID_APP: ${{ steps.app.outputs.id }}
+          AIQA_HISTORY: mobile-grid
+        run: pnpm --filter @aiqa/mobile-framework exec playwright test --project=android --grep @grid
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloud-grid-native-${{ inputs.provider }}
+          path: |
+            packages/mobile-framework/playwright-report
+            packages/mobile-framework/allure-results
+          retention-days: 14
+
+  web:
+    name: Web on ${{ inputs.provider }}
+    if: inputs.suite != 'native' && inputs.provider != 'saucelabs'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
+      - name: Smoke and journeys in three browsers on the vendor's machines
+        env:
+          AIQA_HISTORY: ui-grid
+        run: >-
+          pnpm --filter @aiqa/playwright-framework exec playwright test
+          --project=grid-chromium --project=grid-firefox --project=grid-webkit
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: cloud-grid-web-${{ inputs.provider }}
+          path: |
+            packages/playwright-framework/playwright-report
+            packages/playwright-framework/allure-results
+          retention-days: 14
