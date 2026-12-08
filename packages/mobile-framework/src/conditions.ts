@@ -167,3 +167,24 @@ export async function setBatterySaver(driver: Browser, on: boolean): Promise<() 
 export async function isBatterySaver(driver: Browser): Promise<boolean> {
   return (await shell(driver, 'settings', ['get', 'global', 'low_power'])).trim() === '1';
 }
+
+/**
+ * Puts back every device setting these helpers change: font size, dark theme, battery saver and the
+ * battery state, screen size and density, and the proxy. Each helper already undoes its own change,
+ * but an undo cannot run on a device that has stopped answering, and the setting then outlives the
+ * test (8 Dec: a 1.3 font size stayed on the emulator after a timed-out test, and every later test
+ * failed with it). The fixtures call this when a session starts and after a test fails.
+ */
+export async function resetDeviceSettings(driver: Browser): Promise<void> {
+  const steps: [string, string[]][] = [
+    ['settings', ['delete', 'system', 'font_scale']],
+    ['cmd', ['uimode', 'night', 'no']],
+    ['cmd', ['power', 'set-mode', '0']],
+    ['dumpsys', ['battery', 'reset']],
+    ['wm', ['size', 'reset']],
+    ['wm', ['density', 'reset']],
+    ['settings', ['put', 'global', 'http_proxy', ':0']],
+  ];
+  // Each step on its own: one refused command must not leave the others undone.
+  for (const [command, args] of steps) await shell(driver, command, args).catch(() => undefined);
+}

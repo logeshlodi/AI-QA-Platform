@@ -5,6 +5,7 @@ import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
 import { APPS, appPath, parsePackageInfo, type AppName, type AppSpec, type PackageInfo } from './apps';
 import { androidCapabilities, deviceSlot, fakeCapabilities } from './capabilities';
+import { resetDeviceSettings } from './conditions';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
 import { createScreenHealer } from './healing';
@@ -138,6 +139,8 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
         connectionRetryCount: 0,
         capabilities: capabilities as WebdriverIO.Capabilities,
       });
+      // A run that was stopped half-way can leave a changed setting on the device (src/conditions.ts).
+      if (platform === 'android') await resetDeviceSettings(driver);
       await use(driver);
       await driver.deleteSession();
     },
@@ -145,7 +148,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   ],
 
   app: [
-    async ({ driver, platform, appName }, use) => {
+    async ({ driver, platform, appName }, use, testInfo) => {
       const spec = APPS[appName];
       const id = spec.appPackage;
       const control: AppControl = {
@@ -205,6 +208,9 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
       };
       if (platform === 'android') await control.relaunch();
       await use(control);
+      // A failed test may not have reached its own undo; the next test must not inherit its settings.
+      if (platform === 'android' && testInfo.status !== testInfo.expectedStatus)
+        await resetDeviceSettings(driver);
     },
     { auto: true },
   ],
