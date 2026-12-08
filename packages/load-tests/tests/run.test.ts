@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { keyMetrics, otherContainers, soakWindowStart } from '../src/run';
+import { capacityFromResults, keyMetrics, otherContainers, soakWindowStart } from '../src/run';
 
 // Shape of k6's --summary-export file: trends carry their summaryTrendStats, rates a value,
 // counters a count. Tagged sub-metrics appear under their threshold names.
@@ -56,5 +59,31 @@ describe('soak memory window', () => {
   it('reports but does not judge a soak too short to get past the warm-up', () => {
     expect(soakWindowStart(30)).toEqual({ minutes: 15, judged: false });
     expect(soakWindowStart(1)).toEqual({ minutes: 1, judged: false });
+  });
+});
+
+describe('capacity from a results folder', () => {
+  it('reads the breakpoint rate and the soak p95 from k6 summaries', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'capacity-'));
+    try {
+      for (const [profile, metrics] of [
+        ['breakpoint', { breakpoint_rate: { max: 265.5 } }],
+        ['soak', { order_end_to_end: { med: 29, 'p(95)': 32, 'p(99)': 36 } }],
+      ] as const) {
+        fs.mkdirSync(path.join(dir, profile));
+        fs.writeFileSync(path.join(dir, profile, 'summary.json'), JSON.stringify({ metrics }));
+      }
+      expect(capacityFromResults(dir)).toEqual({ breakpointRate: 265.5, normalP95Ms: 32, normal: 'soak' });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('says what is missing', () => {
+    expect(capacityFromResults(path.join(os.tmpdir(), 'no-such-capacity-dir'))).toEqual({
+      breakpointRate: undefined,
+      normalP95Ms: undefined,
+      normal: undefined,
+    });
   });
 });

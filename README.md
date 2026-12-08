@@ -458,6 +458,7 @@ pnpm k8s:test ui            # UI specs as a Job, browsers on the shared Playwrig
 pnpm k8s:test ui all-browsers   # the same on Chromium, Firefox and WebKit
 pnpm k8s:test load smoke    # k6 as a Job (smoke, load or stress)
 pnpm k8s:status
+pnpm k8s:stop               # stop the node when idle (it still uses 4+ CPUs); k8s:up restarts it
 pnpm k8s:down
 ```
 

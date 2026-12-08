@@ -404,8 +404,57 @@ async function main(): Promise<void> {
   process.exitCode = code || (failures.length ? 99 : 0);
 }
 
+/**
+ * The breakpoint and soak (or load) numbers from k6 summaries in a results folder
+ * (<dir>/breakpoint/summary.json, <dir>/soak/summary.json): for a pipeline that ran the two
+ * profiles on different machines and brought their results together.
+ */
+export function capacityFromResults(dir: string): {
+  breakpointRate?: number;
+  normalP95Ms?: number;
+  normal?: string;
+} {
+  const read = (profile: string) => {
+    const file = path.join(dir, profile, 'summary.json');
+    return fs.existsSync(file)
+      ? keyMetrics(JSON.parse(fs.readFileSync(file, 'utf8')) as K6Summary)
+      : undefined;
+  };
+  const bp = read('breakpoint');
+  const normal = read('soak') ? 'soak' : read('load') ? 'load' : undefined;
+  return {
+    breakpointRate: bp?.breakpoint_rate,
+    normalP95Ms: normal ? read(normal)?.end_to_end_p95_ms : undefined,
+    normal,
+  };
+}
+
 /** pnpm perf:capacity: the note from the latest breakpoint and soak (or load) runs. */
 function writeCapacity(): void {
+  const flag = (n: string, d: number) => {
+    const i = process.argv.indexOf(n);
+    return i > 0 ? Number(process.argv[i + 1]) : d;
+  };
+  // --results <dir>: from summaries in that folder instead of this machine's run history.
+  const from = process.argv.indexOf('--results');
+  if (from > 0) {
+    const dir = path.resolve(process.argv[from + 1] ?? RESULTS);
+    const { breakpointRate, normalP95Ms, normal } = capacityFromResults(dir);
+    if (!breakpointRate || !normalP95Ms)
+      throw new Error(`Needs breakpoint/summary.json and soak/ (or load/) summary.json under ${dir}.`);
+    const note = capacityNote({
+      breakpointRate,
+      normalP95Ms,
+      thinkS: flag('--think', 30),
+      headroom: flag('--headroom', 0.7),
+      source: `breakpoint and ${normal} runs in ${path.relative(ROOT, dir) || dir}`,
+      at: new Date().toISOString().slice(0, 10),
+    });
+    fs.mkdirSync(RESULTS, { recursive: true });
+    fs.writeFileSync(path.join(RESULTS, 'capacity.md'), note);
+    console.log(note);
+    return;
+  }
   const repo = createRunRepository(HISTORY_DIR);
   try {
     // Newest first, whatever order the history store lists runs in.
@@ -420,10 +469,6 @@ function writeCapacity(): void {
       throw new Error(
         'Needs a recorded breakpoint run and a soak or load run: pnpm perf:load breakpoint, then soak.',
       );
-    const flag = (n: string, d: number) => {
-      const i = process.argv.indexOf(n);
-      return i > 0 ? Number(process.argv[i + 1]) : d;
-    };
     const note = capacityNote({
       breakpointRate: bp.metrics.breakpoint_rate,
       normalP95Ms: normal.metrics.end_to_end_p95_ms,

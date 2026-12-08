@@ -16,12 +16,19 @@ const listed = (text: string) =>
 
 describe('the all-performance pipelines run every load profile', () => {
   it('has a cluster-only profile to route (browser)', () => expect(CLUSTER).toEqual(['browser']));
-  it('GitHub Actions: one matrix job per profile, breakpoint and soak in the capacity job', () => {
+  it('GitHub Actions: every profile its own runner at once, browser in kind, then the capacity note', () => {
     const workflow = read('.github/workflows/performance.yml');
     const matrix = /profile:\s*\[([^\]]*)\]/.exec(workflow)?.[1] ?? '';
-    expect(matrix.split(',').map((s) => s.trim())).toEqual(expected);
-    for (const p of CAPACITY) expect(workflow).toContain(`pnpm perf:load ${p}`);
+    const local = PROFILES.map((p) => p.name).filter((n) => !CLUSTER.includes(n));
+    expect(
+      matrix
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .sort(),
+    ).toEqual([...local].sort());
     for (const p of CLUSTER) expect(workflow).toContain(`pnpm k8s:test load ${p}`);
+    expect(workflow).toContain('pnpm perf:capacity --results');
   });
 
   it('Jenkins: the profile loop, then breakpoint and soak', () => {

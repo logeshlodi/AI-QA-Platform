@@ -409,15 +409,32 @@ function status() {
   kubectl(['get', 'pods,jobs,services', '-o', 'wide']);
 }
 
+/**
+ * Stops the kind node's container but keeps the cluster, its images and its data: `up` starts it
+ * again in a minute. An idle cluster still uses several CPUs (8 Dec: 4.4 CPUs and 6 GB with nothing
+ * running), which slowed the laptop's local model and load tests, so the laptop pipelines stop it
+ * once they have the machine.
+ */
+function stop() {
+  const node = `${CLUSTER}-control-plane`;
+  const state = run('docker', ['inspect', '-f', '{{.State.Running}}', node], {
+    capture: true,
+    allowFail: true,
+  });
+  if (state.trim() !== 'true') return console.log(`kind node "${node}" is not running`);
+  console.log(`> stopping the kind node "${node}" (pnpm k8s:up starts it again)`);
+  run('docker', ['stop', node]);
+}
+
 function down() {
   if (clusterExists()) run('kind', ['delete', 'cluster', '--name', CLUSTER]);
   fs.rmSync(STATE, { force: true });
 }
 
 const [command, ...rest] = process.argv.slice(2);
-const commands = { up, test: () => test(rest[0], rest.slice(1)), status, down };
+const commands = { up, test: () => test(rest[0], rest.slice(1)), status, stop, down };
 if (!commands[command]) {
-  console.error('Usage: node scripts/k8s.mjs up | test <data|ui|load> [args] | status | down');
+  console.error('Usage: node scripts/k8s.mjs up | test <data|ui|load> [args] | status | stop | down');
   process.exit(2);
 }
 try {
