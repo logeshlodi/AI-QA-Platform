@@ -38,6 +38,9 @@ test.describe('Performance of the demo app', { tag: ['@mobile', '@android', '@pe
   });
 
   test('swiping the carousel keeps the app under two CPU cores', async ({ screens, driver }, testInfo) => {
+    // Four swipes, each waiting for the carousel to settle: 45 s to 1.6 min on the headless
+    // emulator (8 Dec), too close to the 90 s limit.
+    test.slow();
     await screens.nav.open('Swipe');
     await screens.swipe.waitUntilShown();
     const cpu = await cpuWhile(driver, demo.appPackage, async () => {
@@ -59,6 +62,9 @@ test.describe('Performance of the demo app', { tag: ['@mobile', '@android', '@pe
     screens,
     driver,
   }, testInfo) => {
+    // Four swipes, each waiting for the carousel to settle: 45 s to 1.6 min on the headless
+    // emulator (8 Dec), too close to the 90 s limit.
+    test.slow();
     await screens.nav.open('Swipe');
     await screens.swipe.waitUntilShown();
     const frames = await framesWhile(driver, demo.appPackage, async () => {
