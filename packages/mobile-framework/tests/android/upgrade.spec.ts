@@ -16,6 +16,8 @@ test.describe(
       app,
       screens,
     }) => {
+      // Two installs of a 120 MB app and a permission dialog: about two minutes on the emulator.
+      test.slow();
       try {
         await test.step('the previous release, with the camera allowed', async () => {
           await app.installFresh(APPS.demoPrevious);

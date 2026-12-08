@@ -32,6 +32,8 @@ test.describe('How the screens look', { tag: ['@mobile', '@android', '@visual'] 
   // breaks at one density (clipped labels, a wrapped button) shows up here.
   for (const density of [320, 560]) {
     test(`the sign-in form at ${density} dpi looks as it did`, async ({ app, screens, driver }) => {
+      // Two app restarts (into the density and back out of it): over a minute and a half headless.
+      test.slow();
       const restore = await setDensity(driver, density);
       try {
         await app.relaunch();

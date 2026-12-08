@@ -148,14 +148,19 @@ export async function isDarkMode(driver: Browser): Promise<boolean> {
 }
 
 /**
- * Battery saver (`cmd power set-mode`: 1 on, 0 off), which Android also allows on a charging
- * emulator through this command. It slows background work and animations, which is what an app
- * under it must survive.
+ * Battery saver, as a user turns it on with the phone off the charger. Android refuses battery
+ * saver while the device is charging (an emulator always is: `cmd power set-mode 1` alone left it
+ * off), so the battery is first reported as unplugged (`dumpsys battery unplug`). It slows
+ * background work and animations, which is what an app under it must survive. The undo turns it
+ * off and gives the emulator its real battery state back (`dumpsys battery reset`).
  */
 export async function setBatterySaver(driver: Browser, on: boolean): Promise<() => Promise<void>> {
-  const before = await isBatterySaver(driver);
+  await shell(driver, 'dumpsys', ['battery', 'unplug']);
   await shell(driver, 'cmd', ['power', 'set-mode', on ? '1' : '0']);
-  return async () => void (await shell(driver, 'cmd', ['power', 'set-mode', before ? '1' : '0']));
+  return async () => {
+    await shell(driver, 'cmd', ['power', 'set-mode', '0']);
+    await shell(driver, 'dumpsys', ['battery', 'reset']);
+  };
 }
 
 /** Whether battery saver is on now (`settings get global low_power`). */
