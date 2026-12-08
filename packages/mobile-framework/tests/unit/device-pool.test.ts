@@ -3,6 +3,7 @@ import { APPS, parsePackageInfo } from '../../src/apps';
 import { androidCapabilities, deviceSlot } from '../../src/capabilities';
 import { mobileConfig } from '../../src/config';
 import { emulatorArgs, emulatorPort } from '../../src/emulator';
+import { memoryGrowth, parseGfxinfo } from '../../src/performance';
 
 describe('a parallel run over a device pool', () => {
   const pool = mobileConfig({ AIQA_ANDROID_UDIDS: ' emulator-5554, emulator-5556,emulator-5554,' });
@@ -59,5 +60,24 @@ describe('what Android records about an installed app', () => {
       lastUpdateTime: '2026-12-08 16:43:02',
     });
     expect(parsePackageInfo('Unable to find package: x')).toEqual({});
+  });
+});
+
+describe('smoothness and memory over a session', () => {
+  it('reads frames drawn, janky frames and the 90th percentile from gfxinfo', () => {
+    const out = [
+      'Stats since: 1234ns',
+      'Total frames rendered: 523',
+      'Janky frames: 42 (8.03%)',
+      '50th percentile: 9ms',
+      '90th percentile: 18ms',
+    ].join('\n');
+    expect(parseGfxinfo(out)).toEqual({ totalFrames: 523, jankyFrames: 42, jankyPercent: 8.03, p90Ms: 18 });
+    expect(() => parseGfxinfo('No process found for: x')).toThrow(/No frame stats/);
+  });
+
+  it('measures growth from the first sample to the last', () => {
+    expect(memoryGrowth([200_000, 210_000, 220_000])).toBeCloseTo(0.1);
+    expect(() => memoryGrowth([1])).toThrow(/two samples/);
   });
 });

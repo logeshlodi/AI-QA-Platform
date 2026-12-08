@@ -56,6 +56,37 @@ export function parseTopCpu(output: string, pid: number): number {
   return Number(row.trim().split(/\s+/)[cpuIndex]);
 }
 
+export interface FrameStats {
+  totalFrames: number;
+  jankyFrames: number;
+  jankyPercent: number;
+  /** 90th percentile frame time in ms: nine frames in ten were drawn at least this fast. */
+  p90Ms?: number;
+}
+
+/**
+ * `dumpsys gfxinfo <package>`: how many frames the app drew since the last reset and how many missed
+ * their deadline ("Janky frames: 42 (8.03%)"), the measure Android Vitals uses for smoothness.
+ */
+export function parseGfxinfo(output: string): FrameStats {
+  const total = /Total frames rendered:\s*(\d+)/.exec(output)?.[1];
+  const janky = /Janky frames:\s*(\d+)\s*\(([\d.]+)%\)/.exec(output);
+  if (!total || !janky) throw new Error(`No frame stats in dumpsys gfxinfo output:\n${output.slice(0, 500)}`);
+  const p90 = /90th percentile:\s*(\d+)ms/.exec(output)?.[1];
+  return {
+    totalFrames: Number(total),
+    jankyFrames: Number(janky[1]),
+    jankyPercent: Number(janky[2]),
+    p90Ms: p90 ? Number(p90) : undefined,
+  };
+}
+
+/** How much memory grew from the first sample to the last, as a share of the first (0.1 = 10 %). */
+export function memoryGrowth(samplesKb: number[]): number {
+  if (samplesKb.length < 2) throw new Error('Memory growth needs at least two samples');
+  return (samplesKb.at(-1)! - samplesKb[0]!) / samplesKb[0]!;
+}
+
 async function shell(driver: Browser, command: string, args: string[]): Promise<string> {
   return String(await driver.execute('mobile: shell', { command, args, timeout: 60_000 }));
 }
@@ -95,4 +126,15 @@ export async function peakCpuWhile(
     await sampler;
   }
   return Math.max(0, ...samples);
+}
+
+/** The app's frame stats for `work` alone: the counters are reset first. */
+export async function framesWhile(
+  driver: Browser,
+  appPackage: string,
+  work: () => Promise<void>,
+): Promise<FrameStats> {
+  await shell(driver, 'dumpsys', ['gfxinfo', appPackage, 'reset']);
+  await work();
+  return parseGfxinfo(await shell(driver, 'dumpsys', ['gfxinfo', appPackage]));
 }
