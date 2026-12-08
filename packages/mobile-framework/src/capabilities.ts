@@ -10,7 +10,12 @@ export type Capabilities = Record<string, string | number | boolean | undefined>
  * An Android session on UiAutomator2. If no device is attached, Appium boots the configured
  * emulator itself (`appium:avd`). Choices that make runs steadier are explained inline.
  */
-export function androidCapabilities(app: AppSpec, apk: string, config: MobileConfig): Capabilities {
+export function androidCapabilities(
+  app: AppSpec,
+  apk: string,
+  config: MobileConfig,
+  slot?: DeviceSlot,
+): Capabilities {
   return {
     platformName: 'Android',
     'appium:automationName': 'UiAutomator2',
@@ -19,7 +24,16 @@ export function androidCapabilities(app: AppSpec, apk: string, config: MobileCon
     'appium:appActivity': app.appActivity,
     // Expo shows a splash activity first; wait for the app's own package, any activity.
     'appium:appWaitActivity': '*',
-    ...(config.udid ? { 'appium:udid': config.udid } : { 'appium:avd': config.avd }),
+    ...(slot
+      ? {
+          'appium:udid': slot.udid,
+          'appium:systemPort': slot.systemPort,
+          'appium:chromedriverPort': slot.chromedriverPort,
+          'appium:mjpegServerPort': slot.mjpegServerPort,
+        }
+      : config.udid
+        ? { 'appium:udid': config.udid }
+        : { 'appium:avd': config.avd }),
     'appium:avdLaunchTimeout': config.bootTimeoutMs,
     'appium:avdReadyTimeout': config.bootTimeoutMs,
     // Animations make positions move under a tap; switched off for the session, restored after.
@@ -45,6 +59,35 @@ export function androidCapabilities(app: AppSpec, apk: string, config: MobileCon
       : {}),
     // The soft keyboard stays real (UiAutomator2's `hideKeyboard` capability would remove it for
     // the whole session); screens hide it themselves when it covers a button.
+  };
+}
+
+/** One device of the pool and the ports its session uses on this machine. */
+export interface DeviceSlot {
+  udid: string;
+  systemPort: number;
+  chromedriverPort: number;
+  mjpegServerPort: number;
+}
+
+/**
+ * The device and ports for a Playwright worker when AIQA_ANDROID_UDIDS lists a pool. Sessions on
+ * the same machine must not share UiAutomator2's system port (the forward from this machine to the
+ * device's server), Chromedriver's port or the MJPEG screen-stream port, or the second session
+ * takes over the first one's device. Each worker gets the device at its parallel index, and ports
+ * offset by the same index from Appium's defaults; there are never more workers than devices.
+ */
+export function deviceSlot(config: MobileConfig, parallelIndex: number): DeviceSlot | undefined {
+  if (config.devices.length === 0) return undefined;
+  if (parallelIndex >= config.devices.length)
+    throw new Error(
+      `Worker ${parallelIndex + 1} has no device: AIQA_ANDROID_UDIDS lists ${config.devices.length}. Run with --workers=${config.devices.length}.`,
+    );
+  return {
+    udid: config.devices[parallelIndex]!,
+    systemPort: 8200 + parallelIndex,
+    chromedriverPort: 9515 + parallelIndex,
+    mjpegServerPort: 7810 + parallelIndex,
   };
 }
 

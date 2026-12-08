@@ -4,7 +4,7 @@ import { appiumGrid, gridFromEnv, loadEnv } from '@aiqa/shared';
 import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
 import { APPS, appPath, type AppName, type AppSpec } from './apps';
-import { androidCapabilities, fakeCapabilities } from './capabilities';
+import { androidCapabilities, deviceSlot, fakeCapabilities } from './capabilities';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
 import { createScreenHealer } from './healing';
@@ -116,7 +116,12 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
       const capabilities =
         platform === 'fake'
           ? fakeCapabilities()
-          : androidCapabilities(APPS[appName], await appPath(APPS[appName], config.appsDir), config);
+          : androidCapabilities(
+              APPS[appName],
+              await appPath(APPS[appName], config.appsDir),
+              config,
+              deviceSlot(config, workerInfo.parallelIndex),
+            );
       const driver = await remote({
         hostname: '127.0.0.1',
         port: appium.port,
@@ -201,6 +206,9 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   evidence: [
     async ({ driver, appium, platform }, use, testInfo) => {
       const mark = appium?.mark() ?? 0;
+      // Appium hands out the device log since the last time it was asked: read it now, so a
+      // failure's logcat.txt holds this test's lines, not those of every test before it.
+      if (platform === 'android') await driver.getLogs('logcat').catch(() => undefined);
       const record =
         config.video === 'on' ||
         config.video === 'failure' ||

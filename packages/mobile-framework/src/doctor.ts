@@ -98,6 +98,19 @@ export async function checkReadiness(
     });
   }
 
+  if (config.devices.length) {
+    const missing = config.devices.filter((serial) => !ready.some((d) => d.serial === serial));
+    checks.push({
+      name: 'Device pool (AIQA_ANDROID_UDIDS)',
+      ok: missing.length === 0,
+      detail: missing.length
+        ? `not in adb devices: ${missing.join(', ')}`
+        : `${config.devices.length} connected: ${config.devices.join(', ')}`,
+      fix: `Boot them with pnpm mobile emulator --count ${config.devices.length} --wait, or list only the devices you have.`,
+    });
+    return checks;
+  }
+
   if (config.udid) {
     const found = ready.some((d) => d.serial === config.udid);
     checks.push({

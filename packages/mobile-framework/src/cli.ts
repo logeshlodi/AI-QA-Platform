@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isGridProvider, uploadApp } from '@aiqa/shared';
 import { androidEnv, findSdk, parseAdbDevices, sdkTools } from './android-sdk';
 import { APPS, appPath, appState, download, type AppName } from './apps';
-import { emulatorArgs, prepareForTests } from './emulator';
+import { emulatorArgs, emulatorPort, prepareForTests } from './emulator';
 import {
   BROWSER_PACKAGES,
   cftPlatform,
@@ -25,6 +25,7 @@ import { compareWithBaseline, formatScan, masvsGroups, parseBaseline, scanWithMo
 // pnpm mobile emulator          boots the configured emulator in its own window (Appium can also boot it)
 // pnpm mobile emulator --wait   ...and waits until Android has started and nothing covers the screen
 //                  --no-window  headless, software GPU: for CI services and runners (src/emulator.ts)
+//                  --count 2    two read-only copies (emulator-5554, -5556) for a parallel run
 // pnpm mobile emulator stop     shuts down every running emulator
 // pnpm mobile grid-upload <browserstack|saucelabs|lambdatest> [--app apidemos]
 //                               uploads the pinned app to a cloud grid; the last line is its AIQA_GRID_APP
@@ -101,48 +102,63 @@ async function main(): Promise<number> {
         }
         return 0;
       }
-      const running = parseAdbDevices(
+      const at = rest.indexOf('--count');
+      const count = at >= 0 ? Number(rest[at + 1]) : 0;
+      if (at >= 0 && !(Number.isInteger(count) && count >= 1 && count <= 4))
+        throw new Error('--count takes 1 to 4 (each emulator needs about 2 CPU cores and 3 GB of RAM)');
+      const listed = parseAdbDevices(
         execFileSync(tools.adb, ['devices'], { encoding: 'utf8', env: androidEnv() }),
-      ).find((d) => d.emulator && d.state === 'device');
-      if (running) {
-        console.log(`${running.serial} is already running`);
-      } else {
-        const args = emulatorArgs(config.avd, rest.includes('--no-window'));
+      );
+      // Without --count: one emulator, whichever serial it gets. With it: emulator-5554, -5556, ...
+      const wanted = count
+        ? Array.from({ length: count }, (_, i) => `emulator-${emulatorPort(i)}`)
+        : [listed.find((d) => d.emulator && d.state === 'device')?.serial];
+      for (const [i, serial] of wanted.entries()) {
+        if (serial && listed.some((d) => d.serial === serial && d.state === 'device')) {
+          console.log(`${serial} is already running`);
+          continue;
+        }
+        const args = emulatorArgs(config.avd, rest.includes('--no-window'), count ? i : undefined);
         const child = spawn(tools.emulator, args, { env: androidEnv(), detached: true, stdio: 'ignore' });
         child.unref();
-        console.log(`booting ${config.avd}`);
+        console.log(`booting ${config.avd}${count ? ` as emulator-${emulatorPort(i)}` : ''}`);
       }
+      if (count) console.log(`for a parallel run: AIQA_ANDROID_UDIDS=${wanted.join(',')}`);
       if (!rest.includes('--wait')) {
         console.log('check with: adb devices');
         return 0;
       }
       const started = Date.now();
-      while (Date.now() - started < config.bootTimeoutMs) {
-        const booted = (() => {
-          try {
-            return execFileSync(tools.adb, ['shell', 'getprop', 'sys.boot_completed'], {
-              encoding: 'utf8',
-              env: androidEnv(),
-              timeout: 10_000,
-              stdio: ['ignore', 'pipe', 'ignore'],
-            }).trim();
-          } catch {
-            return '';
-          }
-        })();
-        if (booted === '1') {
-          const ready = await prepareForTests(tools.adb, config.udid);
-          if (!ready.ok) {
-            console.error(`Android started, but "${ready.focus}" covers the screen and would not close`);
+      const serials = count ? (wanted as string[]) : [config.udid];
+      for (const serial of serials) {
+        const name = serial ?? 'Android';
+        for (;;) {
+          if (Date.now() - started > config.bootTimeoutMs) {
+            console.error(`${name} did not finish starting within ${config.bootTimeoutMs / 1000} s`);
             return 1;
           }
-          console.log(`Android is ready after ${Math.round((Date.now() - started) / 1000)} s`);
-          return 0;
+          const booted = (() => {
+            try {
+              return execFileSync(
+                tools.adb,
+                [...(serial ? ['-s', serial] : []), 'shell', 'getprop', 'sys.boot_completed'],
+                { encoding: 'utf8', env: androidEnv(), timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] },
+              ).trim();
+            } catch {
+              return '';
+            }
+          })();
+          if (booted === '1') break;
+          await new Promise((resolve) => setTimeout(resolve, 5_000));
         }
-        await new Promise((resolve) => setTimeout(resolve, 5_000));
+        const ready = await prepareForTests(tools.adb, serial);
+        if (!ready.ok) {
+          console.error(`${name} started, but "${ready.focus}" covers the screen and would not close`);
+          return 1;
+        }
+        console.log(`${name} is ready after ${Math.round((Date.now() - started) / 1000)} s`);
       }
-      console.error(`Android did not finish starting within ${config.bootTimeoutMs / 1000} s`);
-      return 1;
+      return 0;
     }
     case 'grid-upload': {
       const provider = rest[0];

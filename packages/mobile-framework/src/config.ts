@@ -12,6 +12,11 @@ export interface MobileConfig {
   avd: string;
   /** A specific device from `adb devices` (a USB phone, or `emulator-5554`); Appium picks one if unset. */
   udid?: string;
+  /**
+   * A pool of devices for parallel runs (AIQA_ANDROID_UDIDS=emulator-5554,emulator-5556): one
+   * Playwright worker per device, each with its own ports. Empty for the usual one-device run.
+   */
+  devices: string[];
   /** Where the downloaded apps live. Never committed. */
   appsDir: string;
   /** Where `pnpm mobile chromedriver` keeps the Chromedrivers for the device's Chrome and WebView. */
@@ -32,6 +37,14 @@ export function mobileConfig(env: NodeJS.ProcessEnv = process.env): MobileConfig
   return {
     avd: env.AIQA_AVD?.trim() || 'aiqa_api34',
     udid: env.AIQA_ANDROID_UDID?.trim() || undefined,
+    devices: [
+      ...new Set(
+        (env.AIQA_ANDROID_UDIDS ?? '')
+          .split(',')
+          .map((d) => d.trim())
+          .filter(Boolean),
+      ),
+    ],
     appsDir: home(env.AIQA_APPS_DIR) || path.join(REPO_ROOT, '.aiqa', 'mobile', 'apps'),
     chromedriverDir:
       home(env.AIQA_CHROMEDRIVER_DIR) || path.join(REPO_ROOT, '.aiqa', 'mobile', 'chromedriver'),
