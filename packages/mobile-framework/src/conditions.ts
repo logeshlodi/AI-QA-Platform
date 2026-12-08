@@ -94,6 +94,10 @@ export async function trimMemory(
  */
 export async function killInBackground(driver: Browser, appId: string): Promise<void> {
   await driver.execute('mobile: backgroundApp', { seconds: -1 }); // -1: stay in the background
+  // The app the user has just left is Android's "previous" app, which `am kill` leaves alone (seen
+  // on the emulator: the process stayed). Opening another app first makes it an ordinary cached
+  // process, which is what Android reclaims under memory pressure.
+  await shell(driver, 'am', ['start', '-W', '-a', 'android.settings.SETTINGS']);
   await shell(driver, 'am', ['kill', appId]);
 }
 
