@@ -8,8 +8,8 @@
 // Tick "Lightweight checkout" under Pipeline: without it Jenkins first checks the whole repository
 // out into a workspace@script\<64-character id> folder, and the longest screenshot paths pass
 // Windows' 260-character limit ("Filename too long").
-// No trigger: build it by hand ("Build with Parameters"). It takes about 4 hours with the full
-// 125-minute soak, about 2 hours with a 30-minute one.
+// No trigger: build it by hand ("Build with Parameters"). About 2.5 hours with the default
+// 60-minute soak, 3.5 with the full 125.
 
 // Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity stage)
 // and browser (cluster only: its own stage, in the kind cluster). packages/load-tests/tests/
@@ -22,7 +22,7 @@ pipeline {
   agent any
 
   parameters {
-    string(name: 'SOAK_MINUTES', defaultValue: '125', description: 'Soak length in minutes (125 is the profile\'s own; less keeps the build short)')
+    string(name: 'SOAK_MINUTES', defaultValue: '60', description: 'Soak length in minutes: 60 judges memory after the 40-minute warm-up; 125 is the profile\'s full soak; under 50 shows memory without judging it')
     string(name: 'VOLUME_ORDERS', defaultValue: '', description: 'Orders the volume profile seeds first (empty: the profile default)')
     booleanParam(name: 'FLAME', defaultValue: true, description: 'Record a CPU flame graph of the service during the load profile')
     booleanParam(name: 'BROWSER_LOAD', defaultValue: true, description: 'Run the browser load profile in the kind cluster (pnpm k8s:up starts or reuses it; it is left running)')
@@ -46,6 +46,16 @@ pipeline {
     // The nightlies and the per-push build share this machine's Docker stack: one build at a time.
     stage('Wait for the machine') {
       steps { bat "node scripts\\ci-lock.mjs acquire jenkins-perf-${env.BUILD_NUMBER}" }
+    }
+
+    // An idle kind cluster takes 4+ CPUs (8 Dec): left running, it skewed the soak (p95 drift 630%)
+    // and the browser profile's Web Vitals. Stop it; the browser stage starts it when it needs it.
+    stage('Free the machine') {
+      steps {
+        withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
+          bat(returnStatus: true, script: 'node scripts\\k8s.mjs stop')
+        }
+      }
     }
 
     stage('Install') {
@@ -133,8 +143,13 @@ pipeline {
       steps {
         withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            bat 'node_modules\\.bin\\pnpm.cmd k8s:up'
-            bat 'node_modules\\.bin\\pnpm.cmd k8s:test load browser'
+            try {
+              bat 'node_modules\\.bin\\pnpm.cmd k8s:up'
+              bat 'node_modules\\.bin\\pnpm.cmd k8s:test load browser'
+            } finally {
+              // Stopped, not deleted: images and data stay, and the next k8s:up takes a minute.
+              bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd k8s:stop')
+            }
           }
         }
       }

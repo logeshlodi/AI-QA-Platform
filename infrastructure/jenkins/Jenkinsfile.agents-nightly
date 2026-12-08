@@ -56,6 +56,17 @@ pipeline {
       steps { bat "node scripts\\ci-lock.mjs acquire jenkins-agents-${env.BUILD_NUMBER}" }
     }
 
+    // An idle kind cluster still takes 4+ CPUs and 6 GB (8 Dec): with it running, the local model
+    // answered so slowly that builds 9-11 hit every stage's timeout. Now the machine is ours, stop it;
+    // `pnpm k8s:up` starts it again. Never fails the build (Docker Desktop may be off).
+    stage('Free the machine') {
+      steps {
+        withEnv(["PATH+DOCKER=${env.LOCALAPPDATA ?: env.USERPROFILE + '\\AppData\\Local'}\\Programs\\DockerDesktop\\resources\\bin"]) {
+          bat(returnStatus: true, script: 'node scripts\\k8s.mjs stop')
+        }
+      }
+    }
+
     stage('Install') {
       steps {
         powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'

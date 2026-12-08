@@ -95,12 +95,19 @@ jobs:
       # The NVD data, kept between runs: the first download takes long, later ones only fetch changes.
       # An NVD API key (free, nvd.nist.gov/developers/request-an-api-key) as the secret NVD_API_KEY
       # makes the download much faster; without it the job still works, slowly.
-      - uses: actions/cache@v6
+      # Restore and save as two steps: the data is saved even when the scan fails part-way, so the
+      # next run carries on from it instead of downloading the whole NVD again.
+      - uses: actions/cache/restore@v6
         with:
           path: ~/.dependency-check-data
           key: dependency-check-${{ github.run_id }}
           restore-keys: dependency-check-
+      # Without an API key the NVD allows 5 requests per 30 s and answers 429 beyond that: wait
+      # 8 s between requests and retry. If the NVD still cannot be reached, this job reports that
+      # and the workflow stays green (OSV-Scanner in CI is the gate).
       - name: Scan
+        id: scan
+        continue-on-error: true
         env: { NVD_API_KEY: '${{ secrets.NVD_API_KEY }}' }
         run: |
           mkdir -p ~/.dependency-check-data reports/dependency-check
@@ -111,14 +118,26 @@ jobs:
             --format HTML --format JSON \
             --disableYarnAudit --disableNodeAudit --disablePnpmAudit \
             --exclude '**/evals/**' --exclude '**/.stryker-tmp/**' \
-            ${NVD_API_KEY:+--nvdApiKey "$NVD_API_KEY"}
+            --nvdMaxRetryCount 20 \
+            ${NVD_API_KEY:+--nvdApiKey "$NVD_API_KEY"} \
+            ${NVD_API_KEY:---nvdApiDelay 8000}
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: ~/.dependency-check-data
+          key: dependency-check-${{ github.run_id }}
       # A second opinion beside OSV-Scanner (which gates CI): this job reports, it does not fail.
       # It reads every installed package's package.json under node_modules (pnpm-lock.yaml is not a
       # format it parses), and the audit analyzers are off because OSV already covers that source.
       - name: Summary
         if: always()
         continue-on-error: true
+        env: { SCAN: '${{ steps.scan.outcome }}' }
         run: |
+          if [ ! -f reports/dependency-check/dependency-check-report.json ]; then
+            printf '### OWASP Dependency-Check\n\nNo report (scan: %s): the NVD could not be reached or rate-limited the download. Add a free NVD API key as the NVD_API_KEY secret; the data downloaded so far is cached for the next run.\n' "$SCAN" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           node -e "
             const r = require('./reports/dependency-check/dependency-check-report.json');
             const vulns = r.dependencies.flatMap((d) => (d.vulnerabilities ?? []).map((v) => ({ d: d.fileName, v })));

@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       soak-minutes:
-        description: 'Soak length in minutes (the profile runs 125; less keeps the run short)'
-        default: '30'
+        description: 'Soak length in minutes (125 judges memory; under 50 shows it without judging)'
+        default: '20'
       volume-orders:
         description: 'Orders the volume profile seeds first (empty: the profile default)'
         default: ''
@@ -70,14 +70,32 @@ jobs:
   load:
     name: 'Load: ${{ matrix.profile }}'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    # The soak runs as long as asked (125 minutes at most); every other profile under 20.
+    timeout-minutes: 150
     strategy:
       fail-fast: false
-      # Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity
-      # job runs those two together) and browser (cluster only: the browser-load job).
+      # Every profile in packages/load-tests/src/profiles.ts except browser (cluster only: the
+      # browser-load job), all at once: the run takes as long as its longest profile (the soak).
       # packages/load-tests/tests/pipelines.test.ts keeps this list whole.
       matrix:
-        profile: [smoke, pr, load, stress, spike, volume, deps, closed, http2, grpc, ws, rabbitmq, kafka]
+        profile:
+          [
+            smoke,
+            pr,
+            load,
+            stress,
+            spike,
+            volume,
+            deps,
+            closed,
+            http2,
+            grpc,
+            ws,
+            rabbitmq,
+            kafka,
+            breakpoint,
+            soak,
+          ]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -94,8 +112,10 @@ jobs:
           PROFILE: ${{ matrix.profile }}
           FLAME: ${{ matrix.profile == 'load' && inputs.flame && '--flame' || '' }}
           VOLUME_ORDERS: ${{ inputs.volume-orders }}
+          SOAK_MINUTES: ${{ inputs.soak-minutes }}
         run: |
           [ -n "$VOLUME_ORDERS" ] || unset VOLUME_ORDERS
+          [ -n "$SOAK_MINUTES" ] || unset SOAK_MINUTES
           pnpm perf:load "$PROFILE" $FLAME
       - name: Order service logs
         if: failure()
@@ -107,46 +127,21 @@ jobs:
         with: { name: 'load-${{ matrix.profile }}', path: packages/load-tests/results, retention-days: 14 }
 
   capacity:
-    name: Breakpoint, soak and the capacity note
+    name: Capacity note (from the breakpoint and soak jobs)
+    needs: load
+    # Breakpoint and soak ran on separate runners in the load matrix; the note needs both.
+    if: always()
     runs-on: ubuntu-latest
-    # Breakpoint takes 16 minutes; the soak as long as asked (125 at most) plus its checks.
-    timeout-minutes: 200
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - uses: actions/cache@v6
-        with:
-          path: .aiqa/history
-          key: aiqa-history-perf-capacity-${{ github.run_id }}
-          restore-keys: |
-            aiqa-history-perf-capacity-
-            aiqa-history-load-main-
-      - run: pnpm stack:up
-      - name: pnpm perf:load breakpoint
-        id: breakpoint
-        continue-on-error: true
-        run: pnpm perf:load breakpoint
-      - name: pnpm perf:load soak
-        id: soak
-        continue-on-error: true
-        env: { SOAK_MINUTES: '${{ inputs.soak-minutes }}' }
-        run: pnpm perf:load soak
-      - name: Capacity note
-        continue-on-error: true
-        run: pnpm perf:capacity
-      - if: always()
-        run: pnpm stack:down
+      - uses: actions/download-artifact@v8
+        with: { pattern: 'load-{breakpoint,soak}', path: capacity-input, merge-multiple: true }
+      - run: pnpm perf:capacity --results "$GITHUB_WORKSPACE/capacity-input"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: load-capacity, path: packages/load-tests/results, retention-days: 14 }
-      - name: Fail if a profile failed
-        if: steps.breakpoint.outcome == 'failure' || steps.soak.outcome == 'failure'
-        env:
-          BREAKPOINT: ${{ steps.breakpoint.outcome }}
-          SOAK: ${{ steps.soak.outcome }}
-        run: |
-          echo "breakpoint: $BREAKPOINT, soak: $SOAK"
-          exit 1
+        with: { name: load-capacity, path: packages/load-tests/results/capacity.md, retention-days: 14 }
 
   browser-load:
     name: 'Load: browser (k6 browser in the kind cluster)'
@@ -218,7 +213,7 @@ jobs:
             echo "| Browser performance and Lighthouse | $BROWSER |"
             echo "| Load profiles (one job each) | $LOAD |"
             echo "| Browser load in the kind cluster | $BROWSER_LOAD |"
-            echo "| Breakpoint, soak, capacity note | $CAPACITY |"
+            echo "| Capacity note (breakpoint and soak) | $CAPACITY |"
             echo "| k6, JMeter, Gatling, Locust | $COMPARE |"
             for f in results/load-*/*/comparison.txt; do
               [ -f "$f" ] || continue

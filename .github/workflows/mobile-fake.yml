@@ -8,6 +8,8 @@ on:
   pull_request:
   # CI calls it too, so its Allure results join the report of every suite.
   workflow_call:
+  # And by hand (Actions > Mobile (fake driver) > Run workflow), e.g. after a run failed to start.
+  workflow_dispatch:
 
 concurrency:
   # The workflow name keeps a run called from CI apart from the one this file starts on the same push.

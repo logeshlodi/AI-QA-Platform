@@ -148,14 +148,16 @@ Two pipelines run the whole set at once, by hand, instead of one profile chosen 
   browser performance and Lighthouse; every load profile on its own runner, in parallel (the browser
   profile in a kind cluster, since it needs the web app); breakpoint,
   soak and the capacity note together; and the same scenario in k6, JMeter, Gatling and Locust. Inputs:
-  the soak length (30 minutes by default, 125 at most), the volume profile's order count and the flame
-  graph. About an hour with a 30-minute soak. One summary page lists every part and each profile's
+  the soak length (20 minutes by default, 125 at most), the volume profile's order count and the flame
+  graph. Every profile, breakpoint and soak included, runs on its own runner at the same time, and a
+  last job writes the capacity note from the breakpoint and soak results: about 25 minutes with the
+  default soak. One summary page lists every part and each profile's
   comparison with its earlier runs.
 - **Jenkins, `Jenkinsfile.performance`** (a job of its own, Build with Parameters): the same parts one
   after another on the laptop, each profile a stage of its own that turns red without stopping the
   rest; the browser profile runs last, in the laptop's kind cluster (`pnpm k8s:up` starts or reuses it). It
   waits for the machine like the other laptop pipelines. Tick **Lightweight checkout** in the job: a
-  full checkout into Jenkins' `@script` folder passes Windows' 260-character path limit. About 4 hours with the full soak.
+  full checkout into Jenkins' `@script` folder passes Windows' 260-character path limit. About 2.5 hours with the default 60-minute soak (3.5 with the full 125).
 
 The per-push CI keeps its quick `smoke` (pushes) and `pr` (pull requests) load job, and
 `Jenkinsfile.windows` its one-profile `LOAD_PROFILE` choice. A unit test fails if a profile added to
