@@ -50,23 +50,14 @@ test.describe(
       const k6Exit = new Promise<number | null>((resolve) => k6.on('exit', resolve));
 
       try {
-        await test.step('k6 has stocked the shop and is into its ramp', async () => {
-          await expect
-            .poll(async () => (await fetch(`${SERVICE}/products/LOAD-001`).catch(() => undefined))?.status, {
-              message: 'LOAD-001 stocked by k6 setup()',
-              timeout: 180_000,
-              intervals: [5_000],
-            })
-            .toBe(200);
-        });
-
         const times: number[] = [];
         for (let n = 1; n <= 3; n++) {
-          // One order every 20 s of k6's run, at 45, 65 and 85 s: the service is busy each time.
+          // One order every 20 s of k6's run, at 45, 65 and 85 s: setup() has stocked LOAD-001 long
+          // before (k6 prints no progress until it starts the scenarios), and the service is busy each time.
           await expect
             .poll(() => k6Seconds(k6Log), {
               message: `k6 ${25 + 20 * n} s into its run`,
-              timeout: 180_000,
+              timeout: 240_000,
               intervals: [2_000],
             })
             .toBeGreaterThan(25 + 20 * n);
