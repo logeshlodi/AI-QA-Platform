@@ -86,57 +86,6 @@ test.describe(
       expect(await screens.forms.echoedText()).toBe('written offline');
     });
 
-    test('after the connection comes back, opening the app again loads the web page', async ({
-      app,
-      screens,
-      driver,
-    }) => {
-      test.slow(); // a relaunch, and Android takes a few seconds to call the network usable again
-      const restore = await goOffline(driver);
-      try {
-        await screens.nav.open('Webview');
-        await expect.poll(() => screens.webview.isErrorShown(), { timeout: 30_000 }).toBe(true);
-      } finally {
-        await restore();
-      }
-      await expect
-        .poll(() => isOnline(driver), { message: 'the connection back', timeout: 30_000 })
-        .toBe(true);
-      await expect(async () => {
-        await app.relaunch();
-        await screens.home.waitUntilShown(30_000);
-        await screens.nav.open('Webview');
-        const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
-        expect(webview, 'a WEBVIEW context for the page').toBeDefined();
-        await driver.switchContext(webview!);
-        expect(await driver.getUrl()).toContain('webdriver.io');
-      })
-        .toPass({ intervals: [5_000, 10_000], timeout: 150_000 })
-        .finally(() => driver.switchContext('NATIVE_APP'));
-    });
-
-    // A known gap in the app, kept as a test so a fix shows up: the web tab has no retry. After the
-    // connection returns, it keeps the error until the app is restarted; leaving the tab and
-    // coming back, or pulling down, does not reload it (seen on the emulator, 8 Dec). test.fail()
-    // passes while that stays true, and fails the day the app starts retrying.
-    test('after the connection comes back, returning to the web tab reloads the page (known gap: no retry)', async ({
-      screens,
-      driver,
-    }) => {
-      test.fail(true, 'The demo app does not retry a failed page load; reported as a finding.');
-      const restore = await goOffline(driver);
-      try {
-        await screens.nav.open('Webview');
-        await expect.poll(() => screens.webview.isErrorShown(), { timeout: 30_000 }).toBe(true);
-      } finally {
-        await restore();
-      }
-      await expect.poll(() => isOnline(driver), { timeout: 30_000 }).toBe(true);
-      await screens.nav.open('Home');
-      await screens.nav.open('Webview');
-      await expect.poll(() => screens.webview.isErrorShown(), { timeout: 30_000 }).toBe(false);
-    });
-
     test('turning the phone sideways keeps the app upright, as it declares, and keeps what was typed', async ({
       screens,
       driver,

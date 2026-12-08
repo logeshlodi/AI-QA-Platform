@@ -33,19 +33,26 @@ export class FingerprintSetup extends Screen {
     }
   }
 
-  /** Opens fingerprint setup; Android asks for the screen-lock PIN first. */
+  /**
+   * Opens fingerprint setup. Android asks for the screen-lock PIN first, unless the PIN was just
+   * entered on the lock screen (seen on the emulator: setup then opens at its consent page).
+   */
   async open(pin: string): Promise<void> {
     await this.unlock(pin);
     await this.driver.execute('mobile: shell', {
       command: 'am',
       args: ['start', '-a', 'android.settings.FINGERPRINT_ENROLL'],
     });
-    await this.byText('Re-enter your PIN').waitForDisplayed({
+    const askPin = this.byText('Re-enter your PIN');
+    const consent = this.byText('Set up Pixel Imprint'); // the Google Play image's name for fingerprint unlock
+    await this.driver.waitUntil(async () => (await askPin.isDisplayed()) || (await consent.isDisplayed()), {
       timeout: 15_000,
-      timeoutMsg: 'Fingerprint setup did not ask for the PIN',
+      timeoutMsg: 'Fingerprint setup did not open',
     });
-    await this.driver.execute('mobile: shell', { command: 'input', args: ['text', pin] });
-    await this.driver.pressKeyCode(66); // KEYCODE_ENTER
+    if (await askPin.isDisplayed()) {
+      await this.driver.execute('mobile: shell', { command: 'input', args: ['text', pin] });
+      await this.driver.pressKeyCode(66); // KEYCODE_ENTER
+    }
   }
 
   /**

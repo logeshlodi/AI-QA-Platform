@@ -12,8 +12,17 @@ import {
 
 const WEBVIEW = /^WEBVIEW_/;
 
-// webdriver.io and its subdomains; refined from the hosts the first recorded run saw (traffic.json).
-const EXPECTED_HOSTS = ['.webdriver.io'];
+// What webdriver.io's page talks to, as recorded on the emulator (traffic.json, 8 Dec): its own
+// site, Algolia for the docs search, Mendable for its AI chat, and GitHub for stars and avatars.
+// A host outside this list is a new third party getting the user's traffic: look before adding it.
+const EXPECTED_HOSTS = [
+  '.webdriver.io',
+  '.algolia.net',
+  'api.mendable.ai',
+  'api.github.com',
+  'raw.githubusercontent.com',
+  'avatars.githubusercontent.com',
+];
 
 test.describe(
   'What the app sends over the network',

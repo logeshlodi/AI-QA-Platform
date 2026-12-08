@@ -403,9 +403,13 @@ export class NotificationShade extends Screen {
 
   /** The text of the first notification that contains `words`, once it shows. */
   async textContaining(words: string, timeout = 20_000): Promise<string> {
-    const notification = this.byTextContaining(words);
-    await notification.waitForDisplayed({ timeout, timeoutMsg: `No notification saying "${words}"` });
-    return notification.getText();
+    // A new message shows twice in the shade (the heads-up and the list row), so take the first.
+    const matches = () => this.driver.$$(`android=new UiSelector().textContains(${JSON.stringify(words)})`);
+    await this.driver.waitUntil(async () => (await matches()).length > 0, {
+      timeout,
+      timeoutMsg: `No notification saying "${words}"`,
+    });
+    return (await matches())[0]!.getText();
   }
 
   /** A notification whose title is this text (the sender, for a message). */
