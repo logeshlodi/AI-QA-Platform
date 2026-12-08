@@ -3,7 +3,7 @@ import { APPS, parsePackageInfo } from '../../src/apps';
 import { androidCapabilities, deviceSlot } from '../../src/capabilities';
 import { mobileConfig } from '../../src/config';
 import { emulatorArgs, emulatorPort } from '../../src/emulator';
-import { memoryGrowth, parseGfxinfo } from '../../src/performance';
+import { memoryGrowth, parseGfxinfo, parseProcStatTicks } from '../../src/performance';
 
 describe('a parallel run over a device pool', () => {
   const pool = mobileConfig({ AIQA_ANDROID_UDIDS: ' emulator-5554, emulator-5556,emulator-5554,' });
@@ -79,5 +79,13 @@ describe('smoothness and memory over a session', () => {
   it('measures growth from the first sample to the last', () => {
     expect(memoryGrowth([200_000, 210_000, 220_000])).toBeCloseTo(0.1);
     expect(() => memoryGrowth([1])).toThrow(/two samples/);
+  });
+});
+
+describe('CPU time from /proc/<pid>/stat', () => {
+  it('adds user and system ticks, even when the name has spaces', () => {
+    const stat = '4321 (com.wdio demo) S 300 300 0 0 -1 1077952832 5000 0 1 0 1234 567 0 0 20 0 40 0 9000';
+    expect(parseProcStatTicks(stat)).toBe(1234 + 567);
+    expect(() => parseProcStatTicks('nothing here')).toThrow(/Not a \/proc/);
   });
 });

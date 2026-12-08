@@ -105,27 +105,43 @@ export async function pidOf(driver: Browser, appPackage: string): Promise<number
   return pid;
 }
 
-/** The app's CPU share while `work` runs, sampled once a second; returns the highest sample. */
-export async function peakCpuWhile(
+/**
+ * The CPU time a process has used so far, in clock ticks: utime + stime from `/proc/<pid>/stat`
+ * (fields 14 and 15). The name field can hold spaces, so the fields are counted after its `)`.
+ */
+export function parseProcStatTicks(stat: string): number {
+  const rest = stat
+    .slice(stat.lastIndexOf(')') + 2)
+    .trim()
+    .split(/\s+/);
+  // rest[0] is field 3 (the state), so field n is rest[n - 3].
+  const utime = Number(rest[11]);
+  const stime = Number(rest[12]);
+  if (!Number.isFinite(utime) || !Number.isFinite(stime))
+    throw new Error(`Not a /proc/<pid>/stat line: ${stat.slice(0, 200)}`);
+  return utime + stime;
+}
+
+/**
+ * The app's average CPU share while `work` runs, as % of one core (200 = two cores busy): the
+ * process's CPU time before and after, over the time it took. Two reads, nothing in between: an
+ * earlier version ran `top` in a loop beside the gestures, which slowed them past the test's time
+ * limit on the emulator (8 Dec).
+ */
+export async function cpuWhile(
   driver: Browser,
   appPackage: string,
   work: () => Promise<void>,
 ): Promise<number> {
   const pid = await pidOf(driver, appPackage);
-  const samples: number[] = [];
-  let running = true;
-  const sampler = (async () => {
-    while (running) {
-      samples.push(parseTopCpu(await shell(driver, 'top', ['-b', '-n', '1', '-p', String(pid)]), pid));
-    }
-  })();
-  try {
-    await work();
-  } finally {
-    running = false;
-    await sampler;
-  }
-  return Math.max(0, ...samples);
+  const ticks = async () => parseProcStatTicks(await shell(driver, 'cat', [`/proc/${pid}/stat`]));
+  const before = await ticks();
+  const started = Date.now();
+  await work();
+  const used = (await ticks()) - before;
+  const seconds = (Date.now() - started) / 1000;
+  // Android's kernel counts 100 ticks a second (USER_HZ).
+  return Math.round((used / 100 / seconds) * 1000) / 10;
 }
 
 /** The app's frame stats for `work` alone: the counters are reset first. */

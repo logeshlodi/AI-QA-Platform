@@ -1,6 +1,6 @@
 import { APPS } from '../../src/apps';
 import { expect, test } from '../../src/fixtures';
-import { coldStart, framesWhile, memoryGrowth, memoryPssKb, peakCpuWhile } from '../../src/performance';
+import { coldStart, cpuWhile, framesWhile, memoryGrowth, memoryPssKb } from '../../src/performance';
 
 // Android's own numbers for the demo app. The budgets are wide because an emulator is slower and
 // noisier than a phone: they catch a large regression. Every reading also goes into the run
@@ -40,15 +40,15 @@ test.describe('Performance of the demo app', { tag: ['@mobile', '@android', '@pe
   test('swiping the carousel keeps the app under two CPU cores', async ({ screens, driver }, testInfo) => {
     await screens.nav.open('Swipe');
     await screens.swipe.waitUntilShown();
-    const peak = await peakCpuWhile(driver, demo.appPackage, async () => {
+    const cpu = await cpuWhile(driver, demo.appPackage, async () => {
       for (const direction of ['left', 'left', 'right', 'right'] as const)
         await screens.swipe.swipeCarousel(direction);
     });
     testInfo.annotations.push(
-      { type: 'CPU (peak, % of one core)', description: `${peak}%` },
-      { type: 'metric', description: `mobile_swipe_cpu_peak_pct=${peak}` },
+      { type: 'CPU (average while swiping, % of one core)', description: `${cpu}%` },
+      { type: 'metric', description: `mobile_swipe_cpu_pct=${cpu}` },
     );
-    expect(peak).toBeLessThan(200);
+    expect(cpu).toBeLessThan(200);
   });
 
   // The emulator in CI and on the laptop runs headless on the software renderer, which misses the
