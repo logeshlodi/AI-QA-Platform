@@ -191,6 +191,13 @@ export class FormsScreen extends Screen {
     await this.hideKeyboard();
   }
 
+  /** Pastes what is on the clipboard into the input, as a long-press > Paste would (Android's paste key). */
+  async paste(): Promise<void> {
+    await this.byId('text-input').click();
+    await this.driver.pressKeyCode(279); // KEYCODE_PASTE
+    await this.hideKeyboard();
+  }
+
   /** The app echoes the input into a separate text view; reading it proves the input event fired. */
   async echoedText(): Promise<string> {
     return this.byId('input-text-result').getText();

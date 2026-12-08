@@ -106,3 +106,50 @@ export async function hasProcess(driver: Browser, appId: string): Promise<boolea
   const out = await shell(driver, 'pidof', [appId]).catch(() => '');
   return /\d+/.test(out);
 }
+
+/*
+ * Device settings a user changes: larger text, dark mode and battery saver. Each setter reads the
+ * setting first and returns a function that puts that value back, so a test never leaves the
+ * emulator changed for the next one.
+ */
+
+/** A setting Android has never been given reads back as the word "null". */
+const unset = (value: string): boolean => value.trim() === '' || value.trim() === 'null';
+
+/** Android's font size (Settings > Display > Font size): 1.0 is the default, 1.3 the largest step. */
+export async function setFontScale(driver: Browser, scale: number): Promise<() => Promise<void>> {
+  const before = (await shell(driver, 'settings', ['get', 'system', 'font_scale'])).trim();
+  await shell(driver, 'settings', ['put', 'system', 'font_scale', String(scale)]);
+  return async () => {
+    if (unset(before)) await shell(driver, 'settings', ['delete', 'system', 'font_scale']);
+    else await shell(driver, 'settings', ['put', 'system', 'font_scale', before]);
+  };
+}
+
+/** Dark theme (`cmd uimode night`): "Night mode: yes", "no" or "auto" before the change. */
+export async function setDarkMode(driver: Browser, on: boolean): Promise<() => Promise<void>> {
+  const before = /Night mode:\s*(\w+)/.exec(await shell(driver, 'cmd', ['uimode', 'night']))?.[1] ?? 'no';
+  await shell(driver, 'cmd', ['uimode', 'night', on ? 'yes' : 'no']);
+  return async () => void (await shell(driver, 'cmd', ['uimode', 'night', before]));
+}
+
+/** Whether dark theme is on now. */
+export async function isDarkMode(driver: Browser): Promise<boolean> {
+  return /Night mode:\s*yes/.test(await shell(driver, 'cmd', ['uimode', 'night']));
+}
+
+/**
+ * Battery saver (`cmd power set-mode`: 1 on, 0 off), which Android also allows on a charging
+ * emulator through this command. It slows background work and animations, which is what an app
+ * under it must survive.
+ */
+export async function setBatterySaver(driver: Browser, on: boolean): Promise<() => Promise<void>> {
+  const before = await isBatterySaver(driver);
+  await shell(driver, 'cmd', ['power', 'set-mode', on ? '1' : '0']);
+  return async () => void (await shell(driver, 'cmd', ['power', 'set-mode', before ? '1' : '0']));
+}
+
+/** Whether battery saver is on now (`settings get global low_power`). */
+export async function isBatterySaver(driver: Browser): Promise<boolean> {
+  return (await shell(driver, 'settings', ['get', 'global', 'low_power'])).trim() === '1';
+}
