@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AIQA: place an order</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 16px;
+      }
+      button {
+        display: block;
+        font-size: 18px;
+        min-height: 48px;
+        width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- A customer's order through our own order service (/api/ is passed on to it by the test
+         site, src/web.ts): placed, then followed until the service confirms or rejects it. -->
+    <h1>Place an order</h1>
+    <button id="place" type="button">Order one LOAD-001</button>
+    <p id="result" role="status" aria-live="polite"></p>
+    <script>
+      const result = document.getElementById('result');
+      document.getElementById('place').addEventListener('click', async () => {
+        const started = performance.now();
+        const order = {
+          id: crypto.randomUUID(),
+          customerId: crypto.randomUUID(),
+          currency: 'USD',
+          totalCents: 625,
+          lines: [{ sku: 'LOAD-001', quantity: 1, unitPriceCents: 625 }],
+        };
+        result.textContent = 'Placing your order…';
+        const placed = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(order),
+        });
+        if (placed.status !== 202) {
+          result.textContent = `Order refused (${placed.status})`;
+          return;
+        }
+        // Followed for up to 15 s, as a customer would wait on the page.
+        while (performance.now() - started < 15000) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          const res = await fetch(`/api/orders/${order.id}`);
+          if (res.status !== 200) continue;
+          const { status } = await res.json();
+          const ms = Math.round(performance.now() - started);
+          result.dataset.ms = String(ms);
+          result.textContent = `Order ${status} in ${ms} ms`;
+          return;
+        }
+        result.textContent = 'Still waiting after 15 s';
+      });
+    </script>
+  </body>
+</html>

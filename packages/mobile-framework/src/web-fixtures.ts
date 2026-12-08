@@ -36,7 +36,8 @@ export const test = base.extend<{ evidence: void }, WorkerFixtures>({
 
   site: [
     async ({}, use) => {
-      const site = await startTestSite();
+      // /api/ on the page reaches our order service (the mobile-under-load spec places orders).
+      const site = await startTestSite(undefined, process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088');
       const undo = reversePort(site.port, config.udid);
       await use(site);
       undo();

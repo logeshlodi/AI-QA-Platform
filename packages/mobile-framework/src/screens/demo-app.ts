@@ -428,11 +428,26 @@ export class DragScreen extends Screen {
  * Android draws button labels in capitals, and UiAutomator2 reports them as drawn.
  */
 export class NativeAlert extends Screen {
-  /** Not used: the dialog has no accessibility ID; the methods below find it by resource ID. */
+  /** Not used: the dialog has no accessibility ID; the methods below find it per platform. */
   protected readonly marker = 'alert';
 
+  /**
+   * The same alert, as each platform draws it: Android's AlertDialog with its resource IDs, iOS's
+   * XCUIElementTypeAlert (title first, then the message, as static texts in that order).
+   */
+  static readonly LOCATORS = {
+    title: {
+      android: 'android=new UiSelector().resourceIdMatches(".*:id/(alert_title|alertTitle)")',
+      ios: '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeStaticText[1]',
+    },
+    message: {
+      android: 'android=new UiSelector().resourceId("android:id/message")',
+      ios: '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeStaticText[2]',
+    },
+  } as const;
+
   private get titleView() {
-    return this.driver.$('android=new UiSelector().resourceIdMatches(".*:id/(alert_title|alertTitle)")');
+    return this.byPlatform(NativeAlert.LOCATORS.title);
   }
 
   override async waitUntilShown(timeout = 10_000): Promise<this> {
@@ -449,11 +464,19 @@ export class NativeAlert extends Screen {
   }
 
   async message(): Promise<string> {
-    return this.byResourceId('android:id/message').getText();
+    return this.byPlatform(NativeAlert.LOCATORS.message).getText();
   }
 
-  /** The button labels, left to right, as drawn (capitals). */
+  /** The button labels, left to right, as drawn (capitals on Android). */
   async buttons(): Promise<string[]> {
+    if (this.driver.isIOS) {
+      const labels: string[] = [];
+      for (const button of await this.driver.$$(
+        '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeButton',
+      ))
+        labels.push(await button.getText());
+      return labels;
+    }
     const labels: string[] = [];
     for (const id of ['android:id/button3', 'android:id/button2', 'android:id/button1']) {
       const button = this.byResourceId(id);
@@ -464,6 +487,13 @@ export class NativeAlert extends Screen {
 
   /** Taps a button by its label, in any letter case. */
   async tap(label: string): Promise<void> {
+    if (this.driver.isIOS) {
+      // XCUITest predicates compare without case with [c].
+      await this.driver
+        .$(`-ios predicate string:type == "XCUIElementTypeButton" AND label ==[c] ${JSON.stringify(label)}`)
+        .click();
+      return;
+    }
     const pattern = `(?i)^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
     await this.driver
       .$(
