@@ -1,0 +1,65 @@
+import http from 'node:http';
+import net from 'node:net';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { startTrafficRecorder, summarizeTraffic, type TrafficRecorder } from '../../src/traffic';
+
+// The recorder is exercised for real on this machine: a local site behind it, reached once as plain
+// HTTP and once through a CONNECT tunnel, as a phone's browser would.
+
+let recorder: TrafficRecorder | undefined;
+let site: http.Server | undefined;
+afterEach(async () => {
+  await recorder?.close();
+  await new Promise((resolve) => (site ? site.close(resolve) : resolve(undefined)));
+});
+
+async function startSite(): Promise<number> {
+  site = http.createServer((_req, res) => res.end('hello'));
+  await new Promise<void>((resolve) => site!.listen(0, '127.0.0.1', resolve));
+  return (site.address() as AddressInfo).port;
+}
+
+describe('the traffic recorder', () => {
+  it('passes plain HTTP on and records it as cleartext, with the path', async () => {
+    const sitePort = await startSite();
+    recorder = await startTrafficRecorder();
+    const body = await new Promise<string>((resolve, reject) => {
+      http
+        .get(
+          { host: '127.0.0.1', port: recorder!.port, path: `http://127.0.0.1:${sitePort}/login?u=1` },
+          (res) => {
+            let text = '';
+            res.on('data', (c: Buffer) => (text += c.toString()));
+            res.on('end', () => resolve(text));
+          },
+        )
+        .on('error', reject);
+    });
+    expect(body).toBe('hello');
+    expect(summarizeTraffic(recorder.records).cleartext).toEqual(['GET 127.0.0.1/login']);
+  });
+
+  it('tunnels CONNECT without reading it, recording only the host', async () => {
+    const sitePort = await startSite();
+    recorder = await startTrafficRecorder();
+    const reply = await new Promise<string>((resolve, reject) => {
+      const socket = net.connect(recorder!.port, '127.0.0.1', () => {
+        socket.write(`CONNECT 127.0.0.1:${sitePort} HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n`);
+      });
+      let text = '';
+      socket.on('data', (chunk: Buffer) => {
+        text += chunk.toString();
+        if (text.includes('Connection Established') && !text.includes('GET sent')) {
+          text += 'GET sent';
+          socket.write('GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n');
+        }
+      });
+      socket.on('end', () => resolve(text));
+      socket.on('error', reject);
+    });
+    expect(reply).toContain('hello');
+    expect(recorder.records).toEqual([{ kind: 'tls', host: '127.0.0.1', port: sitePort }]);
+    expect(summarizeTraffic(recorder.records)).toEqual({ hosts: ['127.0.0.1'], cleartext: [] });
+  });
+});

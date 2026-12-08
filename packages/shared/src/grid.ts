@@ -224,3 +224,136 @@ export function redactGrid(text: string, credentials: GridCredentials): string {
   const encoded = encodeURIComponent(credentials.accessKey);
   return text.replaceAll(credentials.accessKey, '***').replaceAll(encoded, '***');
 }
+
+/**
+ * The native run the environment asks for, or undefined for a local device. AIQA_GRID names the
+ * vendor; the rest describe the device and the uploaded app:
+ *
+ *   AIQA_GRID            browserstack | saucelabs | lambdatest
+ *   AIQA_GRID_APP        the vendor's id of the uploaded app (pnpm mobile grid-upload prints it)
+ *   AIQA_GRID_DEVICE     "Google Pixel 8" by default
+ *   AIQA_GRID_OS_VERSION "14.0" by default
+ *   AIQA_GRID_PLATFORM   Android (default) or iOS
+ *   AIQA_GRID_BUILD      groups the run's sessions on the dashboard; "local" by default
+ */
+export function gridFromEnv(
+  env: NodeJS.ProcessEnv = process.env,
+): { provider: GridProvider; target: GridTarget } | undefined {
+  const provider = env.AIQA_GRID?.trim();
+  if (!provider) return undefined;
+  if (!isGridProvider(provider))
+    throw new Error(`AIQA_GRID "${provider}" is not one of ${GRID_PROVIDERS.join(', ')}.`);
+  const app = env.AIQA_GRID_APP?.trim();
+  if (!app)
+    throw new Error(
+      `${provider}: set AIQA_GRID_APP to the uploaded app's id (pnpm mobile grid-upload ${provider} prints it).`,
+    );
+  const platform = env.AIQA_GRID_PLATFORM?.trim() || 'Android';
+  if (platform !== 'Android' && platform !== 'iOS')
+    throw new Error(`AIQA_GRID_PLATFORM "${platform}" is not Android or iOS.`);
+  return {
+    provider,
+    target: {
+      platform,
+      deviceName: env.AIQA_GRID_DEVICE?.trim() || (platform === 'iOS' ? 'iPhone 15' : 'Google Pixel 8'),
+      platformVersion: env.AIQA_GRID_OS_VERSION?.trim() || (platform === 'iOS' ? '17' : '14.0'),
+      app,
+      build: env.AIQA_GRID_BUILD?.trim() || 'local',
+    },
+  };
+}
+
+/** Where each vendor takes an app file, the form field it expects, and how its answer names the app. */
+export function uploadEndpoint(
+  provider: GridProvider,
+  env: NodeJS.ProcessEnv = process.env,
+): { url: string; field: string; extra: Record<string, string>; appId(body: unknown): string } {
+  const field = (body: unknown, ...keys: string[]): string => {
+    let value: unknown = body;
+    for (const key of keys) value = (value as Record<string, unknown> | undefined)?.[key];
+    if (typeof value !== 'string' || !value)
+      throw new Error(`${provider}: the upload answered without ${keys.join('.')}: ${JSON.stringify(body)}`);
+    return value;
+  };
+  if (provider === 'browserstack')
+    return {
+      url: 'https://api-cloud.browserstack.com/app-automate/upload',
+      field: 'file',
+      extra: {},
+      appId: (body) => field(body, 'app_url'),
+    };
+  if (provider === 'saucelabs') {
+    const region = env.SAUCE_REGION?.trim() || 'us-west-1';
+    if (!SAUCE_REGIONS.has(region))
+      throw new Error(`saucelabs: SAUCE_REGION "${region}" is not one of ${[...SAUCE_REGIONS].join(', ')}.`);
+    return {
+      url: `https://api.${region}.saucelabs.com/v1/storage/upload`,
+      field: 'payload',
+      extra: {},
+      appId: (body) => `storage:${field(body, 'item', 'id')}`,
+    };
+  }
+  return {
+    url: 'https://manual-api.lambdatest.com/app/upload/realDevice',
+    field: 'appFile',
+    extra: { name: 'aiqa-demo-app' },
+    appId: (body) => field(body, 'app_url'),
+  };
+}
+
+/**
+ * Uploads an app file to the vendor and returns the id sessions ask for (AIQA_GRID_APP). The
+ * credentials go in the Authorization header only, and an error never repeats them.
+ */
+export async function uploadApp(
+  provider: GridProvider,
+  file: { name: string; bytes: Uint8Array },
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> {
+  const credentials = gridCredentials(provider, env);
+  const endpoint = uploadEndpoint(provider, env);
+  const form = new FormData();
+  form.append(endpoint.field, new Blob([new Uint8Array(file.bytes)]), file.name);
+  for (const [key, value] of Object.entries(endpoint.extra)) form.append(key, value);
+  const auth = Buffer.from(`${credentials.username}:${credentials.accessKey}`).toString('base64');
+  const response = await fetchImpl(endpoint.url, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${auth}` },
+    body: form,
+  });
+  const text = await response.text();
+  if (!response.ok)
+    throw new Error(
+      redactGrid(`${provider}: upload failed with ${response.status}: ${text.slice(0, 300)}`, credentials),
+    );
+  return endpoint.appId(JSON.parse(text) as unknown);
+}
+
+/**
+ * Playwright projects for the web suite on a grid, when AIQA_GRID names BrowserStack or
+ * LambdaTest (AIQA_GRID_OS: "Windows 11" by default; WebKit always on macOS). Empty otherwise, so local runs are unchanged.
+ */
+export function playwrightGridProjects(
+  playwrightVersion: string,
+  env: NodeJS.ProcessEnv = process.env,
+): { name: string; browser: GridBrowser; connectOptions: { wsEndpoint: string } }[] {
+  const provider = env.AIQA_GRID?.trim();
+  if (!provider) return [];
+  if (!isGridProvider(provider))
+    throw new Error(`AIQA_GRID "${provider}" is not one of ${GRID_PROVIDERS.join(', ')}.`);
+  if (provider === 'saucelabs') return [];
+  const os = env.AIQA_GRID_OS?.trim() || 'Windows 11';
+  // WebKit runs on the vendors' Macs only, and each vendor spells macOS its own way.
+  const mac = provider === 'browserstack' ? 'OS X Sonoma' : 'MacOS Sonoma';
+  const build = env.AIQA_GRID_BUILD?.trim() || 'local';
+  return (['chromium', 'firefox', 'webkit'] as const).map((browser) => ({
+    name: `grid-${browser}`,
+    browser,
+    connectOptions: playwrightGrid(
+      provider,
+      { browser, os: browser === 'webkit' ? mac : os, build, playwrightVersion },
+      env,
+    ),
+  }));
+}

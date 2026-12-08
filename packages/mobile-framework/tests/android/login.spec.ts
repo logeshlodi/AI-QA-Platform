@@ -6,7 +6,7 @@ import { LOGIN_ERRORS } from '../../src/screens/demo-app';
 
 test.describe(
   'Signing in and signing up',
-  { tag: ['@mobile', '@android', '@regression', '@team-mobile'] },
+  { tag: ['@mobile', '@android', '@regression', '@team-mobile', '@grid'] },
   () => {
     test.beforeEach(async ({ screens }) => {
       await screens.nav.open('Login');

@@ -1,7 +1,7 @@
 # Cloud device and browser grids
 
 Phase 8 runs the same tests on real devices and on iOS through three vendors: BrowserStack, Sauce
-Labs and LambdaTest. One adapter, `packages/mobile-framework/src/grid.ts`, knows where each vendor
+Labs and LambdaTest. One adapter, `packages/shared/src/grid.ts`, knows where each vendor
 opens a session and which of its options to send; screen objects, flows and specs do not change.
 
 ## Credentials
@@ -33,8 +33,30 @@ and LambdaTest serve Playwright over a WebSocket, with the local Playwright vers
 grid runs the same one. Sauce Labs runs Playwright only through its own runner, saucectl, so the
 adapter refuses to build an endpoint for it and points here; Sauce Labs is used for native apps.
 
+## Running it
+
+`.github/workflows/cloud-grid.yml` runs on demand only (Actions, "Cloud grid", "Run workflow"): grid
+minutes count against the vendor's plan. Pick the vendor, the suite and, for native runs, the device:
+
+- **native** uploads the pinned demo app (`pnpm mobile grid-upload <vendor>`, SHA-256 checked first)
+  and runs the specs tagged `@grid` (sign-in, navigation, form controls) on the vendor's phone. Specs
+  that change the device through adb shell (slow network, screen size, memory) skip there: the
+  vendors do not allow it. Paste an app id into "app" to reuse an earlier upload, or an iOS build.
+- **web** runs the SauceDemo smoke and journey specs in Chromium, Firefox and WebKit (WebKit on a
+  Mac) on BrowserStack or LambdaTest.
+
+On your own machine the same switch works: set `AIQA_GRID` and the vendor's two variables, then
+
+```bash
+pnpm mobile grid-upload browserstack           # prints the app id
+AIQA_GRID_APP=bs://... pnpm --filter @aiqa/mobile-framework exec playwright test --project=android --grep @grid
+pnpm --filter @aiqa/playwright-framework exec playwright test --project=grid-chromium
+```
+
+Without `AIQA_GRID` nothing changes: the emulator, the local Appium server and the local browsers.
+
 ## What is proven where
 
-The adapter's unit tests (`tests/unit/grid.test.ts`) check every vendor's hub, capabilities and
-endpoint with made-up credentials, so they run in CI without an account. The runs on the vendors'
-devices need the secrets above and are added to the Android workflow as their own jobs.
+The adapter's unit tests (`packages/shared/tests/grid.test.ts`) check every vendor's hub,
+capabilities, upload endpoint and WebSocket endpoint with made-up credentials and a fake `fetch`, so
+they run in CI without an account. The runs on the vendors' devices need the secrets above.

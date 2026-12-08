@@ -1,10 +1,11 @@
 import path from 'node:path';
 import { test as base, expect } from '@playwright/test';
-import { loadEnv } from '@aiqa/shared';
+import { appiumGrid, gridFromEnv, loadEnv } from '@aiqa/shared';
 import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
-import { APPS, appPath, type AppName, type AppSpec } from './apps';
-import { androidCapabilities, fakeCapabilities } from './capabilities';
+import { APPS, appPath, parsePackageInfo, type AppName, type AppSpec, type PackageInfo } from './apps';
+import { androidCapabilities, deviceSlot, fakeCapabilities } from './capabilities';
+import { resetDeviceSettings } from './conditions';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
 import { createScreenHealer } from './healing';
@@ -38,6 +39,12 @@ export interface AppControl {
    * Language would; `undefined` goes back to the system language. Android restarts the app.
    */
   setLanguage(locale: string | undefined): Promise<void>;
+  /** Uninstalls the app and installs another pinned build of it (an older release, for an upgrade). */
+  installFresh(build: AppSpec): Promise<void>;
+  /** Installs a pinned build over the one on the device, keeping its data, as a store update does. */
+  upgradeTo(build: AppSpec): Promise<void>;
+  /** What Android records about the installed app: its version and when it was installed and updated. */
+  packageInfo(): Promise<PackageInfo>;
 }
 
 interface WorkerOptions {
@@ -48,7 +55,8 @@ interface WorkerOptions {
 }
 
 interface WorkerFixtures {
-  appium: AppiumServer;
+  /** The local Appium server; null when the session is on a cloud grid (AIQA_GRID). */
+  appium: AppiumServer | null;
   /** One session per worker: creating one installs the UiAutomator2 server and takes seconds. */
   driver: Browser;
 }
@@ -65,6 +73,14 @@ interface TestFixtures {
 }
 
 const config = mobileConfig();
+/** A cloud device instead of the local emulator, when AIQA_GRID is set (docs/cloud-grids.md). */
+const grid = gridFromEnv();
+
+/**
+ * True when the session is on a cloud grid. The vendors do not allow `mobile: shell` (adb shell),
+ * so specs that change the device itself (network, screen size, memory) skip there.
+ */
+export const onGrid = (): boolean => grid !== undefined;
 
 export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   platform: ['android', { scope: 'worker', option: true }],
@@ -72,6 +88,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
 
   appium: [
     async ({}, use, workerInfo) => {
+      if (grid) return use(null);
       const server = await AppiumServer.start({
         logFile: path.join(workerInfo.project.outputDir, `appium-worker-${workerInfo.workerIndex}.log`),
         // `mobile: shell` (adb shell) is off by default because it runs any command on the device.
@@ -86,11 +103,32 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   ],
 
   driver: [
-    async ({ appium, platform, appName }, use) => {
+    async ({ appium, platform, appName }, use, workerInfo) => {
+      if (grid) {
+        // One session per worker, named after the project on the vendor's dashboard.
+        const session = appiumGrid(grid.provider, { ...grid.target, name: workerInfo.project.name });
+        const driver = await remote({
+          ...session,
+          logLevel: 'warn',
+          // A cloud device can wait in the vendor's queue before the session starts.
+          connectionRetryTimeout: 300_000,
+          connectionRetryCount: 0,
+          capabilities: session.capabilities as WebdriverIO.Capabilities,
+        });
+        await use(driver);
+        await driver.deleteSession();
+        return;
+      }
+      if (!appium) throw new Error('No Appium server for a local session.');
       const capabilities =
         platform === 'fake'
           ? fakeCapabilities()
-          : androidCapabilities(APPS[appName], await appPath(APPS[appName], config.appsDir), config);
+          : androidCapabilities(
+              APPS[appName],
+              await appPath(APPS[appName], config.appsDir),
+              config,
+              deviceSlot(config, workerInfo.parallelIndex),
+            );
       const driver = await remote({
         hostname: '127.0.0.1',
         port: appium.port,
@@ -101,6 +139,8 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
         connectionRetryCount: 0,
         capabilities: capabilities as WebdriverIO.Capabilities,
       });
+      // A run that was stopped half-way can leave a changed setting on the device (src/conditions.ts).
+      if (platform === 'android') await resetDeviceSettings(driver);
       await use(driver);
       await driver.deleteSession();
     },
@@ -108,7 +148,7 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
   ],
 
   app: [
-    async ({ driver, platform, appName }, use) => {
+    async ({ driver, platform, appName }, use, testInfo) => {
       const spec = APPS[appName];
       const id = spec.appPackage;
       const control: AppControl = {
@@ -143,6 +183,22 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
           await driver.execute('mobile: deepLink', { url, package: id });
         },
         activity: async () => driver.getCurrentActivity(),
+        installFresh: async (build) => {
+          await driver.removeApp(id);
+          await driver.installApp(await appPath(build, config.appsDir));
+        },
+        upgradeTo: async (build) => {
+          // Appium's installApp replaces an installed app in place (adb install -r): data is kept.
+          await driver.execute('mobile: installApp', {
+            appPath: await appPath(build, config.appsDir),
+            replace: true,
+            timeout: 180_000,
+          });
+        },
+        packageInfo: async () =>
+          parsePackageInfo(
+            String(await driver.execute('mobile: shell', { command: 'dumpsys', args: ['package', id] })),
+          ),
         setLanguage: async (locale) => {
           await driver.execute('mobile: shell', {
             command: 'cmd',
@@ -152,6 +208,9 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
       };
       if (platform === 'android') await control.relaunch();
       await use(control);
+      // A failed test may not have reached its own undo; the next test must not inherit its settings.
+      if (platform === 'android' && testInfo.status !== testInfo.expectedStatus)
+        await resetDeviceSettings(driver);
     },
     { auto: true },
   ],
@@ -174,7 +233,10 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
 
   evidence: [
     async ({ driver, appium, platform }, use, testInfo) => {
-      const mark = appium.mark();
+      const mark = appium?.mark() ?? 0;
+      // Appium hands out the device log since the last time it was asked: read it now, so a
+      // failure's logcat.txt holds this test's lines, not those of every test before it.
+      if (platform === 'android') await driver.getLogs('logcat').catch(() => undefined);
       const record =
         config.video === 'on' ||
         config.video === 'failure' ||
@@ -184,7 +246,11 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
       const failed = testInfo.status !== testInfo.expectedStatus;
       const video = recording ? await driver.stopRecordingScreen().catch(() => undefined) : undefined;
       if (failed) {
-        await attachEvidence(testInfo, { driver, serverLog: () => appium.since(mark), video });
+        await attachEvidence(testInfo, {
+          driver,
+          serverLog: () => appium?.since(mark) ?? "The Appium log is on the vendor's dashboard.",
+          video,
+        });
       } else if (video && config.video === 'on') {
         await testInfo.attach('screen.mp4', { body: Buffer.from(video, 'base64'), contentType: 'video/mp4' });
       }

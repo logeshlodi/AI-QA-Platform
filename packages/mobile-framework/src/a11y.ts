@@ -61,3 +61,41 @@ function describe(node: UiNode): string {
   if (node.contentDesc) return `${cls} "${node.contentDesc}"`;
   return `${cls} at [${node.bounds.join(',')}]`;
 }
+
+/**
+ * What a screen reader says as the user swipes through a screen, in order: TalkBack's linear
+ * navigation visits the accessible nodes in the tree's order (top to bottom, then left to right
+ * within a row for most layouts). A control is read as one stop: its own label, or the text inside
+ * it joined; text outside any control is a stop of its own. Off-screen nodes and the system bars
+ * are left out. A stop with nothing to say is shown as "(unlabelled <class>)", which is the
+ * problem a user meets.
+ *
+ * This reads the tree rather than turning TalkBack on: the emulator images have no TalkBack, and
+ * the order TalkBack uses is the tree's, which is what a test can hold steady.
+ */
+export function readingOrder(xml: string): string[] {
+  const stops: string[] = [];
+  // The labels inside a control, top to bottom: what TalkBack reads for a control with no label of its own.
+  const textInside = (node: UiNode): string[] =>
+    node.children.flatMap((child) => {
+      const own = child.contentDesc.trim() || child.text.trim();
+      return own ? [own] : textInside(child);
+    });
+  const visit = (node: UiNode) => {
+    const [x1, y1, x2, y2] = node.bounds;
+    if (!node.displayed || SYSTEM_IDS.test(node.resourceId)) return;
+    // A container with no size of its own (the tree's root) is not a stop, but what is inside it may be.
+    if (x2 <= x1 || y2 <= y1) return node.children.forEach(visit);
+    if (node.clickable) {
+      const own = node.contentDesc.trim() || node.text.trim();
+      const said = own || textInside(node).join(', ');
+      stops.push(said || `(unlabelled ${node.class.split('.').pop() ?? node.class})`);
+      return; // TalkBack reads a control once; what is inside it is part of that stop
+    }
+    const own = node.contentDesc.trim() || node.text.trim();
+    if (own) stops.push(own);
+    node.children.forEach(visit);
+  };
+  visit(parseUiTree(xml));
+  return stops;
+}

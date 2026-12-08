@@ -23,3 +23,4 @@ decided, and what it costs. A new decision gets the next number; a reversed one 
 | [0016](0016-chat-over-mcp-with-approval-and-a-stub-model.md) | The chat: MCP tools in process, every write held for a person, a stub model for the specs       |
 | [0017](0017-what-the-platform-leaves-out.md)                 | What the platform leaves out, on purpose, and what would change that                            |
 | [0018](0018-page-objects-app-actions-screenplay.md)          | Page objects for screens, app actions for setup, no screenplay (the three compared on one task) |
+| [0019](0019-appium-for-mobile-and-cloud-grids-on-demand.md)  | Appium for mobile rather than Espresso or XCUITest directly; cloud grids on demand only         |

@@ -24,15 +24,16 @@ check across projects: `@visual`, `@a11y`, `@performance`, `@healing`, `@web`.
 The first Android run boots the emulator and installs the UiAutomator2 helper apps, which takes a
 minute or two; after that a test is seconds. Tests run one at a time on the one device.
 
-| Variable                   | Default                     | What it does                                                    |
-| -------------------------- | --------------------------- | --------------------------------------------------------------- |
-| `AIQA_AVD`                 | `aiqa_api34`                | The emulator Appium boots when no device is attached            |
-| `AIQA_ANDROID_UDID`        | (unset)                     | Use this device from `adb devices` instead (a USB phone, say)   |
-| `AIQA_APPS_DIR`            | `.aiqa/mobile/apps`         | Where the downloaded apps are kept (`~` is the home folder)     |
-| `AIQA_CHROMEDRIVER_DIR`    | `.aiqa/mobile/chromedriver` | Where `pnpm mobile chromedriver` keeps Chromedrivers            |
-| `AIQA_MOBILE_VIDEO`        | `failure` (`retry` in CI)   | `on`, `failure`, `retry` or `off`: which tests are recorded     |
-| `AIQA_AVD_BOOT_TIMEOUT_MS` | `180000`                    | How long the emulator may take to boot                          |
-| `AIQA_MIN_FREE_MEMORY_GB`  | `5`                         | Memory `pnpm mobile doctor` wants free before an emulator boots |
+| Variable                   | Default                     | What it does                                                      |
+| -------------------------- | --------------------------- | ----------------------------------------------------------------- |
+| `AIQA_AVD`                 | `aiqa_api34`                | The emulator Appium boots when no device is attached              |
+| `AIQA_ANDROID_UDID`        | (unset)                     | Use this device from `adb devices` instead (a USB phone, say)     |
+| `AIQA_APPS_DIR`            | `.aiqa/mobile/apps`         | Where the downloaded apps are kept (`~` is the home folder)       |
+| `AIQA_CHROMEDRIVER_DIR`    | `.aiqa/mobile/chromedriver` | Where `pnpm mobile chromedriver` keeps Chromedrivers              |
+| `AIQA_MOBILE_VIDEO`        | `failure` (`retry` in CI)   | `on`, `failure`, `retry` or `off`: which tests are recorded       |
+| `AIQA_MOBILE_JANK_BUDGET`  | unset (not judged)          | highest share of janky frames allowed, %; for a device with a GPU |
+| `AIQA_AVD_BOOT_TIMEOUT_MS` | `180000`                    | How long the emulator may take to boot                            |
+| `AIQA_MIN_FREE_MEMORY_GB`  | `5`                         | Memory `pnpm mobile doctor` wants free before an emulator boots   |
 
 The SDK and the JDK are found on their own (Android Studio's locations, `ANDROID_HOME`,
 `JAVA_HOME`, `java` on `PATH`); the scripts set them for the processes they start only.

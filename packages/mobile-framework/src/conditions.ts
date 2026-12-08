@@ -1,0 +1,196 @@
+import type { Browser } from 'webdriverio';
+
+/**
+ * The conditions a phone meets in a user's hand, set on the emulator for one test and put back
+ * after it: a slow network, a small phone or a tablet screen, Android reclaiming memory, and Android
+ * killing the app while it is in the background. Each setter returns a function that restores what
+ * it changed, so a spec writes `const restore = await x(); try { ... } finally { await restore(); }`.
+ */
+
+/** The emulator's network speeds (Android emulator console names), slowest first. */
+export const NETWORK_PROFILES = ['gsm', 'gprs', 'edge', 'umts', 'hsdpa', 'lte', 'full'] as const;
+export type NetworkProfile = (typeof NETWORK_PROFILES)[number];
+
+/**
+ * Sets the emulator's network speed (UiAutomator2's `mobile: networkSpeed`; emulators only): `edge`
+ * is about 118 kbit/s down, `umts` (3G) about 384 kbit/s. Returns a function that sets it back to
+ * full speed.
+ */
+export async function setNetworkProfile(
+  driver: Browser,
+  profile: NetworkProfile,
+): Promise<() => Promise<void>> {
+  await driver.execute('mobile: networkSpeed', { speed: profile });
+  return async () => void (await driver.execute('mobile: networkSpeed', { speed: 'full' }));
+}
+
+/** A screen as Android's window manager sets it: pixels and density (dpi). */
+export interface ScreenShape {
+  width: number;
+  height: number;
+  density: number;
+}
+
+/**
+ * Screens the layout is checked on, all on the one emulator (`wm size` and `wm density` change what
+ * the app is told, with no second emulator to boot): a small, low-density phone, and a 10-inch tablet.
+ */
+export const SCREENS = {
+  smallPhone: { width: 720, height: 1280, density: 280 },
+  tablet: { width: 1600, height: 2560, density: 320 },
+} as const satisfies Record<string, ScreenShape>;
+
+async function shell(driver: Browser, command: string, args: string[]): Promise<string> {
+  return String(await driver.execute('mobile: shell', { command, args, timeout: 20_000 }));
+}
+
+/**
+ * Gives the device another screen size and density, as a different phone or a tablet would have.
+ * Returns a function that puts the emulator's own back (`wm size reset`, `wm density reset`).
+ */
+export async function setScreen(driver: Browser, shape: ScreenShape): Promise<() => Promise<void>> {
+  await shell(driver, 'wm', ['size', `${shape.width}x${shape.height}`]);
+  await shell(driver, 'wm', ['density', String(shape.density)]);
+  return async () => {
+    await shell(driver, 'wm', ['size', 'reset']);
+    await shell(driver, 'wm', ['density', 'reset']);
+  };
+}
+
+/**
+ * Draws the app at another screen density on the same screen size, as a phone with denser or
+ * coarser pixels would: text and icons get more or fewer pixels each. Returns the undo.
+ */
+export async function setDensity(driver: Browser, density: number): Promise<() => Promise<void>> {
+  await shell(driver, 'wm', ['density', String(density)]);
+  return async () => void (await shell(driver, 'wm', ['density', 'reset']));
+}
+
+/** The size and density the window manager reports now ("Override size: 720x1280", or the physical one). */
+export async function screenNow(driver: Browser): Promise<ScreenShape> {
+  const size = await shell(driver, 'wm', ['size']);
+  const density = await shell(driver, 'wm', ['density']);
+  const [width, height] = (
+    /Override size:\s*(\d+)x(\d+)/.exec(size) ??
+    /Physical size:\s*(\d+)x(\d+)/.exec(size) ??
+    []
+  )
+    .slice(1)
+    .map(Number);
+  const dpi = Number(
+    (/Override density:\s*(\d+)/.exec(density) ?? /Physical density:\s*(\d+)/.exec(density))?.[1],
+  );
+  return { width: width ?? 0, height: height ?? 0, density: dpi };
+}
+
+/**
+ * Tells the app that Android is short of memory, as it does before killing apps
+ * (`am send-trim-memory`): `RUNNING_CRITICAL` while it is in front, `COMPLETE` once it is in the
+ * background and next in line to be killed. A well-behaved app frees caches and carries on.
+ */
+export async function trimMemory(
+  driver: Browser,
+  appId: string,
+  level: 'RUNNING_CRITICAL' | 'COMPLETE',
+): Promise<void> {
+  await shell(driver, 'am', ['send-trim-memory', appId, level]);
+}
+
+/**
+ * Kills the app's process while it is in the background, as Android does to reclaim memory (`am
+ * kill` only kills a process that is not in front). The user did not close it: opening it again from
+ * the recent-apps list must bring back a working app, not a crash.
+ */
+export async function killInBackground(driver: Browser, appId: string): Promise<void> {
+  await driver.execute('mobile: backgroundApp', { seconds: -1 }); // -1: stay in the background
+  // The app the user has just left is Android's "previous" app, which `am kill` leaves alone (seen
+  // on the emulator: the process stayed). Opening another app first makes it an ordinary cached
+  // process, which is what Android reclaims under memory pressure.
+  await shell(driver, 'am', ['start', '-W', '-a', 'android.settings.SETTINGS']);
+  await shell(driver, 'am', ['kill', appId]);
+}
+
+/** Whether the app has a running process (`pidof`): false after Android killed it. */
+export async function hasProcess(driver: Browser, appId: string): Promise<boolean> {
+  const out = await shell(driver, 'pidof', [appId]).catch(() => '');
+  return /\d+/.test(out);
+}
+
+/*
+ * Device settings a user changes: larger text, dark mode and battery saver. Each setter reads the
+ * setting first and returns a function that puts that value back, so a test never leaves the
+ * emulator changed for the next one.
+ */
+
+/** A setting Android has never been given reads back as the word "null". */
+const unset = (value: string): boolean => value.trim() === '' || value.trim() === 'null';
+
+/** Android's font size (Settings > Display > Font size): 1.0 is the default, 1.3 the largest step. */
+export async function setFontScale(driver: Browser, scale: number): Promise<() => Promise<void>> {
+  const before = (await shell(driver, 'settings', ['get', 'system', 'font_scale'])).trim();
+  await shell(driver, 'settings', ['put', 'system', 'font_scale', String(scale)]);
+  return async () => {
+    if (unset(before)) await shell(driver, 'settings', ['delete', 'system', 'font_scale']);
+    else await shell(driver, 'settings', ['put', 'system', 'font_scale', before]);
+  };
+}
+
+/** Dark theme (`cmd uimode night`): "Night mode: yes", "no" or "auto" before the change. */
+export async function setDarkMode(driver: Browser, on: boolean): Promise<() => Promise<void>> {
+  const before = /Night mode:\s*(\w+)/.exec(await shell(driver, 'cmd', ['uimode', 'night']))?.[1] ?? 'no';
+  await shell(driver, 'cmd', ['uimode', 'night', on ? 'yes' : 'no']);
+  return async () => void (await shell(driver, 'cmd', ['uimode', 'night', before]));
+}
+
+/** Whether dark theme is on now. */
+export async function isDarkMode(driver: Browser): Promise<boolean> {
+  return /Night mode:\s*yes/.test(await shell(driver, 'cmd', ['uimode', 'night']));
+}
+
+/**
+ * Battery saver, as a user turns it on with the phone off the charger. Android refuses battery
+ * saver while the device is charging (an emulator always is: `cmd power set-mode 1` alone left it
+ * off), so the battery is first reported as unplugged (`dumpsys battery unplug`). It slows
+ * background work and animations, which is what an app under it must survive. The undo turns it
+ * off and gives the emulator its real battery state back (`dumpsys battery reset`).
+ */
+export async function setBatterySaver(driver: Browser, on: boolean): Promise<() => Promise<void>> {
+  await shell(driver, 'dumpsys', ['battery', 'unplug']);
+  await shell(driver, 'cmd', ['power', 'set-mode', on ? '1' : '0']);
+  return async () => {
+    await shell(driver, 'cmd', ['power', 'set-mode', '0']);
+    await shell(driver, 'dumpsys', ['battery', 'reset']);
+  };
+}
+
+/** Whether battery saver is on now (`settings get global low_power`). */
+export async function isBatterySaver(driver: Browser): Promise<boolean> {
+  return (await shell(driver, 'settings', ['get', 'global', 'low_power'])).trim() === '1';
+}
+
+/**
+ * Puts back every device setting these helpers change: font size, dark theme, battery saver and the
+ * battery state, screen size and density, and the proxy. Each helper already undoes its own change,
+ * but an undo cannot run on a device that has stopped answering, and the setting then outlives the
+ * test (8 Dec: a 1.3 font size stayed on the emulator after a timed-out test, and every later test
+ * failed with it). The fixtures call this when a session starts and after a test fails.
+ */
+export async function resetDeviceSettings(driver: Browser): Promise<void> {
+  const read = (command: string, args: string[]) => shell(driver, command, args).catch(() => '');
+  // Only what is actually changed is put back: each of these is a configuration change that
+  // restarts the app's activity, and a density or size reset also restarts System UI.
+  const steps: [string, string[]][] = [];
+  if (!unset(await read('settings', ['get', 'system', 'font_scale'])))
+    steps.push(['settings', ['delete', 'system', 'font_scale']]);
+  if (await isDarkMode(driver).catch(() => false)) steps.push(['cmd', ['uimode', 'night', 'no']]);
+  if (await isBatterySaver(driver).catch(() => false)) steps.push(['cmd', ['power', 'set-mode', '0']]);
+  if (/AC powered: false/.test(await read('dumpsys', ['battery'])))
+    steps.push(['dumpsys', ['battery', 'reset']]);
+  const screen = await read('wm', ['size']);
+  if (/Override size/.test(screen)) steps.push(['wm', ['size', 'reset']]);
+  if (/Override density/.test(await read('wm', ['density']))) steps.push(['wm', ['density', 'reset']]);
+  if (!['', ':0', 'null'].includes((await read('settings', ['get', 'global', 'http_proxy'])).trim()))
+    steps.push(['settings', ['put', 'global', 'http_proxy', ':0']]);
+  // Each step on its own: one refused command must not leave the others undone.
+  for (const [command, args] of steps) await shell(driver, command, args).catch(() => undefined);
+}

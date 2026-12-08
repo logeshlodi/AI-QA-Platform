@@ -2,9 +2,11 @@ import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig } from '@playwright/test';
 import { loadEnv } from '@aiqa/shared';
 import type { AppName } from './src/apps';
+import { mobileConfig } from './src/config';
 import type { Platform } from './src/fixtures';
 
 const env = loadEnv();
+const pool = mobileConfig().devices;
 
 /**
  * Native apps through Appium, run by Playwright's runner: fixtures, retries, reports and the run
@@ -13,8 +15,9 @@ const env = loadEnv();
 export default defineConfig<object, { platform: Platform; appName: AppName }>({
   testDir: './tests',
   testIgnore: /unit\//,
-  // One emulator, one session: tests share the device, so they run one at a time.
-  workers: 1,
+  // One session per device, and tests on a device run one at a time: one worker per device in the
+  // AIQA_ANDROID_UDIDS pool (pnpm mobile emulator --count 2 boots two), otherwise one.
+  workers: Math.max(1, pool.length),
   fullyParallel: false,
   forbidOnly: env.CI,
   retries: env.CI ? 1 : 0,
@@ -50,19 +53,25 @@ export default defineConfig<object, { platform: Platform; appName: AppName }>({
       testMatch: /[\\/]tests[\\/]android[\\/].*\.spec\.ts$/,
       use: { platform: 'android' },
     },
-    // Chrome on the device with a page served from this machine, through Appium and Chromedriver.
-    {
-      name: 'android-chrome',
-      dependencies: ['device'],
-      testMatch: /[\\/]tests[\\/]web[\\/].*\.spec\.ts$/,
-    },
-    // The same page through Playwright's own experimental Android support, for comparison. After
-    // the Appium projects: both drive the device's UI automation, so never at the same time.
-    {
-      name: 'android-playwright',
-      dependencies: ['device'],
-      testMatch: /[\\/]tests[\\/]playwright-android[\\/].*\.spec\.ts$/,
-    },
+    // The browser projects drive one device (AIQA_ANDROID_UDID) and two of them must not run at
+    // once on it, so they are left out of a parallel run over a device pool.
+    ...(pool.length > 1
+      ? []
+      : [
+          // Chrome on the device with a page served from this machine, through Appium and Chromedriver.
+          {
+            name: 'android-chrome',
+            dependencies: ['device'],
+            testMatch: /[\\/]tests[\\/]web[\\/].*\.spec\.ts$/,
+          },
+          // The same page through Playwright's own experimental Android support, for comparison. After
+          // the Appium projects: both drive the device's UI automation, so never at the same time.
+          {
+            name: 'android-playwright',
+            dependencies: ['device'],
+            testMatch: /[\\/]tests[\\/]playwright-android[\\/].*\.spec\.ts$/,
+          },
+        ]),
     // ApiDemos: classic Android views, toasts, the notification shade. Its own worker and session.
     {
       name: 'android-apidemos',

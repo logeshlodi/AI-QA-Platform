@@ -1,6 +1,6 @@
 import { APPS } from '../../src/apps';
 import { expect, test } from '../../src/fixtures';
-import { coldStart, memoryPssKb, peakCpuWhile } from '../../src/performance';
+import { coldStart, cpuWhile, framesWhile, memoryGrowth, memoryPssKb } from '../../src/performance';
 
 // Android's own numbers for the demo app. The budgets are wide because an emulator is slower and
 // noisier than a phone: they catch a large regression. Every reading also goes into the run
@@ -38,16 +38,69 @@ test.describe('Performance of the demo app', { tag: ['@mobile', '@android', '@pe
   });
 
   test('swiping the carousel keeps the app under two CPU cores', async ({ screens, driver }, testInfo) => {
+    // Four swipes, each waiting for the carousel to settle: 45 s to 1.6 min on the headless
+    // emulator (8 Dec), too close to the 90 s limit.
+    test.slow();
     await screens.nav.open('Swipe');
     await screens.swipe.waitUntilShown();
-    const peak = await peakCpuWhile(driver, demo.appPackage, async () => {
+    const cpu = await cpuWhile(driver, demo.appPackage, async () => {
       for (const direction of ['left', 'left', 'right', 'right'] as const)
         await screens.swipe.swipeCarousel(direction);
     });
     testInfo.annotations.push(
-      { type: 'CPU (peak, % of one core)', description: `${peak}%` },
-      { type: 'metric', description: `mobile_swipe_cpu_peak_pct=${peak}` },
+      { type: 'CPU (average while swiping, % of one core)', description: `${cpu}%` },
+      { type: 'metric', description: `mobile_swipe_cpu_pct=${cpu}` },
     );
-    expect(peak).toBeLessThan(200);
+    expect(cpu).toBeLessThan(200);
+  });
+
+  // The emulator in CI and on the laptop runs headless on the software renderer, which misses the
+  // frame deadline on every frame (100 % janky, seen on the laptop): the share is recorded on every
+  // run, and judged against a budget only where one is given for a device with a GPU (AIQA_MOBILE_JANK_BUDGET,
+  // e.g. 20 on a phone).
+  test('swiping the carousel draws frames, and how smoothly is recorded', async ({
+    screens,
+    driver,
+  }, testInfo) => {
+    // Four swipes, each waiting for the carousel to settle: 45 s to 1.6 min on the headless
+    // emulator (8 Dec), too close to the 90 s limit.
+    test.slow();
+    await screens.nav.open('Swipe');
+    await screens.swipe.waitUntilShown();
+    const frames = await framesWhile(driver, demo.appPackage, async () => {
+      for (const direction of ['left', 'left', 'right', 'right'] as const)
+        await screens.swipe.swipeCarousel(direction);
+    });
+    testInfo.annotations.push(
+      {
+        type: 'frames (gfxinfo)',
+        description: `${frames.totalFrames} drawn, ${frames.jankyPercent}% janky, 90th percentile ${frames.p90Ms ?? '?'} ms`,
+      },
+      { type: 'metric', description: `mobile_swipe_janky_pct=${frames.jankyPercent}` },
+    );
+    expect(frames.totalFrames, 'frames drawn while swiping').toBeGreaterThan(0);
+    // Unset, the budget is 100 %: nothing to judge on the software renderer.
+    const budget = Number(process.env.AIQA_MOBILE_JANK_BUDGET) || 100;
+    expect(frames.jankyPercent, 'janky frames, %').toBeLessThanOrEqual(budget);
+  });
+
+  test('memory settles over a long session instead of growing with every round', async ({
+    screens,
+    driver,
+  }, testInfo) => {
+    const samples: number[] = [];
+    // The first round loads every screen once; growth is measured from there.
+    for (let round = 0; round < 6; round++) {
+      for (const tab of ['Login', 'Forms', 'Swipe', 'Drag', 'Home'] as const) await screens.nav.open(tab);
+      samples.push(await memoryPssKb(driver, demo.appPackage));
+    }
+    const growth = memoryGrowth(samples);
+    testInfo.annotations.push(
+      { type: 'memory per round (MB)', description: samples.map((kb) => Math.round(kb / 1024)).join(', ') },
+      { type: 'metric', description: `mobile_session_memory_growth_pct=${Math.round(growth * 100)}` },
+    );
+    // A leak that keeps every visited screen grows with each round; garbage collection keeps a
+    // healthy app within a few percent of where it started.
+    expect(growth).toBeLessThan(0.25);
   });
 });

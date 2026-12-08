@@ -8,7 +8,8 @@
   "scripts": {
     "test": "playwright test --project=android --project=android-apidemos --project=android-chrome --project=android-playwright",
     "test:fake": "playwright test --project=fake",
-    "test:history": "cross-env AIQA_HISTORY=mobile playwright test --project=android --project=android-apidemos --project=android-chrome --project=android-playwright"
+    "test:history": "cross-env AIQA_HISTORY=mobile playwright test --project=android --project=android-apidemos --project=android-chrome --project=android-playwright",
+    "test:pool": "cross-env AIQA_HISTORY=mobile playwright test --project=android --project=android-apidemos"
   },
   "dependencies": {
     "@aiqa/reporting-engine": "workspace:*",
@@ -18,7 +19,8 @@
     "appium": "catalog:",
     "appium-uiautomator2-driver": "catalog:",
     "fast-xml-parser": "catalog:",
-    "webdriverio": "catalog:"
+    "webdriverio": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@appium/fake-driver": "catalog:",

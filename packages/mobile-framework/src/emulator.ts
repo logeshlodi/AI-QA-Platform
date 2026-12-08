@@ -13,10 +13,18 @@ import { androidEnv } from './android-sdk';
  */
 
 /** Emulator flags: `--no-window` adds the headless set that works in a service or on a runner. */
-export function emulatorArgs(avd: string, noWindow: boolean): string[] {
+export function emulatorArgs(avd: string, noWindow: boolean, instance?: number): string[] {
   const args = ['-avd', avd, '-no-snapshot-save', '-no-boot-anim'];
   if (noWindow) args.push('-no-window', '-gpu', 'swiftshader_indirect', '-no-audio');
+  // Several copies of one AVD at once (a parallel run): each is read-only, so none locks or
+  // changes the AVD's files, and each gets its own console port, which names it emulator-<port>.
+  if (instance !== undefined) args.push('-read-only', '-port', String(emulatorPort(instance)));
   return args;
+}
+
+/** The console port of the n-th emulator copy (0, 1, ...): 5554, 5556, ... as adb names them. */
+export function emulatorPort(instance: number): number {
+  return 5554 + 2 * instance;
 }
 
 /** The window in front, from `dumpsys window`: an app's activity, or a system dialog. */

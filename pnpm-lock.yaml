@@ -799,6 +799,9 @@ importers:
       webdriverio:
         specifier: 'catalog:'
         version: 10.2.0(puppeteer-core@25.17.0(yauzl@3.4.0))(yauzl@3.4.0)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
       '@appium/fake-driver':
         specifier: 'catalog:'

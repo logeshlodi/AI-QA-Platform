@@ -49,6 +49,7 @@ export const TAGS = {
     '@web': 'the web app',
     '@mobile': 'mobile',
     '@android': 'Android',
+    '@grid': 'also runs on a cloud device grid (no adb shell needed)',
     '@legacy': 'kept for comparison with an older approach',
     '@demo-failure': 'fails on purpose, for the report demo',
     '@quarantine': 'known flaky, held out of the blocking run',

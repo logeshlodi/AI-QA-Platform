@@ -56,6 +56,37 @@ export function parseTopCpu(output: string, pid: number): number {
   return Number(row.trim().split(/\s+/)[cpuIndex]);
 }
 
+export interface FrameStats {
+  totalFrames: number;
+  jankyFrames: number;
+  jankyPercent: number;
+  /** 90th percentile frame time in ms: nine frames in ten were drawn at least this fast. */
+  p90Ms?: number;
+}
+
+/**
+ * `dumpsys gfxinfo <package>`: how many frames the app drew since the last reset and how many missed
+ * their deadline ("Janky frames: 42 (8.03%)"), the measure Android Vitals uses for smoothness.
+ */
+export function parseGfxinfo(output: string): FrameStats {
+  const total = /Total frames rendered:\s*(\d+)/.exec(output)?.[1];
+  const janky = /Janky frames:\s*(\d+)\s*\(([\d.]+)%\)/.exec(output);
+  if (!total || !janky) throw new Error(`No frame stats in dumpsys gfxinfo output:\n${output.slice(0, 500)}`);
+  const p90 = /90th percentile:\s*(\d+)ms/.exec(output)?.[1];
+  return {
+    totalFrames: Number(total),
+    jankyFrames: Number(janky[1]),
+    jankyPercent: Number(janky[2]),
+    p90Ms: p90 ? Number(p90) : undefined,
+  };
+}
+
+/** How much memory grew from the first sample to the last, as a share of the first (0.1 = 10 %). */
+export function memoryGrowth(samplesKb: number[]): number {
+  if (samplesKb.length < 2) throw new Error('Memory growth needs at least two samples');
+  return (samplesKb.at(-1)! - samplesKb[0]!) / samplesKb[0]!;
+}
+
 async function shell(driver: Browser, command: string, args: string[]): Promise<string> {
   return String(await driver.execute('mobile: shell', { command, args, timeout: 60_000 }));
 }
@@ -74,25 +105,52 @@ export async function pidOf(driver: Browser, appPackage: string): Promise<number
   return pid;
 }
 
-/** The app's CPU share while `work` runs, sampled once a second; returns the highest sample. */
-export async function peakCpuWhile(
+/**
+ * The CPU time a process has used so far, in clock ticks: utime + stime from `/proc/<pid>/stat`
+ * (fields 14 and 15). The name field can hold spaces, so the fields are counted after its `)`.
+ */
+export function parseProcStatTicks(stat: string): number {
+  const rest = stat
+    .slice(stat.lastIndexOf(')') + 2)
+    .trim()
+    .split(/\s+/);
+  // rest[0] is field 3 (the state), so field n is rest[n - 3].
+  const utime = Number(rest[11]);
+  const stime = Number(rest[12]);
+  if (!Number.isFinite(utime) || !Number.isFinite(stime))
+    throw new Error(`Not a /proc/<pid>/stat line: ${stat.slice(0, 200)}`);
+  return utime + stime;
+}
+
+/**
+ * The app's average CPU share while `work` runs, as % of one core (200 = two cores busy): the
+ * process's CPU time before and after, over the time it took. Two reads, nothing in between: an
+ * earlier version ran `top` in a loop beside the gestures, which slowed them past the test's time
+ * limit on the emulator (8 Dec).
+ */
+export async function cpuWhile(
   driver: Browser,
   appPackage: string,
   work: () => Promise<void>,
 ): Promise<number> {
   const pid = await pidOf(driver, appPackage);
-  const samples: number[] = [];
-  let running = true;
-  const sampler = (async () => {
-    while (running) {
-      samples.push(parseTopCpu(await shell(driver, 'top', ['-b', '-n', '1', '-p', String(pid)]), pid));
-    }
-  })();
-  try {
-    await work();
-  } finally {
-    running = false;
-    await sampler;
-  }
-  return Math.max(0, ...samples);
+  const ticks = async () => parseProcStatTicks(await shell(driver, 'cat', [`/proc/${pid}/stat`]));
+  const before = await ticks();
+  const started = Date.now();
+  await work();
+  const used = (await ticks()) - before;
+  const seconds = (Date.now() - started) / 1000;
+  // Android's kernel counts 100 ticks a second (USER_HZ).
+  return Math.round((used / 100 / seconds) * 1000) / 10;
+}
+
+/** The app's frame stats for `work` alone: the counters are reset first. */
+export async function framesWhile(
+  driver: Browser,
+  appPackage: string,
+  work: () => Promise<void>,
+): Promise<FrameStats> {
+  await shell(driver, 'dumpsys', ['gfxinfo', appPackage, 'reset']);
+  await work();
+  return parseGfxinfo(await shell(driver, 'dumpsys', ['gfxinfo', appPackage]));
 }

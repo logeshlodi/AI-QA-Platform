@@ -4,7 +4,7 @@ import { requirement } from '@aiqa/shared';
 
 test.describe(
   'Getting around the demo app',
-  { tag: ['@mobile', '@android', '@regression', '@team-mobile'], annotation: requirement('MOB-1') },
+  { tag: ['@mobile', '@android', '@regression', '@team-mobile', '@grid'], annotation: requirement('MOB-1') },
   () => {
     test('every tab in the bottom bar opens its own screen', async ({ screens }) => {
       const tabs: [Tab, { isShown(): Promise<boolean> }][] = [

@@ -7,6 +7,8 @@ name: Security
 #                GitHub secret scanning and push protection are on for the repository too
 #   Dependency review      pull requests only: fails when a change adds a known-vulnerable package
 #   OWASP Dependency-Check weekly and on request, beside OSV: the NVD's view of the same dependencies
+#   MASVS (MobSF)          weekly and on request: a static scan of the Android app under test,
+#                          failing on a high finding not in packages/mobile-framework/masvs-baseline.json
 on:
   push: { branches: [main] }
   pull_request:
@@ -148,3 +150,34 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: dependency-check-report, path: reports/dependency-check, retention-days: 30 }
+
+  masvs:
+    name: Mobile app MASVS scan (MobSF)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Cache the apps under test
+        uses: actions/cache@v6
+        with:
+          path: .aiqa/mobile/apps
+          key: mobile-apps-${{ hashFiles('packages/mobile-framework/src/apps.ts') }}
+      - name: Download the apps (pinned versions, SHA-256 checked)
+        run: pnpm mobile apps
+      # MobSF runs here in Docker on 127.0.0.1 with a key made for the run; the app never leaves the
+      # runner. The scan writes its scorecard and full report under test-results/masvs.
+      - name: Scan against the baseline
+        run: pnpm mobile masvs
+      - name: Summary
+        if: ${{ !cancelled() }}
+        run: |
+          f=packages/mobile-framework/test-results/masvs/summary.txt
+          [ -f "$f" ] && { printf '### MASVS scan (MobSF)\n\n```\n'; cat "$f"; printf '```\n'; } >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: masvs-report
+          path: packages/mobile-framework/test-results/masvs
+          retention-days: 30

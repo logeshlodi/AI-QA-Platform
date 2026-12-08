@@ -1,0 +1,10 @@
+{
+  "app": "demo",
+  "version": "2.2.0",
+  "high": [
+    "App can be installed on a vulnerable unpatched Android version 7.0, [minSdk=24]",
+    "Application signed with debug certificate",
+    "Certificate algorithm vulnerable to hash collision",
+    "Remote WebView debugging is enabled."
+  ]
+}
