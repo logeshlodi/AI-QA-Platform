@@ -157,6 +157,15 @@ export class LoginScreen extends Screen {
     await (await this.locate('LoginScreen.loginButton', 'byId', 'button-LOGIN')).click();
   }
 
+  /** The fingerprint button: the app shows it only when the device has a fingerprint enrolled. */
+  async hasBiometricButton(): Promise<boolean> {
+    return this.byId('button-biometric').isDisplayed();
+  }
+
+  async signInWithFingerprint(): Promise<void> {
+    await this.byId('button-biometric').click();
+  }
+
   async submitSignUp(): Promise<void> {
     await this.byId('button-SIGN UP').click();
   }
@@ -177,6 +186,25 @@ export const LOGIN_ERRORS = {
   password: 'Please enter at least 8 characters', // review-ok: the app's error message, not a password
   repeat: 'Please enter the same password',
 } as const;
+
+/**
+ * The Webview tab's own error view, drawn natively when the page cannot load: "Error loading page"
+ * with Chromium's error code (net::ERR_INTERNET_DISCONNECTED offline). The page itself, when it
+ * loads, is read through the WEBVIEW context instead.
+ */
+export class WebviewScreen extends Screen {
+  /** Not used: the tab's root has no accessibility ID; the error view is found by its text. */
+  protected readonly marker = 'webview';
+
+  async isErrorShown(): Promise<boolean> {
+    return this.byTextContaining('Error loading page').isDisplayed();
+  }
+
+  /** The reason under the error, e.g. "Description: net::ERR_INTERNET_DISCONNECTED". */
+  async errorDescription(): Promise<string> {
+    return this.byTextContaining('Description:').getText();
+  }
+}
 
 export class FormsScreen extends Screen {
   protected readonly marker = 'Forms-screen';
@@ -458,6 +486,7 @@ export function demoApp(driver: Browser, healer?: ScreenHealer) {
     swipe: new SwipeScreen(driver),
     drag: new DragScreen(driver),
     alert: new NativeAlert(driver),
+    webview: new WebviewScreen(driver),
   };
 }
 

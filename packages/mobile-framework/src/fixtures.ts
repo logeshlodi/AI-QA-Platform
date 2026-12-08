@@ -6,6 +6,7 @@ import { AppiumServer } from './appium-server';
 import { APPS, appPath, parsePackageInfo, type AppName, type AppSpec, type PackageInfo } from './apps';
 import { androidCapabilities, deviceSlot, fakeCapabilities } from './capabilities';
 import { resetDeviceSettings } from './conditions';
+import { systemScreens, type SystemScreens } from './screens/system';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
 import { createScreenHealer } from './healing';
@@ -68,6 +69,8 @@ interface TestFixtures {
   screens: DemoApp;
   /** ApiDemos' screen objects (the android-apidemos project). */
   api: ApiDemos;
+  /** Android's own screens: fingerprint setup and prompt, the notification shade. */
+  system: SystemScreens;
   /** Screen recording, and on failure a screenshot, the UI tree and the logs (automatic). */
   evidence: void;
 }
@@ -223,6 +226,10 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
     if (platform === 'android' && app.spec.name === 'demo') await screens.home.waitUntilShown(30_000);
     await use(screens);
     close();
+  },
+
+  system: async ({ driver }, use) => {
+    await use(systemScreens(driver));
   },
 
   api: async ({ driver, app, platform }, use) => {

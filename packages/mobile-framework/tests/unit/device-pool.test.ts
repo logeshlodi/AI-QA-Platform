@@ -3,7 +3,7 @@ import { APPS, parsePackageInfo } from '../../src/apps';
 import { androidCapabilities, deviceSlot } from '../../src/capabilities';
 import { mobileConfig } from '../../src/config';
 import { emulatorArgs, emulatorPort } from '../../src/emulator';
-import { memoryGrowth, parseGfxinfo, parseProcStatTicks } from '../../src/performance';
+import { memoryGrowth, parseBatteryUse, parseGfxinfo, parseProcStatTicks } from '../../src/performance';
 
 describe('a parallel run over a device pool', () => {
   const pool = mobileConfig({ AIQA_ANDROID_UDIDS: ' emulator-5554, emulator-5556,emulator-5554,' });
@@ -87,5 +87,22 @@ describe('CPU time from /proc/<pid>/stat', () => {
     const stat = '4321 (com.wdio demo) S 300 300 0 0 -1 1077952832 5000 0 1 0 1234 567 0 0 20 0 40 0 9000';
     expect(parseProcStatTicks(stat)).toBe(1234 + 567);
     expect(() => parseProcStatTicks('nothing here')).toThrow(/Not a \/proc/);
+  });
+});
+
+describe('battery use from batterystats', () => {
+  const out = [
+    '  Estimated power use (mAh):',
+    '    UID 1000: 0.0262 ( cpu=0 (23s 483ms) sensors=0.0262 (31s 449ms) ) ',
+    '    UID u0a197: 0.0259 ( cpu=0 (34s 21ms) sensors=0.0259 (7s 329ms) ) ',
+  ].join('\n');
+
+  it('reads the app’s line by its u0a name', () => {
+    expect(parseBatteryUse(out, 10_197)).toBe(0.0259);
+    expect(parseBatteryUse(out, 1000)).toBe(0.0262);
+  });
+
+  it('is undefined for an app that used nothing measurable', () => {
+    expect(parseBatteryUse(out, 10_198)).toBeUndefined();
   });
 });

@@ -2,7 +2,12 @@ import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { startTrafficRecorder, summarizeTraffic, type TrafficRecorder } from '../../src/traffic';
+import {
+  startTrafficRecorder,
+  summarizeTraffic,
+  unexpectedHosts,
+  type TrafficRecorder,
+} from '../../src/traffic';
 
 // The recorder is exercised for real on this machine: a local site behind it, reached once as plain
 // HTTP and once through a CONNECT tunnel, as a phone's browser would.
@@ -59,7 +64,17 @@ describe('the traffic recorder', () => {
       socket.on('error', reject);
     });
     expect(reply).toContain('hello');
-    expect(recorder.records).toEqual([{ kind: 'tls', host: '127.0.0.1', port: sitePort }]);
-    expect(summarizeTraffic(recorder.records)).toEqual({ hosts: ['127.0.0.1'], cleartext: [] });
+    expect(recorder.records).toMatchObject([{ kind: 'tls', host: '127.0.0.1', port: sitePort }]);
+    expect(recorder.records[0]!.bytesReceived).toBeGreaterThan(0);
+    expect(summarizeTraffic(recorder.records)).toMatchObject({ hosts: ['127.0.0.1'], cleartext: [] });
+  });
+});
+
+describe('which hosts are expected', () => {
+  it('takes an exact name, or a leading-dot suffix that also matches the bare domain', () => {
+    expect(
+      unexpectedHosts(['webdriver.io', 'cdn.webdriver.io', 'evil-webdriver.io', 'x.com'], ['.webdriver.io']),
+    ).toEqual(['evil-webdriver.io', 'x.com']);
+    expect(unexpectedHosts(['api.example.com'], ['api.example.com'])).toEqual([]);
   });
 });

@@ -401,6 +401,13 @@ export class NotificationShade extends Screen {
     await this.driver.execute('mobile: statusBar', { command: 'collapse' });
   }
 
+  /** The text of the first notification that contains `words`, once it shows. */
+  async textContaining(words: string, timeout = 20_000): Promise<string> {
+    const notification = this.byTextContaining(words);
+    await notification.waitForDisplayed({ timeout, timeoutMsg: `No notification saying "${words}"` });
+    return notification.getText();
+  }
+
   /** A notification whose title is this text (the sender, for a message). */
   /**
    * A lone notification shows its title in `android:id/title`; once an app has several, System UI
