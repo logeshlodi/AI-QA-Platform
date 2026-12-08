@@ -57,6 +57,15 @@ export async function setScreen(driver: Browser, shape: ScreenShape): Promise<()
   };
 }
 
+/**
+ * Draws the app at another screen density on the same screen size, as a phone with denser or
+ * coarser pixels would: text and icons get more or fewer pixels each. Returns the undo.
+ */
+export async function setDensity(driver: Browser, density: number): Promise<() => Promise<void>> {
+  await shell(driver, 'wm', ['density', String(density)]);
+  return async () => void (await shell(driver, 'wm', ['density', 'reset']));
+}
+
 /** The size and density the window manager reports now ("Override size: 720x1280", or the physical one). */
 export async function screenNow(driver: Browser): Promise<ScreenShape> {
   const size = await shell(driver, 'wm', ['size']);
