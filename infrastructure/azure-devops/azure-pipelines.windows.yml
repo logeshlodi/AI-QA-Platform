@@ -91,6 +91,14 @@ jobs:
       - script: node scripts/ci-lock.mjs acquire ado-$(Build.BuildId)
         displayName: Wait for the machine
 
+      # An idle kind cluster takes 4+ CPUs and slows every suite (8 Dec): stop it once the machine is
+      # ours. Kept, not deleted (pnpm k8s:up starts it again); never fails the run.
+      - powershell: |
+          $env:Path = "$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin;$env:Path"
+          node scripts/k8s.mjs stop
+          exit 0
+        displayName: Stop the idle kind cluster
+
       # Retries through the intermittent Windows "EPERM ... symlink" link errors.
       - powershell: .\scripts\install-windows.ps1
         displayName: Install dependencies

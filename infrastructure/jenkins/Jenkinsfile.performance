@@ -50,7 +50,7 @@ pipeline {
 
     // An idle kind cluster takes 4+ CPUs (8 Dec): left running, it skewed the soak (p95 drift 630%)
     // and the browser profile's Web Vitals. Stop it; the browser stage starts it when it needs it.
-    stage('Free the machine') {
+    stage('Stop the idle cluster') {
       steps {
         withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
           bat(returnStatus: true, script: 'node scripts\\k8s.mjs stop')

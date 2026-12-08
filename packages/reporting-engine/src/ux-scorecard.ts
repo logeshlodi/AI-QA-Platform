@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { AllureResult } from './allure';
+import type { AllureResult, AllureStep } from './allure';
 
 /**
  * The UX scorecard: every `ux` test's findings (its `ux-findings` attachment, written by @aiqa/ux)
@@ -49,6 +49,18 @@ export interface UxScorecard {
 const areaOf = (check: string) => UX_AREAS.find((a) => a.matches(check))?.area ?? 'Other';
 const pct = (passed: number, checks: number) => (checks ? Math.round((passed / checks) * 100) : 100);
 
+/**
+ * Every `ux-findings` attachment of a result, wherever it sits. allure-playwright files an attachment
+ * made with testInfo.attach under a step of its own name, not on the result itself (8 Dec: the
+ * scorecard found none in CI, so it was never published).
+ */
+function findingsAttachments(step: AllureStep): { source: string }[] {
+  return [
+    ...(step.attachments ?? []).filter((a) => a.name === 'ux-findings'),
+    ...(step.steps ?? []).flatMap(findingsAttachments),
+  ];
+}
+
 /** Builds the scorecard from test results and a reader for their attachments (by Allure source name). */
 export function uxScorecard(
   results: AllureResult[],
@@ -57,25 +69,25 @@ export function uxScorecard(
 ): UxScorecard {
   const bySurface = new Map<string, { areas: Map<string, UxAreaScore>; newFindings: Set<string> }>();
   for (const result of results) {
-    const attachment = (result.attachments ?? []).find((a) => a.name === 'ux-findings');
-    if (!attachment) continue;
-    const raw = readAttachment(attachment.source);
-    if (!raw) continue;
-    const data = JSON.parse(raw) as UxFindingsAttachment;
-    const surface = result.labels?.find((l) => l.name === 'parentSuite')?.value ?? 'UX';
-    const entry = bySurface.get(surface) ?? { areas: new Map(), newFindings: new Set<string>() };
-    bySurface.set(surface, entry);
-    for (const check of data.ran) {
-      const area = areaOf(check);
-      const score = entry.areas.get(area) ?? { area, checks: 0, passed: 0, known: 0, failed: 0 };
-      entry.areas.set(area, score);
-      const found = data.findings.filter((f) => f.check === check);
-      score.checks += 1;
-      if (!found.length) score.passed += 1;
-      else if (found.some((f) => data.new.includes(f.key))) score.failed += 1;
-      else score.known += 1;
-      for (const f of found)
-        if (data.new.includes(f.key)) entry.newFindings.add(`${f.rule} ${f.target}: ${f.detail}`);
+    for (const attachment of findingsAttachments(result)) {
+      const raw = readAttachment(attachment.source);
+      if (!raw) continue;
+      const data = JSON.parse(raw) as UxFindingsAttachment;
+      const surface = result.labels?.find((l) => l.name === 'parentSuite')?.value ?? 'UX';
+      const entry = bySurface.get(surface) ?? { areas: new Map(), newFindings: new Set<string>() };
+      bySurface.set(surface, entry);
+      for (const check of data.ran) {
+        const area = areaOf(check);
+        const score = entry.areas.get(area) ?? { area, checks: 0, passed: 0, known: 0, failed: 0 };
+        entry.areas.set(area, score);
+        const found = data.findings.filter((f) => f.check === check);
+        score.checks += 1;
+        if (!found.length) score.passed += 1;
+        else if (found.some((f) => data.new.includes(f.key))) score.failed += 1;
+        else score.known += 1;
+        for (const f of found)
+          if (data.new.includes(f.key)) entry.newFindings.add(`${f.rule} ${f.target}: ${f.detail}`);
+      }
     }
   }
   const surfaces = [...bySurface.entries()]
