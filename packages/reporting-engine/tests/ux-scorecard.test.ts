@@ -87,4 +87,17 @@ describe('UX scorecard', () => {
     );
     expect(card.surfaces[0]).toMatchObject({ surface: 'UX', areas: [] });
   });
+
+  it('reads findings that allure-playwright filed under a step, as it does for testInfo.attach', () => {
+    const nested: AllureResult = {
+      uuid: 'n',
+      name: 'n',
+      status: 'passed',
+      labels: [{ name: 'parentSuite', value: 'Web app' }],
+      steps: [{ steps: [{ attachments: [{ name: 'ux-findings', source: 'web' }] }] }],
+    };
+    const fromSteps = uxScorecard([nested], (s) => files[s]);
+    expect(fromSteps.surfaces.map((s) => s.surface)).toEqual(['Web app']);
+    expect(fromSteps.score).toBe(100);
+  });
 });

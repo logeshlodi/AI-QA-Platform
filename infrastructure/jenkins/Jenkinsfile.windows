@@ -47,6 +47,17 @@ pipeline {
       steps { bat "node scripts\\ci-lock.mjs acquire jenkins-${env.BUILD_NUMBER}" }
     }
 
+    // An idle kind cluster takes 4+ CPUs (8 Dec: 94% CPU with it up). With it running, build 89's
+    // Firefox specs timed out logging in to SauceDemo. The machine is ours now: stop it (kept, not
+    // deleted; `pnpm k8s:up` starts it again). Never fails the build.
+    stage('Stop the idle cluster') {
+      steps {
+        withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
+          bat(returnStatus: true, script: 'node scripts\\k8s.mjs stop')
+        }
+      }
+    }
+
     stage('Install') {
       steps {
         // Retries through the intermittent Windows "EPERM ... symlink" link errors.
