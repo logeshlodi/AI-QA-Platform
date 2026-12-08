@@ -60,8 +60,13 @@ test.describe(
       }
     });
 
-    test('text copied elsewhere can be pasted into the form', async ({ screens, driver }) => {
+    test('text copied elsewhere can be pasted into the form', async ({ app, screens, driver }) => {
+      // Android lets only the app in front write the clipboard, so Appium brings its helper app
+      // forward for a moment; the demo app is brought back before the form is opened (8 Dec: the
+      // Forms tab was tapped while the helper was still in front).
       await driver.setClipboard(Buffer.from('copied from another app').toString('base64'), 'plaintext');
+      await app.activate();
+      await screens.home.waitUntilShown(30_000);
       await screens.nav.open('Forms');
       await screens.forms.waitUntilShown();
       await screens.forms.clearInput();

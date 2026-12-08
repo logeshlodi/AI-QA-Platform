@@ -176,15 +176,21 @@ export async function isBatterySaver(driver: Browser): Promise<boolean> {
  * failed with it). The fixtures call this when a session starts and after a test fails.
  */
 export async function resetDeviceSettings(driver: Browser): Promise<void> {
-  const steps: [string, string[]][] = [
-    ['settings', ['delete', 'system', 'font_scale']],
-    ['cmd', ['uimode', 'night', 'no']],
-    ['cmd', ['power', 'set-mode', '0']],
-    ['dumpsys', ['battery', 'reset']],
-    ['wm', ['size', 'reset']],
-    ['wm', ['density', 'reset']],
-    ['settings', ['put', 'global', 'http_proxy', ':0']],
-  ];
+  const read = (command: string, args: string[]) => shell(driver, command, args).catch(() => '');
+  // Only what is actually changed is put back: each of these is a configuration change that
+  // restarts the app's activity, and a density or size reset also restarts System UI.
+  const steps: [string, string[]][] = [];
+  if (!unset(await read('settings', ['get', 'system', 'font_scale'])))
+    steps.push(['settings', ['delete', 'system', 'font_scale']]);
+  if (await isDarkMode(driver).catch(() => false)) steps.push(['cmd', ['uimode', 'night', 'no']]);
+  if (await isBatterySaver(driver).catch(() => false)) steps.push(['cmd', ['power', 'set-mode', '0']]);
+  if (/AC powered: false/.test(await read('dumpsys', ['battery'])))
+    steps.push(['dumpsys', ['battery', 'reset']]);
+  const screen = await read('wm', ['size']);
+  if (/Override size/.test(screen)) steps.push(['wm', ['size', 'reset']]);
+  if (/Override density/.test(await read('wm', ['density']))) steps.push(['wm', ['density', 'reset']]);
+  if (!['', ':0', 'null'].includes((await read('settings', ['get', 'global', 'http_proxy'])).trim()))
+    steps.push(['settings', ['put', 'global', 'http_proxy', ':0']]);
   // Each step on its own: one refused command must not leave the others undone.
   for (const [command, args] of steps) await shell(driver, command, args).catch(() => undefined);
 }
