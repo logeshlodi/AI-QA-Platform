@@ -37,15 +37,31 @@ export abstract class Screen {
     return this.driver.$(`~${id}`);
   }
 
+  /**
+   * Text on screen. Android finds it through UiAutomator's UiSelector; iOS through an XCUITest
+   * predicate on the element's label or value. The same screen object then serves both platforms:
+   * accessibility IDs need nothing, and text lookups are the only other kind this app's screens use.
+   */
   protected byText(text: string) {
-    return this.driver.$(`android=new UiSelector().text(${JSON.stringify(text)})`);
+    const quoted = JSON.stringify(text);
+    return this.driver.isIOS
+      ? this.driver.$(`-ios predicate string:label == ${quoted} OR value == ${quoted}`)
+      : this.driver.$(`android=new UiSelector().text(${quoted})`);
   }
 
   protected byTextContaining(text: string) {
-    return this.driver.$(`android=new UiSelector().textContains(${JSON.stringify(text)})`);
+    const quoted = JSON.stringify(text);
+    return this.driver.isIOS
+      ? this.driver.$(`-ios predicate string:label CONTAINS ${quoted} OR value CONTAINS ${quoted}`)
+      : this.driver.$(`android=new UiSelector().textContains(${quoted})`);
   }
 
+  /** Android system views (permission dialogs, pickers) by resource ID; iOS has no such IDs. */
   protected byResourceId(id: string) {
+    if (this.driver.isIOS)
+      throw new Error(
+        `${this.constructor.name}: "${id}" is an Android resource ID; give this screen an iOS locator.`,
+      );
     return this.driver.$(`android=new UiSelector().resourceId(${JSON.stringify(id)})`);
   }
 
@@ -71,7 +87,7 @@ export abstract class Screen {
    * (`mobile: scrollGesture`): Android performs it inside the container, away from the screen edges
    * where a swipe would open the notification shade or go home. Hand-built W3C touch moves did not
    * scroll this React Native app on the emulator; the native gesture does. Down first; if the end
-   * is reached without finding the target, it was above, so up.
+   * is reached without finding the target, it was above, so up. On iOS, XCUITest's `mobile: scroll`.
    */
   protected async scrollUntilShown(
     target: ReturnType<Screen['byId']>,
@@ -81,6 +97,11 @@ export abstract class Screen {
     for (const direction of ['down', 'up'] as const) {
       for (let i = 0; i < maxScrolls; i++) {
         if (await target.isDisplayed()) return;
+        if (this.driver.isIOS) {
+          // XCUITest's own scroll inside the element; it does not say whether the end was reached.
+          await this.driver.execute('mobile: scroll', { elementId: await container.elementId, direction });
+          continue;
+        }
         const canScrollMore = await this.driver.execute('mobile: scrollGesture', {
           elementId: await container.elementId,
           direction,

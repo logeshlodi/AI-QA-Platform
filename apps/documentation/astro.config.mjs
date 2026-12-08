@@ -41,6 +41,7 @@ export default defineConfig({
             { label: 'AI, agents and self-healing', link: '/architecture/ai-and-healing/' },
             { label: 'Reporting and observability', link: '/architecture/observability/' },
             { label: 'CI/CD and deployment', link: '/architecture/ci-cd/' },
+            { label: 'Mobile', link: '/architecture/mobile/' },
           ],
         },
         { label: 'Decisions (ADRs)', items: [{ autogenerate: { directory: 'adr' } }] },
