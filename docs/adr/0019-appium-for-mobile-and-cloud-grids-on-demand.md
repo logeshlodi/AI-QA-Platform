@@ -41,6 +41,17 @@ with no budget.
   (slow network, screen size, memory pressure, process death) run on the emulator only, because the
   vendors do not allow adb shell; they skip on a grid with that reason.
 
+- **React Native through UiAutomator2; Flutter not yet.** The demo app is a React Native app, and
+  its `testID`s reach UiAutomator2 as accessibility IDs, so it needs no driver of its own. Flutter
+  was tried on 8 Dec with a public Flutter sample (appium-flutter-server 0.0.33, MIT):
+  - both Flutter drivers, `appium-flutter-driver` 4.5.0 and `appium-flutter-integration-driver`
+    2.0.3, declare `appium ^3` as their peer, and this suite runs Appium 4;
+  - through UiAutomator2 alone, the page source of the running Flutter app held no Flutter widget at
+    all (3 KB: the Android window and an empty view), because Flutter builds its accessibility tree
+    only for a screen reader.
+    Flutter screens wait for a Flutter driver that supports Appium 4; adding one is a dependency
+    change with its own decision.
+
 ## Consequences
 
 - Locators must be accessibility IDs or resource IDs that both platforms can map; an iOS screen
