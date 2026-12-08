@@ -3,7 +3,7 @@ import { test as base, expect } from '@playwright/test';
 import { appiumGrid, gridFromEnv, loadEnv } from '@aiqa/shared';
 import { remote, type Browser } from 'webdriverio';
 import { AppiumServer } from './appium-server';
-import { APPS, appPath, type AppName, type AppSpec } from './apps';
+import { APPS, appPath, parsePackageInfo, type AppName, type AppSpec, type PackageInfo } from './apps';
 import { androidCapabilities, deviceSlot, fakeCapabilities } from './capabilities';
 import { mobileConfig } from './config';
 import { attachEvidence } from './evidence';
@@ -38,6 +38,12 @@ export interface AppControl {
    * Language would; `undefined` goes back to the system language. Android restarts the app.
    */
   setLanguage(locale: string | undefined): Promise<void>;
+  /** Uninstalls the app and installs another pinned build of it (an older release, for an upgrade). */
+  installFresh(build: AppSpec): Promise<void>;
+  /** Installs a pinned build over the one on the device, keeping its data, as a store update does. */
+  upgradeTo(build: AppSpec): Promise<void>;
+  /** What Android records about the installed app: its version and when it was installed and updated. */
+  packageInfo(): Promise<PackageInfo>;
 }
 
 interface WorkerOptions {
@@ -174,6 +180,22 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
           await driver.execute('mobile: deepLink', { url, package: id });
         },
         activity: async () => driver.getCurrentActivity(),
+        installFresh: async (build) => {
+          await driver.removeApp(id);
+          await driver.installApp(await appPath(build, config.appsDir));
+        },
+        upgradeTo: async (build) => {
+          // Appium's installApp replaces an installed app in place (adb install -r): data is kept.
+          await driver.execute('mobile: installApp', {
+            appPath: await appPath(build, config.appsDir),
+            replace: true,
+            timeout: 180_000,
+          });
+        },
+        packageInfo: async () =>
+          parsePackageInfo(
+            String(await driver.execute('mobile: shell', { command: 'dumpsys', args: ['package', id] })),
+          ),
         setLanguage: async (locale) => {
           await driver.execute('mobile: shell', {
             command: 'cmd',

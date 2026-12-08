@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APPS } from '../../src/apps';
+import { APPS, parsePackageInfo } from '../../src/apps';
 import { androidCapabilities, deviceSlot } from '../../src/capabilities';
 import { mobileConfig } from '../../src/config';
 import { emulatorArgs, emulatorPort } from '../../src/emulator';
@@ -40,5 +40,24 @@ describe('a parallel run over a device pool', () => {
       expect.arrayContaining(['-read-only', '-port', '5556']),
     );
     expect(emulatorArgs('aiqa_api34', false)).not.toContain('-read-only');
+  });
+});
+
+describe('what Android records about an installed app', () => {
+  it('reads the version and the install and update times from dumpsys package', () => {
+    const dumpsys = [
+      'Packages:',
+      '  Package [com.wdiodemoapp] (1a2b3c):',
+      '    versionCode=21 minSdk=24 targetSdk=36',
+      '    versionName=2.2.0',
+      '    firstInstallTime=2026-12-08 16:41:48',
+      '    lastUpdateTime=2026-12-08 16:43:02',
+    ].join('\r\n');
+    expect(parsePackageInfo(dumpsys)).toEqual({
+      versionName: '2.2.0',
+      firstInstallTime: '2026-12-08 16:41:48',
+      lastUpdateTime: '2026-12-08 16:43:02',
+    });
+    expect(parsePackageInfo('Unable to find package: x')).toEqual({});
   });
 });

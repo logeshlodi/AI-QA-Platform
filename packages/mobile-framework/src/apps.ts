@@ -24,7 +24,7 @@ export interface AppSpec {
   appActivity: string;
 }
 
-export type AppName = 'demo' | 'apidemos';
+export type AppName = 'demo' | 'demoPrevious' | 'apidemos';
 
 export const APPS: Record<AppName, AppSpec> = {
   demo: {
@@ -36,6 +36,20 @@ export const APPS: Record<AppName, AppSpec> = {
     file: 'android.wdio.native.app.v2.2.0.apk',
     sha256: 'fe1d605ce099c73d93f33e5cbcb0df0bea437ce57aaaaf156b3b0fa1ca54931d',
     bytes: 123_595_826,
+    appPackage: 'com.wdiodemoapp',
+    appActivity: 'com.wdiodemoapp.MainActivity',
+  },
+  // The release before `demo`, same package and signing key (checked with apksigner): installed
+  // first and upgraded in place, as a user's phone updates the app from the store.
+  demoPrevious: {
+    name: 'demoPrevious',
+    title: 'WebdriverIO native demo app (previous release)',
+    version: '2.1.0',
+    licence: 'MIT',
+    url: 'https://github.com/webdriverio/native-demo-app/releases/download/v2.1.0/android.wdio.native.app.v2.1.0.apk',
+    file: 'android.wdio.native.app.v2.1.0.apk',
+    sha256: '2b2fe128699389b7204be9987ba695b7982488005d64420917913a7eb768026e',
+    bytes: 116_494_033,
     appPackage: 'com.wdiodemoapp',
     appActivity: 'com.wdiodemoapp.MainActivity',
   },
@@ -93,4 +107,20 @@ export async function download(app: AppSpec, dir: string, fetchImpl: typeof fetc
   }
   fs.renameSync(partial, target);
   return target;
+}
+
+export interface PackageInfo {
+  versionName?: string;
+  firstInstallTime?: string;
+  lastUpdateTime?: string;
+}
+
+/** `dumpsys package <id>`: `versionName=2.2.0`, `firstInstallTime=2026-12-08 16:41:48`, ... */
+export function parsePackageInfo(dumpsys: string): PackageInfo {
+  const field = (name: string) => new RegExp(`${name}=([^\\r\\n]+)`).exec(dumpsys)?.[1]?.trim();
+  return {
+    versionName: field('versionName'),
+    firstInstallTime: field('firstInstallTime'),
+    lastUpdateTime: field('lastUpdateTime'),
+  };
 }
