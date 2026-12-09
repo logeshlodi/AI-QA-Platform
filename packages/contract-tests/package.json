@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@aiqa/order-service": "workspace:*",
-    "@pact-foundation/pact": "catalog:"
+    "@pact-foundation/pact": "catalog:",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "allure-vitest": "catalog:",
