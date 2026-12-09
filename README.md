@@ -285,7 +285,8 @@ packages/api-framework/tests/
   soap/            calculator service
 ```
 
-`docs/coverage-matrix.md` maps every locator type and feature to its spec file.
+`docs/coverage-matrix.md` maps every locator type and feature to its spec file, and
+`docs/testing-types.md` lists every kind of testing with its example and CI job (a test keeps it true).
 
 ## Demo targets
 
