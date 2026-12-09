@@ -182,24 +182,41 @@ jobs:
           { name: data-report-kafka-4-2, path: packages/data-framework/playwright-report, retention-days: 14 }
 
   contracts:
-    name: Contracts (Pact consumer and provider)
+    name: Contracts (Pact, broker, can-i-deploy)
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The stack's Pact Broker (profile contracts) and this build's identity in it.
+      COMPOSE_PROFILES: contracts
+      PACT_BROKER_URL: http://localhost:9292
+      GIT_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+      GIT_BRANCH: ${{ github.head_ref || github.ref_name }}
+      PACT_DO_NOT_TRACK: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      # The storefront's HTTP contract is replayed against the real service; the notifications
-      # contract is checked against the service's own event builders.
       - run: pnpm stack:up
-      - run: pnpm test:contract
-        env: { PACT_DO_NOT_TRACK: 'true' }
+      # The consumers write their pacts, which go to the broker as this commit on this branch.
+      - run: pnpm test:contract:consumer
+      - run: pnpm contract:broker publish
+      # The storefront's HTTP contract is replayed against the real service and the notifications
+      # contract checked against the service's own event builders; both results go to the broker.
+      - run: pnpm --filter @aiqa/contract-tests test:provider
+      # The gate before a deploy: the broker says whether each service at this commit works with
+      # everything already in the test environment, and each one that may go is recorded there.
+      - name: can-i-deploy, then record (order-service, then its consumers)
+        run: |
+          for service in order-service storefront notifications; do
+            pnpm -s contract:broker can-i-deploy "$service" --to test
+            pnpm -s contract:broker record-deployment "$service" --to test
+          done
       - name: Order service logs
         if: failure()
-        run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service
+        run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service pact-broker
       - if: always()
         run: pnpm stack:down
-      # No Pact Broker here: the contracts travel as an artifact, to read or to verify elsewhere.
+      # The pacts as files too, to read without the broker (which goes with the stack).
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pacts, path: packages/contract-tests/pacts, retention-days: 30 }

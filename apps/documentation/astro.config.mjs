@@ -49,6 +49,7 @@ export default defineConfig({
           label: 'Quality and security',
           items: [
             { label: 'Test strategy and plan', link: '/test-strategy/' },
+            { label: 'Testing types', link: '/testing-types/' },
             { label: 'Enterprise readiness', link: '/enterprise-readiness/' },
             { label: 'Security and AI guardrails', link: '/security-and-guardrails/' },
             { label: 'Threat model', link: '/threat-model/' },

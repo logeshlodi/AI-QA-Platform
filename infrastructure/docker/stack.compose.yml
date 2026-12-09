@@ -264,6 +264,25 @@ services:
     depends_on:
       order-service: { condition: service_healthy }
 
+  # Only with COMPOSE_PROFILES=contracts (CI's contracts job): the Pact Broker, where consumers
+  # publish their pacts, the provider posts its verification results, and can-i-deploy asks whether
+  # a version may go to an environment. SQLite inside the container: a fresh broker per stack.
+  pact-broker:
+    profiles: [contracts]
+    image: pactfoundation/pact-broker:3.2.0-pactbroker2.124.0
+    environment:
+      PACT_BROKER_DATABASE_ADAPTER: sqlite
+      PACT_BROKER_DATABASE_NAME: /tmp/pact_broker.sqlite3
+      PACT_BROKER_BASE_URL: http://localhost:9292
+      PACT_BROKER_LOG_LEVEL: WARN
+    ports: ['9292:9292']
+    healthcheck:
+      # 127.0.0.1, not localhost: the server listens on IPv4 and localhost resolves to ::1 first.
+      test: ['CMD', 'wget', '-q', '-O', '-', 'http://127.0.0.1:9292/diagnostic/status/heartbeat']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
   # Only with --profile test (pnpm stack:test): the data suites, run inside the compose network.
   data-tests:
     profiles: [test]

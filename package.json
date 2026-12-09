@@ -90,7 +90,8 @@
     "knowledge:check": "node scripts/ai-kit/knowledge/validate.mjs",
     "knowledge:summary": "node scripts/ai-kit/knowledge/summary.mjs",
     "review:uncommitted": "node scripts/ai-kit/review-uncommitted.mjs",
-    "review:staged": "node scripts/ai-kit/review-uncommitted.mjs --staged"
+    "review:staged": "node scripts/ai-kit/review-uncommitted.mjs --staged",
+    "contract:broker": "pnpm --filter @aiqa/contract-tests broker"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",
