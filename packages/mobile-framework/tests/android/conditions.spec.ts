@@ -1,10 +1,14 @@
 import { APP_STATE, expect, onGrid, test } from '../../src/fixtures';
 import {
+  displayRotation,
+  goOffline,
   hasProcess,
+  isOnline,
   killInBackground,
   screenNow,
   SCREENS,
   setNetworkProfile,
+  setRotation,
   setScreen,
   trimMemory,
 } from '../../src/conditions';
@@ -22,24 +26,81 @@ test.describe(
     // Every test here changes the device through adb shell, which the cloud grids do not allow.
     test.skip(onGrid(), 'Needs adb shell: emulator and local devices only.');
 
-    test('on an EDGE connection the web page inside the app still loads', async ({ screens, driver }) => {
-      test.slow(); // about 118 kbit/s: the page takes tens of seconds
-      const restore = await setNetworkProfile(driver, 'edge');
+    for (const [profile, label] of [
+      ['edge', 'an EDGE'],
+      ['umts', 'a 3G'],
+    ] as const)
+      test(`on ${label} connection the web page inside the app still loads`, async ({ screens, driver }) => {
+        test.slow(); // EDGE about 118 kbit/s, 3G about 384: the page takes tens of seconds
+        const restore = await setNetworkProfile(driver, profile);
+        try {
+          await screens.nav.open('Webview');
+          await expect
+            .poll(async () => (await driver.getContexts()).map(String).some((c) => WEBVIEW.test(c)), {
+              message: 'a WEBVIEW context for the page',
+              timeout: 120_000,
+            })
+            .toBe(true);
+          await expect(async () => {
+            const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
+            await driver.switchContext(webview!);
+            expect(await driver.getUrl()).toContain('webdriver.io');
+          }).toPass({ intervals: [2_000, 5_000], timeout: 120_000 });
+        } finally {
+          await driver.switchContext('NATIVE_APP');
+          await restore();
+        }
+      });
+
+    test('offline, the web tab says the page could not load, instead of showing a blank screen', async ({
+      screens,
+      driver,
+    }) => {
+      const restore = await goOffline(driver);
       try {
         await screens.nav.open('Webview');
-        await expect
-          .poll(async () => (await driver.getContexts()).map(String).some((c) => WEBVIEW.test(c)), {
-            message: 'a WEBVIEW context for the page',
-            timeout: 120_000,
-          })
-          .toBe(true);
-        await expect(async () => {
-          const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
-          await driver.switchContext(webview!);
-          expect(await driver.getUrl()).toContain('webdriver.io');
-        }).toPass({ intervals: [2_000, 5_000], timeout: 120_000 });
+        await expect.poll(() => screens.webview.isErrorShown(), { timeout: 30_000 }).toBe(true);
+        expect(await screens.webview.errorDescription()).toContain('ERR_INTERNET_DISCONNECTED');
       } finally {
-        await driver.switchContext('NATIVE_APP');
+        await restore();
+      }
+    });
+
+    test('typing in the form carries on while the connection drops and comes back', async ({
+      screens,
+      driver,
+    }) => {
+      await screens.nav.open('Forms');
+      await screens.forms.waitUntilShown();
+      await screens.forms.type('written ');
+      const restore = await goOffline(driver);
+      try {
+        await screens.forms.type('written offline');
+        expect(await screens.forms.echoedText()).toBe('written offline');
+      } finally {
+        await restore();
+      }
+      await expect
+        .poll(() => isOnline(driver), { message: 'the connection back', timeout: 30_000 })
+        .toBe(true);
+      expect(await screens.forms.echoedText()).toBe('written offline');
+    });
+
+    test('turning the phone sideways keeps the app upright, as it declares, and keeps what was typed', async ({
+      screens,
+      driver,
+    }) => {
+      await screens.nav.open('Forms');
+      await screens.forms.waitUntilShown();
+      await screens.forms.type('before turning');
+      // The app's manifest locks its activity to portrait (screenOrientation=1, checked with aapt2).
+      const restore = await setRotation(driver, 1);
+      try {
+        await expect.poll(() => displayRotation(driver), { message: 'the display stays upright' }).toBe(0);
+        expect(await screens.forms.echoedText()).toBe('before turning');
+        await screens.nav.open('Login');
+        await screens.login.waitUntilShown();
+      } finally {
         await restore();
       }
     });

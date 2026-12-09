@@ -157,6 +157,15 @@ export class LoginScreen extends Screen {
     await (await this.locate('LoginScreen.loginButton', 'byId', 'button-LOGIN')).click();
   }
 
+  /** The fingerprint button: the app shows it only when the device has a fingerprint enrolled. */
+  async hasBiometricButton(): Promise<boolean> {
+    return this.byId('button-biometric').isDisplayed();
+  }
+
+  async signInWithFingerprint(): Promise<void> {
+    await this.byId('button-biometric').click();
+  }
+
   async submitSignUp(): Promise<void> {
     await this.byId('button-SIGN UP').click();
   }
@@ -177,6 +186,25 @@ export const LOGIN_ERRORS = {
   password: 'Please enter at least 8 characters', // review-ok: the app's error message, not a password
   repeat: 'Please enter the same password',
 } as const;
+
+/**
+ * The Webview tab's own error view, drawn natively when the page cannot load: "Error loading page"
+ * with Chromium's error code (net::ERR_INTERNET_DISCONNECTED offline). The page itself, when it
+ * loads, is read through the WEBVIEW context instead.
+ */
+export class WebviewScreen extends Screen {
+  /** Not used: the tab's root has no accessibility ID; the error view is found by its text. */
+  protected readonly marker = 'webview';
+
+  async isErrorShown(): Promise<boolean> {
+    return this.byTextContaining('Error loading page').isDisplayed();
+  }
+
+  /** The reason under the error, e.g. "Description: net::ERR_INTERNET_DISCONNECTED". */
+  async errorDescription(): Promise<string> {
+    return this.byTextContaining('Description:').getText();
+  }
+}
 
 export class FormsScreen extends Screen {
   protected readonly marker = 'Forms-screen';
@@ -400,11 +428,26 @@ export class DragScreen extends Screen {
  * Android draws button labels in capitals, and UiAutomator2 reports them as drawn.
  */
 export class NativeAlert extends Screen {
-  /** Not used: the dialog has no accessibility ID; the methods below find it by resource ID. */
+  /** Not used: the dialog has no accessibility ID; the methods below find it per platform. */
   protected readonly marker = 'alert';
 
+  /**
+   * The same alert, as each platform draws it: Android's AlertDialog with its resource IDs, iOS's
+   * XCUIElementTypeAlert (title first, then the message, as static texts in that order).
+   */
+  static readonly LOCATORS = {
+    title: {
+      android: 'android=new UiSelector().resourceIdMatches(".*:id/(alert_title|alertTitle)")',
+      ios: '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeStaticText[1]',
+    },
+    message: {
+      android: 'android=new UiSelector().resourceId("android:id/message")',
+      ios: '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeStaticText[2]',
+    },
+  } as const;
+
   private get titleView() {
-    return this.driver.$('android=new UiSelector().resourceIdMatches(".*:id/(alert_title|alertTitle)")');
+    return this.byPlatform(NativeAlert.LOCATORS.title);
   }
 
   override async waitUntilShown(timeout = 10_000): Promise<this> {
@@ -421,11 +464,19 @@ export class NativeAlert extends Screen {
   }
 
   async message(): Promise<string> {
-    return this.byResourceId('android:id/message').getText();
+    return this.byPlatform(NativeAlert.LOCATORS.message).getText();
   }
 
-  /** The button labels, left to right, as drawn (capitals). */
+  /** The button labels, left to right, as drawn (capitals on Android). */
   async buttons(): Promise<string[]> {
+    if (this.driver.isIOS) {
+      const labels: string[] = [];
+      for (const button of await this.driver.$$(
+        '-ios class chain:**/XCUIElementTypeAlert/**/XCUIElementTypeButton',
+      ))
+        labels.push(await button.getText());
+      return labels;
+    }
     const labels: string[] = [];
     for (const id of ['android:id/button3', 'android:id/button2', 'android:id/button1']) {
       const button = this.byResourceId(id);
@@ -436,6 +487,13 @@ export class NativeAlert extends Screen {
 
   /** Taps a button by its label, in any letter case. */
   async tap(label: string): Promise<void> {
+    if (this.driver.isIOS) {
+      // XCUITest predicates compare without case with [c].
+      await this.driver
+        .$(`-ios predicate string:type == "XCUIElementTypeButton" AND label ==[c] ${JSON.stringify(label)}`)
+        .click();
+      return;
+    }
     const pattern = `(?i)^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
     await this.driver
       .$(
@@ -458,6 +516,7 @@ export function demoApp(driver: Browser, healer?: ScreenHealer) {
     swipe: new SwipeScreen(driver),
     drag: new DragScreen(driver),
     alert: new NativeAlert(driver),
+    webview: new WebviewScreen(driver),
   };
 }
 

@@ -1,11 +1,28 @@
 import { expect, onGrid, test } from '../../src/fixtures';
-import { routeDeviceThrough, startTrafficRecorder, summarizeTraffic } from '../../src/traffic';
+import {
+  routeDeviceThrough,
+  startTrafficRecorder,
+  summarizeTraffic,
+  unexpectedHosts,
+} from '../../src/traffic';
 
 // The app's own network traffic, seen from outside the app (MASVS-NETWORK-1): everything it sends
 // leaves the phone encrypted, and it talks to the hosts it is expected to. The recorder does not
 // decrypt; it sees where each connection goes and every unencrypted request in full.
 
 const WEBVIEW = /^WEBVIEW_/;
+
+// What webdriver.io's page talks to, as recorded on the emulator (traffic.json, 8 Dec): its own
+// site, Algolia for the docs search, Mendable for its AI chat, and GitHub for stars and avatars.
+// A host outside this list is a new third party getting the user's traffic: look before adding it.
+const EXPECTED_HOSTS = [
+  '.webdriver.io',
+  '.algolia.net',
+  'api.mendable.ai',
+  'api.github.com',
+  'raw.githubusercontent.com',
+  'avatars.githubusercontent.com',
+];
 
 test.describe(
   'What the app sends over the network',
@@ -40,7 +57,22 @@ test.describe(
         body: JSON.stringify(summary, null, 2),
         contentType: 'application/json',
       });
+      testInfo.annotations.push(
+        {
+          type: 'network (opening the web page)',
+          description: `${Math.round(summary.bytesReceived / 1024)} KB down, ${Math.round(summary.bytesSent / 1024)} KB up, ${summary.hosts.length} hosts`,
+        },
+        {
+          type: 'metric',
+          description: `mobile_webview_download_kb=${Math.round(summary.bytesReceived / 1024)}`,
+        },
+      );
       expect(summary.cleartext, 'requests sent without TLS').toEqual([]);
+      // The hosts the page is expected to talk to (seen on the first recorded run); anything else is a
+      // new third party sending or receiving the user's data, which someone should look at.
+      expect(unexpectedHosts(summary.hosts, EXPECTED_HOSTS), 'hosts nobody expected').toEqual([]);
+      // What a user on a metered plan pays to open the tab once.
+      expect(summary.bytesReceived, 'bytes downloaded').toBeLessThan(15 * 1024 * 1024);
     });
   },
 );

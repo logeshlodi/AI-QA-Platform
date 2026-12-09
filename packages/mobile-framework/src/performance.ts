@@ -154,3 +154,44 @@ export async function framesWhile(
   await work();
   return parseGfxinfo(await shell(driver, 'dumpsys', ['gfxinfo', appPackage]));
 }
+
+/**
+ * The app's line in `dumpsys batterystats`' "Estimated power use (mAh)": `UID u0a197: 0.0259 ( cpu=…`.
+ * Android names an app's user ID u0a<n> for uid 10000 + n. Undefined when the app used nothing
+ * measurable (it then has no line).
+ */
+export function parseBatteryUse(output: string, uid: number): number | undefined {
+  const name = uid >= 10_000 ? `u0a${uid - 10_000}` : String(uid);
+  const line = new RegExp(`UID ${name}: ([\\d.]+)`).exec(output)?.[1];
+  return line === undefined ? undefined : Number(line);
+}
+
+/** The app's Linux user ID (`pm list packages -U`: `package:com.wdiodemoapp uid:10197`). */
+export async function appUid(driver: Browser, appPackage: string): Promise<number> {
+  const out = await shell(driver, 'pm', ['list', 'packages', '-U', appPackage]);
+  const uid = new RegExp(`package:${appPackage.replace(/\./g, '\\.')} uid:(\\d+)`).exec(out)?.[1];
+  if (!uid) throw new Error(`${appPackage} is not installed:\n${out}`);
+  return Number(uid);
+}
+
+/**
+ * The app's estimated battery use, in mAh, while `work` runs. Android keeps no battery statistics
+ * while charging, and an emulator always is: the battery is reported unplugged for the measurement
+ * (`dumpsys battery unplug`) and given back afterwards. The estimate comes from the device's power
+ * profile; an emulator's is a model, so the number is for comparing runs, not a phone's real drain.
+ */
+export async function batteryWhile(
+  driver: Browser,
+  appPackage: string,
+  work: () => Promise<void>,
+): Promise<number> {
+  const uid = await appUid(driver, appPackage);
+  await shell(driver, 'dumpsys', ['battery', 'unplug']);
+  try {
+    await shell(driver, 'dumpsys', ['batterystats', '--reset']);
+    await work();
+    return parseBatteryUse(await shell(driver, 'dumpsys', ['batterystats', appPackage]), uid) ?? 0;
+  } finally {
+    await shell(driver, 'dumpsys', ['battery', 'reset']);
+  }
+}

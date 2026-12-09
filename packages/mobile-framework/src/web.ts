@@ -29,10 +29,35 @@ export interface TestSite {
   close(): Promise<void>;
 }
 
-/** Serves `dir` on 127.0.0.1, a free port. Only files inside `dir`; anything else is a 404. */
-export async function startTestSite(dir = SITE_DIR): Promise<TestSite> {
+/**
+ * Serves `dir` on 127.0.0.1, a free port. Only files inside `dir`; anything else is a 404.
+ *
+ * With `api`, requests under /api/ are passed on to that address (our order service), so a page can
+ * call it from the same origin: the service sends no CORS headers, and the device reaches only this
+ * one reversed port.
+ */
+export async function startTestSite(dir = SITE_DIR, api?: string): Promise<TestSite> {
   const root = path.resolve(dir);
   const server = http.createServer((req, res) => {
+    if (api && req.url?.startsWith('/api/')) {
+      const target = new URL(req.url.slice('/api'.length), api);
+      const upstream = http.request(
+        target,
+        {
+          method: req.method,
+          headers: { 'content-type': req.headers['content-type'] ?? 'application/json' },
+        },
+        (answer) => {
+          res.writeHead(answer.statusCode ?? 502, {
+            'content-type': answer.headers['content-type'] ?? 'text/plain',
+          });
+          answer.pipe(res);
+        },
+      );
+      upstream.on('error', (error) => res.writeHead(502).end(`order service: ${error.message}`));
+      req.pipe(upstream);
+      return;
+    }
     const name = decodeURIComponent((req.url ?? '/').split('?')[0]!);
     const file = path.resolve(root, `.${name.endsWith('/') ? `${name}index.html` : name}`);
     if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {

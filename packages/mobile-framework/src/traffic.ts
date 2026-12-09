@@ -23,6 +23,9 @@ export interface TrafficRecord {
   port: number;
   method?: string;
   path?: string;
+  /** Bytes the device sent and received on this connection, counted as they pass. */
+  bytesSent: number;
+  bytesReceived: number;
 }
 
 export interface TrafficRecorder {
@@ -44,13 +47,17 @@ export async function startTrafficRecorder(): Promise<TrafficRecorder> {
       res.writeHead(400).end('absolute URL expected');
       return;
     }
-    records.push({
+    const record: TrafficRecord = {
       kind: 'cleartext',
       host: target.hostname,
       port: Number(target.port || 80),
       method: req.method,
       path: target.pathname,
-    });
+      bytesSent: 0,
+      bytesReceived: 0,
+    };
+    records.push(record);
+    req.on('data', (chunk: Buffer) => (record.bytesSent += chunk.length));
     const upstream = http.request(target, { method: req.method, headers: req.headers }, (answer) => {
       res.writeHead(answer.statusCode ?? 502, answer.headers);
       answer.pipe(res);
@@ -61,10 +68,13 @@ export async function startTrafficRecorder(): Promise<TrafficRecorder> {
 
   server.on('connect', (req: http.IncomingMessage, client: net.Socket, head: Buffer) => {
     const [host = '', port = '443'] = (req.url ?? '').split(':');
-    records.push({ kind: 'tls', host, port: Number(port) });
+    const record: TrafficRecord = { kind: 'tls', host, port: Number(port), bytesSent: 0, bytesReceived: 0 };
+    records.push(record);
+    client.on('data', (chunk: Buffer) => (record.bytesSent += chunk.length));
     const upstream = net.connect(Number(port), host, () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) upstream.write(head);
+      upstream.on('data', (chunk: Buffer) => (record.bytesReceived += chunk.length));
       upstream.pipe(client);
       client.pipe(upstream);
     });
@@ -97,6 +107,9 @@ export interface TrafficSummary {
   hosts: string[];
   /** Requests sent unencrypted, as "GET host/path". */
   cleartext: string[];
+  /** Everything downloaded and uploaded, in bytes (TLS overhead included, as the user pays for it). */
+  bytesReceived: number;
+  bytesSent: number;
 }
 
 export function summarizeTraffic(records: TrafficRecord[]): TrafficSummary {
@@ -105,7 +118,17 @@ export function summarizeTraffic(records: TrafficRecord[]): TrafficSummary {
     cleartext: records
       .filter((r) => r.kind === 'cleartext')
       .map((r) => `${r.method ?? '?'} ${r.host}${r.path ?? ''}`),
+    bytesReceived: records.reduce((sum, r) => sum + r.bytesReceived, 0),
+    bytesSent: records.reduce((sum, r) => sum + r.bytesSent, 0),
   };
+}
+
+/** Hosts outside the expected ones: an exact name, or a suffix starting with a dot (".webdriver.io"). */
+export function unexpectedHosts(hosts: string[], expected: string[]): string[] {
+  return hosts.filter(
+    (host) =>
+      !expected.some((e) => (e.startsWith('.') ? host === e.slice(1) || host.endsWith(e) : host === e)),
+  );
 }
 
 /**

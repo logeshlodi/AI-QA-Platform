@@ -14,6 +14,12 @@ import { selectorFor, type LocatorMethod, type ScreenHealer } from '../healing';
  *
  * Screen objects act and read; specs assert (with `expect.poll` for anything that changes).
  */
+/** An Android selector and an iOS selector for the same thing on screen. */
+export interface PlatformSelectors {
+  android: string;
+  ios: string;
+}
+
 export abstract class Screen {
   /** The accessibility ID on the screen's root view, used to tell that the screen is showing. */
   protected abstract readonly marker: string;
@@ -54,6 +60,15 @@ export abstract class Screen {
     return this.driver.isIOS
       ? this.driver.$(`-ios predicate string:label CONTAINS ${quoted} OR value CONTAINS ${quoted}`)
       : this.driver.$(`android=new UiSelector().textContains(${quoted})`);
+  }
+
+  /**
+   * One element, located its own way on each platform: the screen object's methods stay the same,
+   * and the platform picks the selector. For what the system draws (alerts, dialogs), where the
+   * app's accessibility IDs do not reach.
+   */
+  protected byPlatform(selectors: PlatformSelectors) {
+    return this.driver.$(this.driver.isIOS ? selectors.ios : selectors.android);
   }
 
   /** Android system views (permission dialogs, pickers) by resource ID; iOS has no such IDs. */

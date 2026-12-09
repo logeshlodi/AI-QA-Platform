@@ -1,4 +1,5 @@
 import type { Browser } from 'webdriverio';
+import type { FingerprintSetup } from './screens/system';
 
 /**
  * The conditions a phone meets in a user's hand, set on the emulator for one test and put back
@@ -169,8 +170,91 @@ export async function isBatterySaver(driver: Browser): Promise<boolean> {
 }
 
 /**
+ * No connection at all: Wi-Fi and mobile data off (`svc wifi|data disable`), as in a lift or on a
+ * plane. Returns the undo, which turns both back on.
+ */
+export async function goOffline(driver: Browser): Promise<() => Promise<void>> {
+  await shell(driver, 'svc', ['wifi', 'disable']);
+  await shell(driver, 'svc', ['data', 'disable']);
+  return async () => {
+    await shell(driver, 'svc', ['wifi', 'enable']);
+    await shell(driver, 'svc', ['data', 'enable']);
+  };
+}
+
+/** Whether Android has a validated connection again (it can take seconds after Wi-Fi comes back). */
+export async function isOnline(driver: Browser): Promise<boolean> {
+  return /VALIDATED/.test(await shell(driver, 'dumpsys', ['connectivity', '--short']).catch(() => ''));
+}
+
+/**
+ * Turns the phone a quarter turn at a time (1 = landscape, 0 = upright), with auto-rotate off so
+ * the sensor does not turn it back. An app that locks its orientation stays as it is.
+ */
+export async function setRotation(
+  driver: Browser,
+  quarterTurns: 0 | 1 | 2 | 3,
+): Promise<() => Promise<void>> {
+  const auto = (await shell(driver, 'settings', ['get', 'system', 'accelerometer_rotation'])).trim();
+  await shell(driver, 'settings', ['put', 'system', 'accelerometer_rotation', '0']);
+  await shell(driver, 'settings', ['put', 'system', 'user_rotation', String(quarterTurns)]);
+  return async () => {
+    await shell(driver, 'settings', ['put', 'system', 'user_rotation', '0']);
+    if (!unset(auto)) await shell(driver, 'settings', ['put', 'system', 'accelerometer_rotation', auto]);
+  };
+}
+
+/** The display's rotation now, in quarter turns (`dumpsys window displays`: mRotation=ROTATION_90). */
+export async function displayRotation(driver: Browser): Promise<number> {
+  const degrees = /mDisplayRotation=ROTATION_(\d+)/.exec(
+    await shell(driver, 'dumpsys', ['window', 'displays']),
+  )?.[1];
+  return Number(degrees ?? 0) / 90;
+}
+
+/**
+ * A fingerprint for the emulator: a screen-lock PIN first (Android needs one before any
+ * fingerprint), then Settings' setup with the emulator's virtual sensor touched until it is saved
+ * (`mobile: fingerprint` is the emulator console's `finger touch`). Returns the undo: clearing the PIN
+ * removes the fingerprint with it, and leaves the device without a lock, as the tests expect.
+ */
+export async function enrollFingerprint(
+  driver: Browser,
+  setup: FingerprintSetup,
+  finger = 1,
+  pin = '1111',
+): Promise<() => Promise<void>> {
+  await shell(driver, 'locksettings', ['set-pin', pin]);
+  const undo = async () => {
+    await setup.unlock(pin).catch(() => undefined);
+    await shell(driver, 'locksettings', ['clear', '--old', pin]);
+  };
+  try {
+    await setup.open(pin);
+    await setup.agree();
+    await driver.waitUntil(
+      async () => {
+        await driver.execute('mobile: fingerprint', { fingerprintId: finger });
+        return setup.isAdded();
+      },
+      { timeout: 60_000, interval: 1_500, timeoutMsg: 'The fingerprint was never saved' },
+    );
+    await setup.done();
+    return undo;
+  } catch (error) {
+    await undo();
+    throw error;
+  }
+}
+
+/** A fingerprint touch on the emulator's sensor: an enrolled finger passes, any other is refused. */
+export async function touchSensor(driver: Browser, finger: number): Promise<void> {
+  await driver.execute('mobile: fingerprint', { fingerprintId: finger });
+}
+
+/**
  * Puts back every device setting these helpers change: font size, dark theme, battery saver and the
- * battery state, screen size and density, and the proxy. Each helper already undoes its own change,
+ * battery state, screen size and density, the connection, rotation, and the proxy. Each helper already undoes its own change,
  * but an undo cannot run on a device that has stopped answering, and the setting then outlives the
  * test (8 Dec: a 1.3 font size stayed on the emulator after a timed-out test, and every later test
  * failed with it). The fixtures call this when a session starts and after a test fails.
@@ -189,6 +273,12 @@ export async function resetDeviceSettings(driver: Browser): Promise<void> {
   const screen = await read('wm', ['size']);
   if (/Override size/.test(screen)) steps.push(['wm', ['size', 'reset']]);
   if (/Override density/.test(await read('wm', ['density']))) steps.push(['wm', ['density', 'reset']]);
+  if ((await read('settings', ['get', 'global', 'wifi_on'])).trim() === '0')
+    steps.push(['svc', ['wifi', 'enable']]);
+  if ((await read('settings', ['get', 'global', 'mobile_data'])).trim() === '0')
+    steps.push(['svc', ['data', 'enable']]);
+  if (!['', '0', 'null'].includes((await read('settings', ['get', 'system', 'user_rotation'])).trim()))
+    steps.push(['settings', ['put', 'system', 'user_rotation', '0']]);
   if (!['', ':0', 'null'].includes((await read('settings', ['get', 'global', 'http_proxy'])).trim()))
     steps.push(['settings', ['put', 'global', 'http_proxy', ':0']]);
   // Each step on its own: one refused command must not leave the others undone.

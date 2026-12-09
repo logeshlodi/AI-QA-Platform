@@ -1,6 +1,13 @@
 import { APPS } from '../../src/apps';
 import { expect, test } from '../../src/fixtures';
-import { coldStart, cpuWhile, framesWhile, memoryGrowth, memoryPssKb } from '../../src/performance';
+import {
+  batteryWhile,
+  coldStart,
+  cpuWhile,
+  framesWhile,
+  memoryGrowth,
+  memoryPssKb,
+} from '../../src/performance';
 
 // Android's own numbers for the demo app. The budgets are wide because an emulator is slower and
 // noisier than a phone: they catch a large regression. Every reading also goes into the run
@@ -102,5 +109,23 @@ test.describe('Performance of the demo app', { tag: ['@mobile', '@android', '@pe
     // A leak that keeps every visited screen grows with each round; garbage collection keeps a
     // healthy app within a few percent of where it started.
     expect(growth).toBeLessThan(0.25);
+  });
+
+  test('a few minutes of use costs the battery little', async ({ screens, driver }, testInfo) => {
+    test.slow(); // every tab twice and the carousel, with the battery reported unplugged
+    const mAh = await batteryWhile(driver, demo.appPackage, async () => {
+      for (let round = 0; round < 2; round++)
+        for (const tab of ['Login', 'Forms', 'Swipe', 'Drag', 'Home'] as const) await screens.nav.open(tab);
+      await screens.nav.open('Swipe');
+      await screens.swipe.waitUntilShown();
+      for (const direction of ['left', 'right'] as const) await screens.swipe.swipeCarousel(direction);
+    });
+    testInfo.annotations.push(
+      { type: 'battery (estimated)', description: `${mAh} mAh` },
+      { type: 'metric', description: `mobile_session_battery_mah=${mAh}` },
+    );
+    // The emulator's power profile is a model (1000 mAh battery, CPU drawing nothing), so the budget
+    // is loose: it catches an app that keeps the device busy, and the history shows the trend.
+    expect(mAh).toBeLessThan(5);
   });
 });

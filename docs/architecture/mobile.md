@@ -41,9 +41,13 @@ flowchart TB
 | Screen recording, logcat per test        |       yes        |     yes      | vendor video  | vendor logs |
 | Visual baselines                         |       yes        | one density  |      no       |     no      |
 | Chrome and WebView contexts              |       yes        | left out (1) |      yes      |  prepared   |
+| Fingerprint, SMS, offline, rotation      |       yes        |     yes      |  no (vendor)  |     no      |
+| Traffic through the recording proxy      |       yes        |     yes      |      no       |     no      |
+| System alerts behind one interface       |       yes        |     yes      |      yes      |  prepared   |
 
 (1) The browser projects drive one device; a pool run leaves them out (`playwright.config.ts`).
-"Prepared" means the screen objects pick iOS lookups (`Screen.byText` uses an XCUITest predicate)
+"Prepared" means the screen objects pick iOS lookups (`Screen.byText` uses an XCUITest predicate,
+`NativeAlert.LOCATORS` holds an Android and an iOS selector for each part of an alert)
 and the grid adapter builds XCUITest sessions, but no iOS run has happened: there is no Mac, and a
 vendor run needs an uploaded `.ipa`.
 
@@ -83,3 +87,24 @@ The same file is what the MASVS scan checks (`pnpm mobile masvs`).
 On a failure the `evidence` fixture attaches the screenshot, the UI tree, the device log (only this
 test's lines: the log is drained when the test starts), the Appium server log and the video. On a
 grid the vendor's dashboard holds the video and logs for the session, named after the project.
+
+## Device features and conditions
+
+What a user's phone does to the app, each set for one test and undone after it (`src/conditions.ts`,
+and `resetDeviceSettings` when a session starts or a test fails, in case an undo never ran):
+
+| Condition                               | How                                                                          |
+| --------------------------------------- | ---------------------------------------------------------------------------- |
+| EDGE and 3G                             | `mobile: networkSpeed`                                                       |
+| Offline and back                        | `svc wifi` and `svc data`; Android's connectivity says when it is back       |
+| Small phone, tablet, densities          | `wm size`, `wm density`                                                      |
+| Rotation                                | auto-rotate off, `user_rotation`; the app locks portrait, the test checks it |
+| Memory pressure, process death          | `am send-trim-memory`, `am kill` after leaving the app                       |
+| Largest font, dark theme, battery saver | `settings`, `cmd uimode`, `cmd power` with the battery reported unplugged    |
+| Fingerprint                             | a PIN, Settings' setup, the emulator's sensor (`mobile: fingerprint`)        |
+| SMS one-time code                       | `mobile: sendSms`, read back from the notification                           |
+| The app's traffic                       | a local proxy (`src/traffic.ts`) set as Android's global proxy               |
+
+Not covered, and why: the camera and QR codes (the demo app has no screen that uses the camera);
+insecure storage, certificate pinning and root detection (they need a rooted image; left out by
+decision); Flutter through its own Appium drivers (both need Appium 3; this suite is on Appium 4).
