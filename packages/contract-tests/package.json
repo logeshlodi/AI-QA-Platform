@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run --project consumer && vitest run --project provider",
     "test:consumer": "vitest run --project consumer",
-    "test:provider": "vitest run --project provider"
+    "test:provider": "vitest run --project provider",
+    "broker": "tsx src/broker-cli.ts"
   },
   "dependencies": {
     "@aiqa/order-service": "workspace:*",
@@ -17,6 +18,7 @@
   },
   "devDependencies": {
     "allure-vitest": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "tsx": "catalog:"
   }
 }

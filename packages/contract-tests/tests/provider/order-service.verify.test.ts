@@ -5,6 +5,7 @@ import { beforeAll, describe, it } from 'vitest';
 import { clientToken, CLIENTS } from '@aiqa/data-framework/auth';
 import { TOPICS } from '@aiqa/order-service/config';
 import { confirmedEvent, rejectedEvent } from '@aiqa/order-service/events';
+import { gitBranch, gitVersion } from '../../src/git';
 import { exampleOrder, PACT_PRODUCT, STATES } from '../../src/examples';
 
 // Provider side: the order service is checked against what its consumers wrote down.
@@ -12,10 +13,30 @@ import { exampleOrder, PACT_PRODUCT, STATES } from '../../src/examples';
 //    default http://localhost:8088, which `pnpm stack:up` provides) after setting up each provider state.
 //  - Messages: there is no HTTP call to replay, so Pact asks for each message by its description and
 //    gets it from the service's own event builders, the same functions main.ts publishes with.
-// The pacts come from the consumer tests (`pnpm test:contract` runs those first).
+// The pacts come from the consumer tests (`pnpm test:contract` runs those first). With PACT_BROKER_URL
+// set (CI's contracts job), they come from the Pact Broker instead, and the results are published
+// back to it as this commit of order-service, so can-i-deploy can answer for it.
 
 const SERVICE = process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088';
 const pactFile = (consumer: string) => path.resolve(__dirname, `../../pacts/${consumer}-order-service.json`);
+const BROKER = process.env.PACT_BROKER_URL;
+
+/** Where the pacts come from: the local file, or the broker's latest for this branch and main. */
+function source(consumer: string) {
+  if (!BROKER) return { pactUrls: [pactFile(consumer)] };
+  const branch = gitBranch();
+  return {
+    pactBrokerUrl: BROKER,
+    consumerVersionSelectors: [
+      { consumer, matchingBranch: true },
+      { consumer, mainBranch: true },
+      { consumer, deployedOrReleased: true },
+    ],
+    publishVerificationResult: true,
+    providerVersion: gitVersion(),
+    providerVersionBranch: branch,
+  };
+}
 
 /** A catalog-admin token when the service asks for one (its OpenAPI document says so), else none. */
 let adminToken: string | undefined;
@@ -59,7 +80,7 @@ async function confirmedOrder(orderId: string): Promise<void> {
 const orderIdFrom = (params: unknown) => (params as { orderId: string }).orderId;
 
 function requirePact(consumer: string): void {
-  if (!existsSync(pactFile(consumer))) {
+  if (!BROKER && !existsSync(pactFile(consumer))) {
     throw new Error(`${pactFile(consumer)} is missing: run the consumer tests first (pnpm test:contract)`);
   }
 }
@@ -80,7 +101,7 @@ describe('order-service honours the storefront contract (HTTP)', () => {
     await new Verifier({
       provider: 'order-service',
       providerBaseUrl: SERVICE,
-      pactUrls: [pactFile('storefront')],
+      ...source('storefront'),
       logLevel: 'warn',
       // The pact holds an example token; the real service needs a real one. Swap it in on the way through.
       requestFilter: (req: { headers: Record<string, unknown> }, _res: unknown, next: () => void) => {
@@ -105,7 +126,7 @@ describe('order-service honours the notifications contract (Kafka events)', () =
     const order = exampleOrder('7d1c5a8e-3f2b-4c6d-9e8a-1b2c3d4e5f60');
     await new Verifier({
       provider: 'order-service',
-      pactUrls: [pactFile('notifications')],
+      ...source('notifications'),
       logLevel: 'warn',
       stateHandlers: {
         // The events are built from the order alone; there is nothing to set up.
