@@ -28,42 +28,46 @@ function cellsDiffer(expected: string, actual: string, tolerance: number): boole
   return expected.trim() !== actual.trim();
 }
 
+type Row = Record<string, string>;
+
+function columnsOf(rows: Row[], text: string): string[] {
+  return rows[0] ? Object.keys(rows[0]) : (text.split(/\r?\n/)[0] ?? '').split(',').map((c) => c.trim());
+}
+
+/** Columns missing on either side, as sentences, and the columns both sides have. */
+function compareColumns(expected: string[], actual: string[]): { differences: string[]; shared: string[] } {
+  const have = new Set(actual);
+  const differences = [
+    ...expected.filter((c) => !have.has(c)).map((c) => `column ${c} is missing`),
+    ...actual.filter((c) => !expected.includes(c)).map((c) => `column ${c} is not expected`),
+  ];
+  return { differences, shared: expected.filter((c) => have.has(c)) };
+}
+
 /** Differences between two CSV documents, as sentences. */
 export function compareCsv(expectedText: string, actualText: string, options: TableOptions = {}): string[] {
   const expected = parseCsv(expectedText);
   const actual = parseCsv(actualText);
   const ignore = new Set(options.ignore ?? []);
   const tolerance = options.tolerance ?? 0;
-  const differences: string[] = [];
+  const kept = (columns: string[]) => columns.filter((c) => !ignore.has(c));
+  const { differences, shared } = compareColumns(
+    kept(columnsOf(expected, expectedText)),
+    kept(columnsOf(actual, actualText)),
+  );
 
-  const columns = (rows: Record<string, string>[], text: string) =>
-    rows[0] ? Object.keys(rows[0]) : (text.split(/\r?\n/)[0] ?? '').split(',').map((c) => c.trim());
-  const expectedColumns = columns(expected, expectedText).filter((c) => !ignore.has(c));
-  const actualColumns = new Set(columns(actual, actualText).filter((c) => !ignore.has(c)));
-  for (const c of expectedColumns) if (!actualColumns.has(c)) differences.push(`column ${c} is missing`);
-  for (const c of actualColumns)
-    if (!expectedColumns.includes(c)) differences.push(`column ${c} is not expected`);
-  const shared = expectedColumns.filter((c) => actualColumns.has(c));
-
-  const label = (row: Record<string, string>, index: number) =>
-    options.key ? `row ${row[options.key]}` : `row ${index + 2}`;
-  const byKey = (rows: Record<string, string>[]) =>
+  const label = (row: Row, index: number) => (options.key ? `row ${row[options.key]}` : `row ${index + 2}`);
+  const byKey = (rows: Row[]) =>
     new Map(rows.map((row, i) => [options.key ? (row[options.key] ?? '') : String(i), { row, i }]));
   const want = byKey(expected);
   const got = byKey(actual);
 
   for (const [key, { row, i }] of want) {
-    const other = got.get(key);
-    if (!other) {
-      differences.push(`${label(row, i)} is missing`);
-      continue;
-    }
-    for (const c of shared) {
-      const e = row[c] ?? '';
-      const a = other.row[c] ?? '';
-      if (cellsDiffer(e, a, tolerance))
-        differences.push(`${label(row, i)}, column ${c}: expected ${e}, got ${a}`);
-    }
+    const other = got.get(key)?.row;
+    if (!other) differences.push(`${label(row, i)} is missing`);
+    else
+      for (const c of shared.filter((c) => cellsDiffer(row[c] ?? '', other[c] ?? '', tolerance)))
+        differences.push(`${label(row, i)}, column ${c}: expected ${row[c] ?? ''}, got ${other[c] ?? ''}`);
   }
   for (const [key, { row, i }] of got)
     if (!want.has(key)) differences.push(`${label(row, i)} is not expected`);
@@ -74,7 +78,7 @@ export function compareCsv(expectedText: string, actualText: string, options: Ta
 export function compareText(expected: string, actual: string, masks: RegExp[] = []): string[] {
   const normalise = (text: string) =>
     text
-      .replace(/\r\n/g, '\n')
+      .replaceAll('\r\n', '\n')
       .replace(/\n$/, '') // a final line break ends the last line; it does not start another
       .split('\n')
       .map((line) =>

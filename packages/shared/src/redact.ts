@@ -43,7 +43,7 @@ export function redact(value: unknown, options: RedactOptions = {}): unknown {
     if (node && typeof node === 'object') {
       return Object.fromEntries(
         Object.keys(node)
-          .sort()
+          .sort((a, b) => a.localeCompare(b, 'en'))
           .map((key) => [key, visit((node as Record<string, unknown>)[key])]),
       );
     }

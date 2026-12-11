@@ -103,13 +103,14 @@ async function placeOrder() {
 
 const ready = async () => (await fetch(`${BASE_URL}/readyz`)).ok;
 
-// 1. Backup, with nothing writing.
+// 1. Backup, with nothing writing. The dump files go to /var/backups inside each database container,
+// a root-owned folder that both images have, rather than the world-writable /tmp.
 docker('up', '-d', '--wait', 'postgres', 'mongo');
 docker('stop', 'order-service');
 const pgBefore = pgFingerprint('shop');
 const mongoBefore = mongoFingerprint('shop');
 console.log(`Postgres: ${pgBefore}\nMongoDB:  ${mongoBefore}`);
-docker('exec', '-T', 'postgres', 'pg_dump', '-U', 'aiqa', '-Fc', '-f', '/tmp/shop.dump', 'shop');
+docker('exec', '-T', 'postgres', 'pg_dump', '-U', 'aiqa', '-Fc', '-f', '/var/backups/shop.dump', 'shop');
 docker(
   'exec',
   '-T',
@@ -119,13 +120,24 @@ docker(
   '--db',
   'shop',
   '--gzip',
-  '--archive=/tmp/shop.archive',
+  '--archive=/var/backups/shop.archive',
 );
 
 // 2. Restore into new databases beside the originals.
 psql('shop', `DROP DATABASE IF EXISTS ${RESTORED}`);
 psql('shop', `CREATE DATABASE ${RESTORED}`);
-docker('exec', '-T', 'postgres', 'pg_restore', '-U', 'aiqa', '--no-owner', '-d', RESTORED, '/tmp/shop.dump');
+docker(
+  'exec',
+  '-T',
+  'postgres',
+  'pg_restore',
+  '-U',
+  'aiqa',
+  '--no-owner',
+  '-d',
+  RESTORED,
+  '/var/backups/shop.dump',
+);
 check('Postgres restore has the same rows', pgBefore, pgFingerprint(RESTORED));
 check('Postgres restore has the same constraints', pgConstraints('shop'), pgConstraints(RESTORED));
 check('Postgres restore has the same indexes', pgIndexes('shop'), pgIndexes(RESTORED));
@@ -136,7 +148,7 @@ docker(
   'mongorestore',
   '--quiet',
   '--gzip',
-  '--archive=/tmp/shop.archive',
+  '--archive=/var/backups/shop.archive',
   '--drop',
   '--nsFrom=shop.*',
   `--nsTo=${RESTORED}.*`,
