@@ -7,6 +7,8 @@
 # Pushgateway (test metrics): http://localhost:9091; set AIQA_PUSHGATEWAY to it to send local runs.
 # Keycloak (tokens for PUT /products): http://localhost:8180, admin / admin; realm in keycloak/.
 # The order service over TLS: https://localhost:8443 (private CA; http://localhost:8089 redirects).
+# Traces (Jaeger): http://localhost:16686. WireMock admin: http://localhost:8091/__admin.
+# Toxiproxy API (faults between the order service and its databases): http://localhost:8474.
 name: aiqa-stack
 
 services:
@@ -117,9 +119,13 @@ services:
     # the consumer gives up. Docker's growing pause between restarts rides out either.
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgres://aiqa:aiqa@postgres:5432/shop
-      MONGO_URL: mongodb://mongo:27017
+      # Postgres and MongoDB through Toxiproxy, so the fault specs can slow or cut the connection.
+      # With no toxic set it passes bytes through unchanged.
+      DATABASE_URL: postgres://aiqa:aiqa@toxiproxy:15432/shop
+      MONGO_URL: mongodb://toxiproxy:17017/?directConnection=true
       KAFKA_BROKERS: kafka:19092
+      # Traces to Jaeger, for the tracing specs and http://localhost:16686.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
       # Product writes need a token with the catalog-admin role. Keys come from inside the network.
       AUTH_ISSUER: http://localhost:8180/realms/aiqa
       AUTH_JWKS_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/certs
@@ -127,8 +133,9 @@ services:
       # POST /debug/cpu-profile, for the flame graph of a load run (pnpm perf:load <profile> --flame).
       # Local stack only.
       DEBUG_PROFILING: 'true'
-      # Webhooks may only be delivered to the data-tests container, where the webhook specs listen.
-      WEBHOOK_ALLOWED_HOSTS: data-tests
+      # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
+      # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
+      WEBHOOK_ALLOWED_HOSTS: data-tests,wiremock
     # Host port 8088, not 8080: Jenkins and many dev tools already listen on 8080.
     ports: ['8088:8080', '9464:9464', '50051:50051']
     depends_on:
@@ -137,6 +144,8 @@ services:
       kafka: { condition: service_healthy }
       keycloak: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
+      toxiproxy: { condition: service_started }
+      jaeger: { condition: service_started }
     healthcheck:
       test:
         [
@@ -167,6 +176,31 @@ services:
       interval: 2s
       timeout: 3s
       retries: 30
+
+  # Sits between the order service and Postgres and MongoDB (toxiproxy/toxiproxy.json). The fault
+  # specs add latency or cut a link through its API on 8474, and take the fault away afterwards.
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0
+    command: ['-host=0.0.0.0', '-config=/config/toxiproxy.json']
+    volumes: ['./toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro']
+    ports: ['8474:8474']
+    depends_on:
+      postgres: { condition: service_healthy }
+      mongo: { condition: service_healthy }
+
+  # Stands in for a webhook receiver: the virtualisation specs give it answers (a 503, a reset
+  # connection) through its admin API and read back what the order service sent it.
+  wiremock:
+    image: wiremock/wiremock:3.13.2
+    command: ['--disable-banner']
+    ports: ['8091:8080']
+
+  # Traces from the order service over OTLP; the tracing specs read them back from its query API.
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    # Its OTLP receiver and query API listen on localhost unless told otherwise.
+    environment: { JAEGER_LISTEN_HOST: 0.0.0.0 }
+    ports: ['16686:16686', '4318:4318']
 
   prometheus:
     image: prom/prometheus:v3.16.0
@@ -305,6 +339,10 @@ services:
       EDGE_HTTP_URL: http://edge:8089
       # The order service reaches this container by its service name, for the webhook specs.
       AIQA_WEBHOOK_HOST: data-tests
+      WIREMOCK_URL: http://wiremock:8080
+      TOXIPROXY_URL: http://toxiproxy:8474
+      JAEGER_URL: http://jaeger:16686
+      PROMETHEUS_URL: http://prometheus:9090
       # Set only to run the demo failure (CI's demo_failure input); empty skips it.
       AIQA_DEMO_FAILURE: ${AIQA_DEMO_FAILURE:-}
     volumes:

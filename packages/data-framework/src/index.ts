@@ -6,3 +6,6 @@ export * from './openapi';
 export * from './auth';
 export * from './rabbit';
 export * from './grpc';
+export * from './wiremock';
+export * from './toxiproxy';
+export * from './jaeger';

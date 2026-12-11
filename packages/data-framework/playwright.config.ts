@@ -22,7 +22,10 @@ export default defineConfig<object, { environment: Environment }>({
   ],
   projects: [
     { name: 'stack', testMatch: /setup\/.*\.setup\.ts/ },
-    { name: 'data', dependencies: ['stack'], testIgnore: [/setup\//, /environments\//] },
+    { name: 'data', dependencies: ['stack'], testIgnore: [/setup\//, /environments\//, /faults\//] },
+    // Faults put on the order service's own links reach every request it handles, so they wait for
+    // the rest of the data suites and run one test at a time.
+    { name: 'faults', dependencies: ['data'], testMatch: /faults\/.*\.spec\.ts/, fullyParallel: false },
     // `pnpm test:matrix`: the environment smoke, once per environment, all in this one run.
     ...(process.env.AIQA_MATRIX
       ? readEnvironments().map((environment) => ({

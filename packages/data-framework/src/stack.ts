@@ -26,7 +26,22 @@ export const stack = {
    * service cannot call back into a run on the host machine.
    */
   webhookHost: process.env.AIQA_WEBHOOK_HOST || undefined,
+  /**
+   * The stack's helpers for faults and observability. Each defaults to the port `pnpm stack:up`
+   * publishes; "none" (the Kubernetes chart, which deploys none of them) makes their specs skip.
+   */
+  wiremockUrl: optionalUrl(process.env.WIREMOCK_URL, 'http://localhost:8091'),
+  /** The host name the order service reaches WireMock on, for webhook URLs. */
+  wiremockHost: process.env.WIREMOCK_HOST ?? 'wiremock',
+  toxiproxyUrl: optionalUrl(process.env.TOXIPROXY_URL, 'http://localhost:8474'),
+  jaegerUrl: optionalUrl(process.env.JAEGER_URL, 'http://localhost:16686'),
+  prometheusUrl: optionalUrl(process.env.PROMETHEUS_URL, 'http://localhost:9090'),
 };
+
+function optionalUrl(value: string | undefined, fallback: string): string | undefined {
+  if (value === 'none') return undefined;
+  return value || fallback;
+}
 
 export const TOPICS = {
   placed: 'orders.placed',
