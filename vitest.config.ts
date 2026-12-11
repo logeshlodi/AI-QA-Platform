@@ -21,6 +21,8 @@ export default defineConfig({
     include: [
       'packages/{shared,ux,ai-engine,self-healing-engine,reporting-engine,test-data-engine,interview-learning,ai-agents,mcp-server,cli,load-tests,templates,mobile-framework}/tests/**/*.test.ts',
       'apps/order-service/tests/**/*.test.ts',
+      // Only the unit tests: the other contract-tests projects need pacts, a mock or the stack.
+      'packages/contract-tests/tests/unit/**/*.test.ts',
       'apps/web/tests/**/*.test.ts',
       'apps/documentation/tests/**/*.test.ts',
       'scripts/tests/**/*.test.ts',
