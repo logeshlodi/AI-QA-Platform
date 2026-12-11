@@ -15,7 +15,7 @@ import {
 import { config, TOPICS } from './config';
 import { openApiDocument, type OrderAccepted, type ProductView } from './api';
 import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
-import { placedOrder, productUpsert } from './contract';
+import { placedOrder, productUpsert, type PlacedOrder } from './contract';
 import { confirmedEvent, deadLetterEvent, rejectedEvent } from './events';
 import {
   decodeCursor,
@@ -26,6 +26,7 @@ import {
   readOrder,
   recordAudit,
   saveOrder,
+  type Outcome,
 } from './db';
 import {
   handlingRetries,
@@ -96,6 +97,23 @@ const publish = (topic: string, key: string, value: unknown) =>
   producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: messageHeaders() }] });
 
 /** One message from orders.placed, start to finish. */
+/** The audit line, the Kafka and RabbitMQ events and the webhooks for a decided order. */
+async function announce(order: PlacedOrder, outcome: Exclude<Outcome, { kind: 'duplicate' }>): Promise<void> {
+  if (outcome.kind === 'confirmed') {
+    await recordAudit({ orderId: order.id, event: 'confirmed' });
+    const event = confirmedEvent(order);
+    await publish(TOPICS.confirmed, order.id, event);
+    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
+    void webhooks.deliver('order.confirmed', event);
+  } else {
+    await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
+    const event = rejectedEvent(order, outcome.reason);
+    await publish(TOPICS.rejected, order.id, event);
+    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
+    void webhooks.deliver('order.rejected', event);
+  }
+}
+
 async function handle(raw: string | undefined, key: string | undefined): Promise<void> {
   const started = performance.now();
   let json: unknown;
@@ -122,19 +140,20 @@ async function handle(raw: string | undefined, key: string | undefined): Promise
     log('duplicate order ignored', { orderId: order.id });
     return;
   }
-  if (outcome.kind === 'confirmed') {
-    await recordAudit({ orderId: order.id, event: 'confirmed' });
-    const event = confirmedEvent(order);
-    await publish(TOPICS.confirmed, order.id, event);
-    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
-    void webhooks.deliver('order.confirmed', event);
-  } else {
-    await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
-    const event = rejectedEvent(order, outcome.reason);
-    await publish(TOPICS.rejected, order.id, event);
-    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
-    void webhooks.deliver('order.rejected', event);
-  }
+  // Postgres has committed the decision, so announcing it is retried here on its own. A retry of the
+  // whole message would find the order saved, count it as a duplicate and never announce it: an
+  // order stored as confirmed with no audit line and no event (found by the chaos spec).
+  await retryTransient(() => announce(order, outcome), {
+    maxMs: config.dependencyRetryMs,
+    onRetry: (error, attempt) => {
+      handlingRetries.add(1);
+      log('dependency unavailable; retrying the announcement', {
+        orderId: order.id,
+        error: (error as Error).message,
+        attempt,
+      });
+    },
+  });
   processingSeconds.record((performance.now() - started) / 1000, { outcome: outcome.kind });
   log(`order ${outcome.kind}`, { orderId: order.id });
 }

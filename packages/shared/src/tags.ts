@@ -53,6 +53,10 @@ export const TAGS = {
     '@legacy': 'kept for comparison with an older approach',
     '@demo-failure': 'fails on purpose, for the report demo',
     '@quarantine': 'known flaky, held out of the blocking run',
+    '@virtualisation': 'a stubbed third party (WireMock) stands in for a real one',
+    '@resilience': 'behaviour while a dependency is slow, cut off or flapping (Toxiproxy)',
+    '@observability': 'traces and metrics the service emits (Jaeger, Prometheus)',
+    '@synthetic': 'a scheduled probe of a live journey with time budgets',
   },
 } as const;
 
