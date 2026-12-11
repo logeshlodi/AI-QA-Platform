@@ -122,6 +122,10 @@ jobs:
       # One command: build the order service, start Postgres, MongoDB, Kafka, run the suites in a container.
       - run: pnpm stack:test
         env: { AIQA_DEMO_FAILURE: "${{ inputs.demo_failure && '1' || '' }}" }
+      # Back up both databases as the suites left them, restore each beside the original and compare,
+      # then restart each under the running service and check it still confirms an order.
+      - name: Backup, restore and failover
+        run: pnpm stack:backup-check
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service

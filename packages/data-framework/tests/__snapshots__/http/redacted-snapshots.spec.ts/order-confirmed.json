@@ -1,0 +1,20 @@
+{
+  "currency": "USD",
+  "customerId": "<uuid-1>",
+  "id": "<uuid-2>",
+  "lines": [
+    {
+      "quantity": 2,
+      "sku": "<sku-1>",
+      "unitPriceCents": 1250
+    },
+    {
+      "quantity": 3,
+      "sku": "<sku-2>",
+      "unitPriceCents": 399
+    }
+  ],
+  "rejectionReason": null,
+  "status": "confirmed",
+  "totalCents": 3697
+}

@@ -4,6 +4,7 @@ import { config } from './config';
 import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
+import { CUSTOMER_ORDERS_PAGE, POSTGRES_SCHEMA } from './schema';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
 // An idle connection that breaks (Postgres restarted) emits 'error' on the pool; without a handler
@@ -22,34 +23,7 @@ export const audit = (): Collection<AuditEvent> =>
 
 /** Schema is created by the service at start-up; tests read it, they never create it. */
 export async function migrate(): Promise<void> {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS products (
-      sku         TEXT PRIMARY KEY,
-      name        TEXT NOT NULL,
-      price_cents INTEGER NOT NULL CHECK (price_cents > 0),
-      stock       INTEGER NOT NULL CHECK (stock >= 0)
-    );
-    CREATE TABLE IF NOT EXISTS orders (
-      id               UUID PRIMARY KEY,
-      customer_id      UUID NOT NULL,
-      status           TEXT NOT NULL CHECK (status IN ('confirmed', 'rejected')),
-      total_cents      INTEGER NOT NULL CHECK (total_cents >= 0),
-      currency         CHAR(3) NOT NULL,
-      rejection_reason TEXT,
-      created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-    );
-    CREATE TABLE IF NOT EXISTS order_lines (
-      order_id         UUID NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
-      line_no          INTEGER NOT NULL,
-      sku              TEXT NOT NULL,
-      quantity         INTEGER NOT NULL CHECK (quantity > 0),
-      unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
-      PRIMARY KEY (order_id, line_no)
-    );
-    -- A customer's orders, newest first (GET /customers/{id}/orders): an index scan, never a sort,
-    -- however many orders there are (the volume profile seeds a million).
-    CREATE INDEX IF NOT EXISTS orders_customer_recent ON orders (customer_id, created_at DESC, id DESC);
-  `);
+  await pool.query(POSTGRES_SCHEMA);
   // One audit event of each kind per order: a redelivered message cannot add a second one.
   await audit().createIndex({ orderId: 1, event: 1 }, { unique: true, name: 'order_event_unique' });
 }
@@ -200,12 +174,12 @@ export async function listCustomerOrders(
   limit: number,
   after?: { createdAt: string; id: string },
 ): Promise<{ orders: OrderSummary[]; next?: string }> {
-  const rows = await pool.query(
-    `SELECT id, status, total_cents, currency, created_at FROM orders
-     WHERE customer_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
-     ORDER BY created_at DESC, id DESC LIMIT $4`,
-    [customerId, after?.createdAt ?? null, after?.id ?? null, limit + 1],
-  );
+  const rows = await pool.query(CUSTOMER_ORDERS_PAGE, [
+    customerId,
+    after?.createdAt ?? null,
+    after?.id ?? null,
+    limit + 1,
+  ]);
   const page = rows.rows.slice(0, limit).map((r) => ({
     id: r.id as string,
     status: r.status as 'confirmed' | 'rejected',

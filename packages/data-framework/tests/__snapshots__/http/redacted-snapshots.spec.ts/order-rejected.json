@@ -1,0 +1,15 @@
+{
+  "currency": "USD",
+  "customerId": "<uuid-1>",
+  "id": "<uuid-2>",
+  "lines": [
+    {
+      "quantity": 2,
+      "sku": "<sku-1>",
+      "unitPriceCents": 700
+    }
+  ],
+  "rejectionReason": "insufficient stock for <sku-1>: wanted 2, have 1",
+  "status": "rejected",
+  "totalCents": 1400
+}

@@ -1,0 +1,31 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`report snapshots > the Allure summary for a run with failures and a retried test 1`] = `
+"### Allure report: 5 tests, 1 failed
+
+| Suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| API | 2 | 0 | 0 |
+| Data | 1 | 0 | 0 |
+| UI | 0 | 1 | 1 |
+
+| Failure category | Tests |
+| --- | ---: |
+| Test defects | 1 |
+
+The full report, with history, traces and the service's log lines: the allure-report artifact.
+"
+`;
+
+exports[`report snapshots > the Allure summary when nothing failed 1`] = `
+"### Allure report: 1 tests, 0 failed
+
+| Suite | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| API | 1 | 0 | 0 |
+
+No failures.
+
+The full report, with history, traces and the service's log lines: here.
+"
+`;
