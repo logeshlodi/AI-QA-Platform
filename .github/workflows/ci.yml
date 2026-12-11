@@ -214,8 +214,10 @@ jobs:
       - name: Storefront client against a Prism mock of the OpenAPI document
         run: |
           pnpm -s contract:openapi print > "$RUNNER_TEMP/openapi.json"
-          docker run -d --name prism -p 4010:4010 -v "$RUNNER_TEMP:/spec:ro" stoplight/prism:5.15.10 mock -h 0.0.0.0 /spec/openapi.json
-          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:4010/livez && break; sleep 1; done
+          # Prism's default forks a worker through Node's cluster module, which crashes in this image
+          # ("reading 'isPrimary'"), so it runs in one process. Any HTTP answer means it is listening.
+          docker run -d --name prism -p 4010:4010 -v "$RUNNER_TEMP:/spec:ro" stoplight/prism:5.15.10 mock --multiprocess=false -h 0.0.0.0 /spec/openapi.json
+          for i in $(seq 60); do curl -s -o /dev/null http://localhost:4010/ && break; sleep 1; done
           PRISM_URL=http://localhost:4010 pnpm --filter @aiqa/contract-tests test:mock
       - name: Prism log
         if: failure()
