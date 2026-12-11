@@ -13,8 +13,15 @@ export class GraphQlClient {
     private readonly endpoint: string,
   ) {}
 
-  async query<T>(query: string, variables: Record<string, unknown> = {}): Promise<GraphQlResult<T>> {
-    const response = await this.request.post(this.endpoint, { data: { query, variables } });
+  /** `operationName` picks one operation when the document holds several. */
+  async query<T>(
+    query: string,
+    variables: Record<string, unknown> = {},
+    operationName?: string,
+  ): Promise<GraphQlResult<T>> {
+    const response = await this.request.post(this.endpoint, {
+      data: { query, variables, ...(operationName ? { operationName } : {}) },
+    });
     const body = (await response.json()) as { data?: T; errors?: { message: string }[] };
     return { status: response.status(), data: body.data, errors: body.errors };
   }

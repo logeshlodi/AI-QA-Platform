@@ -30,9 +30,14 @@ test.describe(
       expect(Object.keys(contract.document.paths).sort()).toEqual([
         '/customers/{id}/orders',
         '/health',
+        '/livez',
         '/orders',
         '/orders/{id}',
+        '/orders/{id}/events',
         '/products/{sku}',
+        '/readyz',
+        '/webhooks',
+        '/webhooks/{id}',
       ]);
     });
 

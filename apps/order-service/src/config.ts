@@ -18,6 +18,22 @@ export const config = {
   parallelPartitions: process.env.PARALLEL_PARTITIONS !== 'false',
   /** Order outcomes are also fanned out on RabbitMQ when this is set (notifications.ts). */
   rabbitmqUrl: process.env.RABBITMQ_URL || undefined,
+  /**
+   * Requests a client may make per window when it names itself with x-client-id (http-behaviour.ts).
+   * Anonymous callers, the load tests among them, are not counted.
+   */
+  rateLimit: Number(process.env.RATE_LIMIT ?? 60),
+  rateLimitWindowMs: Number(process.env.RATE_LIMIT_WINDOW_MS ?? 60_000),
+  /**
+   * Hosts a webhook may be delivered to, comma-separated (webhooks.ts). Empty turns webhooks off: a
+   * service that calls any URL it is given can be pointed at its own network (SSRF).
+   */
+  webhookAllowedHosts: (process.env.WEBHOOK_ALLOWED_HOSTS ?? '')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+  /** How long in-flight HTTP requests may take to finish on SIGTERM before their sockets are closed. */
+  shutdownGraceMs: Number(process.env.SHUTDOWN_GRACE_MS ?? 5_000),
 };
 
 /** Topic names are the contract with the outside world: tests and other services use these. */

@@ -154,6 +154,45 @@ describe('bearer-token checks', () => {
 });
 
 describe('auth configuration', () => {
+  it('accepts the scheme name in any case, as HTTP says it is case-insensitive', async () => {
+    expect(await authorize(`bearer ${await token()}`, ROLE)).toMatchObject({ ok: true });
+    expect(await authorize(`BEARER ${await token()}`, ROLE)).toMatchObject({ ok: true });
+  });
+
+  it('takes an access token, and refuses an ID token or a refresh token from the same issuer', async () => {
+    expect(await authorize(`Bearer ${await token({ typ: 'Bearer' })}`, ROLE)).toMatchObject({ ok: true });
+    for (const typ of ['ID', 'Refresh', 'Offline'])
+      expect(await authorize(`Bearer ${await token({ typ })}`, ROLE)).toEqual({
+        ok: false,
+        status: 401,
+        error: 'invalid_token',
+        description: `a ${typ} token is not an access token`,
+      });
+  });
+
+  it('refuses a token that never expires, or is not valid yet', async () => {
+    const forever = await new SignJWT({ iss: ISSUER, aud: 'order-service', realm_access: { roles: [ROLE] } })
+      .setProtectedHeader({ alg: 'RS256', kid: 'trusted' })
+      .setIssuedAt()
+      .sign(trusted.privateKey);
+    expect(await authorize(`Bearer ${forever}`, ROLE)).toMatchObject({
+      status: 401,
+      description: "the token's exp is not accepted",
+    });
+    const later = Math.floor(Date.now() / 1000) + 3600;
+    expect(await authorize(`Bearer ${await token({ nbf: later })}`, ROLE)).toMatchObject({
+      status: 401,
+      description: "the token's nbf is not accepted",
+    });
+  });
+
+  it('refuses an opaque token (not a JWT), as a reference token would need introspection', async () => {
+    expect(await authorize('Bearer 2YotnFZFEjr1zCsicMWpAA', ROLE)).toMatchObject({
+      status: 401,
+      description: 'the token is not valid',
+    });
+  });
+
   it('is off without AUTH_ISSUER, and derives the JWKS URL from the issuer', () => {
     expect(authConfigFromEnv({})).toBeUndefined();
     expect(authConfigFromEnv({ AUTH_ISSUER: ISSUER })).toEqual({

@@ -63,7 +63,8 @@ export function createAuthorizer(
 ): Authorizer {
   return async (authorization, role) => {
     if (!authorization) return noCredentials;
-    const match = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/.exec(authorization);
+    // The scheme name is case-insensitive (RFC 9110 section 11.1): "bearer" is as good as "Bearer".
+    const match = /^Bearer ([A-Za-z0-9._~+/-]+=*)$/i.exec(authorization);
     if (!match) return unauthorized('the Authorization header must be "Bearer <token>"');
 
     let payload: JWTPayload;
@@ -73,6 +74,8 @@ export function createAuthorizer(
         audience: config.audience,
         // Only the algorithm Keycloak signs with: never "none", never a symmetric one an attacker can forge.
         algorithms: ['RS256'],
+        // jose accepts a token with no exp at all; one that never expires is never acceptable here.
+        requiredClaims: ['exp'],
       }));
     } catch (error) {
       if (error instanceof errors.JWTExpired) return unauthorized('the token has expired');
@@ -87,6 +90,10 @@ export function createAuthorizer(
       return unauthorized('the token is not valid');
     }
 
+    // Keycloak marks what a token is for in typ. An ID token says who signed in, and a refresh token is
+    // for Keycloak alone; only an access token ("Bearer") may call an API.
+    if (payload.typ !== undefined && payload.typ !== 'Bearer')
+      return unauthorized(`a ${String(payload.typ)} token is not an access token`);
     if (!rolesOf(payload).includes(role)) {
       return {
         ok: false,

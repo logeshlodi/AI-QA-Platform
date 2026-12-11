@@ -17,35 +17,41 @@ How to read a row:
 
 ## Functional
 
-| Type                                     | Example                                                                                        | CI                                     | Status  |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------- | ------- |
-| Unit                                     | `packages/self-healing-engine/tests`, `packages/reporting-engine/tests`                        | `ci.yml#quality`                       | running |
-| Mutation                                 | `stryker.config.mjs`                                                                           | `mutation.yml#mutation`                | running |
-| Component (React, per story)             | `packages/dashboard/tests`                                                                     | `ci.yml#components`                    | running |
-| API: REST                                | `packages/api-framework/tests/restful-booker`                                                  | `ci.yml#api`                           | running |
-| API: GraphQL                             | `packages/api-framework/tests/graphql`                                                         | `ci.yml#api`                           | running |
-| API: SOAP                                | `packages/api-framework/tests/soap`                                                            | `ci.yml#api`                           | running |
-| API: gRPC                                | `packages/data-framework/tests/grpc`                                                           | `ci.yml#data`                          | running |
-| API: schema check against OpenAPI        | `packages/data-framework/tests/http/openapi.spec.ts`                                           | `ci.yml#data`                          | running |
-| Integration: Postgres                    | `packages/data-framework/tests/postgres`                                                       | `ci.yml#data`                          | running |
-| Integration: MongoDB                     | `packages/data-framework/tests/mongodb`                                                        | `ci.yml#data`                          | running |
-| Integration: Kafka                       | `packages/data-framework/tests/kafka`                                                          | `ci.yml#data`, `ci.yml#data-kafka-4-2` | running |
-| Integration: RabbitMQ                    | `packages/data-framework/tests/rabbitmq`                                                       | `ci.yml#data`                          | running |
-| Idempotency (no doubled orders)          | `packages/data-framework/tests/flows/order-flow.spec.ts`                                       | `ci.yml#data`                          | running |
-| Concurrency (parallel orders, one stock) | `packages/data-framework/tests/flows/concurrency.spec.ts`                                      | `ci.yml#data`                          | running |
-| End to end (UI journeys)                 | `packages/playwright-framework/tests/journeys`                                                 | `ci.yml#ui`                            | running |
-| Cross-browser (three engines)            | `packages/playwright-framework/tests/smoke`                                                    | `ci.yml#ui`, `ci.yml#branded`          | running |
-| End to end (own web app, Keycloak)       | `apps/web/tests/e2e/auth.spec.ts`                                                              | `ci.yml#web`                           | running |
-| Desktop app and browser extension        | `packages/playwright-framework/tests/desktop`, `packages/playwright-framework/tests/extension` | `ci.yml#desktop`                       | running |
-| Mobile: native (emulator)                | `packages/mobile-framework/tests/android`                                                      | `android.yml#android`                  | running |
-| Mobile: framework (fake driver)          | `packages/mobile-framework/tests/fake`                                                         | `mobile-fake.yml#mobile-fake`          | running |
-| Mobile: cloud devices                    | `.github/workflows/cloud-grid.yml`                                                             | `cloud-grid.yml#native`                | running |
-| Page structure (ARIA snapshot)           | `packages/playwright-framework/tests/locators/aria-snapshot.spec.ts`                           | `ci.yml#ui`                            | running |
-| Self-healing locators                    | `packages/playwright-framework/tests/healing`                                                  | `ci.yml#ui`                            | running |
-| Flaky-test detection (repeat changed)    | `.github/workflows/ci.yml`                                                                     | `ci.yml#changed-specs`                 | running |
-| Generated project (installation)         | `packages/templates`                                                                           | `ci.yml#templates`                     | running |
-| PDF report generation                    | `packages/playwright-framework/tests/reporting/pdf-report.spec.ts`                             | `ci.yml#ui`                            | running |
-| AI agents: labelled evals                | `packages/ai-agents/tests/judge.test.ts`                                                       | `jenkins:Jenkinsfile.agents-nightly`   | running |
+| Type                                         | Example                                                                                                                                              | CI                                     | Status  |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- | ------- |
+| Unit                                         | `packages/self-healing-engine/tests`, `packages/reporting-engine/tests`                                                                              | `ci.yml#quality`                       | running |
+| Mutation                                     | `stryker.config.mjs`                                                                                                                                 | `mutation.yml#mutation`                | running |
+| Component (React, per story)                 | `packages/dashboard/tests`                                                                                                                           | `ci.yml#components`                    | running |
+| API: REST                                    | `packages/api-framework/tests/restful-booker`                                                                                                        | `ci.yml#api`                           | running |
+| API: GraphQL                                 | `packages/api-framework/tests/graphql`                                                                                                               | `ci.yml#api`                           | running |
+| API: SOAP                                    | `packages/api-framework/tests/soap`                                                                                                                  | `ci.yml#api`                           | running |
+| API: gRPC                                    | `packages/data-framework/tests/grpc`                                                                                                                 | `ci.yml#data`                          | running |
+| API: schema check against OpenAPI            | `packages/data-framework/tests/http/openapi.spec.ts`                                                                                                 | `ci.yml#data`                          | running |
+| API versioning, readiness, graceful shutdown | `packages/data-framework/tests/http/versioning.spec.ts`, `apps/order-service/tests/shutdown.test.ts`                                                 | `ci.yml#data`, `ci.yml#quality`        | running |
+| API auth: every kind of token                | `packages/data-framework/tests/http/token-kinds.spec.ts`, `packages/data-framework/tests/http/auth.spec.ts`, `apps/order-service/tests/auth.test.ts` | `ci.yml#data`, `ci.yml#quality`        | running |
+| API: HTTP behaviour (paging, ETag, 429, SSE) | `packages/data-framework/tests/http/http-behaviour.spec.ts`, `apps/order-service/tests/http-behaviour.test.ts`                                       | `ci.yml#data`, `ci.yml#quality`        | running |
+| API: webhooks                                | `packages/data-framework/tests/http/webhooks.spec.ts`, `apps/order-service/tests/webhooks.test.ts`                                                   | `ci.yml#data`, `ci.yml#quality`        | running |
+| API: problem details (RFC 9457)              | `packages/data-framework/tests/http/problem-details.spec.ts`                                                                                         | `ci.yml#data`                          | running |
+| API: GraphQL depth                           | `packages/api-framework/tests/graphql/depth.spec.ts`                                                                                                 | `ci.yml#api`                           | running |
+| Integration: Postgres                        | `packages/data-framework/tests/postgres`                                                                                                             | `ci.yml#data`                          | running |
+| Integration: MongoDB                         | `packages/data-framework/tests/mongodb`                                                                                                              | `ci.yml#data`                          | running |
+| Integration: Kafka                           | `packages/data-framework/tests/kafka`                                                                                                                | `ci.yml#data`, `ci.yml#data-kafka-4-2` | running |
+| Integration: RabbitMQ                        | `packages/data-framework/tests/rabbitmq`                                                                                                             | `ci.yml#data`                          | running |
+| Idempotency (no doubled orders)              | `packages/data-framework/tests/flows/order-flow.spec.ts`                                                                                             | `ci.yml#data`                          | running |
+| Concurrency (parallel orders, one stock)     | `packages/data-framework/tests/flows/concurrency.spec.ts`                                                                                            | `ci.yml#data`                          | running |
+| End to end (UI journeys)                     | `packages/playwright-framework/tests/journeys`                                                                                                       | `ci.yml#ui`                            | running |
+| Cross-browser (three engines)                | `packages/playwright-framework/tests/smoke`                                                                                                          | `ci.yml#ui`, `ci.yml#branded`          | running |
+| End to end (own web app, Keycloak)           | `apps/web/tests/e2e/auth.spec.ts`                                                                                                                    | `ci.yml#web`                           | running |
+| Desktop app and browser extension            | `packages/playwright-framework/tests/desktop`, `packages/playwright-framework/tests/extension`                                                       | `ci.yml#desktop`                       | running |
+| Mobile: native (emulator)                    | `packages/mobile-framework/tests/android`                                                                                                            | `android.yml#android`                  | running |
+| Mobile: framework (fake driver)              | `packages/mobile-framework/tests/fake`                                                                                                               | `mobile-fake.yml#mobile-fake`          | running |
+| Mobile: cloud devices                        | `.github/workflows/cloud-grid.yml`                                                                                                                   | `cloud-grid.yml#native`                | running |
+| Page structure (ARIA snapshot)               | `packages/playwright-framework/tests/locators/aria-snapshot.spec.ts`                                                                                 | `ci.yml#ui`                            | running |
+| Self-healing locators                        | `packages/playwright-framework/tests/healing`                                                                                                        | `ci.yml#ui`                            | running |
+| Flaky-test detection (repeat changed)        | `.github/workflows/ci.yml`                                                                                                                           | `ci.yml#changed-specs`                 | running |
+| Generated project (installation)             | `packages/templates`                                                                                                                                 | `ci.yml#templates`                     | running |
+| PDF report generation                        | `packages/playwright-framework/tests/reporting/pdf-report.spec.ts`                                                                                   | `ci.yml#ui`                            | running |
+| AI agents: labelled evals                    | `packages/ai-agents/tests/judge.test.ts`                                                                                                             | `jenkins:Jenkinsfile.agents-nightly`   | running |
 
 ## Non-functional
 
@@ -92,7 +98,6 @@ How to read a row:
 | Resilience under faults (Toxiproxy)            |         |     | planned |
 | Event-driven depth (ordering, poison, saga)    |         |     | planned |
 | Distributed tracing assertions                 |         |     | planned |
-| API versioning, readiness, graceful shutdown   |         |     | planned |
 | Snapshot: Vitest (reports, CLI output)         |         |     | planned |
 | Snapshot: API responses, redacted              |         |     | planned |
 | Document and file comparison                   |         |     | planned |
@@ -114,10 +119,5 @@ How to read a row:
 | Upgrade keeps run history                      |         |     | planned |
 | Compliance (no PII in logs, cards masked)      |         |     | planned |
 | Payments: ISO 8583 and ISO 20022               |         |     | planned |
-| API auth: every kind of token                  |         |     | planned |
-| API: HTTP behaviour (paging, ETag, 429, SSE)   |         |     | planned |
-| API: webhooks                                  |         |     | planned |
-| API: problem details (RFC 9457)                |         |     | planned |
-| API: GraphQL depth                             |         |     | planned |
 | API: mocking from OpenAPI (Prism)              |         |     | planned |
 | API: Postman collection with Newman            |         |     | planned |
