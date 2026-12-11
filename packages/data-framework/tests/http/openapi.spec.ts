@@ -202,7 +202,7 @@ test.describe(
         });
         // A product response checked as if it answered GET /orders/{id}: wrong status for that operation.
         expect((await contract.check('GET', '/orders/{id}', created)).problems).toEqual([
-          'status 201 is not documented (documented: 200, 404, 503)',
+          'status 201 is not documented (documented: 200, 304, 404, 429, 503)',
         ]);
         // And an undocumented route.
         expect((await contract.check('DELETE', '/orders/{id}', created)).ok).toBe(false);

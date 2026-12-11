@@ -17,11 +17,16 @@ export function trackConnections(server: http.Server): (timeoutMs?: number) => P
     socket.on('close', () => busy.delete(socket));
   });
   server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
-    busy.set(req.socket, true);
+    // Keep the socket from the start of the request, because Node detaches it from `req` once the
+    // response is done, and by 'finish' `req.socket` can already be null.
+    const socket = req.socket;
+    busy.set(socket, true);
     res.on('finish', () => {
-      busy.set(req.socket, false);
+      // A socket that closed while the request ran has already left the map; do not add it back.
+      if (!busy.has(socket)) return;
+      busy.set(socket, false);
       // Once shutting down, a connection whose request is answered is closed, not kept alive.
-      if (closing) req.socket.end();
+      if (closing) socket.end();
     });
   });
 
@@ -37,6 +42,6 @@ export function trackConnections(server: http.Server): (timeoutMs?: number) => P
         clearTimeout(timer);
         resolve();
       });
-      for (const [socket, isBusy] of busy) if (!isBusy) socket.end();
+      for (const [socket, isBusy] of busy) if (!isBusy && !socket.destroyed) socket.end();
     });
 }
