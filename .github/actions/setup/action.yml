@@ -31,6 +31,14 @@ runs:
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-${{ inputs.browsers }}
+    # Ubuntu 26.04 runner image 20261207 shipped with only Microsoft's package source in apt, so
+    # `--with-deps` could not find the fonts the browsers need (10 Dec: "Unable to locate package
+    # fonts-unifont"). The script adds the Ubuntu archive when it is missing; on a complete image it
+    # changes nothing.
+    - name: Make sure apt can reach the Ubuntu archive
+      if: inputs.browsers != '' && inputs.system-deps == 'true' && runner.os == 'Linux'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/ensure-ubuntu-apt.sh"
     - name: Install Playwright browsers (${{ inputs.browsers }})
       if: inputs.browsers != ''
       shell: bash

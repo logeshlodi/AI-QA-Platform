@@ -108,7 +108,16 @@ export async function killInBackground(driver: Browser, appId: string): Promise<
   // on the emulator: the process stayed). Opening another app first makes it an ordinary cached
   // process, which is what Android reclaims under memory pressure.
   await shell(driver, 'am', ['start', '-W', '-a', 'android.settings.SETTINGS']);
-  await shell(driver, 'am', ['kill', appId]);
+  // Android moves a process it has just left into the "cached" group a moment later, and `am kill`
+  // skips it until then (10 Dec: one kill, sent too early, left the process running for good). Ask
+  // again until it is gone; on a fast device the first kill already works.
+  await driver.waitUntil(
+    async () => {
+      await shell(driver, 'am', ['kill', appId]);
+      return !(await hasProcess(driver, appId));
+    },
+    { timeout: 30_000, interval: 2_000, timeoutMsg: `am kill did not stop ${appId} in the background` },
+  );
 }
 
 /** Whether the app has a running process (`pidof`): false after Android killed it. */
