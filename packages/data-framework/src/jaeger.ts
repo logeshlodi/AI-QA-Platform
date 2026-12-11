@@ -36,11 +36,17 @@ export function newTraceparent(): { traceId: string; traceparent: string } {
 export class Jaeger {
   constructor(private readonly baseUrl: string) {}
 
-  async isUp(): Promise<boolean> {
+  /**
+   * 'ok' once the query API answers, otherwise what it answered or why it could not be reached, so a
+   * spec that waits on it fails with the reason rather than with a bare false.
+   */
+  async health(): Promise<string> {
     try {
-      return (await fetch(`${this.baseUrl}/api/services`)).ok;
-    } catch {
-      return false;
+      const res = await fetch(`${this.baseUrl}/api/services`);
+      return res.ok ? 'ok' : `answered ${res.status}: ${(await res.text()).slice(0, 200)}`;
+    } catch (error) {
+      const cause = (error as { cause?: unknown }).cause;
+      return `unreachable: ${String(error)}${cause ? ` (${String(cause)})` : ''}`;
     }
   }
 

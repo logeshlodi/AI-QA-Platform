@@ -25,7 +25,7 @@ const dbSystem = (s: Span) => tag(s, 'db.system.name') ?? tag(s, 'db.system');
 test.describe('Distributed tracing (OpenTelemetry to Jaeger)', { tag: ['@flow', '@observability'] }, () => {
   test.beforeEach(async () => {
     test.skip(!jaeger, 'Jaeger is not part of this stack');
-    await expect.poll(() => jaeger!.isUp(), { message: 'Jaeger answers' }).toBe(true);
+    await expect.poll(() => jaeger!.health(), { message: 'Jaeger answers' }).toBe('ok');
   });
 
   test('an order leaves one trace from the HTTP request through Kafka to Postgres and MongoDB', async ({

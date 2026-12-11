@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIRMED_ORDER_ID, exampleOrder, PACT_PRODUCT, PLACED_ORDER_ID } from '../../src/examples';
-import { StorefrontClient } from '../../src/storefront-client';
+import { OrderRefusedError, StorefrontClient } from '../../src/storefront-client';
 
 // The storefront team's position before the order service exists: only its OpenAPI document. Prism
 // (stoplight/prism) serves that document as a mock: it answers each operation with a response built
-// from the documented schema, and refuses a request the document does not allow (422) or that lacks
-// a token the document asks for (401). Running the real client against it shows the client and the
+// from the documented schema, and refuses a request the document does not allow (with the 400 the
+// document gives for a bad order) or that lacks a token the document asks for (401). Running the real client against it shows the client and the
 // document agree, from the start, with no service, database or Kafka.
 //
 // CI's contracts job starts Prism and sets PRISM_URL; without it these tests are skipped:
@@ -35,9 +35,10 @@ describe.skipIf(!PRISM)('storefront client against a Prism mock of the order ser
 
   it('is refused by the mock for an order the document does not allow', async () => {
     const order = exampleOrder(PLACED_ORDER_ID);
-    // quantity has a minimum of 1 in the document; Prism checks requests against it.
+    // quantity has a minimum of 1 in the document; Prism checks requests against it and answers with
+    // the 400 the document lists for a bad order, which the client turns into a refusal.
     order.lines[0]!.quantity = 0;
-    await expect(client.placeOrder(order)).rejects.toThrow(/answered 422/);
+    await expect(client.placeOrder(order)).rejects.toBeInstanceOf(OrderRefusedError);
   });
 
   it('is refused by the mock for a catalogue change without a token', async () => {
