@@ -199,6 +199,27 @@ jobs:
       - run: pnpm stack:up
       # The consumers write their pacts, which go to the broker as this commit on this branch.
       - run: pnpm test:contract:consumer
+      # Bi-directional: the pacts against the service's OpenAPI and AsyncAPI documents, no service needed.
+      - run: pnpm --filter @aiqa/contract-tests test:bidirectional
+      # On a pull request, the API document built from the base branch and from this one: a change that
+      # would break an existing client fails here, unless the pull request is labelled breaking-change.
+      - name: Breaking changes to the API since the base branch
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'breaking-change')
+        env: { BASE_REF: '${{ github.base_ref }}' }
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_REF"
+          pnpm -s contract:openapi breaking --base FETCH_HEAD
+      # The storefront client against Prism serving the OpenAPI document as a mock: the consumer's view
+      # before the service exists. Prism refuses requests the document does not allow.
+      - name: Storefront client against a Prism mock of the OpenAPI document
+        run: |
+          pnpm -s contract:openapi print > "$RUNNER_TEMP/openapi.json"
+          docker run -d --name prism -p 4010:4010 -v "$RUNNER_TEMP:/spec:ro" stoplight/prism:5.15.10 mock -h 0.0.0.0 /spec/openapi.json
+          for i in $(seq 60); do curl -sf -o /dev/null http://localhost:4010/livez && break; sleep 1; done
+          PRISM_URL=http://localhost:4010 pnpm --filter @aiqa/contract-tests test:mock
+      - name: Prism log
+        if: failure()
+        run: docker logs prism || true
       - run: pnpm contract:broker publish
       # The storefront's HTTP contract is replayed against the real service and the notifications
       # contract checked against the service's own event builders; both results go to the broker.
@@ -211,6 +232,8 @@ jobs:
             pnpm -s contract:broker can-i-deploy "$service" --to test
             pnpm -s contract:broker record-deployment "$service" --to test
           done
+      # The same journey as a Postman collection, run by Newman in Docker against the stack.
+      - run: pnpm test:newman
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service pact-broker
@@ -220,6 +243,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: pacts, path: packages/contract-tests/pacts, retention-days: 30 }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: newman, path: .aiqa/newman, retention-days: 14, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -8,6 +8,8 @@ export default defineConfig({
     alias: {
       '@aiqa/order-service/config': service('config.ts'),
       '@aiqa/order-service/events': service('events.ts'),
+      '@aiqa/order-service/api': service('api.ts'),
+      '@aiqa/order-service/asyncapi': service('asyncapi.ts'),
       '@aiqa/data-framework/auth': path.resolve(__dirname, '../data-framework/src/auth.ts'),
     },
   },
@@ -26,6 +28,17 @@ export default defineConfig({
           // Start from empty pact files, so an interaction a consumer no longer has cannot linger.
           globalSetup: [path.resolve(__dirname, 'tests/consumer/clean-pacts.ts')],
         },
+      },
+      {
+        extends: true,
+        // The consumers' pacts against the service's OpenAPI and AsyncAPI documents: no service needed,
+        // but the pacts must be written first (the consumer project).
+        test: { name: 'bidirectional', include: ['tests/bidirectional/**/*.test.ts'] },
+      },
+      {
+        extends: true,
+        // The storefront client against a Prism mock of the OpenAPI document (PRISM_URL); skipped without.
+        test: { name: 'mock', include: ['tests/mock/**/*.test.ts'] },
       },
       {
         extends: true,

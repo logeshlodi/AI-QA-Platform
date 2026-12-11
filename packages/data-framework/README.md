@@ -14,6 +14,10 @@ Or do both in containers with one command: `npx pnpm stack:test`.
 | `tests/grpc`     | The gRPC API from the service's own `.proto`: place and read an order (agreeing with HTTP), the `WatchOrder` stream, `INVALID_ARGUMENT`, `NOT_FOUND`, deadlines                                                                        |
 | `tests/http`     | The HTTP API: products, orders, refusals; every response checked against the service's own OpenAPI document (`src/openapi.ts`)                                                                                                         |
 
+`postman/order-service.postman_collection.json` is the main journey as a Postman collection, for a
+team that works in Postman: import it, or run it with Newman in Docker (`npx pnpm test:newman`, results
+in `.aiqa/newman/`).
+
 Patterns worth reading: test data from `@aiqa/test-data-engine` with a seed recorded on each test
 (`AIQA_SEED` replays it); a worker-wide Kafka "tap" that reads output topics from the beginning so a
 reply can never be missed; idempotency proved through the service's own metrics instead of a sleep.

@@ -39,6 +39,7 @@
     "security:audit": "pnpm audit --audit-level high",
     "security:osv": "node scripts/osv.mjs",
     "security:zap": "node scripts/zap.mjs",
+    "test:newman": "node scripts/newman.mjs",
     "prepare": "husky",
     "report:allure": "tsx scripts/reports/allure.ts",
     "report:clean": "tsx scripts/reports/clean.ts",
@@ -91,7 +92,8 @@
     "knowledge:summary": "node scripts/ai-kit/knowledge/summary.mjs",
     "review:uncommitted": "node scripts/ai-kit/review-uncommitted.mjs",
     "review:staged": "node scripts/ai-kit/review-uncommitted.mjs --staged",
-    "contract:broker": "pnpm --filter @aiqa/contract-tests broker"
+    "contract:broker": "pnpm --filter @aiqa/contract-tests broker",
+    "contract:openapi": "pnpm --filter @aiqa/contract-tests openapi"
   },
   "devDependencies": {
     "@commitlint/cli": "catalog:",

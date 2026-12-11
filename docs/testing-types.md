@@ -33,6 +33,8 @@ How to read a row:
 | API: webhooks                                | `packages/data-framework/tests/http/webhooks.spec.ts`, `apps/order-service/tests/webhooks.test.ts`                                                   | `ci.yml#data`, `ci.yml#quality`        | running |
 | API: problem details (RFC 9457)              | `packages/data-framework/tests/http/problem-details.spec.ts`                                                                                         | `ci.yml#data`                          | running |
 | API: GraphQL depth                           | `packages/api-framework/tests/graphql/depth.spec.ts`                                                                                                 | `ci.yml#api`                           | running |
+| API: mocking from OpenAPI (Prism)            | `packages/contract-tests/tests/mock/storefront-on-prism.test.ts`                                                                                     | `ci.yml#contracts`                     | running |
+| API: Postman collection with Newman          | `packages/data-framework/postman/order-service.postman_collection.json`, `scripts/newman.mjs`                                                        | `ci.yml#contracts`                     | running |
 | Integration: Postgres                        | `packages/data-framework/tests/postgres`                                                                                                             | `ci.yml#data`                          | running |
 | Integration: MongoDB                         | `packages/data-framework/tests/mongodb`                                                                                                              | `ci.yml#data`                          | running |
 | Integration: Kafka                           | `packages/data-framework/tests/kafka`                                                                                                                | `ci.yml#data`, `ci.yml#data-kafka-4-2` | running |
@@ -79,15 +81,15 @@ How to read a row:
 
 ## Contract
 
-| Type                                       | Example                                                               | CI                 | Status  |
-| ------------------------------------------ | --------------------------------------------------------------------- | ------------------ | ------- |
-| Consumer contracts (Pact, HTTP)            | `packages/contract-tests/tests/consumer/storefront.pact.test.ts`      | `ci.yml#contracts` | running |
-| Message contracts (Pact, Kafka)            | `packages/contract-tests/tests/consumer/notifications.pact.test.ts`   | `ci.yml#contracts` | running |
-| Provider verification                      | `packages/contract-tests/tests/provider/order-service.verify.test.ts` | `ci.yml#contracts` | running |
-| Pact Broker and can-i-deploy               |                                                                       |                    | planned |
-| Bi-directional (OpenAPI against the pacts) |                                                                       |                    | planned |
-| AsyncAPI for the events                    |                                                                       |                    | planned |
-| Breaking-change checks on pull requests    |                                                                       |                    | planned |
+| Type                                       | Example                                                                                                                                       | CI                                   | Status  |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ------- |
+| Consumer contracts (Pact, HTTP)            | `packages/contract-tests/tests/consumer/storefront.pact.test.ts`                                                                              | `ci.yml#contracts`                   | running |
+| Message contracts (Pact, Kafka)            | `packages/contract-tests/tests/consumer/notifications.pact.test.ts`                                                                           | `ci.yml#contracts`                   | running |
+| Provider verification                      | `packages/contract-tests/tests/provider/order-service.verify.test.ts`                                                                         | `ci.yml#contracts`                   | running |
+| Pact Broker and can-i-deploy               | `packages/contract-tests/src/broker.ts`, `packages/contract-tests/src/broker-cli.ts`                                                          | `ci.yml#contracts`                   | running |
+| Bi-directional (OpenAPI against the pacts) | `packages/contract-tests/tests/bidirectional/order-service.bidirectional.test.ts`, `packages/contract-tests/tests/unit/bidirectional.test.ts` | `ci.yml#contracts`, `ci.yml#quality` | running |
+| AsyncAPI for the events                    | `apps/order-service/src/asyncapi.ts`, `apps/order-service/tests/asyncapi.test.ts`                                                             | `ci.yml#quality`, `ci.yml#contracts` | running |
+| Breaking-change checks on pull requests    | `packages/contract-tests/src/openapi-diff.ts`, `packages/contract-tests/tests/unit/openapi-diff.test.ts`                                      | `ci.yml#contracts`, `ci.yml#quality` | running |
 
 ## Planned in Phase 9
 
@@ -119,5 +121,3 @@ How to read a row:
 | Upgrade keeps run history                      |         |     | planned |
 | Compliance (no PII in logs, cards masked)      |         |     | planned |
 | Payments: ISO 8583 and ISO 20022               |         |     | planned |
-| API: mocking from OpenAPI (Prism)              |         |     | planned |
-| API: Postman collection with Newman            |         |     | planned |

@@ -1,0 +1,285 @@
+{
+  "info": {
+    "name": "Order service",
+    "description": "The order service's main journey as a Postman collection, for teams that work in Postman: a catalogue token from Keycloak, a product, an order through Kafka to its decision, caching with ETag, problem details and the token check. Run with Newman: pnpm stack:up && pnpm test:newman. Only for the local stack: the client secret is the test realm's published one.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Token for the catalogue (client credentials)",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": "{{tokenUrl}}",
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "grant_type",
+              "value": "client_credentials"
+            },
+            {
+              "key": "client_id",
+              "value": "catalog-admin-cli"
+            },
+            {
+              "key": "client_secret",
+              "value": "{{catalogAdminSecret}}"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Keycloak issues a token', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('accessToken', pm.response.json().access_token);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Save the product the order will buy",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/products/{{sku}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Newman collection mug\",\n  \"priceCents\": 500,\n  \"stock\": 50\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// One product per run, so runs do not share stock.",
+              "pm.collectionVariables.set('sku', 'NEWMAN-' + Date.now());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('saved (201 new, 200 replaced)', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "pm.test('the answer is the product sent', () => {",
+              "  const product = pm.response.json();",
+              "  pm.expect(product.sku).to.eql(pm.collectionVariables.get('sku'));",
+              "  pm.expect(product.priceCents).to.eql(500);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Place an order",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"{{orderId}}\",\n  \"customerId\": \"{{customerId}}\",\n  \"currency\": \"USD\",\n  \"totalCents\": 1000,\n  \"lines\": [\n    {\n      \"sku\": \"{{sku}}\",\n      \"quantity\": 2,\n      \"unitPriceCents\": 500\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('orderId', pm.variables.replaceIn('{{$guid}}'));",
+              "pm.collectionVariables.set('customerId', pm.variables.replaceIn('{{$guid}}'));",
+              "pm.collectionVariables.set('reads', 0);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('accepted for processing', () => pm.response.to.have.status(202));",
+              "pm.test('the id back is the id sent', () => pm.expect(pm.response.json()).to.eql({ orderId: pm.collectionVariables.get('orderId'), status: 'accepted' }));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the order until it is decided",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/orders/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// The order goes through Kafka, so it may not be there yet: read it again (the run's --delay-request",
+              "// spaces the reads) until it is decided, at most 40 times.",
+              "const reads = Number(pm.collectionVariables.get('reads')) + 1;",
+              "pm.collectionVariables.set('reads', reads);",
+              "if (pm.response.code === 404 && reads < 40) {",
+              "  postman.setNextRequest('Read the order until it is decided');",
+              "} else {",
+              "  pm.test('the order is confirmed', () => {",
+              "    pm.response.to.have.status(200);",
+              "    const order = pm.response.json();",
+              "    pm.expect(order.status).to.eql('confirmed');",
+              "    pm.expect(order.totalCents).to.eql(1000);",
+              "    pm.expect(order.rejectionReason).to.eql(null);",
+              "  });",
+              "  pm.test('it carries an ETag', () => pm.response.to.have.header('ETag'));",
+              "  pm.collectionVariables.set('etag', pm.response.headers.get('ETag'));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read it again with its ETag",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "If-None-Match",
+            "value": "{{etag}}"
+          }
+        ],
+        "url": "{{baseUrl}}/orders/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('unchanged, so 304 and no body', () => {",
+              "  pm.response.to.have.status(304);",
+              "  pm.expect(pm.response.text()).to.eql('');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "An order that does not exist, as problem details",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/problem+json"
+          }
+        ],
+        "url": "{{baseUrl}}/orders/00000000-0000-4000-8000-000000000404"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404 in RFC 9457 form', () => {",
+              "  pm.response.to.have.status(404);",
+              "  pm.expect(pm.response.headers.get('Content-Type')).to.include('application/problem+json');",
+              "  const problem = pm.response.json();",
+              "  pm.expect(problem.status).to.eql(404);",
+              "  pm.expect(problem.title).to.eql('Not Found');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "A catalogue change without a token",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/products/{{sku}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"No token\",\n  \"priceCents\": 1,\n  \"stock\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('refused with a Bearer challenge', () => {",
+              "  pm.response.to.have.status(401);",
+              "  pm.expect(pm.response.headers.get('WWW-Authenticate')).to.match(/^Bearer/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8088"
+    },
+    {
+      "key": "tokenUrl",
+      "value": "http://localhost:8180/realms/aiqa/protocol/openid-connect/token"
+    },
+    {
+      "key": "catalogAdminSecret",
+      "value": "dev-only-catalog-admin-cli-secret"
+    }
+  ]
+}

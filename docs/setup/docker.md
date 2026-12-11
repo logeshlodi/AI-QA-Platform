@@ -21,6 +21,7 @@ npx pnpm test:data       # Postgres, MongoDB, Kafka, RabbitMQ, gRPC and HTTP sui
 npx pnpm test:contract   # Pact consumer tests, then the running service checked against them
 npx pnpm perf:load       # k6 against the order service: smoke (default), load or stress
 npx pnpm security:zap    # OWASP ZAP attacks the service's API with a Keycloak token
+npx pnpm test:newman     # the Postman collection, run by Newman in Docker
 npx pnpm stack:down      # stop everything and delete its data
 ```
 
