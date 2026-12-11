@@ -58,6 +58,7 @@
     "stack:up": "node scripts/stack.mjs up",
     "stack:logs": "node -e \"require('fs').mkdirSync('.aiqa/logs',{recursive:true})\" && docker compose -f infrastructure/docker/stack.compose.yml logs --no-color --no-log-prefix order-service > .aiqa/logs/order-service.log",
     "stack:down": "docker compose -f infrastructure/docker/stack.compose.yml down -v",
+    "stack:backup-check": "node scripts/backup-restore.mjs",
     "stack:test": "docker compose -f infrastructure/docker/stack.compose.yml --profile test up --build --abort-on-container-exit --exit-code-from data-tests",
     "test:perf": "pnpm --filter @aiqa/playwright-framework test:perf",
     "perf:load": "pnpm --filter @aiqa/load-tests start",

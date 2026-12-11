@@ -1,0 +1,8 @@
+{
+  "detail": "order not found",
+  "error": "order not found",
+  "instance": "/orders/<uuid-1>",
+  "status": 404,
+  "title": "Not Found",
+  "type": "https://github.com/logeshlodi/AI-QA-Platform/blob/main/docs/api-problems.md#not-found"
+}

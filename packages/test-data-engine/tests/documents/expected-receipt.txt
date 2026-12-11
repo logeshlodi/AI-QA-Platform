@@ -1,0 +1,5 @@
+Order summary
+Generated 2026-12-01 09:00 UTC
+Order 0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11
+2 x Backpack   59.98
+Total          59.98

@@ -8,6 +8,8 @@ const env = loadEnv();
 /** No browser here: Playwright's runner, fixtures, retries and reports, pointed at a database and a broker. */
 export default defineConfig<object, { environment: Environment }>({
   testDir: './tests',
+  // Snapshots here are redacted JSON, the same on every platform, so the path has no platform suffix.
+  snapshotPathTemplate: '{testDir}/__snapshots__/{testFilePath}/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: env.CI,
   retries: env.CI ? 1 : 0,

@@ -1,0 +1,43 @@
+/**
+ * The order service's Postgres schema. The service applies it at start-up (db.ts, migrate()), so
+ * every statement must be safe to run again on a database that already has it; the data suite
+ * (packages/data-framework/tests/postgres/migrations.spec.ts) applies it a second time, and to an
+ * empty schema, to prove that. It lives in its own module, with no imports, so tests can read it
+ * without opening any connection.
+ */
+export const POSTGRES_SCHEMA = `
+  CREATE TABLE IF NOT EXISTS products (
+    sku         TEXT PRIMARY KEY,
+    name        TEXT NOT NULL,
+    price_cents INTEGER NOT NULL CHECK (price_cents > 0),
+    stock       INTEGER NOT NULL CHECK (stock >= 0)
+  );
+  CREATE TABLE IF NOT EXISTS orders (
+    id               UUID PRIMARY KEY,
+    customer_id      UUID NOT NULL,
+    status           TEXT NOT NULL CHECK (status IN ('confirmed', 'rejected')),
+    total_cents      INTEGER NOT NULL CHECK (total_cents >= 0),
+    currency         CHAR(3) NOT NULL,
+    rejection_reason TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+  );
+  CREATE TABLE IF NOT EXISTS order_lines (
+    order_id         UUID NOT NULL REFERENCES orders (id) ON DELETE CASCADE,
+    line_no          INTEGER NOT NULL,
+    sku              TEXT NOT NULL,
+    quantity         INTEGER NOT NULL CHECK (quantity > 0),
+    unit_price_cents INTEGER NOT NULL CHECK (unit_price_cents > 0),
+    PRIMARY KEY (order_id, line_no)
+  );
+  -- A customer's orders, newest first (GET /customers/{id}/orders): an index scan, never a sort,
+  -- however many orders there are (the volume profile seeds a million).
+  CREATE INDEX IF NOT EXISTS orders_customer_recent ON orders (customer_id, created_at DESC, id DESC);
+`;
+
+/**
+ * One page of a customer's orders, newest first, starting after a cursor ($2, $3) when there is
+ * one. The data suite checks its plan reads orders_customer_recent and never sorts.
+ */
+export const CUSTOMER_ORDERS_PAGE = `SELECT id, status, total_cents, currency, created_at FROM orders
+     WHERE customer_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+     ORDER BY created_at DESC, id DESC LIMIT $4`;
