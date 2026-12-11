@@ -127,6 +127,8 @@ services:
       # POST /debug/cpu-profile, for the flame graph of a load run (pnpm perf:load <profile> --flame).
       # Local stack only.
       DEBUG_PROFILING: 'true'
+      # Webhooks may only be delivered to the data-tests container, where the webhook specs listen.
+      WEBHOOK_ALLOWED_HOSTS: data-tests
     # Host port 8088, not 8080: Jenkins and many dev tools already listen on 8080.
     ports: ['8088:8080', '9464:9464', '50051:50051']
     depends_on:
@@ -301,6 +303,8 @@ services:
       AUTH_TOKEN_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/token
       EDGE_HTTPS_URL: https://edge:8443
       EDGE_HTTP_URL: http://edge:8089
+      # The order service reaches this container by its service name, for the webhook specs.
+      AIQA_WEBHOOK_HOST: data-tests
       # Set only to run the demo failure (CI's demo_failure input); empty skips it.
       AIQA_DEMO_FAILURE: ${AIQA_DEMO_FAILURE:-}
     volumes:

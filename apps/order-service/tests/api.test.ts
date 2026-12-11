@@ -42,9 +42,14 @@ describe('the OpenAPI document', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/customers/{id}/orders',
       '/health',
+      '/livez',
       '/orders',
       '/orders/{id}',
+      '/orders/{id}/events',
       '/products/{sku}',
+      '/readyz',
+      '/webhooks',
+      '/webhooks/{id}',
     ]);
   });
 

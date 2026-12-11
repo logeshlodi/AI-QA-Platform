@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import type { AuthConfig } from './auth';
 import { placedOrder, productUpsert, SKU_PATTERN } from './contract';
+import { API_VERSIONS } from './http-behaviour';
+import { PROBLEM_TYPE, problemDetails } from './problem';
+import { WEBHOOK_EVENTS, webhookRegistration } from './webhooks';
 
 /**
  * The HTTP API's response shapes and its OpenAPI document. The document is built from the same zod
@@ -41,6 +44,13 @@ export const customerOrders = z.object({
   next: z.string().min(1).optional(),
 });
 export const health = z.object({ ready: z.boolean() });
+export const liveness = z.object({ live: z.literal(true) });
+export const webhookView = z.object({
+  id: z.uuid(),
+  url: z.url(),
+  events: z.array(z.enum(WEBHOOK_EVENTS)).min(1),
+  secret: z.string().regex(/^whsec_[A-Za-z0-9+/=]+$/),
+});
 
 export type OrderView = z.infer<typeof orderView>;
 export type OrderAccepted = z.infer<typeof orderAccepted>;
@@ -59,7 +69,31 @@ const json = (type: z.ZodType, description: string, io: Io = 'output') => ({
   content: { 'application/json': { schema: schema(type, io) } },
 });
 
-const error = (description: string) => json(apiError, description);
+/** An error answer: `{ error }`, or problem details (RFC 9457) to a client that asks for them. */
+const error = (description: string) => ({
+  description,
+  content: {
+    'application/json': { schema: schema(apiError) },
+    [PROBLEM_TYPE]: { schema: schema(problemDetails) },
+  },
+});
+
+/** Headers every quota-counted answer carries, and the ones a 429 adds. */
+const rateLimitHeaders = {
+  'RateLimit-Limit': { description: 'Requests allowed per window', schema: { type: 'integer' } },
+  'RateLimit-Remaining': { description: 'Requests left in this window', schema: { type: 'integer' } },
+  'RateLimit-Reset': { description: 'Seconds until the window starts again', schema: { type: 'integer' } },
+};
+const tooMany = {
+  ...error('This x-client-id has used its quota for the window (Retry-After)'),
+  headers: { ...rateLimitHeaders, 'Retry-After': { schema: { type: 'integer' } } },
+};
+const etag = {
+  ETag: { description: 'Send it back in If-None-Match to get 304', schema: { type: 'string' } },
+};
+const notModified = { description: 'Unchanged since the ETag sent in If-None-Match', headers: etag };
+const idParam = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } };
+const ifNoneMatch = { name: 'If-None-Match', in: 'header', schema: { type: 'string' } };
 
 export interface DocumentOptions {
   serverUrl?: string;
@@ -84,12 +118,36 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
         'their outcome is read back with GET /orders/{id}.',
     },
     ...(serverUrl ? { servers: [{ url: serverUrl }] } : {}),
+    'x-api-versions': {
+      description:
+        'Every route also answers under /v1, and to an api-version header. Answers carry api-version. ' +
+        'Any other version is refused with 400.',
+      supported: [...API_VERSIONS],
+    },
+    'x-rate-limit': {
+      description:
+        'A client that sends x-client-id has a quota per window, reported in RateLimit-* headers; past it, 429.',
+    },
     paths: {
       '/health': {
         get: {
           operationId: 'health',
           summary: 'Whether the service is connected and ready',
           responses: { '200': json(health, 'Ready'), '503': json(health, 'Not ready yet') },
+        },
+      },
+      '/livez': {
+        get: {
+          operationId: 'liveness',
+          summary: 'The process answers: restarting it would not help',
+          responses: { '200': json(liveness, 'Alive') },
+        },
+      },
+      '/readyz': {
+        get: {
+          operationId: 'readiness',
+          summary: 'Ready to take orders: false while starting and while shutting down',
+          responses: { '200': json(health, 'Ready'), '503': json(health, 'Not ready, or shutting down') },
         },
       },
       '/orders': {
@@ -109,12 +167,12 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
         get: {
           operationId: 'getOrder',
           summary: 'An order and its outcome',
-          parameters: [
-            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
-          ],
+          parameters: [idParam, ifNoneMatch],
           responses: {
-            '200': json(orderView, 'The order'),
+            '200': { ...json(orderView, 'The order'), headers: etag },
+            '304': notModified,
             '404': error('No order with that id'),
+            '429': tooMany,
             '503': error('The database is unavailable for a moment (Retry-After)'),
           },
         },
@@ -124,7 +182,8 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           operationId: 'listCustomerOrders',
           summary: "A customer's orders, newest first, a page at a time",
           parameters: [
-            { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+            idParam,
+            ifNoneMatch,
             {
               name: 'limit',
               in: 'query',
@@ -138,8 +197,19 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             },
           ],
           responses: {
-            '200': json(customerOrders, 'One page; `next` is there when there are more'),
+            '200': {
+              ...json(customerOrders, 'One page; `next` is there when there are more'),
+              headers: {
+                ...etag,
+                Link: {
+                  description: 'rel="next": the next page, when there is one',
+                  schema: { type: 'string' },
+                },
+              },
+            },
+            '304': notModified,
             '400': error('limit out of range, or a cursor this service did not write'),
+            '429': tooMany,
             '503': error('The database is unavailable for a moment (Retry-After)'),
           },
         },
@@ -157,6 +227,52 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             '200': json(productView, 'Replaced'),
             '201': json(productView, 'Created'),
             '400': error('Not a valid product'),
+            ...refusals,
+          },
+        },
+      },
+      '/orders/{id}/events': {
+        get: {
+          operationId: 'orderEvents',
+          summary: "Server-Sent Events: the order's status as it changes, until it is decided",
+          parameters: [idParam],
+          responses: {
+            '200': {
+              description:
+                'A `status` event with pending, then confirmed or rejected, and the stream ends; ' +
+                'a `timeout` event after 30 s undecided.',
+              content: { 'text/event-stream': { schema: { type: 'string' } } },
+            },
+          },
+        },
+      },
+      '/webhooks': {
+        post: {
+          operationId: 'registerWebhook',
+          summary: 'Have order decisions POSTed to a URL, signed the Standard Webhooks way',
+          ...(auth ? { security: [{ catalogAdmin: [] }] } : {}),
+          requestBody: {
+            required: true,
+            ...json(webhookRegistration, 'Where to deliver, and which events', 'input'),
+          },
+          responses: {
+            '201': json(webhookView, 'Registered; the secret is shown this once'),
+            '400': error('Not a valid registration, or a host the service may not call'),
+            '404': error('Webhooks are turned off on this service'),
+            '409': error('Too many webhooks registered'),
+            ...refusals,
+          },
+        },
+      },
+      '/webhooks/{id}': {
+        delete: {
+          operationId: 'deleteWebhook',
+          summary: 'Stop delivering to a webhook',
+          ...(auth ? { security: [{ catalogAdmin: [] }] } : {}),
+          parameters: [idParam],
+          responses: {
+            '204': { description: 'Deleted' },
+            '404': error('No webhook with that id'),
             ...refusals,
           },
         },
