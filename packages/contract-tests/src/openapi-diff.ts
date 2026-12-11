@@ -61,6 +61,9 @@ const allowedValues = (schema: Schema): unknown[] | undefined =>
 const covers = (wide: Set<string>, narrow: Set<string>) =>
   [...narrow].every((t) => wide.has(t) || (t === 'integer' && wide.has('number')));
 
+/** A schema keyword's value as text, without the quotes JSON would put round a string. */
+const text = (value: unknown) => (typeof value === 'string' ? value : JSON.stringify(value));
+
 /** Every way `head` breaks a client written against `base`, for one schema. */
 export function compareSchemas(base: Schema, head: Schema, direction: Direction, at: string): string[] {
   const problems: string[] = [];
@@ -108,9 +111,9 @@ export function compareSchemas(base: Schema, head: Schema, direction: Direction,
       if (typeof head[key] === 'number' && (typeof base[key] !== 'number' || head[key] < base[key]))
         problems.push(`${at}: ${key} lowered to ${head[key]}`);
     if (head.pattern !== undefined && head.pattern !== base.pattern)
-      problems.push(`${at}: pattern is now ${String(head.pattern)}`);
+      problems.push(`${at}: pattern is now ${text(head.pattern)}`);
     if (head.format !== undefined && head.format !== base.format)
-      problems.push(`${at}: format is now ${String(head.format)}`);
+      problems.push(`${at}: format is now ${text(head.format)}`);
   }
 
   const b = nonNull(base);

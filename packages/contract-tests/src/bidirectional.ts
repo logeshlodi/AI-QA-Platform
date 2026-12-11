@@ -101,22 +101,25 @@ function matchPath(
   paths: string[],
   path: string,
 ): { template: string; params: Record<string, string> } | undefined {
+  const segments = path.split('/');
+  const isParam = (part: string) => part.startsWith('{') && part.endsWith('}');
   // A literal template (/orders/events) wins over one with a parameter in the same place.
-  const ranked = [...paths].sort((a, b) => (a.match(/\{/g)?.length ?? 0) - (b.match(/\{/g)?.length ?? 0));
+  const paramCount = (template: string) => template.split('/').filter(isParam).length;
+  const ranked = [...paths].sort((a, b) => paramCount(a) - paramCount(b));
+  // Compared segment by segment rather than through a regular expression built from the template,
+  // because every parameter in these documents is a whole path segment.
   for (const template of ranked) {
-    const names: string[] = [];
-    // Escape the template's own characters, then turn each {name} into a capture of one segment.
-    const pattern = template
-      .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
-      .replace(/\{([^}]+)\}/g, (_, name: string) => {
-        names.push(name);
-        return '([^/]+)';
-      });
-    const match = new RegExp(`^${pattern}$`).exec(path);
-    if (match) {
-      const params = Object.fromEntries(names.map((name, i) => [name, decodeURIComponent(match[i + 1]!)]));
-      return { template, params };
-    }
+    const parts = template.split('/');
+    if (parts.length !== segments.length) continue;
+    const params: Record<string, string> = {};
+    const fits = parts.every((part, i) => {
+      const segment = segments[i]!;
+      if (!isParam(part)) return part === segment;
+      if (segment === '') return false;
+      params[part.slice(1, -1)] = decodeURIComponent(segment);
+      return true;
+    });
+    if (fits) return { template, params };
   }
   return undefined;
 }

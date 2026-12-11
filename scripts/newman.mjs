@@ -15,9 +15,9 @@ import { fileURLToPath } from 'node:url';
 
 const IMAGE = 'postman/newman:6.1.3-alpine';
 const NETWORK = process.env.NEWMAN_NETWORK ?? 'aiqa-stack_default';
-const BASE_URL = process.env.NEWMAN_BASE_URL ?? 'http://order-service:8080';
+const BASE_URL = process.env.NEWMAN_BASE_URL ?? 'http://order-service:8080'; // NOSONAR inside the stack's Docker network
 const TOKEN_URL =
-  process.env.NEWMAN_TOKEN_URL ?? 'http://keycloak:8080/realms/aiqa/protocol/openid-connect/token';
+  process.env.NEWMAN_TOKEN_URL ?? 'http://keycloak:8080/realms/aiqa/protocol/openid-connect/token'; // NOSONAR inside the stack's Docker network
 // These reach docker's command line: a network name and http(s) URLs, nothing else.
 if (!/^[\w.-]+$/.test(NETWORK)) throw new Error(`NEWMAN_NETWORK "${NETWORK}" is not a Docker network name`);
 for (const url of [BASE_URL, TOKEN_URL])
