@@ -49,6 +49,9 @@ overrides:
   'readdir-glob>minimatch': ^11.0.1 # GHSA-g3hv-75wg-m249, through Appium's fake driver (archiver)
   '@stryker-mutator/core>minimatch': ^11.0.1 # the same, in mutation testing (pnpm test:mutation)
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
+  # Three css-what advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), through
+  # cheerio (webdriverio) and svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
+  'css-what': ^8.1.0
 
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:

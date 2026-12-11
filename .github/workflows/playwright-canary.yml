@@ -30,6 +30,7 @@ jobs:
           git diff --stat pnpm-lock.yaml
           pnpm install --frozen-lockfile
           pnpm --filter @aiqa/playwright-framework exec playwright --version
+      - run: bash .github/actions/setup/ensure-ubuntu-apt.sh
       - run: pnpm --filter @aiqa/playwright-framework exec playwright install --with-deps chromium firefox webkit
       - name: Type-check against the next version's types
         run: pnpm typecheck

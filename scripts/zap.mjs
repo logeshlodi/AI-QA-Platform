@@ -72,6 +72,20 @@ mkdirSync(out, { recursive: true });
 chmodSync(out, 0o777);
 copyFileSync(path.join(root, 'infrastructure', 'security', 'zap-rules.tsv'), path.join(out, 'zap-rules.tsv'));
 
+// Pull first, with a few tries: on 10 Dec the registry answered "unavailable" once and `docker run`
+// gave up at once, failing the scan for a reason that had nothing to do with the order service.
+const PULL_TRIES = 3;
+for (let attempt = 1; ; attempt += 1) {
+  const pull = docker(['pull', '--quiet', IMAGE], { stdio: 'inherit' });
+  if (pull.status === 0) break;
+  if (attempt === PULL_TRIES) {
+    console.error(`Could not pull ${IMAGE} after ${PULL_TRIES} tries; the registry may be down.`);
+    process.exit(3);
+  }
+  console.log(`Pull of ${IMAGE} failed (try ${attempt} of ${PULL_TRIES}); trying again in 20 s.`);
+  await new Promise((resolve) => setTimeout(resolve, 20_000));
+}
+
 const scan = docker(
   [
     'run',
