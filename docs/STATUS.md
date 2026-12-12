@@ -43,6 +43,24 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## RAG pipeline, Sprint R0: the spike (Phase 10, 12 Dec)
+
+Phase 10 adds a local retrieval pipeline (plan: ADR 0020, draft). R0 measures before anything is built:
+`pnpm rag:spike` indexes the docs, ADRs, ai-kit and domain records (215 files) with each embedding model,
+times it, and scores recall@5 on 14 questions whose answer file is known (`scripts/rag/spike-questions.json`)
+for keyword search alone, vectors alone and both merged. `--chunk-sizes 800,1500,2500` repeats the first
+model at each size. The result goes to `reports/rag-spike/result.md`; paste its table below.
+
+| Check                                  | Where                         | Result                                                                                                                                                          |
+| -------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node:sqlite` has FTS5 and `bm25()`    | Linux workspace, Node 22.23   | Yes                                                                                                                                                             |
+| Keyword-only (BM25) recall@5, no model | Linux workspace, Node 22.23   | 13 of 14 (93 %) at 800, 1500 and 2500 characters (1,332, 1,094 and 986 chunks); the miss is the leaked-secret question                                          |
+| `node:sqlite` has FTS5 on the laptop   | Windows laptop, Node 24       | Not run yet: `pnpm rag:spike` prints it                                                                                                                         |
+| Embedding models, time and recall      | Windows laptop, Ollama on CPU | Not run yet: `ollama pull nomic-embed-text`, `ollama pull all-minilm`, `ollama pull qwen3-embedding:0.6b`, then `pnpm rag:spike -- --chunk-sizes 800,1500,2500` |
+
+Gate to close R0: the laptop's table here and a pick of embedding model. Until then the default is
+`nomic-embed-text` at 1,500 characters, and R1 is built so the model is one setting (`RAG_EMBED_MODEL`).
+
 ## UI and UX in depth, step 1 (Phase 7, 7 Dec)
 
 Done and run on the laptop: lint, typecheck, format, unit tests with coverage, `aiqa trace --strict`, ai-kit check, docs build, and 32 of 32 browser specs (journeys, smoke, patterns, matchers) in Chromium with `AIQA_ENFORCE_TIME_BUDGET=1`.

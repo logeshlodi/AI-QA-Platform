@@ -1,0 +1,61 @@
+{
+  "note": "R0 spike only: 14 questions a tester would ask, each with the file(s) that hold the answer. A hit is any of the top 5 chunks coming from one of those files. R2 replaces this with the 40-question golden set in packages/rag-engine/eval/golden.jsonl.",
+  "questions": [
+    {
+      "q": "What should I do if a secret is committed by mistake?",
+      "expect": ["docs/secrets.md"]
+    },
+    {
+      "q": "Why does the run history use SQLite with a JSON fallback?",
+      "expect": ["docs/adr/0006-run-history-sqlite-with-json-fallback.md"]
+    },
+    {
+      "q": "How does self-healing choose a replacement locator?",
+      "expect": ["docs/architecture/ai-and-healing.md", "docs/learning/05-self-healing-and-ai.md"]
+    },
+    {
+      "q": "Which load profiles do we run and what are the SLOs and the error budget?",
+      "expect": ["docs/load-testing.md", "docs/learning/07-performance.md"]
+    },
+    {
+      "q": "How does a worker-scoped fixture differ from a test-scoped one?",
+      "expect": ["docs/fixtures.md", "docs/adr/0002-fixtures-for-dependency-injection.md"]
+    },
+    {
+      "q": "How do I run only the smoke tests and trace them to requirement ids?",
+      "expect": ["docs/tags-and-traceability.md"]
+    },
+    {
+      "q": "Why did we pick Appium instead of Espresso or XCUITest?",
+      "expect": ["docs/adr/0019-appium-for-mobile-and-cloud-grids-on-demand.md"]
+    },
+    {
+      "q": "How do the Pact consumer tests relate to the OpenAPI document?",
+      "expect": ["docs/learning/08-contracts.md", "docs/adr/0011-contracts-openapi-and-pact.md"]
+    },
+    {
+      "q": "How do I cut a release and decide the version number?",
+      "expect": ["docs/releasing.md"]
+    },
+    {
+      "q": "Which credentials does a cloud device grid run need?",
+      "expect": ["docs/cloud-grids.md"]
+    },
+    {
+      "q": "What did running pipelines on a shared Windows machine teach us?",
+      "expect": ["docs/ci-lessons.md"]
+    },
+    {
+      "q": "Why do the agents apply rules before asking the model?",
+      "expect": ["docs/adr/0014-agents-rules-first-on-the-ai-sdk.md", "docs/architecture/ai-and-healing.md"]
+    },
+    {
+      "q": "What threats does the platform guard against and how?",
+      "expect": ["docs/threat-model.md", "docs/security-and-guardrails.md"]
+    },
+    {
+      "q": "Which table stores order lines and what columns does it have?",
+      "expect": ["memories/repo/domain/data-model.jsonl"]
+    }
+  ]
+}

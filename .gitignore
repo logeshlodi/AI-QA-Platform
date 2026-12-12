@@ -16,6 +16,8 @@ packages/contract-tests/pacts/
 # Mutation testing (pnpm test:mutation): its report and working copy
 reports/mutation/
 reports/coverage/
+# pnpm rag:spike writes its timings and recall table here (Phase 10 R0)
+reports/rag-spike/
 # pnpm report:allure and pnpm report:hub: the merged Allure report, its history, and the report hub
 reports/allure/
 reports/hub/
