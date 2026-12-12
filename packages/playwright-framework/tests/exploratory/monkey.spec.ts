@@ -14,7 +14,7 @@ test.describe('Exploratory monkey', { tag: ['@regression', '@team-storefront'] }
   // One browser is enough for a random walk; the scripted journeys cover the other two.
   test.skip(({ browserName }) => browserName !== 'chromium', 'the walk runs on Chromium only');
 
-  test('a seeded random walk raises no page errors', async ({ page, loginFlow }, testInfo) => {
+  test('a seeded random walk raises no page errors', async ({ page, loginFlow, inventoryPage }, testInfo) => {
     test.setTimeout(120_000);
     testInfo.annotations.push({ type: 'seed', description: String(seed) });
     const faker = seededFaker(seed);
@@ -28,18 +28,28 @@ test.describe('Exploratory monkey', { tag: ['@regression', '@team-storefront'] }
     });
 
     await loginFlow.loginAs('standard');
+    await expect(inventoryPage.title).toBeVisible();
 
     for (let step = 1; step <= STEPS; step += 1) {
       const fields = await targets.textFields.count();
       if (fields > 0 && faker.datatype.boolean({ probability: 0.3 })) {
         const field = targets.textFields.nth(faker.number.int({ max: fields - 1 }));
-        await field.fill(faker.string.sample({ min: 0, max: 20 }));
-        steps.push(`${step}: typed into a field on ${new URL(page.url()).pathname}`);
+        // The previous press may still be changing the page, so a field that is gone is a missed step.
+        const typed = await field.fill(faker.string.sample({ min: 0, max: 20 }), { timeout: 5_000 }).then(
+          () => true,
+          () => false,
+        );
+        steps.push(
+          `${step}: ${typed ? 'typed' : 'could not type'} into a field on ${new URL(page.url()).pathname}`,
+        );
       }
-      const count = await targets.clickables.count();
-      expect(count, `step ${step} found something to press on ${page.url()}`).toBeGreaterThan(0);
-      const target = targets.clickables.nth(faker.number.int({ max: count - 1 }));
-      const label = (await target.textContent())?.trim() || (await target.getAttribute('id')) || 'unnamed';
+      // The page is React: wait until it has rendered something to press, then read every label in one
+      // call, so the choice and its label come from the same moment rather than two reads apart.
+      await expect(targets.clickables.first(), `step ${step} found something to press`).toBeVisible();
+      const labels = await targets.clickables.allTextContents();
+      const choice = faker.number.int({ max: labels.length - 1 });
+      const target = targets.clickables.nth(choice);
+      const label = labels[choice]?.trim() || 'unnamed';
       // An overlay such as the open side menu can cover the chosen element; that is a missed press,
       // not a fault, so it is logged and the walk goes on.
       const pressed = await target.click({ timeout: 5_000 }).then(
