@@ -116,7 +116,7 @@ How to read a row:
 | Exploratory and monkey (seeded random walk) | `packages/playwright-framework/tests/exploratory/monkey.spec.ts`, `packages/playwright-framework/src/components/monkey-targets.component.ts`           | `ci.yml#ui`                                                                                                | running |
 | Compliance (no PII in logs, cards masked)   | `apps/order-service/src/log-redaction.ts`, `apps/order-service/tests/log-redaction.test.ts`, `packages/test-data-engine/tests/properties.test.ts`      | `ci.yml#quality`                                                                                           | running |
 | Component tests per service                 | `apps/order-service/src/order-flow.ts`, `apps/order-service/tests/component`                                                                           | `ci.yml#quality`                                                                                           | running |
-| Email (Mailpit)                             |                                                                                                                                                        |                                                                                                            | planned |
+| Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
 | Scalability                                 |                                                                                                                                                        |                                                                                                            | planned |
 | Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
 | Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
@@ -132,9 +132,13 @@ the stored decision and every event out) in one process, with in-memory stand-in
 MongoDB, Kafka and RabbitMQ that keep the rules the service relies on. The order service is the one
 backend service today; each service added later gets a folder of its own beside it.
 
+The e-mail spec has Keycloak send a real password e-mail over SMTP to Mailpit, a mail catcher in the
+stack that delivers nothing onward. The spec reads the message from Mailpit's API, checks who it is
+to and from and what it says in both parts, follows its one link to choose a new password, and signs
+in to the app with it from a fresh browser.
+
 Still planned, and why:
 
-- **Email:** no service sends mail yet, so there is nothing for Mailpit to receive.
 - **Scalability:** this needs more than one order-service replica behind a balancer, which the
   Docker stack does not run; the load tests measure one instance.
 - **Feature flags and A/B variants:** neither app has flags yet.
