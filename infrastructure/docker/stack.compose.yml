@@ -6,6 +6,7 @@
 # Grafana: http://localhost:3000 (anonymous viewer). Prometheus: http://localhost:9090.
 # Pushgateway (test metrics): http://localhost:9091; set AIQA_PUSHGATEWAY to it to send local runs.
 # Keycloak (tokens for PUT /products): http://localhost:8180, admin / admin; realm in keycloak/.
+# Mailpit (every e-mail the stack sends, caught and readable): http://localhost:8025.
 # The order service over TLS: https://localhost:8443 (private CA; http://localhost:8089 redirects).
 # Traces (Jaeger): http://localhost:16686. WireMock admin: http://localhost:8091/__admin.
 # Toxiproxy API (faults between the order service and its databases): http://localhost:8474.
@@ -111,6 +112,17 @@ services:
       # Keycloak builds itself on first start (about 2.5 minutes on a busy laptop); failures in this
       # window do not count against the retries.
       start_period: 300s
+
+  # Catches the mail Keycloak sends (password resets) so the e-mail specs can read it from its API.
+  # Nothing leaves the machine: Mailpit accepts every message on 1025 and delivers none.
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    ports: ['8025:8025', '1025:1025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   order-service:
     build: { context: ../.., dockerfile: apps/order-service/Dockerfile }

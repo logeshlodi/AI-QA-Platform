@@ -20,6 +20,7 @@ export const AGENT_LOG = path.join(FIXTURE_DIR, 'agents', 'runs.jsonl');
 export const CHAT_LOG = path.join(FIXTURE_DIR, 'agents', 'chat.jsonl');
 export const QUARANTINE_FILE = path.join(FIXTURE_DIR, 'quarantine.json');
 export const SETTINGS_FILE = path.join(FIXTURE_DIR, 'web-settings.json');
+export const FLAGS_FILE = path.join(FIXTURE_DIR, 'web-flags.json');
 export const UX_SCORECARD = path.join(FIXTURE_DIR, 'ux-scorecard.json');
 
 const UI_TESTS = [
@@ -263,6 +264,28 @@ export function seed(): void {
     ],
   };
   fs.writeFileSync(UX_SCORECARD, JSON.stringify(scorecard, null, 2));
+
+  // The overview's A/B test, on, with nobody in the new variant by chance: the viewer's whole-page
+  // screenshot stays on today's wording, and the admin is targeted into the new one, so the flag
+  // spec sees both variants. The 50/50 split itself is checked in tests/flags.test.ts.
+  fs.writeFileSync(
+    FLAGS_FILE,
+    JSON.stringify(
+      {
+        'overview-lede': {
+          description: "The overview's opening line, as an A/B test.",
+          enabled: true,
+          variants: [
+            { name: 'control', weight: 100 },
+            { name: 'action-first', weight: 0 },
+          ],
+          targets: { 'qa-admin@aiqa.test': 'action-first' },
+        },
+      },
+      null,
+      2,
+    ),
+  );
 }
 
 if (require.main === module) {

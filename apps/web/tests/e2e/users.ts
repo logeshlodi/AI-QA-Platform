@@ -5,6 +5,8 @@ export const USERS = {
   viewer: { username: 'qa-viewer', password: 'dev-only-qa-viewer-password', name: 'Dashboard Viewer' },
   admin: { username: 'qa-admin', password: 'dev-only-qa-admin-password', name: 'Platform Admin' },
   noAccess: { username: 'qa-no-access', password: 'dev-only-qa-no-access-password', name: 'No Access' },
+  /** Has no role; the e-mail spec resets its password, so its password changes on every run. */
+  mail: { username: 'qa-mail', email: 'qa-mail@aiqa.test', name: 'Mail Reader' },
 } as const;
 
 export const ISSUER = process.env.AUTH_ISSUER ?? 'http://localhost:8180/realms/aiqa';

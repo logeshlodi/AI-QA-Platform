@@ -115,11 +115,11 @@ How to read a row:
 | Time-based (clock, time zones, DST)         | `apps/web/tests/time.test.ts`                                                                                                                          | `ci.yml#quality`                                                                                           | running |
 | Exploratory and monkey (seeded random walk) | `packages/playwright-framework/tests/exploratory/monkey.spec.ts`, `packages/playwright-framework/src/components/monkey-targets.component.ts`           | `ci.yml#ui`                                                                                                | running |
 | Compliance (no PII in logs, cards masked)   | `apps/order-service/src/log-redaction.ts`, `apps/order-service/tests/log-redaction.test.ts`, `packages/test-data-engine/tests/properties.test.ts`      | `ci.yml#quality`                                                                                           | running |
-| Component tests per service                 |                                                                                                                                                        |                                                                                                            | planned |
-| Email (Mailpit)                             |                                                                                                                                                        |                                                                                                            | planned |
-| Scalability                                 |                                                                                                                                                        |                                                                                                            | planned |
-| Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
-| Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
+| Component tests per service                 | `apps/order-service/src/order-flow.ts`, `apps/order-service/tests/component`                                                                           | `ci.yml#quality`                                                                                           | running |
+| Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
+| Scalability                                 | `scripts/k8s-scale.mjs`, `scripts/tests/k8s-scale.test.ts`                                                                                             | `kubernetes.yml#cluster`, `ci.yml#quality`                                                                 | running |
+| Feature flags and A/B variants              | `apps/web/src/lib/flags.ts`, `apps/web/tests/flags.test.ts`, `apps/web/tests/e2e/flags.spec.ts`                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
+| Exploratory AI crawler                      | `packages/ai-agents/src/explore/agent.ts`, `apps/web/tests/e2e/explore.spec.ts`                                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
 | Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
 | Payments: ISO 8583 and ISO 20022            |                                                                                                                                                        |                                                                                                            | planned |
 
@@ -127,16 +127,39 @@ The configuration matrix is the set of jobs that run the same tests under differ
 browser engines (`ui`), real Chrome and Edge (`branded`), a second Kafka version (`data-kafka-4-2`),
 each generated project kind (`templates`) and the next Playwright release (`playwright-canary`).
 
+The component tests run the order service's whole order handling (a message on `orders.placed` in,
+the stored decision and every event out) in one process, with in-memory stand-ins for Postgres,
+MongoDB, Kafka and RabbitMQ that keep the rules the service relies on. The order service is the one
+backend service today; each service added later gets a folder of its own beside it.
+
+The e-mail spec has Keycloak send a real password e-mail over SMTP to Mailpit, a mail catcher in the
+stack that delivers nothing onward. The spec reads the message from Mailpit's API, checks who it is
+to and from and what it says in both parts, follows its one link to choose a new password, and signs
+in to the app with it from a fresh browser.
+
+Scalability runs on the Kubernetes stack, nightly: the same burst of orders against one order-service
+replica, then three, then three that drop to one halfway through. Each phase's product has exactly
+as much stock as there are orders, so a lost order stays pending and a doubled one leaves another
+rejected. With three replicas each must handle a share of the work, and three must not be slower
+than one. On the one-node kind cluster they share one machine and one Postgres, so that gate is "no
+slowdown"; the measured ratio is kept in `.aiqa/k8s/scale-*.json`.
+
+The web app reads feature flags from a JSON file (`AIQA_WEB_FLAGS`), and the overview's opening
+line is its first A/B test. Every flag ships off. A person's variant comes from a hash of the flag
+and their Keycloak subject, so it never changes between visits, and targets by e-mail come first.
+Unit tests check the split over 10,000 people, that raising a rollout keeps everyone already in, and
+that a broken file means every flag off. The browser spec checks that the viewer sees the control and
+the targeted admin the new line, on every visit.
+
+The exploratory crawler walks the web app as the viewer, and a model chooses each next press to
+reach a screen nobody has seen. It never presses anything that signs out or changes data, whatever
+the model says. The spec fails on an uncaught page error, a server error, an in-app link to "Not
+found" or a screen without its heading. CI runs it against the stub model, a fixed policy behind the
+same OpenAI-compatible endpoint, so the prompt and answer path is real. `EXPLORE_MODEL_URL` points it
+at a real model. With no usable answer, a coverage rule chooses instead.
+
 Still planned, and why:
 
-- **Component tests per service:** the order service is one process today; its pieces are covered by
-  unit tests and the stack specs, so a separate component layer waits until it is split.
-- **Email:** no service sends mail yet, so there is nothing for Mailpit to receive.
-- **Scalability:** this needs more than one order-service replica behind a balancer, which the
-  Docker stack does not run; the load tests measure one instance.
-- **Feature flags and A/B variants:** neither app has flags yet.
-- **Exploratory AI crawler:** the seeded walk above covers random exploration without a model; a
-  crawler that chooses with a model needs a model in CI.
 - **Usability heuristics:** a model acting as judge needs a model in CI, and its verdicts would be
   advisory only.
 - **Payments:** kept for later by choice.

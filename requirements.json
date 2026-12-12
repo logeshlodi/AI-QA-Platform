@@ -62,6 +62,21 @@
       "title": "A change the chat asks for is approved by a different person: four eyes"
     },
     {
+      "id": "WEB-5",
+      "area": "platform",
+      "title": "A user an administrator asks to change their password gets the e-mail and can set one with it"
+    },
+    {
+      "id": "WEB-7",
+      "area": "platform",
+      "title": "Every screen a person can reach from the dashboard loads without errors and has its heading"
+    },
+    {
+      "id": "WEB-6",
+      "area": "platform",
+      "title": "A feature flag shows each person one variant, the same one every time, and only while it is on"
+    },
+    {
       "id": "MOB-1",
       "area": "mobile",
       "title": "The demo Android apps' main flows work on an emulator"

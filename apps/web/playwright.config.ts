@@ -23,6 +23,7 @@ const appEnv = {
   AIQA_REQUESTS_FILE: path.join(DATA, 'change-requests.json'),
   AIQA_UX_SCORECARD: path.join(DATA, 'ux-scorecard.json'),
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
+  AIQA_WEB_FLAGS: path.join(DATA, 'web-flags.json'),
   AGENT_PROVIDER: 'openai-compatible',
   AGENT_BASE_URL: `http://localhost:${MODEL_PORT}/v1`,
   AGENT_MODEL: 'stub',
@@ -62,6 +63,24 @@ export default defineConfig({
       name: 'auth',
       testMatch: /auth\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      // Keycloak's password e-mail, caught by Mailpit (start it beside Keycloak). No session needed.
+      name: 'email',
+      testMatch: /email\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'flags',
+      testMatch: /flags\.spec\.ts/,
+      dependencies: ['sign-in'],
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
+      name: 'explore',
+      testMatch: /explore\.spec\.ts/,
+      dependencies: ['sign-in'],
+      use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
     },
     {
       name: 'dashboard',
