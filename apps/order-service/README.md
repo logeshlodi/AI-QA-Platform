@@ -36,3 +36,24 @@ Runs in the Docker stack: `npx pnpm stack:up` (see the root README).
 `GET /openapi.json` serves the API's OpenAPI 3.1 document, built from the zod schemas the service
 validates requests with (`src/api.ts`), so it cannot drift from the code. The Kafka events are built
 only in `src/events.ts`; the Pact provider check (`packages/contract-tests`) calls the same functions.
+
+What else a client can rely on (Phase 9):
+
+- **Conditional requests:** `GET /orders/:id` and a customer's orders carry an `ETag`; send it back in
+  `If-None-Match` and an unchanged answer is `304` with no body. A customer's next page is in the
+  `Link` header (`rel="next"`).
+- **Quota:** a client that names itself with `x-client-id` gets `RATE_LIMIT` requests per
+  `RATE_LIMIT_WINDOW_MS` (60 a minute), reported in `RateLimit-*` headers, then `429` with
+  `Retry-After`. Anonymous callers, the load tests among them, are not counted.
+- **Server-Sent Events:** `GET /orders/:id/events`, the WebSocket stream's twin over plain HTTP.
+- **Problem details (RFC 9457):** errors as `application/problem+json` to a client that asks for
+  them; every kind is explained in `docs/api-problems.md`.
+- **Versions:** every route also answers under `/v1` and to an `api-version` header; any other
+  version is a `400`.
+- **Probes and shutdown:** `/livez` (alive) and `/readyz` (can take orders; false while starting and
+  stopping). On SIGTERM the service stops taking connections, lets requests in flight finish for up to
+  `SHUTDOWN_GRACE_MS` (5 s), then stops reading Kafka (`src/shutdown.ts`).
+- **Webhooks:** a catalog admin registers a URL with `POST /webhooks` and is given a secret once;
+  every order decision is POSTed there, signed the Standard Webhooks way, and retried with the same
+  message id. Only hosts in `WEBHOOK_ALLOWED_HOSTS` may be called; empty turns webhooks off
+  (`src/webhooks.ts`).

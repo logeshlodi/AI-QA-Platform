@@ -39,14 +39,17 @@ export class ContractChecker {
       const listed = Object.keys(operation.responses).join(', ');
       return { ok: false, problems: [`status ${status} is not documented (documented: ${listed})`] };
     }
-    const schema = documented.content?.['application/json']?.schema;
-    if (!schema) return { ok: true, problems: [] };
-
-    const contentType = response.headers()['content-type'] ?? '';
-    if (!contentType.startsWith('application/json')) {
-      return { ok: false, problems: [`content-type is "${contentType}", not application/json`] };
+    // A status may be documented in more than one media type (JSON, or problem details for a client
+    // that asks for them); the body is checked against the one the response says it is.
+    const media = documented.content ?? {};
+    if (Object.keys(media).length === 0) return { ok: true, problems: [] };
+    const contentType = (response.headers()['content-type'] ?? '').split(';')[0]!.trim();
+    const schema = media[contentType]?.schema;
+    if (!schema) {
+      const listed = Object.keys(media).join(', ');
+      return { ok: false, problems: [`content-type is "${contentType}", not ${listed}`] };
     }
-    const key = `${method} ${path} ${status}`;
+    const key = `${method} ${path} ${status} ${contentType}`;
     let validate = this.compiled.get(key);
     if (!validate) {
       validate = this.ajv.compile(schema);

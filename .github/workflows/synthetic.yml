@@ -1,0 +1,39 @@
+name: Synthetic monitoring
+# Every three hours: a shopper's short journey on the live SauceDemo site, with a time budget per step
+# (packages/playwright-framework/tests/synthetic). A failure means the site is down or slow for
+# shoppers right now; GitHub emails the repository owner when a scheduled run fails.
+on:
+  schedule: [{ cron: '25 */3 * * *' }]
+  workflow_dispatch:
+
+concurrency: { group: synthetic, cancel-in-progress: false }
+permissions: { contents: read }
+
+jobs:
+  probe:
+    name: Storefront probe
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - name: Probe the storefront
+        env: { PW_SYNTHETIC: '1' }
+        run: pnpm --filter @aiqa/playwright-framework exec playwright test --project=synthetic
+      - name: Step timings
+        if: always()
+        run: |
+          {
+            echo "### Storefront probe"
+            find packages/playwright-framework/test-results -name 'timings*.json' -exec cat {} \; 2>/dev/null \
+              || echo "No timings: the probe did not get that far."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          {
+            name: synthetic-report,
+            path: packages/playwright-framework/playwright-report,
+            retention-days: 14,
+          }

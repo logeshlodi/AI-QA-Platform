@@ -61,6 +61,8 @@ export default tseslint.config(
       // Lab solutions are model answers, so they meet the rules; the exercises break them on purpose.
       'packages/examples/labs/**/solution.spec.ts',
     ],
+    // The data framework's unit tests run in vitest, not Playwright.
+    ignores: ['packages/data-framework/tests/unit/**'],
     ...playwright.configs['flat/recommended'],
     rules: {
       ...playwright.configs['flat/recommended'].rules,

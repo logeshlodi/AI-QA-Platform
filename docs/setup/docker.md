@@ -21,6 +21,7 @@ npx pnpm test:data       # Postgres, MongoDB, Kafka, RabbitMQ, gRPC and HTTP sui
 npx pnpm test:contract   # Pact consumer tests, then the running service checked against them
 npx pnpm perf:load       # k6 against the order service: smoke (default), load or stress
 npx pnpm security:zap    # OWASP ZAP attacks the service's API with a Keycloak token
+npx pnpm test:newman     # the Postman collection, run by Newman in Docker
 npx pnpm stack:down      # stop everything and delete its data
 ```
 
@@ -29,18 +30,21 @@ a container, stop. It is what CI runs.
 
 ## What starts, and where to find it
 
-| Service       | What it is for                                       | On your machine                                                 |
-| ------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
-| Order service | the system under test: HTTP API, gRPC, metrics       | http://localhost:8088, gRPC `localhost:50051`, metrics :9464    |
-| Postgres 17   | orders, lines and stock                              | `localhost:5432`, user `aiqa`, password `aiqa`, database `shop` |
-| MongoDB 8     | the audit trail                                      | `localhost:27017`                                               |
-| Kafka 4.3     | orders in, confirmations and rejections out          | `localhost:9092`                                                |
-| RabbitMQ 4.4  | order notifications                                  | `localhost:5672`, management http://localhost:15672             |
-| Keycloak 26   | sign-in and tokens for the API and the web app       | http://localhost:8180 (admin / admin)                           |
-| Edge (Caddy)  | HTTPS in front of the service, for the TLS checks    | https://localhost:8443 (http://localhost:8089 redirects to it)  |
-| Prometheus    | metrics                                              | http://localhost:9090                                           |
-| Pushgateway   | test-run metrics pushed by the suites                | http://localhost:9091                                           |
-| Grafana 13    | dashboards: test runs, the order service, load tests | http://localhost:3000 (view without signing in)                 |
+| Service       | What it is for                                                  | On your machine                                                 |
+| ------------- | --------------------------------------------------------------- | --------------------------------------------------------------- |
+| Order service | the system under test: HTTP API, gRPC, metrics                  | http://localhost:8088, gRPC `localhost:50051`, metrics :9464    |
+| Postgres 17   | orders, lines and stock                                         | `localhost:5432`, user `aiqa`, password `aiqa`, database `shop` |
+| MongoDB 8     | the audit trail                                                 | `localhost:27017`                                               |
+| Kafka 4.3     | orders in, confirmations and rejections out                     | `localhost:9092`                                                |
+| RabbitMQ 4.4  | order notifications                                             | `localhost:5672`, management http://localhost:15672             |
+| Keycloak 26   | sign-in and tokens for the API and the web app                  | http://localhost:8180 (admin / admin)                           |
+| Edge (Caddy)  | HTTPS in front of the service, for the TLS checks               | https://localhost:8443 (http://localhost:8089 redirects to it)  |
+| Prometheus    | metrics                                                         | http://localhost:9090                                           |
+| Pushgateway   | test-run metrics pushed by the suites                           | http://localhost:9091                                           |
+| Grafana 13    | dashboards: test runs, the order service, load tests            | http://localhost:3000 (view without signing in)                 |
+| Toxiproxy     | sits between the service and its databases, for the fault tests | http://localhost:8474                                           |
+| WireMock      | a stand-in webhook receiver                                     | http://localhost:8091                                           |
+| Jaeger        | the service's traces                                            | http://localhost:16686                                          |
 
 These are local test credentials, fixed in `infrastructure/docker/stack.compose.yml` and never used
 anywhere else. Kafka's version can be changed for a run: `KAFKA_VERSION=4.2.2 npx pnpm stack:up`.

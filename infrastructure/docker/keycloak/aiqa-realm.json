@@ -49,6 +49,36 @@
       "attributes": {}
     },
     {
+      "clientId": "catalog-admin-refreshing",
+      "name": "catalog-admin-refreshing",
+      "description": "Has catalog-admin, and gets a refresh token with its access token, so the data suites can check that only the access token opens the API.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-catalog-admin-refreshing-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "client_credentials.use_refresh_token": "true"
+      }
+    },
+    {
       "clientId": "storefront",
       "name": "storefront",
       "description": "A valid client of the order service without catalog-admin: its product writes get 403.",
@@ -206,6 +236,12 @@
       "username": "service-account-catalog-admin-cli",
       "enabled": true,
       "serviceAccountClientId": "catalog-admin-cli",
+      "realmRoles": ["catalog-admin"]
+    },
+    {
+      "username": "service-account-catalog-admin-refreshing",
+      "enabled": true,
+      "serviceAccountClientId": "catalog-admin-refreshing",
       "realmRoles": ["catalog-admin"]
     },
     {

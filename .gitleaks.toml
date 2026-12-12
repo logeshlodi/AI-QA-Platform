@@ -34,3 +34,12 @@ id = "github-pat"
 [[rules.allowlists]]
 description = "Planted fake GitHub token in the kit-eval test"
 paths = ['''^packages/ai-agents/tests/kit-eval\.test\.ts$''', '''^\.gitleaks\.toml$''']
+
+# An unsigned, made-up JWT ({"alg":"none"} for subject "test") in the log redaction test, which checks
+# that tokens are scrubbed from log lines. It is in the history, so it is allowed for the jwt rule in
+# that one file rather than rewritten.
+[[rules]]
+id = "jwt"
+[[rules.allowlists]]
+description = "Fake unsigned JWT in the order service's log redaction test"
+paths = ['''^apps/order-service/tests/log-redaction\.test\.ts$''']

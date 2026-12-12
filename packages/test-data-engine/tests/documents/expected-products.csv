@@ -1,0 +1,4 @@
+sku,name,price,stock,exported_at
+SKU-1,Backpack,29.99,10,2026-12-01T09:00:00Z
+SKU-2,Bike Light,9.99,0,2026-12-01T09:00:00Z
+SKU-3,Onesie,7.99,4,2026-12-01T09:00:00Z

@@ -1,6 +1,8 @@
 import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { aProduct, type Product } from '@aiqa/test-data-engine';
 import { correlated, testCorrelation, type Correlation, type ApiCallLog } from '@aiqa/shared';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { MongoClient, type Db } from 'mongodb';
 import pg from 'pg';
 import { clientToken, CLIENTS } from './auth';
@@ -20,6 +22,12 @@ interface WorkerFixtures {
   authEnabled: boolean;
 }
 
+/** One POST the order service made to the webhook receiver. */
+export interface WebhookDelivery {
+  headers: http.IncomingHttpHeaders;
+  body: string;
+}
+
 interface TestFixtures {
   /** This test's request id and trace id; `service` and `catalogAdmin` send them on every call. */
   correlation: { correlation: Correlation; record: (log: ApiCallLog) => void };
@@ -34,6 +42,11 @@ interface TestFixtures {
   rabbit: RabbitBus;
   /** A seed for this test's data, recorded on the test so a failure can be replayed with AIQA_SEED. */
   seed: number;
+  /**
+   * An HTTP server in this process that records every POST, for webhook deliveries. Its url uses
+   * stack.webhookHost, the name the order service can reach this run by.
+   */
+  webhookReceiver: { url: string; deliveries: WebhookDelivery[] };
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
@@ -110,6 +123,22 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await rabbit.connect();
     await use(rabbit);
     await rabbit.disconnect();
+  },
+  webhookReceiver: async ({}, use) => {
+    const deliveries: WebhookDelivery[] = [];
+    const server = http.createServer((req, res) => {
+      let body = '';
+      req.setEncoding('utf8');
+      req.on('data', (chunk: string) => (body += chunk));
+      req.on('end', () => {
+        deliveries.push({ headers: req.headers, body });
+        res.writeHead(204).end();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '0.0.0.0', resolve));
+    const { port } = server.address() as AddressInfo;
+    await use({ url: `http://${stack.webhookHost ?? 'localhost'}:${port}/order-events`, deliveries });
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   },
   seed: async ({}, use, testInfo) => {
     const fromEnv = Number(process.env.AIQA_SEED);

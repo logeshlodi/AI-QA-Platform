@@ -4,10 +4,13 @@
   "private": true,
   "description": "Consumer-driven contracts (Pact) for the order service: a storefront over HTTP and a notifications service over Kafka",
   "scripts": {
-    "test": "vitest run --project consumer && vitest run --project provider",
+    "test": "vitest run --project consumer && vitest run --project bidirectional && vitest run --project provider",
     "test:consumer": "vitest run --project consumer",
+    "test:bidirectional": "vitest run --project bidirectional",
+    "test:mock": "vitest run --project mock",
     "test:provider": "vitest run --project provider",
-    "broker": "tsx src/broker-cli.ts"
+    "broker": "tsx src/broker-cli.ts",
+    "openapi": "tsx src/openapi-cli.ts"
   },
   "dependencies": {
     "@aiqa/order-service": "workspace:*",

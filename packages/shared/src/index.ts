@@ -6,3 +6,4 @@ export * from './correlation';
 export * from './quarantine';
 export * from './tags';
 export * from './grid';
+export * from './redact';

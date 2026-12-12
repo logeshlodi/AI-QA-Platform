@@ -8,6 +8,8 @@ const env = loadEnv();
 /** No browser here: Playwright's runner, fixtures, retries and reports, pointed at a database and a broker. */
 export default defineConfig<object, { environment: Environment }>({
   testDir: './tests',
+  // Snapshots here are redacted JSON, the same on every platform, so the path has no platform suffix.
+  snapshotPathTemplate: '{testDir}/__snapshots__/{testFilePath}/{arg}{ext}',
   fullyParallel: true,
   forbidOnly: env.CI,
   retries: env.CI ? 1 : 0,
@@ -22,7 +24,15 @@ export default defineConfig<object, { environment: Environment }>({
   ],
   projects: [
     { name: 'stack', testMatch: /setup\/.*\.setup\.ts/ },
-    { name: 'data', dependencies: ['stack'], testIgnore: [/setup\//, /environments\//] },
+    // tests/unit holds vitest tests of the framework's own helpers; Playwright must not load them.
+    {
+      name: 'data',
+      dependencies: ['stack'],
+      testIgnore: [/setup\//, /environments\//, /faults\//, /unit\//],
+    },
+    // Faults put on the order service's own links reach every request it handles, so they wait for
+    // the rest of the data suites and run one test at a time.
+    { name: 'faults', dependencies: ['data'], testMatch: /faults\/.*\.spec\.ts/, fullyParallel: false },
     // `pnpm test:matrix`: the environment smoke, once per environment, all in this one run.
     ...(process.env.AIQA_MATRIX
       ? readEnvironments().map((environment) => ({

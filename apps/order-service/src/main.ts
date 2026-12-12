@@ -15,7 +15,7 @@ import {
 import { config, TOPICS } from './config';
 import { openApiDocument, type OrderAccepted, type ProductView } from './api';
 import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
-import { placedOrder, productUpsert } from './contract';
+import { placedOrder, productUpsert, type PlacedOrder } from './contract';
 import { confirmedEvent, deadLetterEvent, rejectedEvent } from './events';
 import {
   decodeCursor,
@@ -26,6 +26,7 @@ import {
   readOrder,
   recordAudit,
   saveOrder,
+  type Outcome,
 } from './db';
 import {
   handlingRetries,
@@ -46,6 +47,18 @@ import {
   traceIdFrom,
   withRequestContext,
 } from './correlation';
+import {
+  clientIdFrom,
+  etagOf,
+  matchesIfNoneMatch,
+  nextLink,
+  RateLimiter,
+  resolveVersion,
+  sseEvent,
+} from './http-behaviour';
+import { PROBLEM_TYPE, problem, wantsProblem } from './problem';
+import { trackConnections } from './shutdown';
+import { Webhooks } from './webhooks';
 
 const kafka = { clientId: 'order-service', bootstrapBrokers: config.kafkaBrokers };
 const producer = new Producer({ ...kafka, idempotent: true, serializers: stringSerializers });
@@ -59,6 +72,7 @@ const notifier = config.rabbitmqUrl
 // Product writes need a Keycloak token with the catalog-admin role when AUTH_ISSUER is set.
 const authConfig = authConfigFromEnv();
 const authorize = authConfig ? createAuthorizer(authConfig) : undefined;
+const rateLimiter = new RateLimiter(config.rateLimit, config.rateLimitWindowMs);
 
 // One JSON object per line. traceId lets Grafana jump from a log line to its trace (the service's own
 // trace when tracing is on, else the caller's from traceparent); requestId finds every line of one test.
@@ -73,6 +87,8 @@ const log = (message: string, extra: Record<string, unknown> = {}) =>
     }),
   );
 
+const webhooks = new Webhooks(config.webhookAllowedHosts, log);
+
 // Trace context and the request id travel together on every message the service publishes.
 const messageHeaders = () => ({ ...traceHeaders(), ...requestIdHeader() });
 
@@ -81,6 +97,23 @@ const publish = (topic: string, key: string, value: unknown) =>
   producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: messageHeaders() }] });
 
 /** One message from orders.placed, start to finish. */
+/** The audit line, the Kafka and RabbitMQ events and the webhooks for a decided order. */
+async function announce(order: PlacedOrder, outcome: Exclude<Outcome, { kind: 'duplicate' }>): Promise<void> {
+  if (outcome.kind === 'confirmed') {
+    await recordAudit({ orderId: order.id, event: 'confirmed' });
+    const event = confirmedEvent(order);
+    await publish(TOPICS.confirmed, order.id, event);
+    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
+    void webhooks.deliver('order.confirmed', event);
+  } else {
+    await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
+    const event = rejectedEvent(order, outcome.reason);
+    await publish(TOPICS.rejected, order.id, event);
+    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
+    void webhooks.deliver('order.rejected', event);
+  }
+}
+
 async function handle(raw: string | undefined, key: string | undefined): Promise<void> {
   const started = performance.now();
   let json: unknown;
@@ -107,17 +140,20 @@ async function handle(raw: string | undefined, key: string | undefined): Promise
     log('duplicate order ignored', { orderId: order.id });
     return;
   }
-  if (outcome.kind === 'confirmed') {
-    await recordAudit({ orderId: order.id, event: 'confirmed' });
-    const event = confirmedEvent(order);
-    await publish(TOPICS.confirmed, order.id, event);
-    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
-  } else {
-    await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
-    const event = rejectedEvent(order, outcome.reason);
-    await publish(TOPICS.rejected, order.id, event);
-    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
-  }
+  // Postgres has committed the decision, so announcing it is retried here on its own. A retry of the
+  // whole message would find the order saved, count it as a duplicate and never announce it: an
+  // order stored as confirmed with no audit line and no event (found by the chaos spec).
+  await retryTransient(() => announce(order, outcome), {
+    maxMs: config.dependencyRetryMs,
+    onRetry: (error, attempt) => {
+      handlingRetries.add(1);
+      log('dependency unavailable; retrying the announcement', {
+        orderId: order.id,
+        error: (error as Error).message,
+        attempt,
+      });
+    },
+  });
   processingSeconds.record((performance.now() - started) / 1000, { outcome: outcome.kind });
   log(`order ${outcome.kind}`, { orderId: order.id });
 }
@@ -138,6 +174,43 @@ const json = (
     .writeHead(status, { 'content-type': 'application/json', ...SECURITY_HEADERS, ...headers })
     .end(JSON.stringify(body));
 };
+
+/** An error answer: problem details (RFC 9457) when the caller asks for them, else `{ error }`. */
+const fail = (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  status: number,
+  message: string,
+  headers: Record<string, string> = {},
+) => {
+  if (!wantsProblem(req.headers.accept)) return json(res, status, { error: message }, headers);
+  res
+    .writeHead(status, { 'content-type': PROBLEM_TYPE, ...SECURITY_HEADERS, ...headers })
+    .end(JSON.stringify(problem(status, message, (req.url ?? '').split('?')[0])));
+};
+
+/**
+ * A 200 with an ETag, or 304 and no body when the caller already has this version (If-None-Match).
+ * no-cache: a client may keep the copy but must ask again each time, because an order changes.
+ */
+const cached = (
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  body: unknown,
+  headers: Record<string, string> = {},
+) => {
+  const text = JSON.stringify(body);
+  const etag = etagOf(text);
+  const common = { etag, 'cache-control': 'no-cache', ...SECURITY_HEADERS, ...headers };
+  if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) return void res.writeHead(304, common).end();
+  res.writeHead(200, { 'content-type': 'application/json', ...common }).end(text);
+};
+
+/** Liveness, readiness and the older combined check: polled every few seconds, so never logged. */
+const PROBES = new Set(['/health', '/livez', '/readyz']);
+
+/** Ends every open Server-Sent Events stream; called on shutdown so the HTTP drain is not held up. */
+const eventStreams = new Set<() => void>();
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -176,7 +249,7 @@ const issues = (error: { issues: { message: string }[] }) => error.issues.map((i
 
 const server = http.createServer((req, res) => {
   // Health checks every few seconds would drown out the requests that matter.
-  if (req.url === '/health') return void route(req, res);
+  if (PROBES.has(req.url ?? '')) return void route(req, res);
   const requestId = requestIdFrom(req.headers['x-request-id']);
   res.setHeader('x-request-id', requestId);
   const started = performance.now();
@@ -195,9 +268,85 @@ const server = http.createServer((req, res) => {
   );
 });
 
+/** Answers false when the caller may manage the catalogue; otherwise sends the 401 or 403 itself. */
+async function deniedAdmin(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
+  if (!authorize) return false;
+  const decision = await authorize(req.headers.authorization, 'catalog-admin');
+  if (decision.ok) return false;
+  fail(req, res, decision.status, decision.description, { 'www-authenticate': challenge(decision) });
+  return true;
+}
+
+/**
+ * Server-Sent Events GET /orders/{id}/events: the WebSocket stream's twin for clients that only
+ * speak plain HTTP. A `status` event with "pending", then "confirmed" or "rejected", then the stream
+ * ends; a `timeout` event and the end after 30 s undecided.
+ */
+function streamOrderEvents(res: http.ServerResponse, id: string): void {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache',
+    // Proxies such as nginx buffer responses by default, which would hold the events back.
+    'x-accel-buffering': 'no',
+    ...SECURITY_HEADERS,
+  });
+  let last = '';
+  let timer: NodeJS.Timeout | undefined;
+  const started = Date.now();
+  const end = () => {
+    clearTimeout(timer);
+    eventStreams.delete(end);
+    if (!res.writableEnded) res.end();
+  };
+  eventStreams.add(end);
+  res.on('close', end);
+  const tick = async () => {
+    try {
+      const order = await readOrder(id);
+      const status = order?.status ?? 'pending';
+      if (status !== last) {
+        last = status;
+        res.write(
+          sseEvent('status', { orderId: id, status, rejectionReason: order?.rejectionReason ?? null }),
+        );
+      }
+      if (order) return end();
+      if (Date.now() - started > 30_000) {
+        res.write(sseEvent('timeout', { orderId: id, afterSeconds: 30 }));
+        return end();
+      }
+      timer = setTimeout(tick, 200);
+    } catch (error) {
+      log('order event stream failed', { orderId: id, error: (error as Error).message });
+      end();
+    }
+  };
+  timer = setTimeout(tick, 0);
+}
+
 async function route(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
-    if (req.url === '/health') return json(res, ready ? 200 : 503, { ready });
+    // /livez: the process answers, so a restart would not help. /readyz (and /health, kept for the
+    // compose health check): it can take orders, so traffic may be sent to it.
+    if (req.url === '/livez') return json(res, 200, { live: true });
+    if (req.url === '/health' || req.url === '/readyz') return json(res, ready ? 200 : 503, { ready });
+
+    const version = resolveVersion(req.url ?? '/', req.headers['api-version']);
+    if (!version.ok) return fail(req, res, 400, version.error);
+    req.url = version.path;
+    res.setHeader('api-version', version.version);
+
+    // A quota per named client (x-client-id), as a gateway counts per API key.
+    const client = clientIdFrom(req.headers['x-client-id']);
+    if (client) {
+      const quota = rateLimiter.take(client);
+      for (const [name, value] of Object.entries(rateLimiter.headers(quota))) res.setHeader(name, value);
+      if (!quota.allowed)
+        return fail(req, res, 429, 'too many requests from this client; wait and try again', {
+          'retry-after': String(quota.resetSeconds),
+        });
+    }
+
     if (req.method === 'GET' && req.url === '/openapi.json')
       return json(res, 200, openApiDocument({ auth: authConfig }));
 
@@ -206,9 +355,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     // (GET /orders/:id, or orders.confirmed / orders.rejected). An invalid order is refused here
     // with 400 instead of travelling to the dead-letter topic.
     if (req.method === 'POST' && req.url === '/orders') {
-      if (!ready) return json(res, 503, { error: 'not ready' });
+      if (!ready) return fail(req, res, 503, 'not ready');
       const parsed = placedOrder.safeParse(await readJson(req));
-      if (!parsed.success) return json(res, 400, { error: issues(parsed.error) });
+      if (!parsed.success) return fail(req, res, 400, issues(parsed.error));
       try {
         await publish(TOPICS.placed, parsed.data.id, parsed.data);
       } catch (error) {
@@ -216,7 +365,7 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
         // Never 202 for an order that is not on the topic: that would be an order lost.
         if (!isTransient(error)) throw error;
         log('order not accepted: kafka unavailable', { error: (error as Error).message });
-        return json(res, 503, { error: 'orders are paused, try again shortly' }, { 'retry-after': '5' });
+        return fail(req, res, 503, 'orders are paused, try again shortly', { 'retry-after': '5' });
       }
       return json(res, 202, { orderId: parsed.data.id, status: 'accepted' } satisfies OrderAccepted);
     }
@@ -225,19 +374,9 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     // authentication; a real one would put this behind an admin role.
     const product = /^\/products\/([A-Za-z0-9._-]{1,64})$/.exec(req.url ?? '');
     if (req.method === 'PUT' && product) {
-      if (authorize) {
-        const decision = await authorize(req.headers.authorization, 'catalog-admin');
-        if (!decision.ok) {
-          return json(
-            res,
-            decision.status,
-            { error: decision.description },
-            { 'www-authenticate': challenge(decision) },
-          );
-        }
-      }
+      if (await deniedAdmin(req, res)) return;
       const parsed = productUpsert.safeParse(await readJson(req));
-      if (!parsed.success) return json(res, 400, { error: issues(parsed.error) });
+      if (!parsed.success) return fail(req, res, 400, issues(parsed.error));
       const { name, priceCents, stock } = parsed.data;
       const sku = product[1]!; // the pattern's only group, so always present
       const saved = await pool.query(
@@ -254,17 +393,34 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
       } satisfies ProductView);
     }
 
+    // Webhooks for order decisions (webhooks.ts), registered by a catalog admin.
+    if (req.method === 'POST' && req.url === '/webhooks') {
+      if (await deniedAdmin(req, res)) return;
+      const registered = webhooks.register(await readJson(req));
+      if (!registered.ok) return fail(req, res, registered.status, registered.error);
+      const { subscription } = registered;
+      return json(res, 201, subscription, { location: `/webhooks/${subscription.id}` });
+    }
+    const hook = /^\/webhooks\/([0-9a-f-]{36})$/i.exec(req.url ?? '');
+    if (req.method === 'DELETE' && hook) {
+      if (await deniedAdmin(req, res)) return;
+      if (!webhooks.remove(hook[1]!)) return fail(req, res, 404, 'webhook not found');
+      return void res.writeHead(204, SECURITY_HEADERS).end();
+    }
+
     // A customer's orders, newest first, a page at a time: ?limit=1..100 (20) and ?after=<next>.
     const customer = /^\/customers\/([0-9a-f-]{36})\/orders(?:\?(.*))?$/i.exec(req.url ?? '');
     if (req.method === 'GET' && customer) {
       const query = new URLSearchParams(customer[2] ?? '');
       const limit = Number(query.get('limit') ?? 20);
       if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        return json(res, 400, { error: 'limit must be a whole number from 1 to 100' });
+        return fail(req, res, 400, 'limit must be a whole number from 1 to 100');
       const afterParam = query.get('after');
       const after = afterParam ? decodeCursor(afterParam) : undefined;
-      if (afterParam && !after) return json(res, 400, { error: 'after is not a cursor from this service' });
-      return json(res, 200, await listCustomerOrders(customer[1]!, limit, after));
+      if (afterParam && !after) return fail(req, res, 400, 'after is not a cursor from this service');
+      const page = await listCustomerOrders(customer[1]!, limit, after);
+      const link = nextLink(`/customers/${customer[1]}/orders`, { limit: String(limit), after: page.next });
+      return cached(req, res, page, link ? { link } : {});
     }
 
     // CPU profile of the next N seconds (1 to 120), as a .cpuprofile: for the flame graph a load run
@@ -273,28 +429,31 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     const prof = /^\/debug\/cpu-profile\?seconds=(\d{1,3})$/.exec(req.url ?? '');
     if (req.method === 'POST' && prof && process.env.DEBUG_PROFILING === 'true') {
       const seconds = Number(prof[1]);
-      if (seconds < 1 || seconds > 120) return json(res, 400, { error: 'seconds must be 1 to 120' });
+      if (seconds < 1 || seconds > 120) return fail(req, res, 400, 'seconds must be 1 to 120');
       return json(res, 200, await cpuProfile(seconds));
     }
+
+    const events = /^\/orders\/([0-9a-f-]{36})\/events$/i.exec(req.url ?? '');
+    if (req.method === 'GET' && events) return streamOrderEvents(res, events[1]!);
 
     const match = /^\/orders\/([0-9a-f-]{36})$/i.exec(req.url ?? '');
     if (req.method === 'GET' && match) {
       const order = await readOrder(match[1]!);
-      return order ? json(res, 200, order) : json(res, 404, { error: 'order not found' });
+      return order ? cached(req, res, order) : fail(req, res, 404, 'order not found');
     }
-    return json(res, 404, { error: 'not found' });
+    return fail(req, res, 404, 'not found');
   } catch (error) {
     const status = (error as { status?: number }).status;
-    if (status) return json(res, status, { error: (error as Error).message }); // ours, e.g. 413
+    if (status) return fail(req, res, status, (error as Error).message); // ours, e.g. 413
     // A dependency that is down for a while (Postgres restarting) is not a fault of this request:
     // 503 with Retry-After tells the caller to come back, where a 500 says something is broken.
     if (isTransient(error)) {
       log('dependency unavailable', { method: req.method, url: req.url, error: (error as Error).message });
-      return json(res, 503, { error: 'temporarily unavailable, try again shortly' }, { 'retry-after': '5' });
+      return fail(req, res, 503, 'temporarily unavailable, try again shortly', { 'retry-after': '5' });
     }
     // Anything else is a fault: log it with the trace id, and tell the caller nothing about the internals.
     log('request failed', { method: req.method, url: req.url, error: (error as Error).message });
-    return json(res, 500, { error: 'internal error' });
+    return fail(req, res, 500, 'internal error');
   }
 }
 
@@ -438,6 +597,7 @@ server.on('upgrade', (req, socket, head) => {
 });
 
 observeRuntime(pool);
+const drainHttp = trackConnections(server);
 server.listen(config.port);
 let stopGrpc: (() => Promise<void>) | undefined;
 startGrpc(config.grpcPort, {
@@ -460,6 +620,11 @@ start().catch((error: unknown) => {
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     ready = false;
+    // HTTP first: stop taking requests and let the ones in flight finish, because they may still
+    // publish to Kafka. Streams that would stay open until an order is decided are ended now.
+    for (const end of eventStreams) end();
+    for (const ws of sockets.clients) ws.close(1001, 'shutting down');
+    await drainHttp(config.shutdownGraceMs);
     // Stop reading, finish what is queued, commit it, then let go of the group.
     await stream?.close().catch(() => undefined);
     await workers.drain();
@@ -469,6 +634,6 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     await notifier.close();
     await stopGrpc?.();
     await Promise.allSettled([pool.end(), mongo.close(), shutdownMetrics(), shutdownTracing()]);
-    server.close(() => process.exit(0));
+    process.exit(0);
   });
 }

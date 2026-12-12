@@ -30,6 +30,11 @@ spec:
             - { name: ORDER_GRPC_ADDRESS, value: 'order-service:50051' }
             # No TLS edge in the chart: the HTTPS spec skips (it runs against the Docker stack).
             - { name: EDGE_HTTPS_URL, value: 'none' }
+            # Nor Toxiproxy, WireMock or Jaeger (traces go to Tempo here): their specs skip too.
+            - { name: TOXIPROXY_URL, value: 'none' }
+            - { name: WIREMOCK_URL, value: 'none' }
+            - { name: JAEGER_URL, value: 'none' }
+            - { name: PROMETHEUS_URL, value: 'http://prometheus:9090' }
             {{- include "aiqa.tokenEnv" . | nindent 12 }}
             {{- include "aiqa.testEnv" . | nindent 12 }}
           resources:

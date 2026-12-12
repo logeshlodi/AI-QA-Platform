@@ -29,6 +29,10 @@ const desktop = process.env.PW_DESKTOP === '1';
 // measured alongside the rest of the suite, tests would slow each other down.
 const PERF = '**/performance/**';
 const perf = process.env.PW_PERF === '1';
+// Synthetic probes of the live demo sites, on a schedule (.github/workflows/synthetic.yml, which sets
+// PW_SYNTHETIC=1): their own project so a pull request's run never waits on, or fails for, a slow site.
+const SYNTHETIC = '**/synthetic/**';
+const synthetic = process.env.PW_SYNTHETIC === '1';
 const ready = ['setup', 'auth'];
 
 // PW_CHANNEL=chrome (or msedge) runs the "chromium" project in an installed browser
@@ -98,21 +102,21 @@ export default defineConfig<Options>({
       ...quarantine,
       use: { ...devices['Desktop Chrome'], channel },
       dependencies: ready,
-      testIgnore: [AUDITS, PERF, UX, ...DESKTOP],
+      testIgnore: [AUDITS, PERF, UX, SYNTHETIC, ...DESKTOP],
     },
     {
       name: 'firefox',
       ...quarantine,
       use: { ...devices['Desktop Firefox'] },
       dependencies: ready,
-      testIgnore: [...LABS, AUDITS, PERF, UX, ...DESKTOP],
+      testIgnore: [...LABS, AUDITS, PERF, UX, SYNTHETIC, ...DESKTOP],
     },
     {
       name: 'webkit',
       ...quarantine,
       use: { ...devices['Desktop Safari'] },
       dependencies: ready,
-      testIgnore: [...LABS, AUDITS, PERF, UX, ...DESKTOP],
+      testIgnore: [...LABS, AUDITS, PERF, UX, SYNTHETIC, ...DESKTOP],
     },
     ...(desktop
       ? [
@@ -148,6 +152,18 @@ export default defineConfig<Options>({
             testMatch: PERF,
             // A retry would hide a slow run; budgets have headroom for network noise instead.
             retries: 0,
+          },
+        ]
+      : []),
+    ...(synthetic
+      ? [
+          {
+            // No setup dependency: the probe checks the one site it visits, and nothing else.
+            name: 'synthetic',
+            use: { ...devices['Desktop Chrome'], channel },
+            testMatch: SYNTHETIC,
+            // One retry, so a single dropped request does not page anyone; two failures in a row do.
+            retries: 1,
           },
         ]
       : []),
