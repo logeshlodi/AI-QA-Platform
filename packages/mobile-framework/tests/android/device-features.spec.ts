@@ -1,5 +1,5 @@
 import { expect, onGrid, test } from '../../src/fixtures';
-import { enrollFingerprint, touchSensor } from '../../src/conditions';
+import { enrollFingerprint, touchSensor, touchSensorUntil } from '../../src/conditions';
 
 // Phone features the app meets through Android: a fingerprint instead of a password, a one-time
 // code arriving by SMS, and web links. Each uses the emulator's own controls (its virtual
@@ -50,8 +50,12 @@ test.describe(
           });
 
           await test.step('the enrolled finger signs in', async () => {
-            await touchSensor(driver, ENROLLED);
-            await screens.alert.waitUntilShown(15_000);
+            await touchSensorUntil(
+              driver,
+              ENROLLED,
+              () => screens.alert.isShown(),
+              'No alert appeared after the enrolled finger',
+            );
             expect(await screens.alert.message()).toBe('You are logged in through Fingerprint!');
             await screens.alert.tap('OK');
           });

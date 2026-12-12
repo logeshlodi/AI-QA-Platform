@@ -284,6 +284,29 @@ export async function touchSensor(driver: Browser, finger: number): Promise<void
 }
 
 /**
+ * Touches the sensor with a finger until `done` says the app reacted. The emulator drops a touch now
+ * and then, most often one that comes straight after a refused finger, so one touch is not enough to
+ * prove the finger works (12 Dec: the enrolled finger got no answer on two nightly runs that the same
+ * test passed on dispatch). Enrolment above re-touches for the same reason. `done` is checked before
+ * each touch, so no touch is sent once the app has already answered.
+ */
+export async function touchSensorUntil(
+  driver: Browser,
+  finger: number,
+  done: () => Promise<boolean>,
+  timeoutMsg: string,
+): Promise<void> {
+  await driver.waitUntil(
+    async () => {
+      if (await done()) return true;
+      await touchSensor(driver, finger);
+      return false;
+    },
+    { timeout: 20_000, interval: 2_000, timeoutMsg },
+  );
+}
+
+/**
  * Puts back every device setting these helpers change: font size, dark theme, battery saver and the
  * battery state, screen size and density, the connection, rotation, and the proxy. Each helper already undoes its own change,
  * but an undo cannot run on a device that has stopped answering, and the setting then outlives the
