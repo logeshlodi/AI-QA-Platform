@@ -82,7 +82,7 @@ export function listSourceFiles(root: string, sources: readonly FileSource[] = F
     for (const entry of fs.readdirSync(path.join(root, rel))) walk(`${rel}/${entry}`);
   };
   for (const source of sources) for (const start of source.roots) walk(start);
-  return [...found].sort();
+  return [...found].sort((a, b) => a.localeCompare(b));
 }
 
 /** Reads the files as documents. Docs and code in the repository are trusted text. */

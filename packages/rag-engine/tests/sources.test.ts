@@ -135,8 +135,8 @@ describe('record sources', () => {
     expect(
       runFailureDocuments([...runs].reverse())
         .map((d) => d.path)
-        .sort(),
-    ).toEqual(docs.map((d) => d.path).sort());
+        .sort((a, b) => a.localeCompare(b)),
+    ).toEqual(docs.map((d) => d.path).sort((a, b) => a.localeCompare(b)));
   });
 
   it('reads valid decision lines as untrusted records and skips the rest', () => {

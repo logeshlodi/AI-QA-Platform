@@ -127,7 +127,7 @@ describe.each(stores)('%s store', (_name, make) => {
     expect(await store.keywordSearch('network', 5)).toEqual([]);
 
     await store.removeDocument('run-history:x');
-    expect((await store.listDocuments()).map((d) => d.path).sort()).toEqual([
+    expect((await store.listDocuments()).map((d) => d.path).sort((a, b) => a.localeCompare(b))).toEqual([
       'docs/adr/0006-store.md',
       'docs/flaky.md',
     ]);
