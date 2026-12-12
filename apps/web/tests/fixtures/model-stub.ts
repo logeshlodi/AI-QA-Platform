@@ -48,6 +48,8 @@ type Reply =
 /** What the "model" says next, from the conversation so far. */
 export function script(body: Body): Reply {
   const messages = body.messages;
+  const system = text(messages.find((m) => m.role === 'system')?.content);
+  if (/You explore a web application/.test(system)) return explore(text(messages.at(-1)?.content));
   const offered = new Set((body.tools ?? []).map((t) => t.function.name));
   const last = messages[messages.length - 1]!;
   const question = text([...messages].reverse().find((m) => m.role === 'user')?.content).toLowerCase();
@@ -117,6 +119,33 @@ export function script(body: Body): Reply {
     return { kind: 'tool', name: 'flaky_tests', args: { window: 20 } };
   if (/explain|at length/.test(question)) return { kind: 'text', text: LONG_ANSWER, delayMs: 120 };
   return { kind: 'text', text: 'Ask me about runs, failures, flaky tests or heals.' };
+}
+
+type ExploreAction = { id: string; goesTo?: string; seen?: boolean; pressedHere: number };
+
+/**
+ * The crawler's "model" (packages/ai-agents/src/explore): a fixed policy, so the crawl spec runs the
+ * real prompt-and-answer path in seconds. It favours a screen not seen yet, then what was pressed
+ * least, and walks the list backwards from the coverage rule, so the spec can tell whose choice it
+ * was. A real model is used instead when EXPLORE_MODEL_URL is set.
+ */
+function explore(prompt: string): Reply {
+  const listed = /<actions>\s*([\s\S]*?)\s*<\/actions>/.exec(prompt)?.[1] ?? '[]';
+  const actions = (JSON.parse(listed) as ExploreAction[]).reverse();
+  const unseen = actions.find((a) => a.goesTo !== undefined && a.seen === false);
+  const least = [...actions].sort((a, b) => a.pressedHere - b.pressedHere)[0];
+  const choice = unseen ?? least;
+  return {
+    kind: 'text',
+    text: JSON.stringify(
+      choice
+        ? {
+            actionId: choice.id,
+            reason: unseen ? 'A screen not seen yet.' : 'Pressed the fewest times here.',
+          }
+        : { actionId: 'none', reason: 'Nothing to press.' },
+    ),
+  };
 }
 
 function chunks(reply: Reply): object[] {

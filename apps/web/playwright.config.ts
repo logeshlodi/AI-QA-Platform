@@ -77,6 +77,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      name: 'explore',
+      testMatch: /explore\.spec\.ts/,
+      dependencies: ['sign-in'],
+      use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
+    },
+    {
       name: 'dashboard',
       testMatch: /(dashboard|a11y|chat)\.spec\.ts/,
       dependencies: ['sign-in'],

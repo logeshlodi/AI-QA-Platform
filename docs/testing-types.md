@@ -119,7 +119,7 @@ How to read a row:
 | Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
 | Scalability                                 | `scripts/k8s-scale.mjs`, `scripts/tests/k8s-scale.test.ts`                                                                                             | `kubernetes.yml#cluster`, `ci.yml#quality`                                                                 | running |
 | Feature flags and A/B variants              | `apps/web/src/lib/flags.ts`, `apps/web/tests/flags.test.ts`, `apps/web/tests/e2e/flags.spec.ts`                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
-| Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
+| Exploratory AI crawler                      | `packages/ai-agents/src/explore/agent.ts`, `apps/web/tests/e2e/explore.spec.ts`                                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
 | Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
 | Payments: ISO 8583 and ISO 20022            |                                                                                                                                                        |                                                                                                            | planned |
 
@@ -151,10 +151,15 @@ Unit tests check the split over 10,000 people, that raising a rollout keeps ever
 that a broken file means every flag off. The browser spec checks that the viewer sees the control and
 the targeted admin the new line, on every visit.
 
+The exploratory crawler walks the web app as the viewer, and a model chooses each next press to
+reach a screen nobody has seen. It never presses anything that signs out or changes data, whatever
+the model says. The spec fails on an uncaught page error, a server error, an in-app link to "Not
+found" or a screen without its heading. CI runs it against the stub model, a fixed policy behind the
+same OpenAI-compatible endpoint, so the prompt and answer path is real. `EXPLORE_MODEL_URL` points it
+at a real model. With no usable answer, a coverage rule chooses instead.
+
 Still planned, and why:
 
-- **Exploratory AI crawler:** the seeded walk above covers random exploration without a model; a
-  crawler that chooses with a model needs a model in CI.
 - **Usability heuristics:** a model acting as judge needs a model in CI, and its verdicts would be
   advisory only.
 - **Payments:** kept for later by choice.
