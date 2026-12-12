@@ -101,16 +101,21 @@ async function placeOrder() {
   return psql('shop', `SELECT stock FROM products WHERE sku = '${sku}'`);
 }
 
+const DUMP_DIR = '/var/backups/aiqa';
+
 const ready = async () => (await fetch(`${BASE_URL}/readyz`)).ok;
 
-// 1. Backup, with nothing writing. The dump files go to /var/backups inside each database container,
-// a root-owned folder that both images have, rather than the world-writable /tmp.
+// 1. Backup, with nothing writing. The dump files go to a folder of their own inside each database
+// container, made here and readable only by root (docker exec runs as root in both images), rather
+// than the world-writable /tmp. The Alpine Postgres image has no /var/backups, so it is created.
 docker('up', '-d', '--wait', 'postgres', 'mongo');
+for (const service of ['postgres', 'mongo'])
+  docker('exec', '-T', service, 'mkdir', '-p', '-m', '700', DUMP_DIR);
 docker('stop', 'order-service');
 const pgBefore = pgFingerprint('shop');
 const mongoBefore = mongoFingerprint('shop');
 console.log(`Postgres: ${pgBefore}\nMongoDB:  ${mongoBefore}`);
-docker('exec', '-T', 'postgres', 'pg_dump', '-U', 'aiqa', '-Fc', '-f', '/var/backups/shop.dump', 'shop');
+docker('exec', '-T', 'postgres', 'pg_dump', '-U', 'aiqa', '-Fc', '-f', `${DUMP_DIR}/shop.dump`, 'shop');
 docker(
   'exec',
   '-T',
@@ -120,7 +125,7 @@ docker(
   '--db',
   'shop',
   '--gzip',
-  '--archive=/var/backups/shop.archive',
+  `--archive=${DUMP_DIR}/shop.archive`,
 );
 
 // 2. Restore into new databases beside the originals.
@@ -136,7 +141,7 @@ docker(
   '--no-owner',
   '-d',
   RESTORED,
-  '/var/backups/shop.dump',
+  `${DUMP_DIR}/shop.dump`,
 );
 check('Postgres restore has the same rows', pgBefore, pgFingerprint(RESTORED));
 check('Postgres restore has the same constraints', pgConstraints('shop'), pgConstraints(RESTORED));
@@ -148,7 +153,7 @@ docker(
   'mongorestore',
   '--quiet',
   '--gzip',
-  '--archive=/var/backups/shop.archive',
+  `--archive=${DUMP_DIR}/shop.archive`,
   '--drop',
   '--nsFrom=shop.*',
   `--nsTo=${RESTORED}.*`,
