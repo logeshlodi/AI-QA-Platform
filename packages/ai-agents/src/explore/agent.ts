@@ -95,7 +95,7 @@ export function explorePrompt(screen: Screen, memory: CrawlMemory, options: Scre
   }));
   return [
     `<screen path="${screen.path}">${screen.title}</screen>`,
-    `<seen>${JSON.stringify([...memory.seen].sort())}</seen>`,
+    `<seen>${JSON.stringify([...memory.seen].sort((a, b) => a.localeCompare(b)))}</seen>`,
     `<actions>\n${JSON.stringify(actions, null, 2)}\n</actions>`,
     'Answer with "actionId" and "reason".',
   ].join('\n');
