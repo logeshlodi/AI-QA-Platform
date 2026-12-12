@@ -20,6 +20,12 @@ export interface FileSource {
 const NEVER =
   /(^|\/)(node_modules|\.git|\.aiqa|\.next|dist|build|coverage|reports|test-results|playwright-report|allure-results|\.stryker-tmp|_to_delete)(\/|$)|(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)(id_rsa|id_ed25519)/;
 
+/** Plain code-point order: the same on every machine, unlike localeCompare. */
+function byCodePoint(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 /** True when a repository-relative path may ever be indexed. */
 export function isIndexable(relPath: string): boolean {
   return !NEVER.test(relPath.replaceAll('\\', '/'));
@@ -82,7 +88,7 @@ export function listSourceFiles(root: string, sources: readonly FileSource[] = F
     for (const entry of fs.readdirSync(path.join(root, rel))) walk(`${rel}/${entry}`);
   };
   for (const source of sources) for (const start of source.roots) walk(start);
-  return [...found].sort((a, b) => a.localeCompare(b));
+  return [...found].sort(byCodePoint);
 }
 
 /** Reads the files as documents. Docs and code in the repository are trusted text. */
