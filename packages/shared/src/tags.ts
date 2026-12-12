@@ -44,6 +44,7 @@ export const TAGS = {
     '@flags': 'feature flags and A/B variants',
     '@healing': 'self-healing',
     '@ai': 'needs a model',
+    '@exploratory': 'explores the app on its own instead of following a script',
     '@lab': 'a teaching lab',
     '@matrix': 'the coverage matrix',
     '@execution': 'test-runner features',

@@ -32,3 +32,4 @@ export * from './kit-eval';
 export * from './contracts';
 export * from './trace/summary';
 export { readZip } from './trace/zip';
+export * from './explore/agent';
