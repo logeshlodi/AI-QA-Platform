@@ -66,8 +66,10 @@ export function nextActionByRules(screen: Screen, memory: CrawlMemory): CrawlCho
   if (options.length === 0) return undefined;
   const unseen = options.find((a) => a.href !== undefined && !memory.seen.has(a.href));
   if (unseen) return { action: unseen, reason: `a link to ${unseen.href}, not seen yet`, source: 'rules' };
-  const least = options.reduce((best, a) =>
-    timesTried(memory, screen.path, a) < timesTried(memory, screen.path, best) ? a : best,
+  // Started from the first option (the list is not empty here), so ties keep the page order.
+  const least = options.reduce(
+    (best, a) => (timesTried(memory, screen.path, a) < timesTried(memory, screen.path, best) ? a : best),
+    options[0]!,
   );
   return {
     action: least,
