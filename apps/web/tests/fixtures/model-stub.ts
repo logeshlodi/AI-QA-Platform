@@ -50,6 +50,7 @@ export function script(body: Body): Reply {
   const messages = body.messages;
   const system = text(messages.find((m) => m.role === 'system')?.content);
   if (/You explore a web application/.test(system)) return explore(text(messages.at(-1)?.content));
+  if (/usability reviewer applying Nielsen/.test(system)) return usability();
   const offered = new Set((body.tools ?? []).map((t) => t.function.name));
   const last = messages[messages.length - 1]!;
   const question = text([...messages].reverse().find((m) => m.role === 'user')?.content).toLowerCase();
@@ -233,4 +234,25 @@ export function startModelStub(port = PORT): http.Server {
 if (require.main === module) {
   startModelStub();
   console.log(`Model stub on http://localhost:${PORT}/v1`);
+}
+
+/**
+ * A usability review in the agent's contract: one low-severity, advisory finding, the same on every
+ * screen, so the spec proves the model's answer is parsed and kept apart from the rules without a
+ * real model's taste deciding whether CI passes.
+ */
+function usability(): Reply {
+  return {
+    kind: 'text',
+    text: JSON.stringify({
+      findings: [
+        {
+          heuristic: 'help',
+          severity: 1,
+          finding: 'Nothing on the screen says where to read more about what it shows.',
+          suggestion: 'Link the relevant page of the docs from the screen heading.',
+        },
+      ],
+    }),
+  };
 }

@@ -158,6 +158,23 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       },
     ],
   },
+  usability: {
+    valid: {
+      findings: [
+        {
+          heuristic: 'errors',
+          severity: 2,
+          finding: 'A failed run shows its error with no next step.',
+          suggestion: 'Link the failing test from the error.',
+        },
+      ],
+    },
+    invalid: [
+      { findings: [{ heuristic: 'beauty', severity: 2, finding: 'too plain', suggestion: 'add colour' }] },
+      { findings: [{ heuristic: 'errors', severity: 5, finding: 'it crashed', suggestion: 'fix it now' }] },
+      {},
+    ],
+  },
 };
 
 describe('agent output contracts', () => {

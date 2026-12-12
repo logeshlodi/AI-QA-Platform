@@ -45,6 +45,7 @@ export const TAGS = {
     '@healing': 'self-healing',
     '@ai': 'needs a model',
     '@exploratory': 'explores the app on its own instead of following a script',
+    '@usability': "usability heuristics (Nielsen's ten)",
     '@lab': 'a teaching lab',
     '@matrix': 'the coverage matrix',
     '@execution': 'test-runner features',

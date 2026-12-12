@@ -120,7 +120,7 @@ How to read a row:
 | Scalability                                 | `scripts/k8s-scale.mjs`, `scripts/tests/k8s-scale.test.ts`                                                                                             | `kubernetes.yml#cluster`, `ci.yml#quality`                                                                 | running |
 | Feature flags and A/B variants              | `apps/web/src/lib/flags.ts`, `apps/web/tests/flags.test.ts`, `apps/web/tests/e2e/flags.spec.ts`                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
 | Exploratory AI crawler                      | `packages/ai-agents/src/explore/agent.ts`, `apps/web/tests/e2e/explore.spec.ts`                                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
-| Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
+| Usability heuristics (judge, advisory)      | `packages/ai-agents/src/usability/agent.ts`, `apps/web/tests/e2e/usability.spec.ts`                                                                    | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
 | Payments: ISO 8583 and ISO 20022            |                                                                                                                                                        |                                                                                                            | planned |
 
 The configuration matrix is the set of jobs that run the same tests under different settings: three
@@ -158,8 +158,14 @@ found" or a screen without its heading. CI runs it against the stub model, a fix
 same OpenAI-compatible endpoint, so the prompt and answer path is real. `EXPLORE_MODEL_URL` points it
 at a real model. With no usable answer, a coverage rule chooses instead.
 
+The usability check takes Nielsen's ten heuristics to every main screen, signed in as the viewer.
+Rules check what can be checked for sure: the main navigation marks exactly one page as current,
+each screen has one top-level heading and a tab title, no two screens share a title, and no link or
+button is named something like "Click here". Any of those fails the test. A model then reviews each
+screen's accessibility snapshot against all ten heuristics, and its findings are attached as advice
+for a person to read; they never fail the run, because taste is not a test oracle. CI uses the stub
+model, so the review's path is real; `USABILITY_MODEL_URL` points it at a real model.
+
 Still planned, and why:
 
-- **Usability heuristics:** a model acting as judge needs a model in CI, and its verdicts would be
-  advisory only.
 - **Payments:** kept for later by choice.
