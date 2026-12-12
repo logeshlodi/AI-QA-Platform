@@ -24,7 +24,12 @@ export default defineConfig<object, { environment: Environment }>({
   ],
   projects: [
     { name: 'stack', testMatch: /setup\/.*\.setup\.ts/ },
-    { name: 'data', dependencies: ['stack'], testIgnore: [/setup\//, /environments\//, /faults\//] },
+    // tests/unit holds vitest tests of the framework's own helpers; Playwright must not load them.
+    {
+      name: 'data',
+      dependencies: ['stack'],
+      testIgnore: [/setup\//, /environments\//, /faults\//, /unit\//],
+    },
     // Faults put on the order service's own links reach every request it handles, so they wait for
     // the rest of the data suites and run one test at a time.
     { name: 'faults', dependencies: ['data'], testMatch: /faults\/.*\.spec\.ts/, fullyParallel: false },
