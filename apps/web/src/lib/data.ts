@@ -5,6 +5,7 @@ import { detectFlaky, openRunHistory, outcomesOf, summarize, type StoredRun } fr
 import { createHealRepository } from '@aiqa/self-healing-engine/src/store/factory';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 import { config } from './config';
+import { shortLabel } from './labels';
 
 /**
  * Read-only views of the platform's own data, mapped to the dashboard components' view models.
@@ -51,15 +52,6 @@ export function toTestRows(stored: StoredRun): TestRow[] {
 
 export const suitesOf = (runs: StoredRun[]) =>
   [...new Set(runs.map((r) => r.run.suite))].sort((a, b) => a.localeCompare(b));
-
-/** "22 Nov 09:30": short enough for a chart axis, in UTC like every time on the dashboard. */
-function shortLabel(iso: string): string {
-  const d = new Date(iso);
-  const month = d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' });
-  const hh = String(d.getUTCHours()).padStart(2, '0');
-  const mm = String(d.getUTCMinutes()).padStart(2, '0');
-  return `${d.getUTCDate()} ${month} ${hh}:${mm}`;
-}
 
 /** Pass rate and duration of one suite's runs, oldest first. */
 export function suiteTrends(

@@ -105,19 +105,38 @@ How to read a row:
 | AsyncAPI for the events                    | `apps/order-service/src/asyncapi.ts`, `apps/order-service/tests/asyncapi.test.ts`                                                             | `ci.yml#quality`, `ci.yml#contracts` | running |
 | Breaking-change checks on pull requests    | `packages/contract-tests/src/openapi-diff.ts`, `packages/contract-tests/tests/unit/openapi-diff.test.ts`                                      | `ci.yml#contracts`, `ci.yml#quality` | running |
 
-## Planned in Phase 9
+## Phase 9 additions
 
-| Type                                      | Example | CI  | Status  |
-| ----------------------------------------- | ------- | --- | ------- |
-| Component tests per service               |         |     | planned |
-| Email (Mailpit)                           |         |     | planned |
-| OWASP API Top 10                          |         |     | planned |
-| Fuzzing and property-based                |         |     | planned |
-| Scalability                               |         |     | planned |
-| Configuration matrix                      |         |     | planned |
-| Time-based (clock, time zones, DST)       |         |     | planned |
-| Feature flags and A/B variants            |         |     | planned |
-| Exploratory and monkey (AI crawler)       |         |     | planned |
-| Usability heuristics (judge, advisory)    |         |     | planned |
-| Compliance (no PII in logs, cards masked) |         |     | planned |
-| Payments: ISO 8583 and ISO 20022          |         |     | planned |
+| Type                                        | Example                                                                                                                                                | CI                                                                                                         | Status  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------- |
+| OWASP API Top 10                            | `packages/data-framework/tests/http/owasp-api-top10.spec.ts`, `docs/security/owasp-api-top10.md`                                                       | `ci.yml#data`                                                                                              | running |
+| Fuzzing and property-based                  | `packages/data-framework/tests/http/fuzz.spec.ts`, `packages/test-data-engine/src/properties.ts`, `packages/test-data-engine/tests/properties.test.ts` | `ci.yml#data`, `ci.yml#quality`                                                                            | running |
+| Configuration matrix                        | `.github/workflows/ci.yml`, `.github/workflows/playwright-canary.yml`                                                                                  | `ci.yml#ui`, `ci.yml#branded`, `ci.yml#data-kafka-4-2`, `ci.yml#templates`, `playwright-canary.yml#canary` | running |
+| Time-based (clock, time zones, DST)         | `apps/web/tests/time.test.ts`                                                                                                                          | `ci.yml#quality`                                                                                           | running |
+| Exploratory and monkey (seeded random walk) | `packages/playwright-framework/tests/exploratory/monkey.spec.ts`, `packages/playwright-framework/src/components/monkey-targets.component.ts`           | `ci.yml#ui`                                                                                                | running |
+| Compliance (no PII in logs, cards masked)   | `apps/order-service/src/log-redaction.ts`, `apps/order-service/tests/log-redaction.test.ts`, `packages/test-data-engine/tests/properties.test.ts`      | `ci.yml#quality`                                                                                           | running |
+| Component tests per service                 |                                                                                                                                                        |                                                                                                            | planned |
+| Email (Mailpit)                             |                                                                                                                                                        |                                                                                                            | planned |
+| Scalability                                 |                                                                                                                                                        |                                                                                                            | planned |
+| Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
+| Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
+| Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
+| Payments: ISO 8583 and ISO 20022            |                                                                                                                                                        |                                                                                                            | planned |
+
+The configuration matrix is the set of jobs that run the same tests under different settings: three
+browser engines (`ui`), real Chrome and Edge (`branded`), a second Kafka version (`data-kafka-4-2`),
+each generated project kind (`templates`) and the next Playwright release (`playwright-canary`).
+
+Still planned, and why:
+
+- **Component tests per service:** the order service is one process today; its pieces are covered by
+  unit tests and the stack specs, so a separate component layer waits until it is split.
+- **Email:** no service sends mail yet, so there is nothing for Mailpit to receive.
+- **Scalability:** this needs more than one order-service replica behind a balancer, which the
+  Docker stack does not run; the load tests measure one instance.
+- **Feature flags and A/B variants:** neither app has flags yet.
+- **Exploratory AI crawler:** the seeded walk above covers random exploration without a model; a
+  crawler that chooses with a model needs a model in CI.
+- **Usability heuristics:** a model acting as judge needs a model in CI, and its verdicts would be
+  advisory only.
+- **Payments:** kept for later by choice.

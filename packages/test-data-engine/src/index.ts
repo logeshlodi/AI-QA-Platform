@@ -6,3 +6,4 @@ export * from './ai';
 export * from './files';
 export * from './masking';
 export * from './documents';
+export * from './properties';
