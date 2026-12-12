@@ -115,8 +115,8 @@ How to read a row:
 | Time-based (clock, time zones, DST)         | `apps/web/tests/time.test.ts`                                                                                                                          | `ci.yml#quality`                                                                                           | running |
 | Exploratory and monkey (seeded random walk) | `packages/playwright-framework/tests/exploratory/monkey.spec.ts`, `packages/playwright-framework/src/components/monkey-targets.component.ts`           | `ci.yml#ui`                                                                                                | running |
 | Compliance (no PII in logs, cards masked)   | `apps/order-service/src/log-redaction.ts`, `apps/order-service/tests/log-redaction.test.ts`, `packages/test-data-engine/tests/properties.test.ts`      | `ci.yml#quality`                                                                                           | running |
-| Component tests per service                 |                                                                                                                                                        |                                                                                                            | planned |
-| Email (Mailpit)                             |                                                                                                                                                        |                                                                                                            | planned |
+| Component tests per service                 | `apps/order-service/src/order-flow.ts`, `apps/order-service/tests/component`                                                                           | `ci.yml#quality`                                                                                           | running |
+| Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
 | Scalability                                 |                                                                                                                                                        |                                                                                                            | planned |
 | Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
 | Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
@@ -127,11 +127,18 @@ The configuration matrix is the set of jobs that run the same tests under differ
 browser engines (`ui`), real Chrome and Edge (`branded`), a second Kafka version (`data-kafka-4-2`),
 each generated project kind (`templates`) and the next Playwright release (`playwright-canary`).
 
+The component tests run the order service's whole order handling (a message on `orders.placed` in,
+the stored decision and every event out) in one process, with in-memory stand-ins for Postgres,
+MongoDB, Kafka and RabbitMQ that keep the rules the service relies on. The order service is the one
+backend service today; each service added later gets a folder of its own beside it.
+
+The e-mail spec has Keycloak send a real password e-mail over SMTP to Mailpit, a mail catcher in the
+stack that delivers nothing onward. The spec reads the message from Mailpit's API, checks who it is
+to and from and what it says in both parts, follows its one link to choose a new password, and signs
+in to the app with it from a fresh browser.
+
 Still planned, and why:
 
-- **Component tests per service:** the order service is one process today; its pieces are covered by
-  unit tests and the stack specs, so a separate component layer waits until it is split.
-- **Email:** no service sends mail yet, so there is nothing for Mailpit to receive.
 - **Scalability:** this needs more than one order-service replica behind a balancer, which the
   Docker stack does not run; the load tests measure one instance.
 - **Feature flags and A/B variants:** neither app has flags yet.
