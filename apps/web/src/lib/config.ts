@@ -63,6 +63,8 @@ export const config = {
       'AIQA_UX_SCORECARD',
       path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'ux-scorecard.json'),
     ),
+    /** Feature flags and A/B variants (src/lib/flags.ts); missing means every flag is off. */
+    flags: env('AIQA_WEB_FLAGS', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'web-flags.json')),
     /** Chat budgets and switches the admin area changes. */
     settings: env(
       'AIQA_WEB_SETTINGS',

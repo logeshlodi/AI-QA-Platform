@@ -118,7 +118,7 @@ How to read a row:
 | Component tests per service                 | `apps/order-service/src/order-flow.ts`, `apps/order-service/tests/component`                                                                           | `ci.yml#quality`                                                                                           | running |
 | Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
 | Scalability                                 | `scripts/k8s-scale.mjs`, `scripts/tests/k8s-scale.test.ts`                                                                                             | `kubernetes.yml#cluster`, `ci.yml#quality`                                                                 | running |
-| Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
+| Feature flags and A/B variants              | `apps/web/src/lib/flags.ts`, `apps/web/tests/flags.test.ts`, `apps/web/tests/e2e/flags.spec.ts`                                                        | `ci.yml#quality`, `ci.yml#web`                                                                             | running |
 | Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
 | Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
 | Payments: ISO 8583 and ISO 20022            |                                                                                                                                                        |                                                                                                            | planned |
@@ -144,9 +144,15 @@ rejected. With three replicas each must handle a share of the work, and three mu
 than one. On the one-node kind cluster they share one machine and one Postgres, so that gate is "no
 slowdown"; the measured ratio is kept in `.aiqa/k8s/scale-*.json`.
 
+The web app reads feature flags from a JSON file (`AIQA_WEB_FLAGS`), and the overview's opening
+line is its first A/B test. Every flag ships off. A person's variant comes from a hash of the flag
+and their Keycloak subject, so it never changes between visits, and targets by e-mail come first.
+Unit tests check the split over 10,000 people, that raising a rollout keeps everyone already in, and
+that a broken file means every flag off. The browser spec checks that the viewer sees the control and
+the targeted admin the new line, on every visit.
+
 Still planned, and why:
 
-- **Feature flags and A/B variants:** neither app has flags yet.
 - **Exploratory AI crawler:** the seeded walk above covers random exploration without a model; a
   crawler that chooses with a model needs a model in CI.
 - **Usability heuristics:** a model acting as judge needs a model in CI, and its verdicts would be

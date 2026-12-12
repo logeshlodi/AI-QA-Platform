@@ -1,11 +1,15 @@
 import { formatPercent, RunTable, StatTile, TrendChart } from '@aiqa/dashboard';
 import { summarize } from '@aiqa/reporting-engine';
 import { Frame, PageHead } from './_components/Frame';
+import { currentSession } from '@/lib/auth';
+import { readFlags, variantFor } from '@/lib/flags';
 import { flakyRows, loadAgentRuns, loadHeals, loadRuns, suitesOf, suiteTrends, toRunRow } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Overview() {
+  const session = await currentSession();
+  const lede = session ? variantFor(readFlags(), 'overview-lede', session) : 'control';
   const runs = loadRuns();
   const latestBySuite = suitesOf(runs).map((suite) => runs.find((r) => r.run.suite === suite)!);
   const suites = suitesOf(runs);
@@ -20,7 +24,17 @@ export default async function Overview() {
     : '–';
   return (
     <Frame current="/">
-      <PageHead title="Overview" lede="The latest run of each suite, and what needs a look." />
+      <PageHead
+        title="Overview"
+        lede={
+          // The page says which variant it showed, so a test or an analytics tag can read it.
+          <span data-flag="overview-lede" data-variant={lede}>
+            {lede === 'action-first'
+              ? 'What failed, what is flaky, and what to look at next.'
+              : 'The latest run of each suite, and what needs a look.'}
+          </span>
+        }
+      />
       <section aria-label="Latest run of each suite" className="aiqa-tiles">
         {latestBySuite.length ? (
           latestBySuite.map((r) => {
