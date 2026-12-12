@@ -39,6 +39,15 @@ export class KeycloakUpdatePasswordPage {
   async choose(password: string) {
     await expect(this.newPassword().or(this.proceed())).toBeVisible();
     if (await this.proceed().isVisible()) await this.proceed().click();
+    // Say where Keycloak went instead, so a CI log alone shows why the form never came.
+    await this.newPassword()
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .catch(async (error: unknown) => {
+        const said = (await this.page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400);
+        throw new Error(`No new-password field at ${this.page.url()}; the page said: ${said}`, {
+          cause: error,
+        });
+      });
     await this.newPassword().fill(password);
     await this.confirmPassword().fill(password);
     await this.submit().click();
