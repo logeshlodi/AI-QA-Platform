@@ -61,7 +61,8 @@ export function listSources(root) {
       if (statSync(path.join(root, source.file), { throwIfNoEntry: false })) out.push(source.file);
     } else walk(source.dir, source.ext);
   }
-  return out.sort((a, b) => a.localeCompare(b));
+  // Code-point order, the same on every machine (localeCompare depends on the locale).
+  return out.sort((a, b) => (a === b ? 0 : a < b ? -1 : 1));
 }
 
 /**
