@@ -1,4 +1,5 @@
 import type { Browser } from 'webdriverio';
+import { isOnline as hasDefaultNetwork } from './device';
 import type { FingerprintSetup } from './screens/system';
 
 /**
@@ -185,14 +186,18 @@ export async function isBatterySaver(driver: Browser): Promise<boolean> {
  * It waits until Android has really dropped the connection, because `svc` returns before it does. A
  * page opened in that gap fails on its DNS lookup instead (11 Dec nightly: the web tab showed
  * ERR_NAME_NOT_RESOLVED where the test expects ERR_INTERNET_DISCONNECTED).
+ *
+ * The wait asks whether Android still has a default network, not whether anything reads VALIDATED:
+ * the short connectivity dump kept the word for a network that was no longer in use, so on the
+ * 12 Dec run the check still said online 15 s after both radios were off.
  */
 export async function goOffline(driver: Browser): Promise<() => Promise<void>> {
   await shell(driver, 'svc', ['wifi', 'disable']);
   await shell(driver, 'svc', ['data', 'disable']);
-  await driver.waitUntil(async () => !(await isOnline(driver)), {
+  await driver.waitUntil(async () => !(await hasDefaultNetwork(driver)), {
     timeout: 15_000,
     interval: 500,
-    timeoutMsg: 'Android still had a connection 15 s after Wi-Fi and mobile data were turned off',
+    timeoutMsg: 'Android still had a default network 15 s after Wi-Fi and mobile data were turned off',
   });
   return async () => {
     await shell(driver, 'svc', ['wifi', 'enable']);
