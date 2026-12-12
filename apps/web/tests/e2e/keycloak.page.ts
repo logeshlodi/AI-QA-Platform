@@ -24,3 +24,35 @@ export class KeycloakLoginPage {
     await this.submit().click();
   }
 }
+
+/** The pages behind the link in Keycloak's "update your account" e-mail. */
+export class KeycloakUpdatePasswordPage {
+  constructor(private readonly page: Page) {}
+
+  // Keycloak may first list the actions asked for, with a link to go on.
+  readonly proceed = () => this.page.getByRole('link', { name: /click here to proceed/i });
+  // Matched from the start only: these fields are required, and the label text ends in an asterisk
+  // (hidden from screen readers, but part of the label's text that getByLabel reads).
+  readonly newPassword = () => this.page.getByLabel(/^new password/i);
+  readonly confirmPassword = () => this.page.getByLabel(/^confirm password/i);
+  readonly submit = () => this.page.getByRole('button', { name: /^submit$/i });
+  readonly updated = () => this.page.getByText(/your account has been updated/i);
+
+  async choose(password: string) {
+    await expect(this.newPassword().or(this.proceed())).toBeVisible();
+    if (await this.proceed().isVisible()) await this.proceed().click();
+    // Say where Keycloak went instead, so a CI log alone shows why the form never came.
+    await this.newPassword()
+      .waitFor({ state: 'visible', timeout: 10_000 })
+      .catch(async (error: unknown) => {
+        const said = (await this.page.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 400);
+        throw new Error(`No new-password field at ${this.page.url()}; the page said: ${said}`, {
+          cause: error,
+        });
+      });
+    await this.newPassword().fill(password);
+    await this.confirmPassword().fill(password);
+    await this.submit().click();
+    await expect(this.updated()).toBeVisible();
+  }
+}

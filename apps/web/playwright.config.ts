@@ -64,6 +64,12 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      // Keycloak's password e-mail, caught by Mailpit (start it beside Keycloak). No session needed.
+      name: 'email',
+      testMatch: /email\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       name: 'dashboard',
       testMatch: /(dashboard|a11y|chat)\.spec\.ts/,
       dependencies: ['sign-in'],

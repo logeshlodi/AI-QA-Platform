@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Suites to run, space-separated (data ui load browser weekly)'
-        default: 'data ui load browser'
+        description: 'Suites to run, space-separated (data ui load browser scale weekly)'
+        default: 'data ui load browser scale'
 
 concurrency: { group: kubernetes, cancel-in-progress: false }
 permissions: { contents: read }
@@ -20,7 +20,7 @@ env:
   # Kept in step with the versions the laptop runs (infrastructure/kubernetes/README.md).
   KIND_VERSION: v0.33.0
   HELM_VERSION: v4.3.2
-  SUITES: ${{ inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || 'data ui load browser' }}
+  SUITES: ${{ inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || 'data ui load browser scale' }}
 
 jobs:
   cluster:
@@ -68,6 +68,11 @@ jobs:
       - name: Load smoke against the order service
         if: (success() || failure()) && contains(env.SUITES, 'load')
         run: pnpm k8s:test load smoke
+      # One replica, three, then three dropping to one mid-burst: no order lost or doubled, the work
+      # spread over the three, and three no slower than one (scripts/k8s-scale.mjs).
+      - name: Scalability - one, three and three-to-one replicas
+        if: (success() || failure()) && contains(env.SUITES, 'scale')
+        run: pnpm k8s:scale
       - name: Browser load on the web app (k6 browser, Web Vitals)
         if: (success() || failure()) && contains(env.SUITES, 'browser')
         run: pnpm k8s:test load browser
