@@ -56,12 +56,15 @@ const pgFingerprint = (db) =>
        || md5(coalesce((SELECT string_agg(id::text || status || total_cents || coalesce(rejection_reason, ''), ',' ORDER BY id) FROM orders), ''))
        || ' ' || md5(coalesce((SELECT string_agg(sku || ':' || stock, ',' ORDER BY sku) FROM products), ''))`,
   );
+// Sorted by the definition's text: a restore creates the tables in another order, so catalogue order
+// differs. (ORDER BY 1 inside string_agg sorts by the constant 1, not by the first column.)
 const pgConstraints = (db) =>
   psql(
     db,
-    `SELECT string_agg(rel.relname || ' ' || pg_get_constraintdef(con.oid), '; ' ORDER BY 1)
+    `SELECT string_agg(def, '; ' ORDER BY def)
+       FROM (SELECT rel.relname || ' ' || pg_get_constraintdef(con.oid) AS def
        FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid JOIN pg_namespace ns ON ns.oid = rel.relnamespace
-      WHERE ns.nspname = 'public'`,
+      WHERE ns.nspname = 'public') AS constraints`,
   );
 const pgIndexes = (db) =>
   psql(
