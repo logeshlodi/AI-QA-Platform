@@ -59,6 +59,7 @@ import {
 import { PROBLEM_TYPE, problem, wantsProblem } from './problem';
 import { trackConnections } from './shutdown';
 import { Webhooks } from './webhooks';
+import { scrub, scrubFields } from './log-redaction';
 
 const kafka = { clientId: 'order-service', bootstrapBrokers: config.kafkaBrokers };
 const producer = new Producer({ ...kafka, idempotent: true, serializers: stringSerializers });
@@ -76,14 +77,15 @@ const rateLimiter = new RateLimiter(config.rateLimit, config.rateLimitWindowMs);
 
 // One JSON object per line. traceId lets Grafana jump from a log line to its trace (the service's own
 // trace when tracing is on, else the caller's from traceparent); requestId finds every line of one test.
+// Every line is scrubbed of personal data and secrets on the way out (log-redaction.ts).
 const log = (message: string, extra: Record<string, unknown> = {}) =>
   console.log(
     JSON.stringify({
       at: new Date().toISOString(),
-      message,
+      message: scrub(message),
       requestId: currentRequestId(),
       traceId: currentTraceId() ?? callerTraceId(),
-      ...extra,
+      ...(scrubFields(extra) as Record<string, unknown>),
     }),
   );
 
