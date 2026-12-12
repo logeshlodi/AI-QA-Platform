@@ -192,17 +192,25 @@ export async function isBatterySaver(driver: Browser): Promise<boolean> {
  * 12 Dec run the check still said online 15 s after both radios were off.
  */
 export async function goOffline(driver: Browser): Promise<() => Promise<void>> {
-  await shell(driver, 'svc', ['wifi', 'disable']);
-  await shell(driver, 'svc', ['data', 'disable']);
-  await driver.waitUntil(async () => !(await hasDefaultNetwork(driver)), {
-    timeout: 15_000,
-    interval: 500,
-    timeoutMsg: 'Android still had a default network 15 s after Wi-Fi and mobile data were turned off',
-  });
-  return async () => {
+  const undo = async () => {
     await shell(driver, 'svc', ['wifi', 'enable']);
     await shell(driver, 'svc', ['data', 'enable']);
   };
+  await shell(driver, 'svc', ['wifi', 'disable']);
+  await shell(driver, 'svc', ['data', 'disable']);
+  try {
+    await driver.waitUntil(async () => !(await hasDefaultNetwork(driver)), {
+      timeout: 15_000,
+      interval: 500,
+      timeoutMsg: 'Android still had a default network 15 s after Wi-Fi and mobile data were turned off',
+    });
+  } catch (error) {
+    // The caller never gets the undo when this throws, so the radios are turned back on here;
+    // otherwise every later test on the emulator runs with no network.
+    await undo();
+    throw error;
+  }
+  return undo;
 }
 
 /** Whether Android has a validated connection again (it can take seconds after Wi-Fi comes back). */
