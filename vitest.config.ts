@@ -23,6 +23,8 @@ export default defineConfig({
       'apps/order-service/tests/**/*.test.ts',
       // Only the unit tests: the other contract-tests projects need pacts, a mock or the stack.
       'packages/contract-tests/tests/unit/**/*.test.ts',
+      // The data framework's own helpers; its specs need the stack and run in Playwright.
+      'packages/data-framework/tests/unit/**/*.test.ts',
       'apps/web/tests/**/*.test.ts',
       'apps/documentation/tests/**/*.test.ts',
       'scripts/tests/**/*.test.ts',

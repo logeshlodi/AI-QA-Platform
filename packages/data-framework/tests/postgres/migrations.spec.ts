@@ -88,9 +88,11 @@ test.describe(
 
     test("a customer's orders are read from their index, newest first, with no sort step", async ({ db }) => {
       const plan = await inRollback(db, async (client) => {
-        // The test database holds few orders, so Postgres would rightly read the whole table. Turning
-        // off sequential scans asks whether the index can answer the query at all, and in what order.
+        // The test database holds few orders, so Postgres would rightly read the whole table, or
+        // collect the matching rows through a bitmap of the index and sort them afterwards. Turning
+        // both off asks whether the index can answer the query at all, and in what order.
         await client.query('SET LOCAL enable_seqscan = off');
+        await client.query('SET LOCAL enable_bitmapscan = off');
         const { rows } = await client.query<{ 'QUERY PLAN': [{ Plan: Record<string, unknown> }] }>(
           `EXPLAIN (FORMAT JSON) ${CUSTOMER_ORDERS_PAGE}`,
           [crypto.randomUUID(), null, null, 21],
