@@ -14,12 +14,13 @@ export default defineConfig({
       '@aiqa/interview-learning': pkg('interview-learning'),
       '@aiqa/ai-agents': pkg('ai-agents'),
       '@aiqa/templates': pkg('templates'),
+      '@aiqa/rag-engine': pkg('rag-engine'),
     },
   },
   test: {
     // Unit tests only. Browser and API specs are run by Playwright.
     include: [
-      'packages/{shared,ux,ai-engine,self-healing-engine,reporting-engine,test-data-engine,interview-learning,ai-agents,mcp-server,cli,load-tests,templates,mobile-framework}/tests/**/*.test.ts',
+      'packages/{shared,ux,ai-engine,self-healing-engine,reporting-engine,test-data-engine,interview-learning,ai-agents,rag-engine,mcp-server,cli,load-tests,templates,mobile-framework}/tests/**/*.test.ts',
       'apps/order-service/tests/**/*.test.ts',
       // Only the unit tests: the other contract-tests projects need pacts, a mock or the stack.
       'packages/contract-tests/tests/unit/**/*.test.ts',

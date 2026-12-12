@@ -12,6 +12,15 @@ import {
   type TargetName,
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
+import { formatIndexReport, formatIndexStatus } from './commands/rag';
+import {
+  chooseEmbedder,
+  collectDocuments,
+  indexDocuments,
+  indexStatus,
+  openStore,
+  type EmbedderChoice,
+} from '@aiqa/rag-engine';
 import { trace } from './commands/trace';
 import { insideDir } from './commands/paths';
 import { Argument, Command, InvalidArgumentError, Option } from 'commander';
@@ -1299,6 +1308,87 @@ compare
     fs.renameSync(target, kept);
     console.log(`  kept at ${path.relative(process.cwd(), kept)}`);
     process.exitCode = score.passed ? 0 : 1;
+  });
+
+// Retrieval over the repository's own knowledge (Phase 10, ADR 0020). R1: build and check the index.
+const rag = program
+  .command('rag')
+  .description("search the repository's docs, code and history: build and check the index");
+
+/** Prints a progress line at most every two seconds, and always the last one ("N of N"). */
+function throttle(print: (message: string) => void): (message: string) => void {
+  let last = 0;
+  return (message) => {
+    const done = /(\d+) of \1\b/.test(message);
+    if (done || Date.now() - last >= 2000) {
+      last = Date.now();
+      print(message);
+    }
+  };
+}
+
+interface RagSourceOptions {
+  runHistory: boolean;
+  decisions: boolean;
+}
+
+rag
+  .command('index')
+  .description('build or refresh the local index; only changed documents are chunked and embedded again')
+  .addOption(
+    new Option(
+      '--embedder <name>',
+      'auto: Ollama when AI_ENABLED is true and the model answers, otherwise keyword-only',
+    )
+      .choices(['auto', 'ollama', 'fake', 'none'])
+      .default('auto'),
+  )
+  .option(
+    '--rebuild',
+    'start from an empty index (needed to change the embedding model or after a schema change)',
+  )
+  .option('--no-run-history', 'leave past test failures out')
+  .option('--no-decisions', "leave people's decisions on agent output out")
+  .action(async (opts: RagSourceOptions & { embedder: EmbedderChoice; rebuild?: boolean }) => {
+    const env = loadEnv();
+    const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
+    const store = openStore(env.RAG_STORE);
+    try {
+      const documents = collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions });
+      const report = await indexDocuments({
+        store,
+        embedder,
+        documents,
+        chunkSize: env.RAG_CHUNK_SIZE,
+        rebuild: opts.rebuild,
+        onProgress: throttle((message) => console.log(`  ${message}`)),
+      });
+      console.log(
+        formatIndexReport(report, reason, path.relative(process.cwd(), store.location) || store.location),
+      );
+    } finally {
+      await store.close();
+    }
+  });
+
+rag
+  .command('status')
+  .description('what is in the index, and which documents changed since it was built')
+  .option('--no-run-history', 'leave past test failures out of the comparison')
+  .option('--no-decisions', "leave people's decisions out of the comparison")
+  .option('--strict', 'exit 1 when the index is missing or out of date')
+  .action(async (opts: RagSourceOptions & { strict?: boolean }) => {
+    const store = openStore(loadEnv().RAG_STORE);
+    try {
+      const status = await indexStatus(
+        store,
+        collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
+      );
+      console.log(formatIndexStatus(status));
+      if (opts.strict && !status.upToDate) process.exitCode = 1;
+    } finally {
+      await store.close();
+    }
   });
 
 program.parseAsync().catch((error: unknown) => {

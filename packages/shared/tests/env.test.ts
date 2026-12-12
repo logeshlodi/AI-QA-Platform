@@ -20,6 +20,26 @@ describe('parseEnv', () => {
   it('rejects a threshold outside 0..1', () => {
     expect(() => parseEnv({ HEAL_THRESHOLD: '1.5' })).toThrow(/HEAL_THRESHOLD/);
   });
+
+  it('keeps retrieval off with a local model and a SQLite index unless told otherwise', () => {
+    expect(parseEnv({})).toMatchObject({
+      RAG_ENABLED: false,
+      RAG_EMBED_MODEL: 'nomic-embed-text',
+      RAG_STORE: 'sqlite',
+      RAG_TOP_K: 6,
+      RAG_CHUNK_SIZE: 1500,
+    });
+    expect(parseEnv({ RAG_ENABLED: '1', RAG_STORE: 'pgvector', RAG_TOP_K: '4' })).toMatchObject({
+      RAG_ENABLED: true,
+      RAG_STORE: 'pgvector',
+      RAG_TOP_K: 4,
+    });
+  });
+
+  it('refuses a retrieval store it does not know and a top-k outside 1..20', () => {
+    expect(() => parseEnv({ RAG_STORE: 'qdrant' })).toThrow(/RAG_STORE/);
+    expect(() => parseEnv({ RAG_TOP_K: '0' })).toThrow(/RAG_TOP_K/);
+  });
 });
 
 describe('resolveTarget', () => {
