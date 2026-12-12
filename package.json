@@ -70,6 +70,7 @@
     "k8s:stop": "node scripts/k8s.mjs stop",
     "k8s:down": "node scripts/k8s.mjs down",
     "k8s:trace": "node scripts/k8s-trace.mjs",
+    "k8s:scale": "node scripts/k8s-scale.mjs",
     "lab": "pnpm --filter @aiqa/examples lab",
     "test:labs": "pnpm --filter @aiqa/examples test:solutions",
     "mcp": "tsx packages/mcp-server/src/bin.ts",

@@ -117,7 +117,7 @@ How to read a row:
 | Compliance (no PII in logs, cards masked)   | `apps/order-service/src/log-redaction.ts`, `apps/order-service/tests/log-redaction.test.ts`, `packages/test-data-engine/tests/properties.test.ts`      | `ci.yml#quality`                                                                                           | running |
 | Component tests per service                 | `apps/order-service/src/order-flow.ts`, `apps/order-service/tests/component`                                                                           | `ci.yml#quality`                                                                                           | running |
 | Email (Mailpit)                             | `apps/web/tests/e2e/email.spec.ts`, `apps/web/tests/e2e/mailpit.ts`                                                                                    | `ci.yml#web`                                                                                               | running |
-| Scalability                                 |                                                                                                                                                        |                                                                                                            | planned |
+| Scalability                                 | `scripts/k8s-scale.mjs`, `scripts/tests/k8s-scale.test.ts`                                                                                             | `kubernetes.yml#cluster`, `ci.yml#quality`                                                                 | running |
 | Feature flags and A/B variants              |                                                                                                                                                        |                                                                                                            | planned |
 | Exploratory AI crawler                      |                                                                                                                                                        |                                                                                                            | planned |
 | Usability heuristics (judge, advisory)      |                                                                                                                                                        |                                                                                                            | planned |
@@ -137,10 +137,15 @@ stack that delivers nothing onward. The spec reads the message from Mailpit's AP
 to and from and what it says in both parts, follows its one link to choose a new password, and signs
 in to the app with it from a fresh browser.
 
+Scalability runs on the Kubernetes stack, nightly: the same burst of orders against one order-service
+replica, then three, then three that drop to one halfway through. Each phase's product has exactly
+as much stock as there are orders, so a lost order stays pending and a doubled one leaves another
+rejected. With three replicas each must handle a share of the work, and three must not be slower
+than one. On the one-node kind cluster they share one machine and one Postgres, so that gate is "no
+slowdown"; the measured ratio is kept in `.aiqa/k8s/scale-*.json`.
+
 Still planned, and why:
 
-- **Scalability:** this needs more than one order-service replica behind a balancer, which the
-  Docker stack does not run; the load tests measure one instance.
 - **Feature flags and A/B variants:** neither app has flags yet.
 - **Exploratory AI crawler:** the seeded walk above covers random exploration without a model; a
   crawler that chooses with a model needs a model in CI.
