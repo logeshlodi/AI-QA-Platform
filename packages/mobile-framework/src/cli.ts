@@ -237,7 +237,8 @@ async function masvs(updateBaseline: boolean): Promise<number> {
     fs.writeFileSync(path.join(MASVS_OUT, 'scorecard.json'), JSON.stringify(scorecard, null, 2));
     fs.writeFileSync(path.join(MASVS_OUT, 'report.json'), JSON.stringify(report));
     if (updateBaseline) {
-      const titles = [...new Set(scorecard.high.map((f) => f.title))].sort();
+      // Sorted by text so that the committed baseline keeps a stable order between scans.
+      const titles = [...new Set(scorecard.high.map((f) => f.title))].sort((a, b) => a.localeCompare(b));
       const baseline = { app: spec.name, version: spec.version, high: titles };
       fs.writeFileSync(BASELINE, `${JSON.stringify(baseline, null, 2)}\n`);
       console.log(`baseline written: ${titles.length} high findings`);
