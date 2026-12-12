@@ -10,6 +10,7 @@ npx pnpm k8s:test ui             # UI suite (Chromium) on the shared Playwright 
 npx pnpm k8s:test ui all-browsers   # the same on Chromium, Firefox and WebKit
 npx pnpm k8s:test ui --project=firefox --grep @smoke   # any Playwright arguments
 npx pnpm k8s:test load stress    # k6 against the order service: smoke | load | stress
+npx pnpm k8s:scale               # one, three, then three-to-one order-service replicas: nothing lost or doubled
 npx pnpm k8s:status              # pods, Jobs and services
 npx pnpm k8s:stop                # stop the node, keep the cluster (an idle one still uses 4+ CPUs); k8s:up restarts it
 npx pnpm k8s:down                # delete the cluster
