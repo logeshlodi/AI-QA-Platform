@@ -114,7 +114,13 @@ test.describe(
       }
 
       await testInfo.attach('crawl.txt', {
-        body: [...log, '', `screens seen: ${[...memory.seen].sort().join(', ')}`, '', ...problems].join('\n'),
+        body: [
+          ...log,
+          '',
+          `screens seen: ${[...memory.seen].sort((a, b) => a.localeCompare(b)).join(', ')}`,
+          '',
+          ...problems,
+        ].join('\n'),
         contentType: 'text/plain',
       });
       expect(problems, 'what the crawl found broken').toEqual([]);
