@@ -15,8 +15,7 @@ import {
 import { config, TOPICS } from './config';
 import { openApiDocument, type OrderAccepted, type ProductView } from './api';
 import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
-import { placedOrder, productUpsert, type PlacedOrder } from './contract';
-import { confirmedEvent, deadLetterEvent, rejectedEvent } from './events';
+import { placedOrder, productUpsert } from './contract';
 import {
   decodeCursor,
   listCustomerOrders,
@@ -26,7 +25,6 @@ import {
   readOrder,
   recordAudit,
   saveOrder,
-  type Outcome,
 } from './db';
 import {
   handlingRetries,
@@ -38,7 +36,7 @@ import {
 import { isTransient, retryTransient } from './resilience';
 import { PartitionWorkers } from './partitions';
 import { startGrpc } from './grpc';
-import { rabbitNotifier, ROUTING_KEYS, silentNotifier } from './notifications';
+import { rabbitNotifier, silentNotifier } from './notifications';
 import {
   callerTraceId,
   currentRequestId,
@@ -59,6 +57,7 @@ import {
 import { PROBLEM_TYPE, problem, wantsProblem } from './problem';
 import { trackConnections } from './shutdown';
 import { Webhooks } from './webhooks';
+import { createOrderFlow } from './order-flow';
 import { scrub, scrubFields } from './log-redaction';
 
 const kafka = { clientId: 'order-service', bootstrapBrokers: config.kafkaBrokers };
@@ -98,67 +97,24 @@ const messageHeaders = () => ({ ...traceHeaders(), ...requestIdHeader() });
 const publish = (topic: string, key: string, value: unknown) =>
   producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: messageHeaders() }] });
 
-/** One message from orders.placed, start to finish. */
-/** The audit line, the Kafka and RabbitMQ events and the webhooks for a decided order. */
-async function announce(order: PlacedOrder, outcome: Exclude<Outcome, { kind: 'duplicate' }>): Promise<void> {
-  if (outcome.kind === 'confirmed') {
-    await recordAudit({ orderId: order.id, event: 'confirmed' });
-    const event = confirmedEvent(order);
-    await publish(TOPICS.confirmed, order.id, event);
-    await notifier.publish(ROUTING_KEYS.confirmed, order.id, event, messageHeaders());
-    void webhooks.deliver('order.confirmed', event);
-  } else {
-    await recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
-    const event = rejectedEvent(order, outcome.reason);
-    await publish(TOPICS.rejected, order.id, event);
-    await notifier.publish(ROUTING_KEYS.rejected, order.id, event, messageHeaders());
-    void webhooks.deliver('order.rejected', event);
-  }
-}
-
-async function handle(raw: string | undefined, key: string | undefined): Promise<void> {
-  const started = performance.now();
-  let json: unknown;
-  try {
-    json = JSON.parse(raw ?? '');
-  } catch {
-    json = undefined;
-  }
-  const parsed = placedOrder.safeParse(json);
-  if (!parsed.success) {
-    const reason = json === undefined ? 'not JSON' : parsed.error.issues.map((i) => i.message).join('; ');
-    const event = deadLetterEvent(reason, raw);
-    await publish(TOPICS.deadLetter, key ?? 'unknown', event);
-    await notifier.publish(ROUTING_KEYS.deadLettered, key ?? 'unknown', event, messageHeaders());
-    ordersProcessed.add(1, { outcome: 'invalid' });
-    log('order rejected to DLQ', { key, reason });
-    return;
-  }
-  const order = parsed.data;
-  await recordAudit({ orderId: order.id, event: 'received' });
-  const outcome = await saveOrder(order);
-  ordersProcessed.add(1, { outcome: outcome.kind });
-  if (outcome.kind === 'duplicate') {
-    log('duplicate order ignored', { orderId: order.id });
-    return;
-  }
-  // Postgres has committed the decision, so announcing it is retried here on its own. A retry of the
-  // whole message would find the order saved, count it as a duplicate and never announce it: an
-  // order stored as confirmed with no audit line and no event (found by the chaos spec).
-  await retryTransient(() => announce(order, outcome), {
-    maxMs: config.dependencyRetryMs,
-    onRetry: (error, attempt) => {
-      handlingRetries.add(1);
-      log('dependency unavailable; retrying the announcement', {
-        orderId: order.id,
-        error: (error as Error).message,
-        attempt,
-      });
-    },
-  });
-  processingSeconds.record((performance.now() - started) / 1000, { outcome: outcome.kind });
-  log(`order ${outcome.kind}`, { orderId: order.id });
-}
+// The order flow (order-flow.ts) with the real Postgres, MongoDB, Kafka and RabbitMQ behind it. The
+// component tests run the same flow against in-memory stand-ins.
+const orderFlow = createOrderFlow({
+  saveOrder,
+  recordAudit,
+  publish,
+  notifier,
+  deliverWebhook: (type, data) => void webhooks.deliver(type, data),
+  messageHeaders,
+  log,
+  metrics: {
+    processed: (outcome) => ordersProcessed.add(1, { outcome }),
+    retried: () => handlingRetries.add(1),
+    seconds: (seconds, outcome) => processingSeconds.record(seconds, { outcome }),
+  },
+  retry: { maxMs: config.dependencyRetryMs },
+});
+const handle = orderFlow.handle;
 
 // nosniff and same-origin on every response: the two hardening headers the ZAP scan asked for.
 const SECURITY_HEADERS = {
