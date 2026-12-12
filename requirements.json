@@ -67,6 +67,11 @@
       "title": "A user an administrator asks to change their password gets the e-mail and can set one with it"
     },
     {
+      "id": "WEB-8",
+      "area": "platform",
+      "title": "Every screen says where you are, has one heading and a tab title, and names its links so they make sense alone"
+    },
+    {
       "id": "WEB-7",
       "area": "platform",
       "title": "Every screen a person can reach from the dashboard loads without errors and has its heading"

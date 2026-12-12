@@ -16,6 +16,7 @@ import { reporterOutputSchema } from './reporter/agent';
 import { reviewOutputSchema } from './review/agent';
 import { selectionOutputSchema } from './selection/agent';
 import { triageOutputSchema } from './triage/agent';
+import { usabilityOutputSchema } from './usability/agent';
 
 /** Agent folder (or file) in src/ → its output schema. The api agent's depends on the operation. */
 export const AGENT_OUTPUT_CONTRACTS = {
@@ -40,6 +41,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
   review: reviewOutputSchema,
   selection: selectionOutputSchema,
   triage: triageOutputSchema,
+  usability: usabilityOutputSchema,
 } satisfies Record<string, z.ZodType>;
 
 export type ContractedAgent = keyof typeof AGENT_OUTPUT_CONTRACTS;
