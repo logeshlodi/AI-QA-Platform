@@ -31,10 +31,11 @@ export class KeycloakUpdatePasswordPage {
 
   // Keycloak may first list the actions asked for, with a link to go on.
   readonly proceed = () => this.page.getByRole('link', { name: /click here to proceed/i });
-  // Matched from the start only: these fields are required, and the label text ends in an asterisk
-  // (hidden from screen readers, but part of the label's text that getByLabel reads).
-  readonly newPassword = () => this.page.getByLabel(/^new password/i);
-  readonly confirmPassword = () => this.page.getByLabel(/^confirm password/i);
+  // Matched from the start, past any spaces: Keycloak's template puts the label text on its own
+  // indented line and may end it with a required asterisk, and a regular expression is tested against
+  // that raw text, spaces included, not the tidied name a screen reader announces.
+  readonly newPassword = () => this.page.getByLabel(/^\s*new password/i);
+  readonly confirmPassword = () => this.page.getByLabel(/^\s*confirm password/i);
   readonly submit = () => this.page.getByRole('button', { name: /^submit$/i });
   readonly updated = () => this.page.getByText(/your account has been updated/i);
 
