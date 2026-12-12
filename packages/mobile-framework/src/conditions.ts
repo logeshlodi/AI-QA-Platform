@@ -181,10 +181,19 @@ export async function isBatterySaver(driver: Browser): Promise<boolean> {
 /**
  * No connection at all: Wi-Fi and mobile data off (`svc wifi|data disable`), as in a lift or on a
  * plane. Returns the undo, which turns both back on.
+ *
+ * It waits until Android has really dropped the connection, because `svc` returns before it does. A
+ * page opened in that gap fails on its DNS lookup instead (11 Dec nightly: the web tab showed
+ * ERR_NAME_NOT_RESOLVED where the test expects ERR_INTERNET_DISCONNECTED).
  */
 export async function goOffline(driver: Browser): Promise<() => Promise<void>> {
   await shell(driver, 'svc', ['wifi', 'disable']);
   await shell(driver, 'svc', ['data', 'disable']);
+  await driver.waitUntil(async () => !(await isOnline(driver)), {
+    timeout: 15_000,
+    interval: 500,
+    timeoutMsg: 'Android still had a connection 15 s after Wi-Fi and mobile data were turned off',
+  });
   return async () => {
     await shell(driver, 'svc', ['wifi', 'enable']);
     await shell(driver, 'svc', ['data', 'enable']);
