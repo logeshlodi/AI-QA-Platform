@@ -432,12 +432,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { browsers: chromium }
-      # Only Keycloak is needed: the app reads a fixed fixture data set, not the other services.
-      - run: docker compose -f infrastructure/docker/stack.compose.yml up -d --wait keycloak
+      # Only Keycloak and Mailpit are needed: the app reads a fixed fixture data set, not the other
+      # services, and Mailpit catches the password e-mail Keycloak sends (email.spec.ts).
+      - run: docker compose -f infrastructure/docker/stack.compose.yml up -d --wait keycloak mailpit
       - run: pnpm --filter @aiqa/web test
-      - name: Keycloak logs
+      - name: Keycloak and Mailpit logs
         if: failure()
-        run: docker compose -f infrastructure/docker/stack.compose.yml logs keycloak
+        run: docker compose -f infrastructure/docker/stack.compose.yml logs keycloak mailpit
       - if: always()
         run: docker compose -f infrastructure/docker/stack.compose.yml down -v
       - uses: actions/upload-artifact@v7

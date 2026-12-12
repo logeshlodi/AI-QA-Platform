@@ -62,6 +62,11 @@
       "title": "A change the chat asks for is approved by a different person: four eyes"
     },
     {
+      "id": "WEB-5",
+      "area": "platform",
+      "title": "A user an administrator asks to change their password gets the e-mail and can set one with it"
+    },
+    {
       "id": "MOB-1",
       "area": "mobile",
       "title": "The demo Android apps' main flows work on an emulator"

@@ -40,6 +40,7 @@ export const TAGS = {
     '@postgres': 'Postgres',
     '@mongodb': 'MongoDB',
     '@rabbitmq': 'RabbitMQ',
+    '@email': 'mail the stack sends, caught and read in Mailpit',
     '@healing': 'self-healing',
     '@ai': 'needs a model',
     '@lab': 'a teaching lab',
