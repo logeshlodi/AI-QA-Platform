@@ -51,6 +51,13 @@ paths = ['''^apps/order-service/tests/log-redaction\.test\.ts$''']
 description = "Fake JWT in the agent guardrails test"
 paths = ['''^packages/ai-agents/tests/guardrails\.test\.ts$''']
 
+# A made-up JWT in the snapshot lint's test, which checks that a token left in a snapshot is refused.
+# Its first commit (dc2203b) held it whole; the test now joins it from pieces, but that commit stays in
+# the history, so the jwt rule allows that one file.
+[[rules.allowlists]]
+description = "Fake JWT in the snapshot lint test"
+paths = ['''^scripts/tests/check-snapshots\.test\.ts$''']
+
 [[rules]]
 id = "aws-access-token"
 [[rules.allowlists]]

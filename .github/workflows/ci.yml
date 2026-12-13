@@ -25,7 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # Two commits: on a pull request, HEAD is the merge commit and HEAD^1 the base, for the snapshot check.
       - uses: actions/checkout@v7
+        with: { fetch-depth: 2 }
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
@@ -45,6 +47,14 @@ jobs:
         if: always()
         with: { name: coverage, path: 'reports/coverage/*.json', retention-days: 30 }
       - run: pnpm exec prettier --check .
+      # Snapshot files: small enough to review, no run-time values left in, and on a pull request any
+      # changed snapshot needs the snapshots-reviewed label (a person read the diff).
+      - name: Snapshot files
+        env:
+          IS_PR: ${{ github.event_name == 'pull_request' }}
+          SNAPSHOTS_REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'snapshots-reviewed') }}
+        run: |
+          if [ "$IS_PR" = true ]; then pnpm -s snapshots:check --changed-since HEAD^1; else pnpm -s snapshots:check; fi
       # The assistants' files in .github, .claude and .codex match ai-kit/, and every skill card is valid.
       - run: pnpm ai-kit:check
       # Every domain-knowledge record is valid and points at a real file and line.
@@ -216,6 +226,12 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_REF"
           pnpm -s contract:openapi breaking --base FETCH_HEAD
+      # The same for the events (JSON Schema compatibility by who reads each one) and the gRPC proto (buf).
+      - name: Breaking changes to the events and the gRPC contract since the base branch
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'breaking-change')
+        run: |
+          pnpm -s contract:openapi asyncapi-breaking --base FETCH_HEAD
+          pnpm -s contract:openapi proto-breaking --base FETCH_HEAD
       # The storefront client against Prism serving the OpenAPI document as a mock: the consumer's view
       # before the service exists. Prism refuses requests the document does not allow.
       - name: Storefront client against a Prism mock of the OpenAPI document

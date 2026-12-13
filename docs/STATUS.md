@@ -43,7 +43,7 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
-## Phase 11, agentic AI and test case to automation: planned (13 Dec)
+## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
 (built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
@@ -62,6 +62,36 @@ while Postgres keeps microseconds, so newest-first paging skipped orders stored 
 millisecond as a page's last one, and oldest-first returned that last order forever. Cursors now keep
 the microseconds; a spec pages three orders microseconds apart both ways. Laptop: 127 of 127, twice,
 retries off.
+Sprint A0 (guardrails, prompt versions, hand-off contracts, the story parser, the SauceDemo Escape fix)
+is on `main`. Sprint A1 has started with workflow runs: plans of typed steps, a checkpoint after
+every step, resume, re-planning and approval per risky step; its first gate test (a run stopped after
+step two resumes with the same result) passes in the unit tests. Still to come in A1: the critic, the
+supervisor, `gen_ai.*` tracing to Tempo, `--resume` on the CLI and agents as MCP tools.
+
+## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
+
+The pull-request check that already compared the OpenAPI document with the base branch now does the
+same for the events and the gRPC contract. `pnpm contract:openapi asyncapi-breaking` compares the
+AsyncAPI payloads by who reads them: backward compatible for what the service receives, forward
+compatible for what it sends, both for `orders.placed`, which it does both with.
+`pnpm contract:openapi proto-breaking` runs `buf breaking` with the `WIRE_JSON` rules
+(`apps/order-service/proto/buf.yaml`). The label `breaking-change` lets an agreed break through, as
+for OpenAPI. `pnpm snapshots:check` fails on a snapshot file over 20 KB, an entry over 150 lines, or a
+UUID, timestamp or JWT left in it. On a pull request, a changed snapshot also needs the label
+`snapshots-reviewed`.
+
+## The order service pays, and announces through an outbox (Phase 9, 13 Dec)
+
+The order service now authorises each order's total with a payment gateway before reserving stock,
+and undoes the payment (a void) when an approved order is then rejected: a saga with its
+compensation. The gateway call has a timeout, retries with the order id as idempotency key, a circuit
+breaker and a bulkhead (`apps/order-service/src/payments.ts`, `resilience.ts`). Every announcement of
+a decision (Kafka, RabbitMQ, the void) is an outbox row written in the order's own transaction and
+sent by a relay (`outbox.ts`), so a crash between commit and publish loses nothing. In the stack the
+gateway is WireMock behind Toxiproxy; the fault specs decline a payment, reset a connection once, and
+slow the gateway until the circuit opens (`tests/faults/payment-faults.spec.ts`). Also new: a consumer
+lag check (`tests/kafka/consumer-lag.spec.ts`) and WireMock record and replay against our own Keycloak
+(`tests/faults/record-replay.spec.ts`).
 
 ## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
 

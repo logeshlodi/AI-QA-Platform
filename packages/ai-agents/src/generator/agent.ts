@@ -4,6 +4,7 @@ import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import type { TestPlan } from '../planner/agent';
+import { promptRef } from '../prompt-versions';
 import { emptyReport, failureReason, mergeReports, reportHasFindings } from '../guardrails';
 
 export type Scenario = TestPlan['scenarios'][number];
@@ -156,6 +157,7 @@ export async function generateSpec(
       durationMs: Date.now() - started,
       model: model.label,
       source: 'model',
+      prompt: promptRef('generator', { retrieve: Boolean(options.retriever) }),
       fallbackReason: result.status === 'failed' ? errorSummary(result.errors) : undefined,
       input: { scenario: input.scenario.title, file: input.file },
       output: { status: result.status, attempts: result.attempts },

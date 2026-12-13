@@ -3,6 +3,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { scoreOf, selectByRules, type Selection, type SelectOptions, type SelectedSpec } from './impact';
+import { promptRef } from '../prompt-versions';
 
 export interface SelectTestsOptions extends SelectOptions, AgentCallOptions {
   /** The change itself (a unified diff), for the model. Clipped to a few thousand characters. */
@@ -67,6 +68,7 @@ export async function selectTests(
     'select',
     {
       system: SELECTION_SYSTEM,
+      promptRef: promptRef('selection'),
       prompt,
       output: answer,
       logInput: { changed: byRules.changed, selectedByRules: chosen.size },

@@ -4,6 +4,7 @@ import { config } from './config';
 import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
+import { enqueue, type OutboxEntry } from './outbox';
 import { CUSTOMER_ORDERS_PAGE, CUSTOMER_ORDERS_PAGE_OLDEST, POSTGRES_SCHEMA } from './schema';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
@@ -29,6 +30,14 @@ export async function migrate(): Promise<void> {
 }
 
 export type Outcome = { kind: 'confirmed' } | { kind: 'rejected'; reason: string } | { kind: 'duplicate' };
+export type Decision = Exclude<Outcome, { kind: 'duplicate' }>;
+
+export interface SaveOptions {
+  /** Already refused before stock was looked at (the payment was declined): stored as rejected, no stock moves. */
+  rejectedBecause?: string;
+  /** The announcements of the decision, written to the outbox in the same transaction (not for a duplicate). */
+  effects?: (decision: Decision) => OutboxEntry[];
+}
 
 /** Postgres codes for "this transaction lost a lock race; running it again will work". */
 const RETRYABLE = new Set(['40P01', '40001']); // deadlock_detected, serialization_failure
@@ -41,10 +50,10 @@ const MAX_ATTEMPTS = 3;
  * Retried when Postgres aborts it to break a deadlock: the whole transaction rolled back, so running
  * it again is safe. Reserving stock in SKU order (below) should make that rare; this is the backstop.
  */
-export async function saveOrder(order: PlacedOrder): Promise<Outcome> {
+export async function saveOrder(order: PlacedOrder, options: SaveOptions = {}): Promise<Outcome> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await saveOrderOnce(order);
+      return await saveOrderOnce(order, options);
     } catch (error) {
       const code = (error as { code?: string }).code;
       if (!code || !RETRYABLE.has(code) || attempt >= MAX_ATTEMPTS) throw error;
@@ -55,7 +64,7 @@ export async function saveOrder(order: PlacedOrder): Promise<Outcome> {
   }
 }
 
-async function saveOrderOnce(order: PlacedOrder): Promise<Outcome> {
+async function saveOrderOnce(order: PlacedOrder, options: SaveOptions): Promise<Outcome> {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -76,12 +85,12 @@ async function saveOrderOnce(order: PlacedOrder): Promise<Outcome> {
     }
 
     await client.query('SAVEPOINT reserve');
-    let reason: string | undefined;
+    let reason: string | undefined = options.rejectedBecause;
     // Lock product rows in one global order (by SKU). Two orders running at the same time that
     // share products then queue for the first shared row instead of each holding a row the other
     // needs: line order made exactly that deadlock happen once orders ran in parallel (20 Nov 2026).
     const bySku = [...order.lines].sort((a, b) => (a.sku < b.sku ? -1 : a.sku > b.sku ? 1 : 0));
-    for (const line of bySku) {
+    for (const line of reason ? [] : bySku) {
       const reserved = await client.query(
         'UPDATE products SET stock = stock - $2 WHERE sku = $1 AND stock >= $2 RETURNING stock',
         [line.sku, line.quantity],
@@ -102,8 +111,10 @@ async function saveOrderOnce(order: PlacedOrder): Promise<Outcome> {
         reason,
       ]);
     }
+    const decision: Decision = reason ? { kind: 'rejected', reason } : { kind: 'confirmed' };
+    if (options.effects) await enqueue(client, options.effects(decision));
     await client.query('COMMIT');
-    return reason ? { kind: 'rejected', reason } : { kind: 'confirmed' };
+    return decision;
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;

@@ -4,6 +4,7 @@ import type { PlacedOrder } from '../../src/contract';
 import { orderConfirmed, orderDeadLettered, orderRejected } from '../../src/events';
 import { ROUTING_KEYS } from '../../src/notifications';
 import { createOrderFlow, type OrderFlow } from '../../src/order-flow';
+import type { Authorisation } from '../../src/payments';
 import { connectionRefused, HEADERS, InMemoryShop, Outbox, ports } from './in-memory';
 
 /**
@@ -146,20 +147,99 @@ describe('Kafka going away while an order is announced', () => {
     { sku: 'MUG-01', quantity: 1, unitPriceCents: 1200 },
   ]);
 
-  it('retries the announcement until Kafka is back, and announces the order exactly once', async () => {
+  it('keeps the event in the outbox until Kafka is back, and announces the order exactly once', async () => {
     out.kafkaFailures.push(connectionRefused(), connectionRefused());
     await flow.handle(message(placed), placed.id);
-    expect(out.retries).toBe(2);
+    expect(out.relayFailures).toBe(2);
     expect(out.on(TOPICS.confirmed)).toEqual([{ orderId: placed.id, totalCents: 1200 }]);
     expect(out.rabbit).toHaveLength(1);
     expect(shop.audit.filter((a) => a.event === 'confirmed')).toHaveLength(1);
     expect(shop.stockOf('MUG-01')).toBe(4);
+    expect(shop.outbox.pending).toEqual([]);
   });
 
-  it('fails fast on an error that waiting will not cure, with the decision already stored', async () => {
-    out.kafkaFailures.push(new Error('record too large'));
-    await expect(flow.handle(message(placed), placed.id)).rejects.toThrow('record too large');
-    expect(out.retries).toBe(0);
+  it('stores the decision and its event together, so an event that cannot go yet is not lost', async () => {
+    out.kafkaBroken = new Error('record too large');
+    await flow.handle(message(placed), placed.id);
     expect(shop.orders.get(placed.id)).toEqual({ status: 'confirmed' });
+    expect(out.on(TOPICS.confirmed)).toEqual([]);
+    // The RabbitMQ notification waits behind it: events leave in the order they were decided.
+    expect(shop.outbox.pending.map((r) => [r.kind, r.lastError])).toEqual([
+      ['kafka', 'record too large'],
+      ['rabbit', undefined],
+    ]);
+
+    out.kafkaBroken = undefined;
+    await out.flush();
+    expect(out.on(TOPICS.confirmed)).toEqual([{ orderId: placed.id, totalCents: 1200 }]);
+    expect(out.rabbit).toHaveLength(1);
+  });
+});
+
+describe('an order that is paid for (the payment saga)', () => {
+  const placed = order('7d1e3f40-0c55-4a3b-9e7c-2b1a0f9e8d77', [
+    { sku: 'MUG-01', quantity: 2, unitPriceCents: 1200 },
+  ]);
+  const tooMany = order('8e2f4a51-1d66-4b4c-8f8d-3c2b1a0f9e88', [
+    { sku: 'TEE-02', quantity: 3, unitPriceCents: 2500 },
+  ]);
+  const approve = (o: { id: string }): Authorisation => ({
+    kind: 'approved',
+    authorisationId: `auth-${o.id.slice(0, 8)}`,
+    responseCode: '00',
+  });
+  const usePayments = (answer: (o: { id: string }) => Authorisation) => {
+    out.payment = answer;
+    flow = createOrderFlow(ports(shop, out));
+  };
+
+  it('asks for the order total before deciding, and confirms when it is approved', async () => {
+    usePayments(approve);
+    await flow.handle(message(placed), placed.id);
+    expect(out.authorisations).toEqual([
+      { id: placed.id, customerId: CUSTOMER, currency: 'USD', totalCents: 2400, lines: placed.lines },
+    ]);
+    expect(shop.orders.get(placed.id)).toEqual({ status: 'confirmed' });
+    expect(out.voids).toEqual([]);
+  });
+
+  it("is rejected with the bank's reason when the payment is declined, and no stock moves", async () => {
+    usePayments(() => ({
+      kind: 'declined',
+      responseCode: '51',
+      reason: 'payment declined (51): insufficient funds',
+    }));
+    await flow.handle(message(placed), placed.id);
+    expect(shop.orders.get(placed.id)).toEqual({
+      status: 'rejected',
+      reason: 'payment declined (51): insufficient funds',
+    });
+    expect(out.on(TOPICS.rejected)).toEqual([
+      { orderId: placed.id, reason: 'payment declined (51): insufficient funds' },
+    ]);
+    expect(shop.stockOf('MUG-01')).toBe(5);
+    expect(out.voids).toEqual([]); // nothing was taken, so nothing is given back
+  });
+
+  it('is rejected, not left waiting, when the gateway cannot answer', async () => {
+    usePayments(() => ({ kind: 'unavailable', reason: 'payment gateway unavailable: circuit open' }));
+    await flow.handle(message(placed), placed.id);
+    expect(shop.orders.get(placed.id)?.status).toBe('rejected');
+    expect(shop.stockOf('MUG-01')).toBe(5);
+  });
+
+  it('gives the payment back when it was approved but the stock ran out (compensation)', async () => {
+    usePayments(approve);
+    await flow.handle(message(tooMany), tooMany.id);
+    expect(shop.orders.get(tooMany.id)?.status).toBe('rejected');
+    expect(out.voids).toEqual([{ authorisationId: 'auth-8e2f4a51', orderId: tooMany.id }]);
+  });
+
+  it('a redelivered order is not paid for twice, nor given back twice', async () => {
+    usePayments(approve);
+    await flow.handle(message(tooMany), tooMany.id);
+    await flow.handle(message(tooMany), tooMany.id);
+    expect(out.voids).toHaveLength(1);
+    expect(out.on(TOPICS.rejected)).toHaveLength(1);
   });
 });

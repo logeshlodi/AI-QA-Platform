@@ -1,0 +1,7 @@
+# buf settings for the order service's proto, used by `pnpm contract:openapi proto-breaking` in CI.
+# WIRE_JSON: a change breaks if it changes the bytes or the JSON names a client sees. That is what
+# matters to clients built with proto-loader at run time (there is no generated code to rename).
+version: v2
+breaking:
+  use:
+    - WIRE_JSON

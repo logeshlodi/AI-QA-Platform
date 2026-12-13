@@ -32,6 +32,24 @@ export const POSTGRES_SCHEMA = `
   -- A customer's orders, newest first (GET /customers/{id}/orders): an index scan, never a sort,
   -- however many orders there are (the volume profile seeds a million).
   CREATE INDEX IF NOT EXISTS orders_customer_recent ON orders (customer_id, created_at DESC, id DESC);
+  -- The transactional outbox (outbox.ts): every announcement of a decided order is a row written in
+  -- the order's own transaction, sent afterwards by the relay.
+  CREATE TABLE IF NOT EXISTS outbox (
+    id              BIGSERIAL PRIMARY KEY,
+    kind            TEXT NOT NULL CHECK (kind IN ('kafka', 'rabbit', 'payment-void')),
+    payload         JSONB NOT NULL,
+    headers         JSONB NOT NULL DEFAULT '{}',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts        INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    claimed_until   TIMESTAMPTZ,
+    sent_at         TIMESTAMPTZ,
+    failed_at       TIMESTAMPTZ,
+    last_error      TEXT,
+    CHECK (sent_at IS NULL OR failed_at IS NULL)
+  );
+  -- The relay reads only what is still to send: a small partial index, however long the table grows.
+  CREATE INDEX IF NOT EXISTS outbox_pending ON outbox (id) WHERE sent_at IS NULL AND failed_at IS NULL;
 `;
 
 /**

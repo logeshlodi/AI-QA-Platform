@@ -4,10 +4,12 @@ A small, real system for the data and messaging suites to test. It is not a prod
 so the tests have something with genuine moving parts.
 
 ```
-orders.placed (Kafka) -> validate -> Postgres: order + lines, reserve stock (one transaction)
+orders.placed (Kafka) -> validate -> payment gateway: authorise the total (when PAYMENT_URL is set)
+                                  -> Postgres, one transaction: order + lines, reserve stock, outbox rows
                                   -> MongoDB: audit trail (received, confirmed or rejected)
-                                  -> Kafka: orders.confirmed | orders.rejected | orders.dlq
-                                  -> RabbitMQ: orders.events (order.confirmed | order.rejected | order.dead-lettered)
+outbox relay -> Kafka: orders.confirmed | orders.rejected   (orders.dlq is sent directly)
+             -> RabbitMQ: orders.events (order.confirmed | order.rejected | order.dead-lettered)
+             -> payment gateway: void, when an approved order was then rejected (no stock)
 ```
 
 - Invalid JSON, schema failures and totals that do not match the lines go to `orders.dlq` with a reason.
@@ -26,8 +28,21 @@ orders.placed (Kafka) -> validate -> Postgres: order + lines, reserve stock (one
   is decided, bounded by the client's deadline.
 - With `RABBITMQ_URL` set, every outcome is also published on the RabbitMQ topic exchange
   `orders.events`: persistent, JSON, the order id as message id, after the broker confirms. Kafka stays
-  the record; a notification that cannot be sent is logged and never stops an order
-  (`src/notifications.ts`).
+  the record (`src/notifications.ts`).
+- **Transactional outbox** (`src/outbox.ts`): the events of a decision are rows written in the same
+  transaction as the order, then sent by a relay, so a crash between commit and publish loses nothing.
+  Events leave in the order they were decided; a row that fails is retried with a backoff (Kafka and
+  RabbitMQ rows forever, a payment void ten times). Delivery is at-least-once, so readers deduplicate
+  on the order id. `outbox_pending` and `outbox_oldest_seconds` show a backlog.
+- **Payments, a saga** (`src/payments.ts`): with `PAYMENT_URL` set, an order's total is authorised before
+  stock is reserved. A decline (or a gateway that cannot answer) rejects the order and moves no stock;
+  an approval followed by a rejection (no stock) is undone by a void through the outbox, the saga's
+  compensation. Each call has a timeout (`PAYMENT_TIMEOUT_MS`), retries on timeouts, 5xx and 429
+  (`PAYMENT_RETRIES`, with the order id as idempotency key), a circuit breaker
+  (`PAYMENT_BREAKER_FAILURES` failures open it for `PAYMENT_BREAKER_OPEN_MS`) and a bulkhead
+  (`PAYMENT_MAX_CONCURRENT` calls at once, `PAYMENT_MAX_QUEUED` waiting). Metrics:
+  `payment_call_seconds`, `payment_circuit_state` (0 closed, 1 half-open, 2 open), `payment_bulkhead_peak`.
+  In the stack the gateway is WireMock behind Toxiproxy (`infrastructure/docker/wiremock/README.md`).
 
 Runs in the Docker stack: `npx pnpm stack:up` (see the root README).
 

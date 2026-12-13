@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "snapshots:check": "node scripts/check-snapshots.mjs",
     "test:unit": "vitest run",
     "changeset": "changeset",
     "release:version": "node scripts/release/version.mjs",

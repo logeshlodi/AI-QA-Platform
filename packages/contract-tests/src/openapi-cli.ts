@@ -3,13 +3,17 @@ import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { asyncApiBreaking, type AsyncApi } from './asyncapi-diff';
 import { breakingChanges, type OpenApi } from './openapi-diff';
 
 /**
  * pnpm contract:openapi <command>:
  *
- *   print                  the order service's OpenAPI document as JSON (for Prism, or to read)
- *   breaking --base <ref>  the breaking changes since <ref> (a branch, tag or commit); exits 1 if any
+ *   print                           the order service's OpenAPI document as JSON (for Prism, or to read)
+ *   breaking --base <ref>           breaking changes to the HTTP API since <ref>; exits 1 if any
+ *   asyncapi-breaking --base <ref>  breaking changes to the event payloads (JSON Schema backward and
+ *                                   forward compatibility, by who reads each event; asyncapi-diff.ts)
+ *   proto-breaking --base <ref>     breaking changes to the gRPC proto (buf breaking, WIRE_JSON rules)
  *
  * The document is built from the service's source, as the service builds it, with auth on (as in the
  * stack), so a route that starts to need a token counts as a change. For the base, the service's
@@ -33,12 +37,27 @@ const documentFrom = async (serviceDir: string): Promise<OpenApi> =>
     auth: AUTH,
   });
 
-/** The service's src/ at `ref`, in a temporary folder that resolves packages from the real one. */
+interface AsyncApiModule {
+  asyncApiDocument: () => AsyncApi;
+}
+const asyncApiFrom = async (serviceDir: string): Promise<AsyncApi> =>
+  (
+    (await import(pathToFileURL(path.join(serviceDir, 'src/asyncapi.ts')).href)) as AsyncApiModule
+  ).asyncApiDocument();
+
+/** The service's src/ and proto/ at `ref`, in a temporary folder that resolves packages from the real one. */
 function checkout(ref: string): string {
   // A ref goes to git as one argument, never through a shell; refuse anything that is not a plain name.
   if (!/^[\w./-]+$/.test(ref)) throw new Error(`"${ref}" is not a git ref`);
   const dir = mkdtempSync(path.join(tmpdir(), 'aiqa-openapi-base-'));
-  const archive = execFileSync('git', ['-C', ROOT, 'archive', ref, 'apps/order-service/src']);
+  const archive = execFileSync('git', [
+    '-C',
+    ROOT,
+    'archive',
+    ref,
+    'apps/order-service/src',
+    'apps/order-service/proto',
+  ]);
   execFileSync('tar', ['-x', '-C', dir], { input: archive });
   const service = path.join(dir, 'apps/order-service');
   symlinkSync(path.join(SERVICE, 'node_modules'), path.join(service, 'node_modules'), 'dir');
@@ -73,7 +92,51 @@ async function main(argv: string[]): Promise<number> {
       rmSync(path.dirname(path.dirname(baseService)), { recursive: true, force: true });
     }
   }
-  console.error('Use: print | breaking --base <ref>');
+  if (command === 'asyncapi-breaking' || command === 'proto-breaking') {
+    const at = argv.indexOf('--base');
+    const ref = at >= 0 ? argv[at + 1] : undefined;
+    if (!ref) throw new Error(`Name the base: ${command} --base <branch, tag or commit>`);
+    const baseService = checkout(ref);
+    try {
+      if (command === 'proto-breaking') {
+        // buf compares the two folders with the rules in proto/buf.yaml; it prints each break itself.
+        const buf = path.join(ROOT, 'packages/contract-tests/node_modules/.bin/buf');
+        try {
+          execFileSync(
+            buf,
+            ['breaking', path.join(SERVICE, 'proto'), '--against', path.join(baseService, 'proto')],
+            {
+              stdio: 'inherit',
+            },
+          );
+        } catch {
+          console.error(
+            "The gRPC contract changed in a way an existing client could notice. Add a new field or method instead, or label the pull request 'breaking-change'.",
+          );
+          return 1;
+        }
+        console.log(`No breaking changes to the order service's gRPC contract since ${ref}.`);
+        return 0;
+      }
+      const changes = asyncApiBreaking(await asyncApiFrom(baseService), await asyncApiFrom(SERVICE));
+      if (changes.length === 0) {
+        console.log(`No breaking changes to the order service's events since ${ref}.`);
+        return 0;
+      }
+      console.error(`${changes.length} breaking change(s) to the order service's events since ${ref}:`);
+      for (const change of changes) console.error(`  - ${change}`);
+      console.error(
+        'A producer or a reader written against the old schema could stop working. Publish the change as a ' +
+          "new event version, or, if the break is agreed, label the pull request 'breaking-change'.",
+      );
+      return 1;
+    } finally {
+      rmSync(path.dirname(path.dirname(baseService)), { recursive: true, force: true });
+    }
+  }
+  console.error(
+    'Use: print | breaking --base <ref> | asyncapi-breaking --base <ref> | proto-breaking --base <ref>',
+  );
   return 2;
 }
 

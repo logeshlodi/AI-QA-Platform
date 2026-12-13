@@ -173,3 +173,5 @@ catalog:
   'lint-staged': 17.6.3
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
+  # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
+  '@bufbuild/buf': 1.76.0
