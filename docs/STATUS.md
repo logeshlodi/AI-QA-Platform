@@ -43,11 +43,17 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
-## Phase 11, agentic AI and test case to automation: planned (13 Dec)
+## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
 (built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
 table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
+
+Sprint A0 (guardrails, prompt versions, hand-off contracts, the story parser, the SauceDemo Escape fix)
+is on `main`. Sprint A1 has started with workflow runs: plans of typed steps, a checkpoint after
+every step, resume, re-planning and approval per risky step; its first gate test (a run stopped after
+step two resumes with the same result) passes in the unit tests. Still to come in A1: the critic, the
+supervisor, `gen_ai.*` tracing to Tempo, `--resume` on the CLI and agents as MCP tools.
 
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 
