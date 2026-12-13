@@ -34,6 +34,8 @@ test.describe(
         '/orders',
         '/orders/{id}',
         '/orders/{id}/events',
+        '/orders/{id}/status',
+        '/products/import',
         '/products/{sku}',
         '/readyz',
         '/webhooks',
