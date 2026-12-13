@@ -240,6 +240,9 @@ catalogs:
     ws:
       specifier: 8.23.1
       version: 8.23.1
+    xmllint-wasm:
+      specifier: 5.3.0
+      version: 5.3.0
     yaml:
       specifier: 2.9.1
       version: 2.9.1
@@ -834,6 +837,25 @@ importers:
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
+
+  packages/payments:
+    dependencies:
+      fast-xml-parser:
+        specifier: 'catalog:'
+        version: 5.12.1
+      xmllint-wasm:
+        specifier: 'catalog:'
+        version: 5.3.0(@types/node@24.19.4)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@aiqa/test-data-engine':
+        specifier: workspace:*
+        version: link:../test-data-engine
+      '@faker-js/faker':
+        specifier: 'catalog:'
+        version: 10.6.0
 
   packages/playwright-framework:
     dependencies:
@@ -6643,6 +6665,12 @@ packages:
   xmlbuilder@15.1.1:
     resolution: {integrity: sha512-yMqGBqtXyeN1e3TGYvgNgDVZ3j84W4cwkOXQswghol6APgZWaff9lnbvN7MHYJOiXsvGPXtjTYJEiC9J2wv9Eg==}
     engines: {node: '>=8.0'}
+
+  xmllint-wasm@5.3.0:
+    resolution: {integrity: sha512-sEgRXdf2t13eYCFCURmCE6h2hwleEOIS9VL/jOh9JJJnez2YXIooi2Ghm05/JZEPXyPawN8sMASPVZlmh8Sd6A==}
+    engines: {node: '>=16'}
+    peerDependencies:
+      '@types/node': '>=16'
 
   xpath@0.1.0:
     resolution: {integrity: sha512-p2A4mxd3/chYyTKQGCVqnP3Vuud95BU/9iVgnWk30asx6PRoloCwIpdoh+jQpkkr//uQeDr2O9S2iK6/hNlzYA==}
@@ -13037,6 +13065,10 @@ snapshots:
   xml-naming@0.3.0: {}
 
   xmlbuilder@15.1.1: {}
+
+  xmllint-wasm@5.3.0(@types/node@24.19.4):
+    dependencies:
+      '@types/node': 24.19.4
 
   xpath@0.1.0: {}
 

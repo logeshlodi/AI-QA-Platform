@@ -1,0 +1,20 @@
+{
+  "name": "@aiqa/payments",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cards and payments messages from public standards: ISO 8583 authorisations (build, parse, bitmaps, field checks) and ISO 20022 pain.001 and pacs.008 (build, parse, XSD validation)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "fast-xml-parser": "catalog:",
+    "xmllint-wasm": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@aiqa/test-data-engine": "workspace:*",
+    "@faker-js/faker": "catalog:"
+  }
+}
