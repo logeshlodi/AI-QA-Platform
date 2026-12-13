@@ -43,6 +43,18 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
+
+The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
+the status and body against the service's OpenAPI document (built from its zod schemas), and the
+time against the endpoint's latency objective, the same table the k6 profiles gate on. A call slower
+than four times its objective fails the test; every call's verdict is attached as `api-checks.json`.
+The first full run with it on found one class of violation, in the checker itself (methods the
+document does not list were checked); after that fix, three full runs passed, 118 of 118. A token
+manager fixture fetches one Keycloak token per client per worker, refreshes it before it expires,
+reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
+event arriving after a later one, and that the body's event time puts them back in order.
+
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
