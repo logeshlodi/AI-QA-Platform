@@ -61,6 +61,19 @@ The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 
 (built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
 table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
 
+## HTTP behaviour: filtering and sorting, If-Match, multipart upload, the 202 pattern (Phase 9, 13 Dec)
+
+The order service now filters and sorts a customer's orders (unknown parameters refused by name; a
+cursor runs one way only; Duet's query-plan test now also checks oldest-first and a status filter read
+the index with no sort step), locks products optimistically (`ETag` on `GET /products/{sku}`,
+`If-Match` and `If-None-Match: *` on `PUT`, with the row locked while the check runs), takes a CSV of
+products as multipart/form-data, and does the 202 pattern fully (`Location` to a status resource that
+answers pending with `Retry-After`, then `303` to the order). All of it is in the OpenAPI document. The
+oldest-first spec found a bug in the paging Duet built: cursors kept `created_at` to the millisecond
+while Postgres keeps microseconds, so newest-first paging skipped orders stored in the same
+millisecond as a page's last one, and oldest-first returned that last order forever. Cursors now keep
+the microseconds; a spec pages three orders microseconds apart both ways. Laptop: 127 of 127, twice,
+retries off.
 Sprint A0 (guardrails, prompt versions, hand-off contracts, the story parser, the SauceDemo Escape fix)
 is on `main`.
 

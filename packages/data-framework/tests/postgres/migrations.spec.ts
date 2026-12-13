@@ -1,16 +1,24 @@
 import type pg from 'pg';
-import { CUSTOMER_ORDERS_PAGE, POSTGRES_SCHEMA } from '../../../../apps/order-service/src/schema';
+import {
+  CUSTOMER_ORDERS_PAGE,
+  CUSTOMER_ORDERS_PAGE_OLDEST,
+  POSTGRES_SCHEMA,
+} from '../../../../apps/order-service/src/schema';
 import { expect, test } from '../../src/fixtures';
 
 // The order service applies its schema every time it starts (apps/order-service/src/schema.ts).
 // These checks run that same schema again, and into an empty Postgres schema, each inside a
 // transaction that is always rolled back, so the shared database is never changed.
 
-/** Runs the work in a transaction that is always rolled back. */
+/**
+ * Runs the work in a transaction that is always rolled back, on one snapshot (REPEATABLE READ): the
+ * other suites keep committing orders meanwhile, and under the default READ COMMITTED a count taken
+ * before and after the work saw theirs too (137, then 139).
+ */
 async function inRollback<T>(db: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect();
   try {
-    await client.query('BEGIN');
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     return await work(client);
   } finally {
     await client.query('ROLLBACK');
@@ -86,25 +94,30 @@ test.describe(
       });
     });
 
-    test("a customer's orders are read from their index, newest first, with no sort step", async ({ db }) => {
-      const plan = await inRollback(db, async (client) => {
-        // The test database holds few orders, so Postgres would rightly read the whole table, or
-        // collect the matching rows through a bitmap of the index and sort them afterwards. Turning
-        // both off asks whether the index can answer the query at all, and in what order.
-        await client.query('SET LOCAL enable_seqscan = off');
-        await client.query('SET LOCAL enable_bitmapscan = off');
-        const { rows } = await client.query<{ 'QUERY PLAN': [{ Plan: Record<string, unknown> }] }>(
-          `EXPLAIN (FORMAT JSON) ${CUSTOMER_ORDERS_PAGE}`,
-          [crypto.randomUUID(), null, null, 21],
-        );
-        return rows[0]!['QUERY PLAN'][0].Plan;
+    for (const [name, query, status] of [
+      ['newest first', CUSTOMER_ORDERS_PAGE, null],
+      ['oldest first (the index read backwards)', CUSTOMER_ORDERS_PAGE_OLDEST, null],
+      ['newest first, one status only', CUSTOMER_ORDERS_PAGE, 'rejected'],
+    ] as const)
+      test(`a customer's orders are read from their index, ${name}, with no sort step`, async ({ db }) => {
+        const plan = await inRollback(db, async (client) => {
+          // The test database holds few orders, so Postgres would rightly read the whole table, or
+          // collect the matching rows through a bitmap of the index and sort them afterwards. Turning
+          // both off asks whether the index can answer the query at all, and in what order.
+          await client.query('SET LOCAL enable_seqscan = off');
+          await client.query('SET LOCAL enable_bitmapscan = off');
+          const { rows } = await client.query<{ 'QUERY PLAN': [{ Plan: Record<string, unknown> }] }>(
+            `EXPLAIN (FORMAT JSON) ${query}`,
+            [crypto.randomUUID(), null, null, 21, status],
+          );
+          return rows[0]!['QUERY PLAN'][0].Plan;
+        });
+        const nodes = planNodes(plan);
+        expect(nodes.map((n) => n.index).filter(Boolean)).toContain('orders_customer_recent');
+        expect(
+          nodes.map((n) => n.type),
+          'the index gives the order, so nothing is sorted',
+        ).not.toContain('Sort');
       });
-      const nodes = planNodes(plan);
-      expect(nodes.map((n) => n.index).filter(Boolean)).toContain('orders_customer_recent');
-      expect(
-        nodes.map((n) => n.type),
-        'the index gives the order, so nothing is sorted',
-      ).not.toContain('Sort');
-    });
   },
 );

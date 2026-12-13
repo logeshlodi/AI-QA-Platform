@@ -115,3 +115,165 @@ export function resolveVersion(url: string, header: string | string[] | undefine
     return { ok: false, error: `api version ${version} is not supported; use ${API_VERSIONS.join(', ')}` };
   return { ok: true, path, version };
 }
+
+/**
+ * Whether an If-Match header lets a write go ahead (RFC 9110 §13.1.1): `*` when the resource exists,
+ * or a list holding its current ETag. The comparison is strong: a weak `W/` tag never matches, since
+ * it does not promise the bytes are the same. `etag` is undefined when there is no resource yet.
+ */
+export function matchesIfMatch(header: string, etag: string | undefined): boolean {
+  if (etag === undefined) return false;
+  if (header.trim() === '*') return true;
+  return header
+    .split(',')
+    .map((tag) => tag.trim())
+    .includes(etag);
+}
+
+export type OrderListQuery =
+  | {
+      ok: true;
+      limit: number;
+      after?: string;
+      status?: 'confirmed' | 'rejected';
+      oldestFirst: boolean;
+    }
+  | { ok: false; error: string };
+
+/**
+ * The query of GET /customers/{id}/orders: ?limit=1..100 (20), ?after=<next>, ?status=confirmed|rejected,
+ * ?sort=-createdAt (newest first, the default) or createdAt (oldest first). Anything else is refused
+ * by name rather than ignored, so a typo (?stauts=) does not quietly return everything.
+ */
+export function parseOrderListQuery(query: URLSearchParams): OrderListQuery {
+  const known = new Set(['limit', 'after', 'status', 'sort']);
+  const unknown = [...query.keys()].filter((k) => !known.has(k));
+  if (unknown.length) return { ok: false, error: `unknown query parameter: ${unknown.join(', ')}` };
+  const limit = Number(query.get('limit') ?? 20);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100)
+    return { ok: false, error: 'limit must be a whole number from 1 to 100' };
+  const status = query.get('status') ?? undefined;
+  if (status !== undefined && status !== 'confirmed' && status !== 'rejected')
+    return { ok: false, error: 'status must be confirmed or rejected' };
+  const sort = query.get('sort') ?? '-createdAt';
+  if (sort !== '-createdAt' && sort !== 'createdAt')
+    return { ok: false, error: 'sort must be createdAt (oldest first) or -createdAt (newest first)' };
+  return {
+    ok: true,
+    limit,
+    ...(query.get('after') ? { after: query.get('after')! } : {}),
+    ...(status ? { status } : {}),
+    oldestFirst: sort === 'createdAt',
+  };
+}
+
+export interface CsvProduct {
+  line: number;
+  sku: string;
+  name: string;
+  priceCents: number;
+  stock: number;
+}
+
+export const PRODUCT_CSV_HEADER = 'sku,name,priceCents,stock';
+
+/**
+ * A product CSV upload: the header line `sku,name,priceCents,stock`, then one product a line. Each
+ * line is checked with `check` (the same zod schema PUT /products uses) and either kept or refused
+ * with its line number and reason, so one bad line does not cost the rest. Quoted fields ("Mug, large")
+ * may hold commas and doubled quotes.
+ */
+export function parseProductCsv(
+  text: string,
+  check: (line: Omit<CsvProduct, 'line'>) => string | undefined,
+):
+  | { ok: true; products: CsvProduct[]; refused: { line: number; reason: string }[] }
+  | { ok: false; error: string } {
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/);
+  if (lines[0]?.trim() !== PRODUCT_CSV_HEADER)
+    return { ok: false, error: `the first line must be ${PRODUCT_CSV_HEADER}` };
+  const products: CsvProduct[] = [];
+  const refused: { line: number; reason: string }[] = [];
+  const seen = new Set<string>();
+  lines.slice(1).forEach((raw, i) => {
+    const line = i + 2;
+    if (raw.trim() === '') return;
+    const fields = csvFields(raw);
+    if (!fields || fields.length !== 4) return void refused.push({ line, reason: 'expected 4 fields' });
+    const [sku, name, price, stock] = fields as [string, string, string, string];
+    const product = { sku, name, priceCents: Number(price), stock: Number(stock) };
+    if (price.trim() === '' || stock.trim() === '')
+      return void refused.push({ line, reason: 'priceCents and stock are required' });
+    const problem = check(product);
+    if (problem) return void refused.push({ line, reason: problem });
+    if (seen.has(sku)) return void refused.push({ line, reason: `sku ${sku} is already on an earlier line` });
+    seen.add(sku);
+    products.push({ line, ...product });
+  });
+  return { ok: true, products, refused };
+}
+
+/** One CSV line's fields (RFC 4180 quoting), or undefined for a quote left open. */
+function csvFields(line: string): string[] | undefined {
+  const fields: string[] = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (quoted) {
+      if (c === '"' && line[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"' && field === '') quoted = true;
+    else if (c === ',') {
+      fields.push(field);
+      field = '';
+    } else field += c;
+  }
+  if (quoted) return undefined;
+  fields.push(field);
+  return fields;
+}
+
+/**
+ * Orders this process accepted (202) and has not seen decided, for the status resource a client polls
+ * after a 202. Kept for `ttlMs` and at most `max` at once, so a flood of orders cannot grow it without
+ * end. One process's view: behind a load balancer with several replicas, the status call must reach
+ * the replica that took the order, or the order must be stored when accepted.
+ */
+export class PendingOrders {
+  private readonly accepted = new Map<string, number>();
+
+  constructor(
+    private readonly ttlMs = 10 * 60_000,
+    private readonly max = 10_000,
+    private readonly now: () => number = Date.now,
+  ) {}
+
+  add(id: string): void {
+    this.accepted.delete(id);
+    this.accepted.set(id, this.now());
+    // A Map keeps insertion order, so the oldest entries are dropped first.
+    while (this.accepted.size > this.max) this.accepted.delete(this.accepted.keys().next().value!);
+  }
+
+  has(id: string): boolean {
+    const at = this.accepted.get(id);
+    if (at === undefined) return false;
+    if (this.now() - at > this.ttlMs) {
+      this.accepted.delete(id);
+      return false;
+    }
+    return true;
+  }
+
+  done(id: string): void {
+    this.accepted.delete(id);
+  }
+
+  get size(): number {
+    return this.accepted.size;
+  }
+}
