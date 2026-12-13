@@ -48,12 +48,14 @@ export function promptHash(text: string): string {
 
 /** Every system prompt with its version and hash, sorted by id. */
 export function promptLibrary(): LibraryPrompt[] {
-  return (Object.keys(PROMPT_VERSIONS) as PromptId[]).sort().map((id) => ({
-    id,
-    version: PROMPT_VERSIONS[id],
-    text: TEXTS[id],
-    sha256: promptHash(TEXTS[id]),
-  }));
+  return (Object.keys(PROMPT_VERSIONS) as PromptId[])
+    .sort((a, b) => a.localeCompare(b))
+    .map((id) => ({
+      id,
+      version: PROMPT_VERSIONS[id],
+      text: TEXTS[id],
+      sha256: promptHash(TEXTS[id]),
+    }));
 }
 
 /** The lock file's shape: for each prompt, the hash of each version that was ever accepted. */

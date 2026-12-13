@@ -18,16 +18,27 @@ import { scriptedModel } from './mock';
 
 const LOCK_FILE = path.join(__dirname, '__snapshots__', 'prompts', 'versions.lock.json');
 
+/** The committed lock, or an empty one when the file does not exist yet. */
+function readLock(): PromptLock {
+  try {
+    return JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8')) as PromptLock;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    throw error;
+  }
+}
+
 describe('prompt lock', () => {
   it('records the hash of every prompt version, and no text changed without a version bump', () => {
     const library = promptLibrary();
-    const lock: PromptLock = fs.existsSync(LOCK_FILE) ? JSON.parse(fs.readFileSync(LOCK_FILE, 'utf8')) : {};
+    const lock = readLock();
     // Like a new snapshot: a new version is written on a local run and must be committed. CI never
     // writes, so a version that was not committed fails there.
     if (!process.env.CI) {
       const next = extendPromptLock(library, lock);
       if (JSON.stringify(next) !== JSON.stringify(lock)) {
-        fs.writeFileSync(LOCK_FILE, `${JSON.stringify(next, null, 2)}\n`);
+        // Written whole in one call; a missing file was read as an empty lock above.
+        fs.writeFileSync(LOCK_FILE, `${JSON.stringify(next, null, 2)}\n`, { flag: 'w' });
         Object.assign(lock, next);
       }
     }
@@ -36,7 +47,7 @@ describe('prompt lock', () => {
 
   it('covers every prompt id, each with a text', () => {
     const library = promptLibrary();
-    expect(library.map((p) => p.id)).toEqual(Object.keys(PROMPT_VERSIONS).sort());
+    expect(library.map((p) => p.id)).toEqual(Object.keys(PROMPT_VERSIONS).sort((a, b) => a.localeCompare(b)));
     for (const p of library) expect(p.text.length, p.id).toBeGreaterThan(50);
   });
 
