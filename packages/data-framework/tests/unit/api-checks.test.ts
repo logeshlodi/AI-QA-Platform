@@ -1,0 +1,127 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { apdexOf, ApiChecks, ENDPOINT_SLOS, sloKey, templateOf } from '../../src/api-checks';
+import { ContractChecker, type OpenApiDocument } from '../../src/openapi';
+
+// The response checker with a hand-made OpenAPI document and fake responses; the fixture that runs it
+// on every functional call is exercised by the whole data suite.
+
+const document: OpenApiDocument = {
+  openapi: '3.1.0',
+  paths: {
+    '/orders/{id}': {
+      get: {
+        responses: {
+          '200': {
+            content: {
+              'application/json': {
+                schema: {
+                  type: 'object',
+                  required: ['id', 'status'],
+                  properties: { id: { type: 'string' }, status: { enum: ['confirmed', 'rejected'] } },
+                },
+              },
+            },
+          },
+          '404': {},
+        },
+      },
+    },
+    '/orders': { post: { responses: { '202': {} } } },
+  },
+};
+
+const response = (status: number, body: unknown, type = 'application/json') =>
+  ({
+    status: () => status,
+    headers: () => ({ 'content-type': type }),
+    json: async () => body,
+    url: () => 'http://service/x',
+  }) as never;
+
+/** A request context whose every call answers `answer` after `delayMs`. */
+const fakeRequest = (answer: ReturnType<typeof response>, delayMs = 0) => ({
+  // The checker reads the path from the first argument; the fake answers the same whatever it is.
+  get: async (url: string) => {
+    void url;
+    await new Promise((r) => setTimeout(r, delayMs));
+    return answer;
+  },
+  post: async (url: string) => (void url, answer),
+  dispose: () => 'not checked',
+});
+
+describe('templateOf and sloKey', () => {
+  it('matches a concrete path to its template, and leaves undocumented paths out', () => {
+    expect(templateOf(document, '/orders/abc-123')).toBe('/orders/{id}');
+    expect(templateOf(document, '/orders?x=1')).toBe('/orders');
+    expect(templateOf(document, '/orders/abc/events')).toBeUndefined();
+    expect(sloKey('get', '/orders/{id}')).toBe('GET /orders/:id');
+  });
+
+  it('classifies a time the Apdex way, with the objective as T', () => {
+    expect([apdexOf(200, 200), apdexOf(201, 200), apdexOf(800, 200), apdexOf(801, 200)]).toEqual([
+      'satisfied',
+      'tolerated',
+      'tolerated',
+      'frustrated',
+    ]);
+  });
+});
+
+describe('ApiChecks', () => {
+  const checks = () => new ApiChecks(new ContractChecker(document));
+
+  it('passes an answer the document describes', async () => {
+    const c = checks();
+    await c.wrap(fakeRequest(response(200, { id: 'a', status: 'confirmed' }))).get('/orders/a');
+    expect(await c.violations()).toEqual([]);
+    expect((await c.settle())[0]).toMatchObject({
+      template: '/orders/{id}',
+      slo: { p95: 200, apdex: 'satisfied' },
+    });
+  });
+
+  it('names a body that breaks the schema, and a status the document does not list', async () => {
+    const c = checks();
+    const api = c.wrap(fakeRequest(response(200, { id: 'a', status: 'pending' })));
+    await api.get('/orders/a');
+    await c.wrap(fakeRequest(response(500, {}))).get('/orders/b');
+    const found = await c.violations();
+    expect(found).toHaveLength(2);
+    expect(found[0]).toMatch(
+      /^GET \/orders\/a → 200 — 200 body \/status: must be equal to one of the allowed values breaks/,
+    );
+    expect(found[1]).toMatch(/status 500 is not documented \(documented: 200, 404\)/);
+  });
+
+  it('fails a call slower than four times its objective, and only that', async () => {
+    const c = checks();
+    await c.wrap(fakeRequest(response(404, {}), 850)).get('/orders/slow');
+    const [violation] = await c.violations();
+    expect(violation).toMatch(/^GET \/orders\/slow → 404 — \d+ ms breaks "within 4 × its 200 ms objective"/);
+  });
+
+  it('does not check a path the service does not document, or members that are not calls', async () => {
+    const c = checks();
+    const api = c.wrap(fakeRequest(response(404, 'nope', 'text/plain')));
+    await api.get('/nowhere');
+    expect(api.dispose()).toBe('not checked');
+    expect(await c.violations()).toEqual([]);
+    expect(c.calls[0]?.template).toBeUndefined();
+  });
+});
+
+describe('the objectives match the k6 load profiles', () => {
+  it('ENDPOINT_SLOS is the table in packages/load-tests/scripts/lib/slo.js', () => {
+    const source = readFileSync(new URL('../../../load-tests/scripts/lib/slo.js', import.meta.url), 'utf8');
+    const table = /export const ENDPOINTS = (\{[\s\S]*?\n\});/.exec(source)?.[1];
+    expect(table, 'slo.js still exports ENDPOINTS').toBeDefined();
+    // The literal is plain data (strings and numbers); read it as JSON after quoting its keys.
+    const json = table!
+      .replace(/(\w+):/g, '"$1":')
+      .replace(/'/g, '"')
+      .replace(/,(\s*[}\]])/g, '$1');
+    expect(JSON.parse(json)).toEqual(ENDPOINT_SLOS);
+  });
+});

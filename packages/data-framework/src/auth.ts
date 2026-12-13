@@ -1,8 +1,10 @@
 import { stack } from './stack';
+import { clientSecret } from './token-manager';
 
 /**
  * Service clients of the local test realm (infrastructure/docker/keycloak/aiqa-realm.json). Their
  * secrets are fixed, published, dev-only values: that realm exists only inside the throwaway stack.
+ * Another realm's secrets come from AIQA_CLIENT_SECRET_<CLIENT> (token-manager.ts clientSecret).
  */
 export const CLIENTS = {
   /** Has catalog-admin, audience order-service: the allowed case. */
@@ -38,7 +40,7 @@ export async function clientTokens(
     body: new URLSearchParams({
       ...grant,
       client_id: clientId,
-      client_secret: `dev-only-${clientId}-secret`,
+      client_secret: clientSecret(clientId),
     }),
   });
   if (!response.ok)

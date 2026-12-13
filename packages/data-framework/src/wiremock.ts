@@ -30,6 +30,10 @@ export interface Stub {
   response: StubResponse;
   /** A scenario steps through answers: the stub applies in `state` and moves it on to `next`. */
   scenario?: { name: string; state: string; next?: string };
+  /** Applies only to requests whose body contains this text (e.g. one order's id). */
+  bodyContains?: string;
+  /** 1 wins over 5 (WireMock's default) wins over 10; equal priorities go to the newest stub. */
+  priority?: number;
 }
 
 export class WireMock {
@@ -44,10 +48,11 @@ export class WireMock {
   }
 
   /** Adds a stub and returns its id, for `remove`. */
-  async stub({ method, urlPath, response, scenario }: Stub): Promise<string> {
+  async stub({ method, urlPath, response, scenario, bodyContains, priority }: Stub): Promise<string> {
     const body = {
-      request: { method, urlPath },
+      request: { method, urlPath, ...(bodyContains && { bodyPatterns: [{ contains: bodyContains }] }) },
       response,
+      ...(priority !== undefined && { priority }),
       ...(scenario && {
         scenarioName: scenario.name,
         requiredScenarioState: scenario.state,
