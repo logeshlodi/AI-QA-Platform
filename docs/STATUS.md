@@ -50,10 +50,16 @@ The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 
 table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
 
 Sprint A0 (guardrails, prompt versions, hand-off contracts, the story parser, the SauceDemo Escape fix)
-is on `main`. Sprint A1 has started with workflow runs: plans of typed steps, a checkpoint after
-every step, resume, re-planning and approval per risky step; its first gate test (a run stopped after
-step two resumes with the same result) passes in the unit tests. Still to come in A1: the critic, the
-supervisor, `gen_ai.*` tracing to Tempo, `--resume` on the CLI and agents as MCP tools.
+is on `main`.
+
+Sprint A1 (agent runtime patterns) is built. On `main`: workflow runs (plans of typed steps, a
+checkpoint after every step, resume, re-planning, approval per risky step with its evidence), the
+critic with one retry, the supervisor with sub-agents in a shared budget, `gen_ai.*` tracing to
+`.aiqa/agents/spans.jsonl` and an OTLP endpoint, and the read-only agents (`diagnose_flaky`,
+`parse_story`) as MCP tools. In review: `aiqa agents workflow` with `--resume` and `--list` on the
+command line, and a trace per workflow run with a span per step. The first half of A1's gate (a run
+stopped after step two resumes with the same result) passes in the unit tests. The second half, the
+run's trace in Tempo through `pnpm stack:test`, needs the laptop.
 
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 
