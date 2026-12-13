@@ -43,14 +43,17 @@ export interface OutboxStore {
   release(ids: number[]): Promise<void>;
 }
 
-/** Writes entries inside the caller's transaction (the client that ran BEGIN). */
+/**
+ * Writes entries inside the caller's transaction (the client that ran BEGIN), in one statement: under
+ * a slow database each round trip inside the order's transaction counts (the chaos spec's 150 ms lag).
+ */
 export async function enqueue(client: Pick<pg.PoolClient, 'query'>, entries: OutboxEntry[]): Promise<void> {
-  for (const e of entries)
-    await client.query('INSERT INTO outbox (kind, payload, headers) VALUES ($1, $2, $3)', [
-      e.kind,
-      JSON.stringify(e.payload),
-      JSON.stringify(e.headers),
-    ]);
+  if (entries.length === 0) return;
+  const values = entries.map((_, i) => `($${i * 3 + 1}, $${i * 3 + 2}, $${i * 3 + 3})`).join(', ');
+  await client.query(
+    `INSERT INTO outbox (kind, payload, headers) VALUES ${values}`,
+    entries.flatMap((e) => [e.kind, JSON.stringify(e.payload), JSON.stringify(e.headers)]),
+  );
 }
 
 export function postgresOutboxStore(pool: Pick<pg.Pool, 'query'>): OutboxStore {

@@ -146,3 +146,12 @@ describe('Bulkhead', () => {
     expect(bulkhead.peak).toBe(2);
   });
 });
+
+describe('isTransient: a socket closed under fetch', () => {
+  it('treats "other side closed" from undici as transient, as fetch reports it', () => {
+    const closed = Object.assign(new TypeError('fetch failed'), {
+      cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }),
+    });
+    expect(isTransient(closed)).toBe(true);
+  });
+});

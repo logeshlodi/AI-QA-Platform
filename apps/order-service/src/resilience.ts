@@ -11,6 +11,9 @@
 const TRANSIENT_CODES = new Set([
   'ECONNREFUSED',
   'ECONNRESET',
+  // Node's fetch (undici) when the other side closes the connection mid-request: a reset seen
+  // through a proxy such as Toxiproxy (found by the payment-faults spec).
+  'UND_ERR_SOCKET',
   'ETIMEDOUT',
   'EPIPE',
   'ENOTFOUND',

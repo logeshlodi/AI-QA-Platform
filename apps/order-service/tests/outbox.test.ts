@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  enqueue,
   MemoryOutboxStore,
   OutboxRelay,
   type OutboxEntry,
@@ -82,5 +83,18 @@ describe('outbox relay', () => {
     relay.kick();
     await vi.waitFor(() => expect(sent.map((s) => s.payload)).toEqual([1, 2]));
     await relay.stop();
+  });
+});
+
+describe('enqueue', () => {
+  it('writes every entry in one statement, so a slow database costs one round trip', async () => {
+    const calls: { sql: string; params: unknown[] }[] = [];
+    const client = { query: async (sql: string, params: unknown[]) => void calls.push({ sql, params }) };
+    await enqueue(client as never, [entry('kafka', 1), entry('rabbit', 2)]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]!.sql).toContain('VALUES ($1, $2, $3), ($4, $5, $6)');
+    expect(calls[0]!.params).toEqual(['kafka', '1', '{}', 'rabbit', '2', '{}']);
+    await enqueue(client as never, []);
+    expect(calls).toHaveLength(1);
   });
 });
