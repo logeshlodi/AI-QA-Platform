@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { GuardrailReport } from './guardrails';
 import path from 'node:path';
 
 /** Repository root: packages/ai-agents/src -> ../../.. */
@@ -28,6 +29,8 @@ export interface AgentRunRecord {
   output: unknown;
   toolCalls: ToolCallRecord[];
   tokens?: { input: number; output: number };
+  /** What the guardrails masked or flagged on the way to the model; absent when nothing. */
+  guardrails?: GuardrailReport;
 }
 
 export interface RunLog {

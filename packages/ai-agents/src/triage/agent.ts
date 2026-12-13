@@ -7,6 +7,7 @@ import { runAgent, runRecord } from '../runtime';
 import { defineTool } from '../tools';
 import { firstLine, TRIAGE_LABELS, type TriageContext, type TriageLabel } from './context';
 import { triageByRules } from './rules';
+import { failureReason, reportHasFindings } from '../guardrails';
 
 export interface TriageVerdict {
   label: TriageLabel | 'unknown';
@@ -187,11 +188,12 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
           output: verdict,
           toolCalls: run.toolCalls,
           tokens: run.tokens,
+          guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
         }),
       );
       return verdict;
     } catch (error) {
-      fallbackReason = `model failed: ${(error as Error).message.split('\n')[0]}`;
+      fallbackReason = failureReason(error);
     }
   }
 
