@@ -17,7 +17,8 @@ the platform's data to any MCP client (Claude Code, VS Code, the Phase 5 chat ap
 Every tool only reads. Start it with `pnpm mcp`; the repository's `.mcp.json` registers it for Claude
 Code as `aiqa`. `triage_failures` uses a model only when one is configured (`AI_ENABLED=true` or
 `AGENT_PROVIDER`, see `.env.example`); otherwise it answers from rules. `knowledge_search` reads the local index that `pnpm aiqa rag index`
-builds (`@aiqa/rag-engine`) and says so when there is none; run output in it is marked `untrusted`.
+builds (`@aiqa/rag-engine`), only when `RAG_ENABLED=true`, and says so when it is off or there is no index;
+run output in it is marked `untrusted`.
 
 ## Playwright MCP
 

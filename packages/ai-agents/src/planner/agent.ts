@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { RunLog } from '../log';
+import type { RunLog, ToolCallRecord } from '../log';
 import type { ModelChoice } from '../model';
+import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 
 export interface PlanInput {
@@ -129,13 +130,25 @@ export interface PlanResult {
 /** Planner agent: one model call from the page's accessibility tree to a plan. There is no plan without a model. */
 export async function planPage(
   input: PlanInput,
-  options: { model?: ModelChoice; log?: RunLog; timeoutMs?: number } = {},
+  options: {
+    model?: ModelChoice;
+    log?: RunLog;
+    timeoutMs?: number;
+    /** Search over the repo's specs, domain records and docs (RAG_ENABLED). */
+    retriever?: Retriever;
+    /** Tool calls when the retriever is given. Default 2. */
+    maxToolCalls?: number;
+  } = {},
 ): Promise<PlanResult> {
   const started = Date.now();
   const log = (
     source: 'model' | 'rules',
     output: unknown,
-    extra: { fallbackReason?: string; tokens?: { input: number; output: number } } = {},
+    extra: {
+      fallbackReason?: string;
+      tokens?: { input: number; output: number };
+      toolCalls?: ToolCallRecord[];
+    } = {},
   ) =>
     options.log?.write(
       runRecord({
@@ -145,8 +158,8 @@ export async function planPage(
         source,
         input: { name: input.name, url: input.url, focus: input.focus },
         output,
-        toolCalls: [],
         ...extra,
+        toolCalls: extra.toolCalls ?? [],
       }),
     );
   if (!options.model?.model) {
@@ -159,7 +172,7 @@ export async function planPage(
       agent: 'planner',
       model: options.model.model,
       modelLabel: options.model.label,
-      system: PLANNER_SYSTEM,
+      system: options.retriever ? `${PLANNER_SYSTEM}\n${RETRIEVE_HINT}` : PLANNER_SYSTEM,
       prompt: [
         `Page: ${input.url}`,
         input.focus ? `Focus on: ${input.focus}` : '',
@@ -169,12 +182,19 @@ export async function planPage(
       ]
         .filter(Boolean)
         .join('\n'),
-      tools: [],
+      tools: options.retriever ? [retrieveTool('planner', options.retriever)] : [],
       output: planSchema,
-      maxToolCalls: 0,
+      maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
       timeoutMs: options.timeoutMs,
     });
-    log('model', { title: run.output.title, scenarios: run.output.scenarios.length }, { tokens: run.tokens });
+    log(
+      'model',
+      { title: run.output.title, scenarios: run.output.scenarios.length },
+      {
+        tokens: run.tokens,
+        toolCalls: run.toolCalls,
+      },
+    );
     return { plan: run.output, markdown: renderPlan(run.output, input) };
   } catch (error) {
     const reason = `model failed: ${(error as Error).message.split('\n')[0]}`;

@@ -1,6 +1,7 @@
 import { runEval, type EvalReport } from '../eval';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
+import type { Retriever } from '../retrieve';
 import { triage } from './agent';
 import { TRIAGE_CASES } from './cases';
 import type { TriageLabel } from './context';
@@ -13,6 +14,7 @@ export interface TriageEvalOptions {
   /** Run only these case ids. */
   only?: string[];
   timeoutMs?: number;
+  retriever?: Retriever;
 }
 
 /** The Triage agent against its 30 labelled failures. Sprint 9's gate: 80% or better with a model. */
@@ -23,6 +25,8 @@ export function runTriageEval(options: TriageEvalOptions = {}): Promise<EvalRepo
       model: options.model,
       skipRules: options.skipRules,
       log: options.log,
+      timeoutMs: options.timeoutMs,
+      ...(options.retriever ? { retriever: options.retriever } : {}),
     });
     return { label: verdict.label, source: verdict.source };
   });

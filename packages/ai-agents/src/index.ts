@@ -34,3 +34,4 @@ export * from './trace/summary';
 export { readZip } from './trace/zip';
 export * from './explore/agent';
 export * from './usability/agent';
+export * from './retrieve';

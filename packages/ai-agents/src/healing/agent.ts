@@ -6,9 +6,10 @@ import {
   type SourceFile,
 } from '@aiqa/self-healing-engine';
 import { z } from 'zod';
-import type { RunLog } from '../log';
+import type { RunLog, ToolCallRecord } from '../log';
 import { recallHeal, type DecisionStore } from '../memory';
 import type { ModelChoice } from '../model';
+import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import { denyWrites, type Approver } from '../tools';
 
@@ -38,6 +39,10 @@ export interface HealingReviewOptions {
   memory?: DecisionStore;
   /** Who is approving, for the decision record. Default "reviewer". */
   reviewer?: string;
+  /** Search over page objects and past fix decisions (RAG_ENABLED). Offered as a `retrieve` tool. */
+  retriever?: Retriever;
+  /** Tool calls per description when the retriever is given. Default 2. */
+  maxToolCalls?: number;
 }
 
 const description = z.object({
@@ -110,22 +115,24 @@ export async function reviewHeals(
     let source: HealingReview['source'] = 'rules';
     let fallbackReason: string | undefined = options.model?.model ? undefined : 'no model configured';
     let tokens: { input: number; output: number } | undefined;
+    let modelCalls: ToolCallRecord[] = [];
     if (options.model?.model) {
       try {
         const run = await runAgent({
           agent: 'healing-review',
           model: options.model.model,
           modelLabel: options.model.label,
-          system: HEALING_SYSTEM,
+          system: options.retriever ? `${HEALING_SYSTEM}\n${RETRIEVE_HINT}` : HEALING_SYSTEM,
           prompt: `<heal-event>\n${JSON.stringify(event, null, 2)}\n</heal-event>\n<diff>\n${diff}\n</diff>`,
-          tools: [],
+          tools: options.retriever ? [retrieveTool('healing-review', options.retriever)] : [],
           output: description,
-          maxToolCalls: 0,
+          maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
           timeoutMs: options.timeoutMs,
         });
         text = run.output;
         source = 'model';
         tokens = run.tokens;
+        modelCalls = run.toolCalls;
       } catch (error) {
         fallbackReason = `model failed: ${(error as Error).message.split('\n')[0]}`;
       }
@@ -167,16 +174,19 @@ export async function reviewHeals(
         fallbackReason,
         input: { locatorKey: event.locatorKey, failedSelector: event.failedSelector },
         output: { status, file: patch.file, line: patch.line, title: text.title },
-        toolCalls: options.apply
-          ? [
-              {
-                tool: 'apply_patch',
-                input: { file: patch.file, line: patch.line },
-                status: status === 'applied' ? 'ok' : 'denied',
-                durationMs: 0,
-              },
-            ]
-          : [],
+        toolCalls: [
+          ...modelCalls,
+          ...(options.apply
+            ? [
+                {
+                  tool: 'apply_patch',
+                  input: { file: patch.file, line: patch.line },
+                  status: status === 'applied' ? 'ok' : 'denied',
+                  durationMs: 0,
+                } satisfies ToolCallRecord,
+              ]
+            : []),
+        ],
         tokens,
       }),
     );

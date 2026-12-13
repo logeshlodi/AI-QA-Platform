@@ -1,7 +1,6 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { chooseModel, JsonlDecisionStore, JsonlRunLog } from '@aiqa/ai-agents';
-import { chooseEmbedder, openStore, RAG_INDEX_FILE, search, type SearchFilter } from '@aiqa/rag-engine';
+import { chooseEmbedder, knowledgeRetriever, openStore, search, type SearchFilter } from '@aiqa/rag-engine';
 import { HISTORY_DIR, openRunHistory } from '@aiqa/reporting-engine';
 import { createHealRepository } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -32,7 +31,8 @@ export function localData(): PlatformData {
     model: chooseModel(loadEnv()),
     log: new JsonlRunLog(),
     decisions: new JsonlDecisionStore(),
-    knowledge: fs.existsSync(RAG_INDEX_FILE) ? searchIndex : undefined,
+    // Off unless RAG_ENABLED is true and the index exists, like the agents' retrieve tool (ADR 0004).
+    knowledge: knowledgeRetriever().retriever ? searchIndex : undefined,
   };
 }
 

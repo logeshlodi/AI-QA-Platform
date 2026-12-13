@@ -6,6 +6,7 @@ import { diagnoseFlaky } from '../flaky/agent';
 import { reviewHeals } from '../healing/agent';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
+import type { Retriever } from '../retrieve';
 import { planPage } from '../planner/agent';
 import { reportRun } from '../reporter/agent';
 import { runTriageEval } from '../triage/eval';
@@ -26,6 +27,11 @@ export interface EvalContext {
   timeoutMs?: number;
   /** The order service's OpenAPI document, for the API tester. */
   openApi?: unknown;
+  /**
+   * Search over the repo's knowledge, for the agents that take it (triage, planner, healing-review;
+   * the CLI passes it to the generator). Given only for the "with retrieval" half of an A/B run.
+   */
+  retriever?: Retriever;
 }
 
 export interface AgentEval {
@@ -60,7 +66,13 @@ export const AGENT_EVALS: AgentEval[] = [
     measures:
       '30 recorded failures labelled product, test, flaky or environment (rules first, model for the rest)',
     modelCalls: 7,
-    run: (ctx) => runTriageEval({ model: ctx.model, log: ctx.log, timeoutMs: ctx.timeoutMs }),
+    run: (ctx) =>
+      runTriageEval({
+        model: ctx.model,
+        log: ctx.log,
+        timeoutMs: ctx.timeoutMs,
+        ...(ctx.retriever ? { retriever: ctx.retriever } : {}),
+      }),
   },
   {
     agent: 'flaky',
@@ -191,6 +203,7 @@ export const AGENT_EVALS: AgentEval[] = [
             model: ctx.model,
             log: ctx.log,
             timeoutMs: ctx.timeoutMs,
+            ...(ctx.retriever ? { retriever: ctx.retriever } : {}),
           });
           const text = `${review?.title ?? ''} ${review?.body ?? ''}`;
           const field = event.locatorKey

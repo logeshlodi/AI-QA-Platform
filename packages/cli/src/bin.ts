@@ -21,12 +21,21 @@ import {
   formatRetrievalEval,
 } from './commands/rag';
 import {
+  AB_EXCLUDED_SOURCES,
+  abVerdict,
+  agentRetriever,
+  formatAb,
+  withoutSources,
+  type AbRow,
+} from './commands/retrieval';
+import {
   ask,
   buildContext,
   chooseEmbedder,
   collectDocuments,
   indexDocuments,
   indexStatus,
+  knowledgeRetriever,
   MemoryVectorStore,
   openStore,
   readGolden,
@@ -113,6 +122,8 @@ import {
   kitEvalPassed,
   runKitEvals,
   judge,
+  RETRIEVE_SOURCES,
+  type Retriever,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -468,6 +479,7 @@ agents
           model,
           log,
           memory: new JsonlDecisionStore(),
+          retriever: agentRetriever('triage', loadEnv()),
           maxToolCalls: loadEnv().AGENT_MAX_TOOL_CALLS,
           timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
         }),
@@ -484,6 +496,10 @@ agents
     `one of: all, generator, kit (the ai-kit skills and prompts), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
   )
   .option('--model-only', 'triage only: switch the rules off and measure the model alone')
+  .option(
+    '--ab',
+    'run triage, generator, planner and healing-review again with the retrieve tool and compare (needs pnpm aiqa rag index)',
+  )
   .option('--record', 'save the scores to the run history as suite "agents" (kit: "kit-evals")')
   .option('--check', 'kit only: score the golden answers offline, no model (what CI runs)')
   .option('--skill <name>', 'kit only: one skill or prompt')
@@ -491,7 +507,14 @@ agents
   .action(
     async (
       which: string,
-      opts: { modelOnly?: boolean; record?: boolean; check?: boolean; skill?: string; minPass?: string },
+      opts: {
+        modelOnly?: boolean;
+        ab?: boolean;
+        record?: boolean;
+        check?: boolean;
+        skill?: string;
+        minPass?: string;
+      },
     ) => {
       if (which === 'kit') return kitEval(opts);
       const env = loadEnv();
@@ -519,12 +542,29 @@ agents
       const results: ResultRecord[] = [];
       const runId = randomUUID();
       let below = 0;
-      for (const name of names) {
+      // --ab: each agent that takes the retrieve tool runs twice, without and then with it, on the
+      // laptop's index minus the sources that could hold a case's own answer (AB_EXCLUDED_SOURCES).
+      let abRetriever: Retriever | undefined;
+      if (opts.ab) {
+        const found = knowledgeRetriever({ ...env, RAG_ENABLED: true });
+        if (!found.retriever) throw new Error(`--ab needs the knowledge index: ${found.reason}.`);
+        abRetriever = withoutSources(found.retriever, AB_EXCLUDED_SOURCES);
+      }
+      const abRows: AbRow[] = [];
+
+      const evaluate = async (
+        name: string,
+        retriever: Retriever | undefined,
+      ): Promise<{ total: number; correct: number; gate: number; attempts?: number }> => {
+        const tag = retriever ? ' [rag]' : '';
+        const project = retriever ? `${model.label} + retrieval` : model.label;
         const began = Date.now();
-        console.log(`\n${name}: running…`);
+        const runCtx = { ...ctx, ...(retriever ? { retriever } : {}) };
+        console.log(`\n${name}${tag}: running…`);
         let total = 0;
         let correct = 0;
         let gate = 0.8;
+        let attempts: number | undefined;
         if (name === 'generator') {
           // Needs a browser and SauceDemo: scenario 1 of the checked-in plan must pass 3 runs.
           const plan = parsePlan(fs.readFileSync(path.join(FRAMEWORK, 'specs/inventory.plan.md'), 'utf8'));
@@ -540,7 +580,7 @@ agents
           const result = await generateSpec(
             { scenario: plan.scenarios[0]!, file, examples, url: 'https://www.saucedemo.com/inventory.html' },
             specCheck(FRAMEWORK, file, 3),
-            ctx,
+            runCtx,
           );
           // A failed spec is kept for review outside the test folders, as `agents generate` does.
           if (result.status !== 'passed' && result.code) {
@@ -559,14 +599,15 @@ agents
           fs.rmSync(path.join(FRAMEWORK, file), { force: true });
           total = 1;
           correct = result.status === 'passed' ? 1 : 0;
-          console.log(`generator: ${result.status} after ${result.attempts} attempt(s)`);
+          attempts = result.attempts;
+          console.log(`generator${tag}: ${result.status} after ${result.attempts} attempt(s)`);
           results.push({
             runId,
-            testId: 'generator:inventory-1',
+            testId: `generator:inventory-1${tag}`,
             retry: 0,
             title: 'generator › inventory scenario 1 passes 3 runs',
             file: 'agents/generator',
-            project: model.label,
+            project,
             status: correct ? 'passed' : 'failed',
             durationMs: Date.now() - began,
             errorMessage: result.status === 'passed' ? undefined : errorSummary(result.errors),
@@ -576,23 +617,23 @@ agents
           gate = e.gate;
           const report =
             name === 'triage' && opts.modelOnly
-              ? await runTriageEval({ ...ctx, skipRules: true })
-              : await e.run(ctx);
+              ? await runTriageEval({ ...runCtx, skipRules: true })
+              : await e.run(runCtx);
           total = report.total;
           correct = report.correct;
-          console.log(formatEval(`${name} (${e.measures})`, report));
+          console.log(formatEval(`${name}${tag} (${e.measures})`, report));
           const seen = new Map<string, number>(); // the run history keys results by test id: keep them unique
           for (const o of report.outcomes) {
             const n = (seen.get(o.id) ?? 0) + 1;
             seen.set(o.id, n);
-            const id = n === 1 ? o.id : `${o.id} (${n})`;
+            const id = `${n === 1 ? o.id : `${o.id} (${n})`}${tag}`;
             results.push({
               runId,
               testId: `${name}:${id}`,
               retry: 0,
               title: `${name} › ${id}`,
               file: `agents/${name}`,
-              project: model.label,
+              project,
               status: o.correct ? 'passed' : 'failed',
               durationMs: 0,
               errorMessage: o.correct ? undefined : `expected ${o.expected}, got ${o.actual} (${o.source})`,
@@ -603,20 +644,43 @@ agents
         const ok = accuracy >= gate;
         if (!ok) below++;
         console.log(
-          `${name}: ${correct}/${total} = ${Math.round(accuracy * 100)}%, gate ${Math.round(gate * 100)}% ${ok ? 'passed' : 'NOT reached'} (${((Date.now() - began) / 60000).toFixed(1)} min)`,
+          `${name}${tag}: ${correct}/${total} = ${Math.round(accuracy * 100)}%, gate ${Math.round(gate * 100)}% ${ok ? 'passed' : 'NOT reached'} (${((Date.now() - began) / 60000).toFixed(1)} min)`,
         );
         results.push({
           runId,
-          testId: `${name}:gate`,
+          testId: `${name}:gate${tag}`,
           retry: 0,
-          title: `${name} › gate`,
+          title: `${name} › gate${tag}`,
           file: `agents/${name}`,
-          project: model.label,
+          project,
           status: ok ? 'passed' : 'failed',
           durationMs: Date.now() - began,
           metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
         });
+        return { total, correct, gate, ...(attempts === undefined ? {} : { attempts }) };
+      };
+
+      for (const name of names) {
+        const without = await evaluate(name, undefined);
+        if (!abRetriever || !(name in RETRIEVE_SOURCES)) continue;
+        const withRag = await evaluate(name, abRetriever);
+        const row: AbRow = { agent: name, without, with: withRag };
+        abRows.push(row);
+        const share = (r: { correct: number; total: number }) => (r.total ? r.correct / r.total : 0);
+        results.push({
+          runId,
+          testId: `${name}:retrieval-ab`,
+          retry: 0,
+          title: `${name} › with and without retrieval`,
+          file: `agents/${name}`,
+          project: `${model.label} + retrieval`,
+          status: abVerdict(row) === 'keep' ? 'passed' : 'failed',
+          durationMs: 0,
+          errorMessage: abVerdict(row) === 'keep' ? undefined : abVerdict(row),
+          metrics: { retrieval_delta_pct: Math.round((share(withRag) - share(without)) * 1000) / 10 },
+        });
       }
+      if (abRows.length) console.log(`\n${formatAb(abRows)}`);
       if (opts.record) {
         const repo = createRunRepository(HISTORY_DIR); // the reporter's own writable store
         repo.saveRun({
@@ -989,7 +1053,12 @@ agents
       console.log(`Asking ${model.label} for a plan (a local model on CPU takes a few minutes)…`);
       const result = await planPage(
         { name, url, snapshot, focus: opts.focus, seed: 'tests/seed.spec.ts' },
-        { model, log: new JsonlRunLog(), timeoutMs: loadEnv().AGENT_TIMEOUT_MS },
+        {
+          model,
+          log: new JsonlRunLog(),
+          timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+          retriever: agentRetriever('planner', loadEnv()),
+        },
       );
       if (!result.markdown) throw new Error(result.reason);
       const file = path.join(FRAMEWORK, 'specs', `${slug(name)}.plan.md`);
@@ -1029,7 +1098,12 @@ agents
       const result = await generateSpec(
         { scenario, file, examples, url },
         specCheck(FRAMEWORK, file, opts.runs),
-        { model, log: new JsonlRunLog(), timeoutMs: loadEnv().AGENT_TIMEOUT_MS },
+        {
+          model,
+          log: new JsonlRunLog(),
+          timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+          retriever: agentRetriever('generator', loadEnv()),
+        },
       );
       if (result.status === 'passed') {
         console.log(
@@ -1104,6 +1178,7 @@ agents
       root: framework,
       sources: readPatchableSources(framework),
       model: chooseModel(loadEnv()),
+      retriever: agentRetriever('healing-review', loadEnv()),
       apply: opts.apply,
       approve: async (call) => {
         const input = call.input as { diff: string };
