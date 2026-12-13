@@ -20,6 +20,7 @@ import {
   type WorkflowState,
 } from '@aiqa/ai-agents';
 import type { StoredRun } from '@aiqa/reporting-engine';
+import { insideDir } from './paths';
 
 /** What the step handlers read: the run history, and the model and log every agent call uses. */
 export interface WorkflowDeps extends AgentCallOptions {
@@ -76,11 +77,19 @@ function latestRunId(runs: StoredRun[], suite: string): string | undefined {
     .at(-1)?.run.id;
 }
 
-/** Reads and checks a plan file, saying what is wrong in terms a person can fix. */
-export function readPlanFile(file: string, kinds: readonly string[]): WorkflowPlan {
+/** The repository root: packages/cli/src/commands -> ../../../.. */
+const REPO_ROOT = path.resolve(__dirname, '..', '..', '..', '..');
+
+/**
+ * Reads and checks a plan file, saying what is wrong in terms a person can fix. The path is taken
+ * from the command line, so it must stay inside `base` (the repository): a plan named as
+ * "../../elsewhere" is refused rather than read.
+ */
+export function readPlanFile(file: string, kinds: readonly string[], base = REPO_ROOT): WorkflowPlan {
+  const target = insideDir(base, file);
   let raw: unknown;
   try {
-    raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+    raw = JSON.parse(fs.readFileSync(target, 'utf8'));
   } catch (error) {
     throw new Error(`Cannot read the plan ${file}: ${(error as Error).message}`);
   }

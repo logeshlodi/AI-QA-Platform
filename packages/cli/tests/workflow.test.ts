@@ -67,17 +67,24 @@ describe('aiqa agents workflow', () => {
   });
 
   it('refuses a plan with an unknown step kind before anything runs', () => {
-    const file = path.join(tempDir(), 'plan.json');
-    fs.writeFileSync(file, JSON.stringify({ goal: 'g', steps: [{ id: 'x', kind: 'deploy', input: {} }] }));
-    expect(() => readPlanFile(file, Object.keys(handlers()))).toThrow(
+    const dir = tempDir();
+    fs.writeFileSync(
+      path.join(dir, 'plan.json'),
+      JSON.stringify({ goal: 'g', steps: [{ id: 'x', kind: 'deploy', input: {} }] }),
+    );
+    expect(() => readPlanFile('plan.json', Object.keys(handlers()), dir)).toThrow(
       /x \(deploy\).*Known kinds: parse-story/,
     );
   });
 
   it('refuses a plan that is not valid, naming the field', () => {
-    const file = path.join(tempDir(), 'plan.json');
-    fs.writeFileSync(file, JSON.stringify({ goal: 'g', steps: [] }));
-    expect(() => readPlanFile(file, ['triage'])).toThrow(/is not valid:\n- steps:/);
+    const dir = tempDir();
+    fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify({ goal: 'g', steps: [] }));
+    expect(() => readPlanFile('plan.json', ['triage'], dir)).toThrow(/is not valid:\n- steps:/);
+  });
+
+  it('refuses a plan path that leads outside the repository', () => {
+    expect(() => readPlanFile('../../etc/passwd', ['triage'], tempDir())).toThrow(/is outside/);
   });
 
   it('a stopped run resumes from its checkpoint with the same result as a run that never stopped', async () => {
