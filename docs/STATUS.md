@@ -43,6 +43,19 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## The order service pays, and announces through an outbox (Phase 9, 13 Dec)
+
+The order service now authorises each order's total with a payment gateway before reserving stock,
+and undoes the payment (a void) when an approved order is then rejected: a saga with its
+compensation. The gateway call has a timeout, retries with the order id as idempotency key, a circuit
+breaker and a bulkhead (`apps/order-service/src/payments.ts`, `resilience.ts`). Every announcement of
+a decision (Kafka, RabbitMQ, the void) is an outbox row written in the order's own transaction and
+sent by a relay (`outbox.ts`), so a crash between commit and publish loses nothing. In the stack the
+gateway is WireMock behind Toxiproxy; the fault specs decline a payment, reset a connection once, and
+slow the gateway until the circuit opens (`tests/faults/payment-faults.spec.ts`). Also new: a consumer
+lag check (`tests/kafka/consumer-lag.spec.ts`) and WireMock record and replay against our own Keycloak
+(`tests/faults/record-replay.spec.ts`).
+
 ## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
 
 `packages/payments` closes the last planned row of `docs/testing-types.md`, so the Phase 9 gate

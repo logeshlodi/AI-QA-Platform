@@ -350,6 +350,9 @@ importers:
 
   apps/order-service:
     dependencies:
+      '@aiqa/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       '@grpc/grpc-js':
         specifier: 'catalog:'
         version: 1.14.7

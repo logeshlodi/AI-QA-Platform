@@ -1,5 +1,7 @@
 import { placedOrder, type PlacedOrder } from './contract';
-import type { AuditEvent, Outcome } from './db';
+import type { AuditEvent, Decision, Outcome, SaveOptions } from './db';
+import type { OutboxEntry } from './outbox';
+import type { Authorisation, OrderToPay } from './payments';
 import { confirmedEvent, deadLetterEvent, rejectedEvent } from './events';
 import type { Notifier } from './notifications';
 import { ROUTING_KEYS } from './notifications';
@@ -13,11 +15,18 @@ import { retryTransient, type RetryOptions } from './resilience';
  * importing metrics.ts would bind the Prometheus port.
  */
 export interface OrderFlowPorts {
-  /** Stores the order and reserves its stock in one step (db.ts saveOrder). */
-  saveOrder(order: PlacedOrder): Promise<Outcome>;
+  /**
+   * Stores the order and reserves its stock in one step, and writes the announcements of the decision
+   * to the outbox in the same transaction (db.ts saveOrder).
+   */
+  saveOrder(order: PlacedOrder, options: SaveOptions): Promise<Outcome>;
+  /** The payment gateway (payments.ts); absent when PAYMENT_URL is unset, and orders are not paid for. */
+  payments?: { authorise(order: OrderToPay): Promise<Authorisation> };
+  /** Tells the outbox relay there is something to send (main.ts: relay.kick()). */
+  outboxReady(): Promise<void> | void;
   /** One audit line; a second line of the same kind for the same order is a no-op (db.ts). */
   recordAudit(event: Omit<AuditEvent, 'at'>): Promise<void>;
-  /** One Kafka message on `topic`, keyed by `key`. */
+  /** One Kafka message on `topic`, keyed by `key`: only for the dead-letter topic, which has no state to keep in step. */
   publish(topic: string, key: string, value: unknown): Promise<unknown>;
   notifier: Pick<Notifier, 'publish'>;
   /** Fire-and-forget webhook delivery (webhooks.ts); the flow never waits for it. */
@@ -44,20 +53,52 @@ export interface OrderFlow {
 export function createOrderFlow(ports: OrderFlowPorts): OrderFlow {
   const now = ports.now ?? (() => performance.now());
 
-  /** The audit line, the Kafka and RabbitMQ events and the webhooks for a decided order. */
-  async function announce(order: PlacedOrder, outcome: Exclude<Outcome, { kind: 'duplicate' }>) {
-    if (outcome.kind === 'confirmed') {
+  /**
+   * The announcements of a decision, as outbox rows written in the order's own transaction: the Kafka
+   * event, the RabbitMQ notification, and, when the payment was authorised but the order then
+   * rejected (no stock), the void that undoes the payment: the saga's compensation.
+   */
+  function effectsOf(
+    order: PlacedOrder,
+    decision: Decision,
+    payment: Authorisation | undefined,
+  ): OutboxEntry[] {
+    const headers = ports.messageHeaders();
+    const confirmed = decision.kind === 'confirmed';
+    const event = confirmed ? confirmedEvent(order) : rejectedEvent(order, decision.reason);
+    const entries: OutboxEntry[] = [
+      {
+        kind: 'kafka',
+        headers,
+        payload: { topic: confirmed ? TOPICS.confirmed : TOPICS.rejected, key: order.id, value: event },
+      },
+      {
+        kind: 'rabbit',
+        headers,
+        payload: {
+          routingKey: confirmed ? ROUTING_KEYS.confirmed : ROUTING_KEYS.rejected,
+          messageId: order.id,
+          value: event,
+        },
+      },
+    ];
+    if (!confirmed && payment?.kind === 'approved')
+      entries.push({
+        kind: 'payment-void',
+        headers,
+        payload: { authorisationId: payment.authorisationId, orderId: order.id },
+      });
+    return entries;
+  }
+
+  /** What follows the commit and is not in the outbox: the audit line (MongoDB) and the webhooks. */
+  async function announce(order: PlacedOrder, decision: Decision) {
+    if (decision.kind === 'confirmed') {
       await ports.recordAudit({ orderId: order.id, event: 'confirmed' });
-      const event = confirmedEvent(order);
-      await ports.publish(TOPICS.confirmed, order.id, event);
-      await ports.notifier.publish(ROUTING_KEYS.confirmed, order.id, event, ports.messageHeaders());
-      ports.deliverWebhook('order.confirmed', event);
+      ports.deliverWebhook('order.confirmed', confirmedEvent(order));
     } else {
-      await ports.recordAudit({ orderId: order.id, event: 'rejected', detail: outcome.reason });
-      const event = rejectedEvent(order, outcome.reason);
-      await ports.publish(TOPICS.rejected, order.id, event);
-      await ports.notifier.publish(ROUTING_KEYS.rejected, order.id, event, ports.messageHeaders());
-      ports.deliverWebhook('order.rejected', event);
+      await ports.recordAudit({ orderId: order.id, event: 'rejected', detail: decision.reason });
+      ports.deliverWebhook('order.rejected', rejectedEvent(order, decision.reason));
     }
   }
 
@@ -74,27 +115,33 @@ export function createOrderFlow(ports: OrderFlowPorts): OrderFlow {
       const reason = json === undefined ? 'not JSON' : parsed.error.issues.map((i) => i.message).join('; ');
       const event = deadLetterEvent(reason, raw);
       await ports.publish(TOPICS.deadLetter, key ?? 'unknown', event);
-      await ports.notifier.publish(
-        ROUTING_KEYS.deadLettered,
-        key ?? 'unknown',
-        event,
-        ports.messageHeaders(),
-      );
+      // The DLQ topic is the record; the RabbitMQ copy is a courtesy that must not stop the consumer.
+      await ports.notifier
+        .publish(ROUTING_KEYS.deadLettered, key ?? 'unknown', event, ports.messageHeaders())
+        .catch(() => undefined);
       ports.metrics.processed('invalid');
       ports.log('order rejected to DLQ', { key, reason });
       return;
     }
     const order = parsed.data;
     await ports.recordAudit({ orderId: order.id, event: 'received' });
-    const outcome = await ports.saveOrder(order);
+    // The saga's first step: authorise the payment (idempotent on the order id, so a redelivered
+    // message asks again safely). A decline, or a gateway that cannot answer, rejects the order
+    // without touching stock.
+    const payment = ports.payments ? await ports.payments.authorise(order) : undefined;
+    const outcome = await ports.saveOrder(order, {
+      ...(payment && payment.kind !== 'approved' ? { rejectedBecause: payment.reason } : {}),
+      effects: (decision) => effectsOf(order, decision, payment),
+    });
     ports.metrics.processed(outcome.kind);
     if (outcome.kind === 'duplicate') {
       ports.log('duplicate order ignored', { orderId: order.id });
       return;
     }
-    // The database has committed the decision, so announcing it is retried here on its own. A retry
-    // of the whole message would find the order saved, count it as a duplicate and never announce it:
-    // an order stored as confirmed with no audit line and no event (found by the chaos spec).
+    // The events are in the outbox, committed with the decision; the relay sends them.
+    await ports.outboxReady();
+    // The audit line is retried here on its own: a retry of the whole message would find the order
+    // saved, count it as a duplicate and never write it (found by the chaos spec).
     await retryTransient(() => announce(order, outcome), {
       ...ports.retry,
       onRetry: (error, attempt) => {

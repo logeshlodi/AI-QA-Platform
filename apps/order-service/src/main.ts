@@ -1,5 +1,12 @@
 // First: tracing patches pg and mongodb as they load.
-import { currentTraceId, inMessageSpan, shutdownTracing, traceHeaders } from './tracing';
+import {
+  currentTraceId,
+  inClientSpan,
+  inMessageSpan,
+  outsideTrace,
+  shutdownTracing,
+  traceHeaders,
+} from './tracing';
 import http from 'node:http';
 import { Session } from 'node:inspector/promises';
 import { WebSocketServer } from 'ws';
@@ -28,12 +35,19 @@ import {
 } from './db';
 import {
   handlingRetries,
+  observeOutbox,
+  observePayments,
   observeRuntime,
   ordersProcessed,
+  outboxFailures,
+  outboxSent,
+  paymentCalls,
   processingSeconds,
   shutdownMetrics,
 } from './metrics';
 import { isTransient, retryTransient } from './resilience';
+import { OutboxRelay, postgresOutboxStore } from './outbox';
+import { createPaymentGateway, paymentConfigFromEnv } from './payments';
 import { PartitionWorkers } from './partitions';
 import { startGrpc } from './grpc';
 import { rabbitNotifier, silentNotifier } from './notifications';
@@ -97,6 +111,60 @@ const messageHeaders = () => ({ ...traceHeaders(), ...requestIdHeader() });
 const publish = (topic: string, key: string, value: unknown) =>
   producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: messageHeaders() }] });
 
+// The payment gateway (payments.ts), when PAYMENT_URL is set: timeout, retries, circuit breaker and
+// bulkhead around each call. In the Docker stack it is WireMock behind Toxiproxy.
+const paymentConfig = paymentConfigFromEnv();
+const payments = paymentConfig
+  ? createPaymentGateway(paymentConfig, {
+      trace: inClientSpan,
+      onCall: (operation, outcome, seconds) => paymentCalls.record(seconds, { operation, outcome }),
+      onBreakerChange: (state) => log('payment circuit changed', { state }),
+    })
+  : undefined;
+if (payments) observePayments(payments);
+
+// The outbox relay: sends what saveOrder wrote with each decision. The message's own headers go with
+// it, so the event joins the order's trace even when it is sent seconds later.
+const relay = new OutboxRelay(postgresOutboxStore(pool), {
+  handlers: {
+    kafka: async (row) => {
+      const { topic, key, value } = row.payload as { topic: string; key: string; value: unknown };
+      await producer.send({ messages: [{ topic, key, value: JSON.stringify(value), headers: row.headers }] });
+    },
+    rabbit: async (row) => {
+      const { routingKey, messageId, value } = row.payload as {
+        routingKey: string;
+        messageId: string;
+        value: unknown;
+      };
+      await notifier.publish(routingKey, messageId, value, row.headers);
+    },
+    'payment-void': async (row) => {
+      const { authorisationId, orderId } = row.payload as { authorisationId: string; orderId: string };
+      // Without a gateway nothing was authorised; a row can only be here from a run that had one.
+      if (!payments) throw new Error('payment-void with no PAYMENT_URL set');
+      await payments.void(authorisationId, orderId);
+    },
+  },
+  onSent: (row) => outboxSent.add(1, { kind: row.kind }),
+  onFailed: (row, error, givenUp) => {
+    outboxFailures.add(1, { kind: row.kind, given_up: String(givenUp) });
+    log(givenUp ? 'outbox row given up' : 'outbox row failed; will retry', {
+      id: row.id,
+      kind: row.kind,
+      attempts: row.attempts,
+      error: error.message,
+    });
+  },
+});
+observeOutbox(async () => {
+  const r = await pool.query<{ rows: string; oldest: number | null }>(
+    `SELECT count(*) AS rows, extract(epoch FROM now() - min(created_at)) AS oldest
+     FROM outbox WHERE sent_at IS NULL AND failed_at IS NULL`,
+  );
+  return { rows: Number(r.rows[0]?.rows ?? 0), oldestSeconds: Number(r.rows[0]?.oldest ?? 0) };
+});
+
 // The order flow (order-flow.ts) with the real Postgres, MongoDB, Kafka and RabbitMQ behind it. The
 // component tests run the same flow against in-memory stand-ins.
 const orderFlow = createOrderFlow({
@@ -104,6 +172,8 @@ const orderFlow = createOrderFlow({
   recordAudit,
   publish,
   notifier,
+  ...(payments ? { payments } : {}),
+  outboxReady: () => outsideTrace(() => relay.kick()),
   deliverWebhook: (type, data) => void webhooks.deliver(type, data),
   messageHeaders,
   log,
@@ -439,6 +509,9 @@ async function start(): Promise<void> {
     log('consumer stopped', { error: (error as Error).message });
     process.exit(1);
   });
+  // Once the topics exist: rows left by a stopped run go out now, before new orders.
+  relay.start();
+  relay.kick();
   ready = true;
   log('order service ready', {
     port: config.port,
@@ -587,6 +660,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     await stream?.close().catch(() => undefined);
     await workers.drain();
     await commitHandled();
+    // Rows the relay has not sent stay in the outbox; the next start (or another replica) sends them.
+    await relay.stop();
     await consumer.close(true).catch(() => undefined);
     await producer.close().catch(() => undefined);
     await notifier.close();
