@@ -195,7 +195,7 @@ export async function listCustomerOrders(
   }));
   const last = page.at(-1);
   return rows.rowCount! > limit && last
-    ? { orders: page, next: encodeCursor(last.createdAt, last.id, oldestFirst) }
+    ? { orders: page, next: encodeCursor(rows.rows[limit - 1].cursor_at as string, last.id, oldestFirst) }
     : { orders: page };
 }
 

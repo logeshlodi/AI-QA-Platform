@@ -72,6 +72,37 @@ test.describe('Order service HTTP features', { tag: ['@http', '@regression', '@t
     expect(links[0]).toContain('sort=createdAt');
   });
 
+  test('orders stored in the same millisecond are each paged exactly once, either way', async ({
+    db,
+    service,
+  }) => {
+    // Three orders microseconds apart, written straight into the table: a cursor cut to milliseconds
+    // skipped two of them newest first, and repeated the last forever oldest first.
+    const customer = crypto.randomUUID();
+    const ids = [1, 2, 3].map(() => crypto.randomUUID());
+    await db.query(
+      `INSERT INTO orders (id, customer_id, status, total_cents, currency, created_at)
+       SELECT unnest($1::uuid[]), $2, 'confirmed', 100, 'USD',
+              unnest(ARRAY['2026-12-13T10:00:00.775100Z', '2026-12-13T10:00:00.775200Z',
+                           '2026-12-13T10:00:00.775300Z']::timestamptz[])`,
+      [ids, customer],
+    );
+    try {
+      for (const sort of ['-createdAt', 'createdAt']) {
+        const seen: string[] = [];
+        let url: string | undefined = `/customers/${customer}/orders?limit=1&sort=${sort}`;
+        for (let page = 0; url && page < 10; page++) {
+          const answer = await service.get(url);
+          seen.push(...(await idsOf(answer)));
+          url = nextUrl(answer.headers()['link']);
+        }
+        expect(seen, sort).toEqual(sort === 'createdAt' ? ids : [...ids].reverse());
+      }
+    } finally {
+      await db.query('DELETE FROM orders WHERE id = ANY($1)', [ids]);
+    }
+  });
+
   test('a list query is refused by name when it is wrong, not quietly ignored', async ({ service }) => {
     const base = `/customers/${crypto.randomUUID()}/orders`;
     for (const [query, message] of [
