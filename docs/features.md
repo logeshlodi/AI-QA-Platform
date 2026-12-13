@@ -48,4 +48,5 @@ is not one of the three.
 | The model tie-breaker in self-healing                                                                                                             | `@aiqa/self-healing-engine`           | experimental |
 | Kit evals answered by a local model (`aiqa agents eval kit`)                                                                                      | `@aiqa/ai-agents`                     | experimental |
 | Local index of docs, code and run history (`aiqa rag index`, `search`, `ask`, `eval`), hybrid search with cited answers, SQLite or pgvector store | `@aiqa/rag-engine`                    | beta         |
+| "Ask the docs" on the web app's chat page: cited answers from the knowledge index, sources linked, untrusted ones optional                        | `@aiqa/web`, `@aiqa/rag-engine`       | beta         |
 | Agents search the knowledge index (`retrieve` tool in Triage, Generator, Planner, Healing review; `agents eval --ab`)                             | `@aiqa/ai-agents`, `@aiqa/rag-engine` | experimental |

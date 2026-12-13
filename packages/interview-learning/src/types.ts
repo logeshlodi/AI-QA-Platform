@@ -11,6 +11,7 @@ export const TOPICS = [
   'contracts',
   'security',
   'platform',
+  'rag',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 

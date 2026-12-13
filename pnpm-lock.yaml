@@ -444,6 +444,9 @@ importers:
       '@aiqa/mcp-server':
         specifier: workspace:*
         version: link:../../packages/mcp-server
+      '@aiqa/rag-engine':
+        specifier: workspace:*
+        version: link:../../packages/rag-engine
       '@aiqa/reporting-engine':
         specifier: workspace:*
         version: link:../../packages/reporting-engine

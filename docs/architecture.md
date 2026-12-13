@@ -4,13 +4,14 @@ How the parts of AI-QA-Platform fit together. The decisions behind them are in [
 
 This page is the overview. Each area has its own page with diagrams:
 
-| Page                                                          | Diagrams                                                   |
-| ------------------------------------------------------------- | ---------------------------------------------------------- |
-| [The framework](architecture/framework.md)                    | components, execution flow of one run, test data flow      |
-| [AI, agents and self-healing](architecture/ai-and-healing.md) | AI flow, self-healing flow, agent communication            |
-| [Reporting and observability](architecture/observability.md)  | reporting flow, watching the service, one order end to end |
-| [CI/CD and deployment](architecture/ci-cd.md)                 | CI/CD flow, the machine lock, where it is deployed         |
-| [Mobile](architecture/mobile.md)                              | layers, capabilities per platform, device pool, app builds |
+| Page                                                          | Diagrams                                                         |
+| ------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [The framework](architecture/framework.md)                    | components, execution flow of one run, test data flow            |
+| [AI, agents and self-healing](architecture/ai-and-healing.md) | AI flow, self-healing flow, agent communication                  |
+| [Reporting and observability](architecture/observability.md)  | reporting flow, watching the service, one order end to end       |
+| [CI/CD and deployment](architecture/ci-cd.md)                 | CI/CD flow, the machine lock, where it is deployed               |
+| [Mobile](architecture/mobile.md)                              | layers, capabilities per platform, device pool, app builds       |
+| [Retrieval (RAG)](architecture/rag.md)                        | the index and ask pipeline, who uses it, stores, settings, tests |
 
 The technology stack, with versions, is drawn in the [README](../README.md#technology-stack).
 

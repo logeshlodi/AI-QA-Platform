@@ -43,7 +43,23 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
-## RAG pipeline, Sprint R4: pgvector (Phase 10, 13 Dec)
+## Phase 10, the RAG pipeline: built, with laptop runs to close it (13 Dec)
+
+Sprints R0 to R4 of the plan are built and green in GitHub's CI: the index, hybrid search, cited
+answers, the evals, the agents' retrieve tool, pgvector and "Ask the docs" in the web app. ADR 0020 is
+accepted. What closes the phase is measured only where the model runs, on the laptop, so these gates
+stay open until those rows below are filled in:
+
+| Gate                                                                     | State                                                                      |
+| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| R0: the laptop's spike table and a pick of embedding model               | Open: `pnpm rag:spike -- --chunk-sizes 800,1500,2500` with Ollama          |
+| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Open: `AI_ENABLED=true pnpm aiqa rag index`, twice                         |
+| R2: recall@5 of at least 80 % with the model                             | Open: `pnpm rag:eval` after the index (keywords alone: 85 % in CI)         |
+| R3: no agent worse with retrieval; Triage and the Generator better       | Open: `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`           |
+| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open |
+| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                            |
+
+## RAG pipeline, Sprint R4: pgvector and Ask the docs (Phase 10, 13 Dec)
 
 The knowledge index gains a pgvector store, for a shared index on Postgres (`RAG_STORE=pgvector`,
 `RAG_DATABASE_URL`). It passes the same seven contract checks as the SQLite and in-memory stores and
@@ -51,11 +67,19 @@ finds the same passages: keyword search is BM25 in SQL over the same terms. The 
 Kubernetes chart gain `rag-db` (Postgres 17 with pgvector), and the data suite runs the contract
 against it.
 
-| Check                                  | Where                        | Result                                                                                     |
-| -------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
-| Store contract on memory and SQLite    | CI                           | 7 checks each in `rag-engine/tests/store.contract.test.ts`                                 |
-| Store contract on pgvector             | `pnpm stack:test`, k8s data  | 7 checks in `data-framework/tests/postgres/rag-store.spec.ts`, against `rag-db`            |
-| Golden set on pgvector, keywords alone | Local Postgres with pgvector | recall@5 0.85 (34 of 40), MRR 0.615, the same as SQLite (`pnpm rag:eval --store pgvector`) |
+The chat page gains "Ask the docs": a question answered from the index with every `[n]` linked to its
+source, the sources alone with the reason when no model is available, and a toggle that leaves
+untrusted sources out. Phase 10 adds learning guide 14 ("RAG for testers"), `docs/architecture/rag.md`,
+25 interview questions under a new quiz topic (`pnpm aiqa quiz --topic rag`) and a testing-types row.
+
+| Check                                  | Where                        | Result                                                                                                                        |
+| -------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Store contract on memory and SQLite    | CI                           | 7 checks each in `rag-engine/tests/store.contract.test.ts`                                                                    |
+| Store contract on pgvector             | `pnpm stack:test`, k8s data  | 7 checks in `data-framework/tests/postgres/rag-store.spec.ts`, against `rag-db`                                               |
+| Golden set on pgvector, keywords alone | Local Postgres with pgvector | recall@5 0.85 (34 of 40), MRR 0.615, the same as SQLite (`pnpm rag:eval --store pgvector`)                                    |
+| Ask the docs: route logic              | CI                           | 13 in `apps/web/tests/docs.test.ts`: off reasons, cited answer, unknown citation, no model, untrusted filter, not in the docs |
+| Ask the docs: end to end               | CI (`ci.yml#web`)            | 3 in `apps/web/tests/e2e/chat.spec.ts` (requirement WEB-9), on a seeded keyword index with the stub model                     |
+| Ask the docs: production build         | Linux workspace              | `next build` passes with the panel and `/api/docs`; the app imports `@aiqa/rag-engine/serve`, not the chunkers                |
 
 ## RAG pipeline, Sprint R3: the agents search the index (Phase 10, 13 Dec)
 

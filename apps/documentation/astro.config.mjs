@@ -42,6 +42,7 @@ export default defineConfig({
             { label: 'Reporting and observability', link: '/architecture/observability/' },
             { label: 'CI/CD and deployment', link: '/architecture/ci-cd/' },
             { label: 'Mobile', link: '/architecture/mobile/' },
+            { label: 'Retrieval (RAG)', link: '/architecture/rag/' },
           ],
         },
         { label: 'Decisions (ADRs)', items: [{ autogenerate: { directory: 'adr' } }] },

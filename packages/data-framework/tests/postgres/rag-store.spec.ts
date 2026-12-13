@@ -8,15 +8,19 @@ import { stack } from '../../src/stack';
 
 const url = stack.ragDatabaseUrl;
 
-test.describe('knowledge index on pgvector', () => {
-  test.skip(url === 'none', 'no rag-db where this runs (RAG_TEST_DATABASE_URL=none)');
+test.describe(
+  'knowledge index on pgvector',
+  { tag: ['@postgres', '@rag', '@regression', '@team-platform'] },
+  () => {
+    test.skip(url === 'none', 'no rag-db where this runs (RAG_TEST_DATABASE_URL=none)');
 
-  const checks = storeContract(
-    () => new PgVectorStore(url, `rag_contract_${Math.random().toString(36).slice(2, 10)}`),
-    async (store) => {
-      await (store as PgVectorStore).dropSchema();
-      await store.close();
-    },
-  );
-  for (const check of checks) test(check.name, check.run);
-});
+    const checks = storeContract(
+      () => new PgVectorStore(url, `rag_contract_${Math.random().toString(36).slice(2, 10)}`),
+      async (store) => {
+        await (store as PgVectorStore).dropSchema();
+        await store.close();
+      },
+    );
+    for (const check of checks) test(check.name, check.run);
+  },
+);

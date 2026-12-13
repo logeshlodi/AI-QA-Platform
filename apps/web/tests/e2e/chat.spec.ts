@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { requirement } from '@aiqa/shared';
 import { ChatPage } from './chat.page';
 import { quarantinedIds } from './quarantine';
 
@@ -138,3 +139,69 @@ test.describe('the chat API refuses what it should', () => {
     await expect(page.getByRole('heading', { name: 'No access to the admin area' })).toBeVisible();
   });
 });
+
+test.describe(
+  '"Ask the docs" answers from the knowledge index',
+  { tag: ['@web', '@rag', '@regression', '@team-platform'], annotation: requirement('WEB-9') },
+  () => {
+    // The index is the seeded keyword-only one (tests/fixtures/seed.ts); the stub model cites source 1.
+    const askDocs = async (page: import('@playwright/test').Page, question: string) => {
+      await page.getByRole('textbox', { name: 'Question for the docs' }).fill(question);
+      await page.getByRole('button', { name: 'Ask the docs' }).click();
+    };
+
+    test('the answer cites its sources, and each citation goes to its source', async ({ page }) => {
+      await page.goto('/chat');
+      await askDocs(page, 'Why is AI off by default?');
+      await expect(page.getByRole('heading', { name: 'Answer', level: 3 })).toBeVisible({ timeout: 30_000 });
+      const sources = page.getByRole('list', { name: 'Sources' });
+      await expect(sources).toContainText('docs/adr/0004-ai-off-by-default.md');
+      await expect(page.getByText('Searched by keywords only.')).toBeVisible();
+      await page.getByRole('link', { name: 'source 1' }).click();
+      await expect(page).toHaveURL(/#aiqa-docs-source-1$/);
+    });
+
+    test('leaving out run errors drops the untrusted source', async ({ page }) => {
+      await page.goto('/chat');
+      const question = 'Why did checkout time out waiting for the AI fallback banner?';
+      await askDocs(page, question);
+      const sources = page.getByRole('list', { name: 'Sources' });
+      await expect(sources).toContainText('run-history:ui/checkout.spec.ts:42', { timeout: 30_000 });
+      await expect(sources).toContainText('untrusted');
+
+      const toggle = page.getByRole('button', { name: "Leave out run errors and people's notes" });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Ask the docs' }).click();
+      await expect(sources).not.toContainText('run-history:', { timeout: 30_000 });
+      await expect(sources).not.toContainText('untrusted');
+    });
+
+    test('the docs API refuses no session and a question too short to search', async ({
+      page,
+      playwright,
+      baseURL,
+    }) => {
+      const anonymous = await playwright.request.newContext({
+        baseURL,
+        storageState: { cookies: [], origins: [] },
+      });
+      const signedOut = await anonymous.post('/api/docs', {
+        data: { question: 'Why is AI off by default?' },
+        headers: { Origin: baseURL! },
+        maxRedirects: 0,
+      });
+      expect(signedOut.status()).toBe(401);
+      await anonymous.dispose();
+      await page.goto('/chat');
+      const short = await page.request.post('/api/docs', {
+        data: { question: 'ai' },
+        headers: { Origin: baseURL! },
+      });
+      expect(short.status()).toBe(400);
+      expect(((await short.json()) as { error: string }).error).toBe(
+        'Ask a question of at least three letters.',
+      );
+    });
+  },
+);

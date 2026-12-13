@@ -1,7 +1,8 @@
 # 0020. Retrieval (RAG): a local index in Node's SQLite, hybrid search, answers that must cite
 
-Date: 2026-12-12. Status: proposed (draft from the Phase 10 R0 spike; accepted when R0's results are
-in `docs/STATUS.md` and the embedding model is picked).
+Date: 2026-12-12. Status: accepted (13 Dec 2026), as built in Phase 10, Sprints R1 to R4. One choice
+stays open: the embedding model. It is `nomic-embed-text` until the laptop's R0 table in
+`docs/STATUS.md` shows a clear winner, and changing it is one setting and a re-index.
 
 ## Context
 
@@ -37,7 +38,8 @@ The laptop (Dell Latitude 7420, i7-1185G7, 32 GB, no dedicated GPU) is the only 
   embeddings as Float32 blobs scored by cosine in TypeScript. A few thousand chunks score by brute
   force in milliseconds, so no vector extension is needed. The R0 spike checks FTS5 on each machine
   (it is present in Node 22.23 on Linux). An in-memory store serves the unit tests; a pgvector store
-  shows the enterprise path in the Docker stack and Kubernetes. One contract suite runs against all
+  shows the enterprise path in the Docker stack and Kubernetes, as its own `rag-db` service so the
+  data suites' Postgres and its migration tests are untouched. One contract suite runs against all
   three, as ADR 0006 does for the run history.
 - **Hybrid search.** BM25 from FTS5 and vector similarity, merged by reciprocal rank fusion (k = 60).
   Exact names (locator keys, endpoints, ADR numbers, error codes) need keywords; questions phrased in
@@ -74,3 +76,7 @@ The laptop (Dell Latitude 7420, i7-1185G7, 32 GB, no dedicated GPU) is the only 
 - Changing the embedding model means re-indexing everything; the index says so instead of mixing.
 - Retrieval only helps an agent if its evals improve; Phase 10 R3 keeps the tool off for any agent
   it does not help.
+- People ask the same index from the web app ("Ask the docs" on the chat page): read-only, citations
+  linked to their sources, and the sources alone with the reason when no model is available.
+
+How it was built and is tested: [`docs/architecture/rag.md`](../architecture/rag.md).

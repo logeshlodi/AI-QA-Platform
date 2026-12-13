@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
     '@aiqa/reporting-engine',
     '@aiqa/self-healing-engine',
     '@aiqa/ai-engine',
+    '@aiqa/rag-engine',
   ],
   // The pnpm workspace root, for module resolution and for tracing files into a standalone build.
   turbopack: { root: ROOT },

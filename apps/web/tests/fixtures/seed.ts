@@ -12,6 +12,7 @@ import {
   type UxScorecard,
 } from '@aiqa/reporting-engine';
 import { createHealRepository } from '@aiqa/self-healing-engine/src/store/factory';
+import { indexDocuments, NoEmbedder, type SourceDocument, SqliteVectorStore } from '@aiqa/rag-engine';
 
 export const FIXTURE_DIR = path.resolve(__dirname, '..', '.fixture-data');
 export const HISTORY_DIR = path.join(FIXTURE_DIR, 'history');
@@ -22,6 +23,52 @@ export const QUARANTINE_FILE = path.join(FIXTURE_DIR, 'quarantine.json');
 export const SETTINGS_FILE = path.join(FIXTURE_DIR, 'web-settings.json');
 export const FLAGS_FILE = path.join(FIXTURE_DIR, 'web-flags.json');
 export const UX_SCORECARD = path.join(FIXTURE_DIR, 'ux-scorecard.json');
+export const RAG_INDEX = path.join(FIXTURE_DIR, 'rag', 'index.db');
+
+/**
+ * Three small documents for "Ask the docs": a keyword-only index (no model needed), so the panel's
+ * search, citations and sources run in CI exactly as on a laptop without Ollama. One is untrusted, as
+ * a run error would be, so the "leave out" toggle has something to leave out.
+ */
+const DOCS: SourceDocument[] = [
+  {
+    path: 'docs/adr/0004-ai-off-by-default.md',
+    source: 'adr',
+    kind: 'markdown',
+    trust: 'trusted',
+    text: '# ADR 0004: AI off by default\n\n## Decision\n\nAI features are off by default. Every feature works without a model, with a rules-based fallback, and turning AI on is a choice made with AI_ENABLED=true.\n',
+  },
+  {
+    path: 'docs/learning/14-rag-for-testers.md',
+    source: 'docs',
+    kind: 'markdown',
+    trust: 'trusted',
+    text: '# RAG for testers\n\n## Citations\n\nEvery claim in an answer cites a numbered source. An answer that cites a source it was not given is not shown: you get the sources instead.\n',
+  },
+  {
+    path: 'run-history:ui/checkout.spec.ts:42',
+    source: 'run-history',
+    kind: 'record',
+    trust: 'untrusted',
+    text: 'checkout completes an order: Timeout waiting for the AI fallback banner after 30000 ms.\n',
+  },
+];
+
+/** Writes the keyword-only knowledge index at RAG_INDEX. */
+export async function seedDocsIndex(): Promise<void> {
+  fs.mkdirSync(path.dirname(RAG_INDEX), { recursive: true });
+  const store = new SqliteVectorStore(RAG_INDEX);
+  try {
+    await indexDocuments({
+      store,
+      embedder: new NoEmbedder(),
+      documents: DOCS,
+      now: () => new Date('2026-11-20T09:00:00Z'),
+    });
+  } finally {
+    await store.close();
+  }
+}
 
 const UI_TESTS = [
   ['login-standard', 'login › signs in a standard user', 'tests/e2e/login.spec.ts'],
@@ -290,5 +337,5 @@ export function seed(): void {
 
 if (require.main === module) {
   seed();
-  console.log(`Fixture data written to ${FIXTURE_DIR}`);
+  void seedDocsIndex().then(() => console.log(`Fixture data written to ${FIXTURE_DIR}`));
 }

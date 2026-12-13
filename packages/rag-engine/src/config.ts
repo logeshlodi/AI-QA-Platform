@@ -50,7 +50,7 @@ export async function chooseEmbedder(
   return { embedder: ollama, reason: `${env.RAG_EMBED_MODEL} on Ollama` };
 }
 
-/** Opens the configured store. pgvector arrives in R4; until then it is refused with a reason. */
+/** Opens the configured store: the SQLite file, or pgvector at `databaseUrl` (refused with a reason without one). */
 export function openStore(
   kind: Env['RAG_STORE'] = loadEnv().RAG_STORE,
   file = RAG_INDEX_FILE,
