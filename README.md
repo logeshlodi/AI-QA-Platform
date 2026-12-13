@@ -369,6 +369,7 @@ npx pnpm aiqa agents a11y --path /inventory.html --logged-in            # axe fi
 npx pnpm aiqa agents report --suite ui           # a summary whose every number is checked
 npx pnpm agents:eval:all                         # every agent with an eval (ten), recorded
 npx pnpm aiqa agents log                         # every agent run: tools called, answer, model, time
+npx pnpm aiqa agents workflow --resume <id>      # carry on a stopped plan of agent steps from its checkpoint
 npx pnpm aiqa select --budget 10                 # the specs this branch can break, riskiest first, in 10 minutes
 npx pnpm aiqa agents review                      # changed specs against CONTRIBUTING's standards, by line
 npx pnpm aiqa agents feedback triage <id> product --note "BUG-311"   # correct triage once; it remembers
