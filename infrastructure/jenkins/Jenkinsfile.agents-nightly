@@ -24,7 +24,7 @@
 // Job: New Item > Pipeline "AI-QA-Platform-agents-nightly" > "Pipeline script from SCM" > Git > this
 // repository, branch main, Script Path infrastructure/jenkins/Jenkinsfile.agents-nightly.
 // Needs Ollama running on the machine with both models pulled (ollama pull qwen2.5-coder:7b,
-// ollama pull qwen3:8b) and the embedding model (ollama pull nomic-embed-text, or RAG_EMBED_MODEL).
+// ollama pull qwen3:8b) and the embedding model (ollama pull all-minilm, or RAG_EMBED_MODEL).
 
 pipeline {
   agent any
@@ -158,7 +158,7 @@ pipeline {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
           // Without the embedding model the eval falls back to keywords and measures the wrong thing.
           powershell '''
-            $m = if ($env:RAG_EMBED_MODEL) { $env:RAG_EMBED_MODEL } else { 'nomic-embed-text' }
+            $m = if ($env:RAG_EMBED_MODEL) { $env:RAG_EMBED_MODEL } else { 'all-minilm' }
             $tags = Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 10
             if (-not ($tags.models.name -contains $m -or $tags.models.name -contains "${m}:latest")) {
               throw "Ollama has no $m (ollama pull $m)"

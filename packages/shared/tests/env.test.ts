@@ -24,10 +24,10 @@ describe('parseEnv', () => {
   it('keeps retrieval off with a local model and a SQLite index unless told otherwise', () => {
     expect(parseEnv({})).toMatchObject({
       RAG_ENABLED: false,
-      RAG_EMBED_MODEL: 'nomic-embed-text',
+      RAG_EMBED_MODEL: 'all-minilm',
       RAG_STORE: 'sqlite',
       RAG_TOP_K: 6,
-      RAG_CHUNK_SIZE: 1500,
+      RAG_CHUNK_SIZE: 800,
       RAG_MIN_SIMILARITY: 0.3,
       RAG_AGENTS: 'all',
     });
