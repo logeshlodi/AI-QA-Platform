@@ -235,7 +235,11 @@ export const AGENT_EVALS: AgentEval[] = [
             timeoutMs: ctx.timeoutMs,
           });
           const fromModel = review.findings.filter((f) => f.source === 'model');
-          if (review.modelNote?.startsWith('model failed') || review.modelNote === 'no model configured')
+          if (
+            review.modelNote?.startsWith('model failed') ||
+            review.modelNote?.startsWith('refused') ||
+            review.modelNote === 'no model configured'
+          )
             return { label: 'unknown', source: 'none' };
           const ok =
             c.expected === 'clean'

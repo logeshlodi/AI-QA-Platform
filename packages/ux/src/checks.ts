@@ -147,7 +147,16 @@ export async function checkKeyboard(page: Page, { maxStops = 80 } = {}): Promise
   return keyboardWalk('keyboard', stops, baseline.length);
 }
 
-/** Opens a dialog with `open`, presses Escape and checks the dialog is gone and focus came back. */
+/**
+ * Escape closes a menu or dialog. Open means drawn and exposed to assistive tech; closed means gone
+ * for everyone: not drawn, drawn off-screen but hidden from assistive tech (a drawer that slides out
+ * keeps its box but gets aria-hidden), or removed from the page.
+ *
+ * Escape is pressed only once the dialog is open by that test, and the page has painted twice since:
+ * a menu can show its items before it counts as open (react-burger-menu, on SauceDemo, unhides them,
+ * then sets aria-hidden="false", then binds its Escape handler after the next paint). An Escape
+ * pressed in that gap closes nothing, and the check would blame the site for its own timing.
+ */
 export async function checkEscapeCloses(
   page: Page,
   open: () => Promise<void>,
@@ -155,22 +164,30 @@ export async function checkEscapeCloses(
   name: string,
 ): Promise<Finding[]> {
   await open();
-  // Menus and drawers slide in: wait for it, and after Escape give it the same time to leave.
-  const shown = (state: 'visible' | 'hidden') =>
-    dialog.waitFor({ state, timeout: 3_000 }).then(
-      () => true,
-      () => false,
-    );
-  if (!(await shown('visible'))) return [finding('escape', 'escape-closes', name, 'the dialog did not open')];
+  const handle = await dialog.elementHandle({ timeout: 3_000 }).catch(() => null);
+  if (!handle) return [finding('escape', 'escape-closes', name, 'the dialog did not open')];
+  // Menus and drawers slide in and out: wait for each state rather than look once.
+  const reached = (want: 'open' | 'closed') =>
+    page
+      .waitForFunction(
+        ([el, state]) => {
+          if (!el.isConnected) return state === 'closed';
+          const shown = el.checkVisibility() && el.closest('[aria-hidden="true"]') === null;
+          return state === 'open' ? shown : !shown;
+        },
+        [handle, want] as const,
+        { timeout: 3_000 },
+      )
+      .then(
+        () => true,
+        () => false,
+      );
+  if (!(await reached('open'))) return [finding('escape', 'escape-closes', name, 'the dialog did not open')];
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  );
   await page.keyboard.press('Escape');
-  // Closed means gone for everyone: not drawn, or drawn off-screen but hidden from assistive tech
-  // (a drawer that slides out keeps its box but gets aria-hidden).
-  const isClosed = () =>
-    dialog
-      .evaluate((el) => !el.checkVisibility() || el.closest('[aria-hidden="true"]') !== null)
-      .catch(() => true);
-  let closed = await isClosed();
-  for (const deadline = Date.now() + 3_000; !closed && Date.now() < deadline; closed = await isClosed())
-    await page.waitForTimeout(100);
-  return closed ? [] : [finding('escape', 'escape-closes', name, 'Escape left the dialog open')];
+  return (await reached('closed'))
+    ? []
+    : [finding('escape', 'escape-closes', name, 'Escape left the dialog open')];
 }

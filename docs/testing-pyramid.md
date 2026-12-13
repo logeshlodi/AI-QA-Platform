@@ -22,6 +22,7 @@ flowchart TB
 | Mutation    | `stryker.config.mjs`                                                                                    | the tests notice small changes in the self-healing engine: 87% killed, the build breaks below 80                     | weekly, `pnpm test:mutation`     |
 | Snapshot    | `packages/ai-agents/tests/prompts.snapshot.test.ts`, `packages/templates/tests/render.snapshot.test.ts` | a prompt or a generated project changes only on purpose; the diff shows in review                                    | every push                       |
 | Contract    | `packages/ai-agents/tests/contracts.test.ts`                                                            | every agent's answer has a zod schema, a good answer passes, a bad one is refused, and every model caller is covered | every push                       |
+| Hand-off    | `packages/ai-agents/tests/handoffs.test.ts`                                                             | what one agent passes the next (story, conditions, plan, spec, failure, next step, gates) has a zod schema           | every push                       |
 | Integration | `packages/ai-agents/tests/adapters.integration.test.ts`, the SQLite store tests                         | the model adapters speak the Ollama and OpenAI-compatible protocols over a real socket; the stores work on disk      | every push                       |
 | Self-tests  | the CI workflows                                                                                        | the whole platform, end to end, against live demo sites and the Docker stack                                         | every push and nightly           |
 
@@ -50,6 +51,16 @@ run log means one exact text. In CI the lock is never written, like a snapshot.
 The contract test checks three things for each: a valid answer parses, an invalid one is refused,
 and the schema converts to JSON Schema (what the model is given as structured output). A last test
 reads the source and fails if an agent calls the model without a contract in the list.
+
+## Hand-offs
+
+`HANDOFF_CONTRACTS` in `packages/ai-agents/src/handoffs.ts` checks what one agent hands the next in a
+run from a story to a release note: story to conditions, conditions to plan, plan to spec, a failed
+run to Triage, Triage to its next step, and every gate's result to the release note. Where a model's
+contract checks one answer, a hand-off also checks that the parts agree: a gap names a condition of
+the same story, coverage points at a scenario that is in the plan, and a product failure can only go
+to a bug report, never to healing. `checkHandoff(name, value)` returns the value typed, or throws
+with every problem on its own line.
 
 ## Integration
 
