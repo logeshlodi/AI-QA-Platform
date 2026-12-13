@@ -43,6 +43,18 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
+
+The pull-request check that already compared the OpenAPI document with the base branch now does the
+same for the events and the gRPC contract. `pnpm contract:openapi asyncapi-breaking` compares the
+AsyncAPI payloads by who reads them: backward compatible for what the service receives, forward
+compatible for what it sends, both for `orders.placed`, which it does both with.
+`pnpm contract:openapi proto-breaking` runs `buf breaking` with the `WIRE_JSON` rules
+(`apps/order-service/proto/buf.yaml`). The label `breaking-change` lets an agreed break through, as
+for OpenAPI. `pnpm snapshots:check` fails on a snapshot file over 20 KB, an entry over 150 lines, or a
+UUID, timestamp or JWT left in it. On a pull request, a changed snapshot also needs the label
+`snapshots-reviewed`.
+
 ## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
 
 `packages/payments` closes the last planned row of `docs/testing-types.md`, so the Phase 9 gate
