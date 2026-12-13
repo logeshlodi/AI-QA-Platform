@@ -18,13 +18,17 @@ import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
 import { placedOrder, productUpsert } from './contract';
 import {
   decodeCursor,
+  importProducts,
   listCustomerOrders,
   migrate,
   mongo,
   pool,
   readOrder,
+  readProduct,
   recordAudit,
   saveOrder,
+  writeProduct,
+  type ProductRow,
 } from './db';
 import {
   handlingRetries,
@@ -48,8 +52,12 @@ import {
 import {
   clientIdFrom,
   etagOf,
+  matchesIfMatch,
   matchesIfNoneMatch,
   nextLink,
+  parseOrderListQuery,
+  parseProductCsv,
+  PendingOrders,
   RateLimiter,
   resolveVersion,
   sseEvent,
@@ -172,21 +180,37 @@ const eventStreams = new Set<() => void>();
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-/** Reads a JSON body. Returns undefined for a body that is not JSON; rejects one that is too large. */
-async function readJson(req: http.IncomingMessage): Promise<unknown> {
+/** A product CSV upload may be larger than a JSON body: about 10,000 products. */
+const MAX_UPLOAD_BYTES = 1024 * 1024;
+
+/** Reads a whole body, refusing it with 413 as soon as it passes `limit` (not after reading it all). */
+async function readBody(req: http.IncomingMessage, limit = MAX_BODY_BYTES): Promise<Buffer> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY_BYTES) throw Object.assign(new Error('request body too large'), { status: 413 });
+    if (size > limit) throw Object.assign(new Error('request body too large'), { status: 413 });
     chunks.push(chunk as Buffer);
   }
+  return Buffer.concat(chunks);
+}
+
+/** Reads a JSON body. Returns undefined for a body that is not JSON; rejects one that is too large. */
+async function readJson(req: http.IncomingMessage): Promise<unknown> {
+  const body = await readBody(req);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(body.toString('utf8'));
   } catch {
     return undefined;
   }
 }
+
+/** A product as GET /products/{sku} shows it; its ETag is what If-Match must name. */
+const productEtag = (p: ProductRow) =>
+  etagOf(JSON.stringify({ sku: p.sku, name: p.name, priceCents: p.priceCents, stock: p.stock }));
+
+/** Orders accepted with 202 and not yet seen decided, for GET /orders/{id}/status. */
+const pending = new PendingOrders();
 
 /** Samples the service's own CPU for a while with V8's profiler (node:inspector). */
 async function cpuProfile(seconds: number): Promise<unknown> {
@@ -325,30 +349,71 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
         log('order not accepted: kafka unavailable', { error: (error as Error).message });
         return fail(req, res, 503, 'orders are paused, try again shortly', { 'retry-after': '5' });
       }
-      return json(res, 202, { orderId: parsed.data.id, status: 'accepted' } satisfies OrderAccepted);
+      pending.add(parsed.data.id);
+      // Where to ask how it went, and how soon (RFC 9110 §15.3.3): the status resource below.
+      return json(res, 202, { orderId: parsed.data.id, status: 'accepted' } satisfies OrderAccepted, {
+        location: `/orders/${parsed.data.id}/status`,
+        'retry-after': '1',
+      });
     }
 
-    // Catalogue upkeep: create a product or replace its name, price and stock. A demo service with no
-    // authentication; a real one would put this behind an admin role.
+    // Catalogue upkeep: create a product or replace its name, price and stock. Product writes need
+    // the catalog-admin role when auth is on. A write may name what it expects (optimistic locking):
+    // If-Match: "<etag from GET>" replaces only the version that was read; If-None-Match: * only creates.
     const product = /^\/products\/([A-Za-z0-9._-]{1,64})$/.exec(req.url ?? '');
+    if (req.method === 'GET' && product) {
+      const found = await readProduct(product[1]!);
+      return found ? cached(req, res, found) : fail(req, res, 404, 'product not found');
+    }
     if (req.method === 'PUT' && product) {
       if (await deniedAdmin(req, res)) return;
       const parsed = productUpsert.safeParse(await readJson(req));
       if (!parsed.success) return fail(req, res, 400, issues(parsed.error));
-      const { name, priceCents, stock } = parsed.data;
-      const sku = product[1]!; // the pattern's only group, so always present
-      const saved = await pool.query(
-        `INSERT INTO products (sku, name, price_cents, stock) VALUES ($1, $2, $3, $4)
-         ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, price_cents = EXCLUDED.price_cents, stock = EXCLUDED.stock
-         RETURNING (xmax = 0) AS created`,
-        [sku, name, priceCents, stock],
-      );
-      return json(res, saved.rows[0].created ? 201 : 200, {
-        sku,
-        name,
-        priceCents,
-        stock,
-      } satisfies ProductView);
+      const row: ProductRow = { sku: product[1]!, ...parsed.data };
+      const ifMatch = req.headers['if-match'];
+      const ifNoneMatch = req.headers['if-none-match'];
+      if (ifNoneMatch !== undefined && ifNoneMatch.trim() !== '*')
+        return fail(req, res, 400, 'on a write, If-None-Match may only be *');
+      const written = await writeProduct(row, {
+        ...(ifMatch
+          ? { ifMatch: (current) => matchesIfMatch(ifMatch, current && productEtag(current)) }
+          : {}),
+        ...(ifNoneMatch ? { createOnly: true } : {}),
+      });
+      if (written.kind === 'precondition-failed') return fail(req, res, 412, written.reason);
+      return json(res, written.created ? 201 : 200, written.product satisfies ProductView, {
+        etag: productEtag(written.product),
+      });
+    }
+
+    // Many products at once: multipart/form-data with a CSV file in the field `file` (header line
+    // sku,name,priceCents,stock). Lines that fail the product rules are refused by line number; the
+    // rest are written in one transaction.
+    if (req.method === 'POST' && req.url === '/products/import') {
+      if (await deniedAdmin(req, res)) return;
+      const type = req.headers['content-type'] ?? '';
+      if (!type.startsWith('multipart/form-data'))
+        return fail(req, res, 415, 'send the CSV as multipart/form-data, in a field named file');
+      const body = await readBody(req, MAX_UPLOAD_BYTES);
+      let file: FormDataEntryValue | null;
+      try {
+        // The platform's own multipart parser (undici), so no dependency for it.
+        file = (
+          await new Response(new Uint8Array(body), { headers: { 'content-type': type } }).formData()
+        ).get('file');
+      } catch {
+        return fail(req, res, 400, 'the body is not valid multipart/form-data');
+      }
+      if (!file || typeof file === 'string') return fail(req, res, 400, 'no file in the field named file');
+      const csv = parseProductCsv(await file.text(), ({ name, priceCents, stock, sku }) => {
+        if (!/^[A-Za-z0-9._-]{1,64}$/.test(sku))
+          return 'sku must be 1-64 letters, digits, dots, dashes or underscores';
+        const checked = productUpsert.safeParse({ name, priceCents, stock });
+        return checked.success ? undefined : issues(checked.error);
+      });
+      if (!csv.ok) return fail(req, res, 400, csv.error);
+      const counts = await importProducts(csv.products);
+      return json(res, 200, { ...counts, refused: csv.refused });
     }
 
     // Webhooks for order decisions (webhooks.ts), registered by a catalog admin.
@@ -369,15 +434,23 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     // A customer's orders, newest first, a page at a time: ?limit=1..100 (20) and ?after=<next>.
     const customer = /^\/customers\/([0-9a-f-]{36})\/orders(?:\?(.*))?$/i.exec(req.url ?? '');
     if (req.method === 'GET' && customer) {
-      const query = new URLSearchParams(customer[2] ?? '');
-      const limit = Number(query.get('limit') ?? 20);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-        return fail(req, res, 400, 'limit must be a whole number from 1 to 100');
-      const afterParam = query.get('after');
-      const after = afterParam ? decodeCursor(afterParam) : undefined;
-      if (afterParam && !after) return fail(req, res, 400, 'after is not a cursor from this service');
-      const page = await listCustomerOrders(customer[1]!, limit, after);
-      const link = nextLink(`/customers/${customer[1]}/orders`, { limit: String(limit), after: page.next });
+      const query = parseOrderListQuery(new URLSearchParams(customer[2] ?? ''));
+      if (!query.ok) return fail(req, res, 400, query.error);
+      const after = query.after ? decodeCursor(query.after) : undefined;
+      if (query.after && !after) return fail(req, res, 400, 'after is not a cursor from this service');
+      // A cursor runs one way: following it with the other sort would skip or repeat orders.
+      if (after && after.oldestFirst !== query.oldestFirst)
+        return fail(req, res, 400, 'after is a cursor for the other sort order');
+      const page = await listCustomerOrders(customer[1]!, query.limit, after, {
+        ...(query.status ? { status: query.status } : {}),
+        oldestFirst: query.oldestFirst,
+      });
+      const link = nextLink(`/customers/${customer[1]}/orders`, {
+        limit: String(query.limit),
+        status: query.status,
+        sort: query.oldestFirst ? 'createdAt' : undefined,
+        after: page.next,
+      });
       return cached(req, res, page, link ? { link } : {});
     }
 
@@ -393,6 +466,19 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
 
     const events = /^\/orders\/([0-9a-f-]{36})\/events$/i.exec(req.url ?? '');
     if (req.method === 'GET' && events) return streamOrderEvents(res, events[1]!);
+
+    // The status of an order accepted with 202: pending while it is being decided (poll again after
+    // Retry-After), then 303 See Other to the order itself.
+    const statusOf = /^\/orders\/([0-9a-f-]{36})\/status$/i.exec(req.url ?? '');
+    if (req.method === 'GET' && statusOf) {
+      const id = statusOf[1]!;
+      if (await readOrder(id)) {
+        pending.done(id);
+        return void res.writeHead(303, { location: `/orders/${id}`, ...SECURITY_HEADERS }).end();
+      }
+      if (pending.has(id)) return json(res, 200, { orderId: id, status: 'pending' }, { 'retry-after': '1' });
+      return fail(req, res, 404, 'no order with that id was accepted here');
+    }
 
     const match = /^\/orders\/([0-9a-f-]{36})$/i.exec(req.url ?? '');
     if (req.method === 'GET' && match) {

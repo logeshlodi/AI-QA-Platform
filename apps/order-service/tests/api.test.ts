@@ -46,6 +46,8 @@ describe('the OpenAPI document', () => {
       '/orders',
       '/orders/{id}',
       '/orders/{id}/events',
+      '/orders/{id}/status',
+      '/products/import',
       '/products/{sku}',
       '/readyz',
       '/webhooks',
@@ -165,7 +167,7 @@ describe('the OpenAPI document with auth on', () => {
       responses: Record<string, unknown>;
     };
     expect(put.security).toEqual([{ catalogAdmin: [] }]);
-    expect(Object.keys(put.responses).sort()).toEqual(['200', '201', '400', '401', '403']);
+    expect(Object.keys(put.responses).sort()).toEqual(['200', '201', '400', '401', '403', '412', '413']);
     expect(secured.components?.securitySchemes.catalogAdmin.flows.clientCredentials.tokenUrl).toBe(
       `${issuer}/protocol/openid-connect/token`,
     );

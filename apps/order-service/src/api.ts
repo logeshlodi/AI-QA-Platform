@@ -43,6 +43,12 @@ export const customerOrders = z.object({
   ),
   next: z.string().min(1).optional(),
 });
+export const orderPending = z.object({ orderId: z.uuid(), status: z.literal('pending') });
+export const productImport = z.object({
+  created: z.number().int().nonnegative(),
+  updated: z.number().int().nonnegative(),
+  refused: z.array(z.object({ line: z.number().int().min(2), reason: z.string().min(1) })),
+});
 export const health = z.object({ ready: z.boolean() });
 export const liveness = z.object({ live: z.literal(true) });
 export const webhookView = z.object({
@@ -94,6 +100,15 @@ const etag = {
 const notModified = { description: 'Unchanged since the ETag sent in If-None-Match', headers: etag };
 const idParam = { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } };
 const ifNoneMatch = { name: 'If-None-Match', in: 'header', schema: { type: 'string' } };
+const retryAfter = {
+  'Retry-After': { description: 'Seconds to wait before asking again', schema: { type: 'integer' } },
+};
+const skuParam = {
+  name: 'sku',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', pattern: SKU_PATTERN },
+};
 
 export interface DocumentOptions {
   serverUrl?: string;
@@ -156,7 +171,16 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           summary: 'Place an order; the outcome follows asynchronously',
           requestBody: { required: true, ...json(placedOrder, 'The order', 'input') },
           responses: {
-            '202': json(orderAccepted, 'Accepted and published to orders.placed'),
+            '202': {
+              ...json(orderAccepted, 'Accepted and published to orders.placed'),
+              headers: {
+                Location: {
+                  description: 'The status resource to poll: /orders/{id}/status',
+                  schema: { type: 'string' },
+                },
+                ...retryAfter,
+              },
+            },
             '400': error('Not JSON, or not a valid order (including a total that does not match its lines)'),
             '413': error('Request body over 64 KB'),
             '503': error('The service is still starting, or Kafka is unavailable (Retry-After)'),
@@ -177,6 +201,24 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           },
         },
       },
+      '/orders/{id}/status': {
+        get: {
+          operationId: 'orderStatus',
+          summary: 'Poll an order accepted with 202 until it is decided',
+          parameters: [idParam],
+          responses: {
+            '200': {
+              ...json(orderPending, 'Still being decided; ask again after Retry-After'),
+              headers: retryAfter,
+            },
+            '303': {
+              description: 'Decided: the order is at Location',
+              headers: { Location: { description: '/orders/{id}', schema: { type: 'string' } } },
+            },
+            '404': error('No order with that id was accepted by this instance, or it was too long ago'),
+          },
+        },
+      },
       '/customers/{id}/orders': {
         get: {
           operationId: 'listCustomerOrders',
@@ -192,8 +234,15 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             {
               name: 'after',
               in: 'query',
-              description: 'The `next` of the previous page',
+              description: 'The `next` of the previous page (it only works with the same sort)',
               schema: { type: 'string' },
+            },
+            { name: 'status', in: 'query', schema: { type: 'string', enum: ['confirmed', 'rejected'] } },
+            {
+              name: 'sort',
+              in: 'query',
+              description: '-createdAt: newest first; createdAt: oldest first',
+              schema: { type: 'string', enum: ['-createdAt', 'createdAt'], default: '-createdAt' },
             },
           ],
           responses: {
@@ -208,25 +257,86 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
               },
             },
             '304': notModified,
-            '400': error('limit out of range, or a cursor this service did not write'),
+            '400': error(
+              'An unknown parameter, limit, status or sort out of range, or a cursor this service did not write or wrote for the other sort',
+            ),
             '429': tooMany,
             '503': error('The database is unavailable for a moment (Retry-After)'),
           },
         },
       },
       '/products/{sku}': {
+        get: {
+          operationId: 'getProduct',
+          summary: 'A product, with the ETag a conditional write names',
+          parameters: [skuParam, ifNoneMatch],
+          responses: {
+            '200': { ...json(productView, 'The product'), headers: etag },
+            '304': notModified,
+            '404': error('No product with that sku'),
+          },
+        },
         put: {
           operationId: 'upsertProduct',
           summary: 'Create a product, or replace its name, price and stock',
           ...(auth ? { security: [{ catalogAdmin: [] }] } : {}),
           parameters: [
-            { name: 'sku', in: 'path', required: true, schema: { type: 'string', pattern: SKU_PATTERN } },
+            skuParam,
+            {
+              name: 'If-Match',
+              in: 'header',
+              description: 'Replace only the version with this ETag (from GET); * means "only if it exists"',
+              schema: { type: 'string' },
+            },
+            {
+              name: 'If-None-Match',
+              in: 'header',
+              description: '* creates only: refused with 412 when the product exists',
+              schema: { type: 'string', enum: ['*'] },
+            },
           ],
           requestBody: { required: true, ...json(productUpsert, 'The product', 'input') },
           responses: {
-            '200': json(productView, 'Replaced'),
-            '201': json(productView, 'Created'),
-            '400': error('Not a valid product'),
+            '200': { ...json(productView, 'Replaced'), headers: etag },
+            '201': { ...json(productView, 'Created'), headers: etag },
+            '400': error('Not a valid product, or If-None-Match other than *'),
+            '412': error('If-Match names an older version, or If-None-Match: * and the product exists'),
+            '413': error('Request body over 64 KB'),
+            ...refusals,
+          },
+        },
+      },
+      '/products/import': {
+        post: {
+          operationId: 'importProducts',
+          summary: 'Create or replace many products from a CSV file',
+          ...(auth ? { security: [{ catalogAdmin: [] }] } : {}),
+          requestBody: {
+            required: true,
+            content: {
+              'multipart/form-data': {
+                schema: {
+                  type: 'object',
+                  required: ['file'],
+                  properties: {
+                    file: {
+                      type: 'string',
+                      contentMediaType: 'text/csv',
+                      description: 'Header line sku,name,priceCents,stock, then one product a line',
+                    },
+                  },
+                },
+              },
+            },
+          },
+          responses: {
+            '200': json(
+              productImport,
+              'The good lines written in one transaction; the others refused by line',
+            ),
+            '400': error('Not multipart, no file, or not the expected header line'),
+            '413': error('Upload over 1 MB'),
+            '415': error('Not multipart/form-data'),
             ...refusals,
           },
         },

@@ -38,6 +38,14 @@ export const POSTGRES_SCHEMA = `
  * One page of a customer's orders, newest first, starting after a cursor ($2, $3) when there is
  * one. The data suite checks its plan reads orders_customer_recent and never sorts.
  */
+// A customer's orders a page at a time, newest first, optionally only one status ($5, NULL for all).
+// The status is a filter on the index range, not a second index: a customer has few orders per page.
 export const CUSTOMER_ORDERS_PAGE = `SELECT id, status, total_cents, currency, created_at FROM orders
      WHERE customer_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2::timestamptz, $3::uuid))
+       AND ($5::text IS NULL OR status = $5::text)
      ORDER BY created_at DESC, id DESC LIMIT $4`;
+/** The same, oldest first: the same index read backwards, so still no sort step. */
+export const CUSTOMER_ORDERS_PAGE_OLDEST = `SELECT id, status, total_cents, currency, created_at FROM orders
+     WHERE customer_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) > ($2::timestamptz, $3::uuid))
+       AND ($5::text IS NULL OR status = $5::text)
+     ORDER BY created_at ASC, id ASC LIMIT $4`;

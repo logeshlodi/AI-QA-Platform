@@ -4,7 +4,7 @@ import { config } from './config';
 import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
-import { CUSTOMER_ORDERS_PAGE, POSTGRES_SCHEMA } from './schema';
+import { CUSTOMER_ORDERS_PAGE, CUSTOMER_ORDERS_PAGE_OLDEST, POSTGRES_SCHEMA } from './schema';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
 // An idle connection that breaks (Postgres restarted) emits 'error' on the pool; without a handler
@@ -153,15 +153,19 @@ export interface OrderSummary {
 }
 
 /** Where the next page starts: the last order of this page, as an opaque string. */
-export const encodeCursor = (createdAt: string, id: string) =>
-  Buffer.from(`${createdAt}|${id}`, 'utf8').toString('base64url');
+/** A cursor holds where the page ended and which way the list runs, so it cannot be used the other way. */
+export const encodeCursor = (createdAt: string, id: string, oldestFirst = false) =>
+  Buffer.from(oldestFirst ? `${createdAt}|${id}|asc` : `${createdAt}|${id}`, 'utf8').toString('base64url');
 
 /** undefined for a cursor this service did not write. */
-export function decodeCursor(cursor: string): { createdAt: string; id: string } | undefined {
-  const [createdAt, id, extra] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
+export function decodeCursor(
+  cursor: string,
+): { createdAt: string; id: string; oldestFirst: boolean } | undefined {
+  const [createdAt, id, direction, extra] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
   if (extra !== undefined || !createdAt || !id) return undefined;
+  if (direction !== undefined && direction !== 'asc') return undefined;
   if (Number.isNaN(Date.parse(createdAt)) || !/^[0-9a-f-]{36}$/i.test(id)) return undefined;
-  return { createdAt, id };
+  return { createdAt, id, oldestFirst: direction === 'asc' };
 }
 
 /**
@@ -173,12 +177,14 @@ export async function listCustomerOrders(
   customerId: string,
   limit: number,
   after?: { createdAt: string; id: string },
+  { status, oldestFirst = false }: { status?: 'confirmed' | 'rejected'; oldestFirst?: boolean } = {},
 ): Promise<{ orders: OrderSummary[]; next?: string }> {
-  const rows = await pool.query(CUSTOMER_ORDERS_PAGE, [
+  const rows = await pool.query(oldestFirst ? CUSTOMER_ORDERS_PAGE_OLDEST : CUSTOMER_ORDERS_PAGE, [
     customerId,
     after?.createdAt ?? null,
     after?.id ?? null,
     limit + 1,
+    status ?? null,
   ]);
   const page = rows.rows.slice(0, limit).map((r) => ({
     id: r.id as string,
@@ -189,6 +195,114 @@ export async function listCustomerOrders(
   }));
   const last = page.at(-1);
   return rows.rowCount! > limit && last
-    ? { orders: page, next: encodeCursor(last.createdAt, last.id) }
+    ? { orders: page, next: encodeCursor(last.createdAt, last.id, oldestFirst) }
     : { orders: page };
+}
+
+export interface ProductRow {
+  sku: string;
+  name: string;
+  priceCents: number;
+  stock: number;
+}
+
+const productOf = (r: { sku: string; name: string; price_cents: number; stock: number }): ProductRow => ({
+  sku: r.sku,
+  name: r.name,
+  priceCents: r.price_cents,
+  stock: r.stock,
+});
+
+export async function readProduct(sku: string): Promise<ProductRow | undefined> {
+  const { rows } = await pool.query('SELECT sku, name, price_cents, stock FROM products WHERE sku = $1', [
+    sku,
+  ]);
+  return rows[0] ? productOf(rows[0]) : undefined;
+}
+
+export type ProductWrite =
+  | { kind: 'written'; created: boolean; product: ProductRow }
+  | { kind: 'precondition-failed'; reason: string };
+
+/**
+ * Creates or replaces a product, under the caller's preconditions (optimistic locking):
+ * - `ifMatch`: only if the product exists and `matches(its current ETag)`; the row is locked while
+ *   that is checked and written, so two writers holding the same ETag cannot both succeed.
+ * - `createOnly` (If-None-Match: *): only if there is no such product yet; the insert itself decides,
+ *   so two creators racing cannot both succeed either.
+ */
+export async function writeProduct(
+  product: ProductRow,
+  {
+    ifMatch,
+    createOnly,
+  }: { ifMatch?: (current: ProductRow | undefined) => boolean; createOnly?: boolean } = {},
+): Promise<ProductWrite> {
+  const values = [product.sku, product.name, product.priceCents, product.stock];
+  if (createOnly) {
+    const inserted = await pool.query(
+      `INSERT INTO products (sku, name, price_cents, stock) VALUES ($1, $2, $3, $4) ON CONFLICT (sku) DO NOTHING`,
+      values,
+    );
+    return inserted.rowCount === 1
+      ? { kind: 'written', created: true, product }
+      : { kind: 'precondition-failed', reason: 'the product already exists (If-None-Match: *)' };
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    if (ifMatch) {
+      const { rows } = await client.query(
+        'SELECT sku, name, price_cents, stock FROM products WHERE sku = $1 FOR UPDATE',
+        [product.sku],
+      );
+      if (!ifMatch(rows[0] ? productOf(rows[0]) : undefined)) {
+        await client.query('ROLLBACK');
+        return {
+          kind: 'precondition-failed',
+          reason: rows[0]
+            ? 'the product changed since that ETag was read (If-Match)'
+            : 'there is no such product to replace (If-Match)',
+        };
+      }
+    }
+    const saved = await client.query(
+      `INSERT INTO products (sku, name, price_cents, stock) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, price_cents = EXCLUDED.price_cents, stock = EXCLUDED.stock
+       RETURNING (xmax = 0) AS created`,
+      values,
+    );
+    await client.query('COMMIT');
+    return { kind: 'written', created: saved.rows[0].created as boolean, product };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** Creates or replaces many products in one transaction: all of them, or (on an error) none. */
+export async function importProducts(products: ProductRow[]): Promise<{ created: number; updated: number }> {
+  const client = await pool.connect();
+  let created = 0;
+  try {
+    await client.query('BEGIN');
+    for (const p of products) {
+      const saved = await client.query(
+        `INSERT INTO products (sku, name, price_cents, stock) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (sku) DO UPDATE SET name = EXCLUDED.name, price_cents = EXCLUDED.price_cents, stock = EXCLUDED.stock
+         RETURNING (xmax = 0) AS created`,
+        [p.sku, p.name, p.priceCents, p.stock],
+      );
+      if (saved.rows[0].created) created++;
+    }
+    await client.query('COMMIT');
+    return { created, updated: products.length - created };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
 }
