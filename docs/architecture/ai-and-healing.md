@@ -115,6 +115,19 @@ flowchart LR
   Q -- no --> F[failed]
 ```
 
+On the command line, `aiqa agents workflow <plan.json>` runs a plan from a file, and `--resume <id>`
+carries on a run that was stopped (Ctrl+C, a crash, a closed laptop) from its first unfinished step.
+`--list` shows the saved runs. The command knows three step kinds, all read-only: `parse-story`
+(`{ "story": "..." }`), `triage` (`{ "suite": "ui" }`) and `diagnose-flaky` (`{ "limit": 5 }`); a plan
+naming any other kind is refused before anything runs. `packages/cli/workflows/release-check.json` is
+a sample with all three:
+
+```bash
+npx pnpm aiqa agents workflow packages/cli/workflows/release-check.json --id release-check
+npx pnpm aiqa agents workflow --resume release-check   # after a stop: runs only what is left
+npx pnpm aiqa agents workflow --list
+```
+
 The sprint's gate is the first test in `packages/ai-agents/tests/workflow.test.ts`: a three-step run
 stopped after step two resumes from its checkpoint and ends with the same results as a run that was
 never stopped, running only the third step again.
