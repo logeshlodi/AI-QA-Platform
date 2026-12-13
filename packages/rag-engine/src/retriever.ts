@@ -66,10 +66,12 @@ export function knowledgeRetriever(
   if (!env.RAG_ENABLED) return { reason: 'RAG_ENABLED is not true' };
   if (env.RAG_STORE === 'sqlite' && !fs.existsSync(file))
     return { reason: 'there is no knowledge index yet: run pnpm aiqa rag index' };
+  if (env.RAG_STORE === 'pgvector' && !env.RAG_DATABASE_URL)
+    return { reason: 'RAG_STORE=pgvector needs RAG_DATABASE_URL' };
   let embedder: Promise<EmbeddingProvider> | undefined;
   const retriever: PassageSearch = async (query, options = {}) => {
     embedder ??= chooseEmbedder('auto', env).then((c) => c.embedder);
-    const store = openStore(env.RAG_STORE, file);
+    const store = openStore(env.RAG_STORE, file, env.RAG_DATABASE_URL);
     try {
       return await storeRetriever(store, await embedder, env.RAG_TOP_K)(query, options);
     } finally {

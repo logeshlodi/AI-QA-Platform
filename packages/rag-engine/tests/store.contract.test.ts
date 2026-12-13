@@ -5,10 +5,14 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
   contentHash,
+  fromVectorLiteral,
   MemoryVectorStore,
   normalize,
+  PgVectorStore,
   SqliteVectorStore,
+  storeContract,
   toFtsQuery,
+  toVectorLiteral,
   queryTerms,
 } from '@aiqa/rag-engine';
 import type { StoredChunk, VectorStore } from '@aiqa/rag-engine';
@@ -26,7 +30,7 @@ const chunk = (
 ): StoredChunk => ({
   id: `${p}#${i}`,
   path: p,
-  source: p.startsWith('docs/adr') ? 'adr' : 'docs',
+  source: 'docs',
   heading,
   text,
   hash: contentHash(p, heading, text),
@@ -34,127 +38,59 @@ const chunk = (
   ...extra,
 });
 
-const stores: [string, () => VectorStore][] = [
-  ['memory', () => new MemoryVectorStore()],
-  ['sqlite', () => new SqliteVectorStore(path.join(dir, `${Math.random().toString(36).slice(2)}.db`))],
+// pgvector runs here only when a database is given (RAG_TEST_DATABASE_URL); `pnpm stack:test` always
+// runs it, in the data suite, against the stack's pgvector container.
+const pgUrl = process.env.RAG_TEST_DATABASE_URL;
+const stores: [string, () => VectorStore, ((s: VectorStore) => Promise<void>) | undefined][] = [
+  ['memory', () => new MemoryVectorStore(), undefined],
+  [
+    'sqlite',
+    () => new SqliteVectorStore(path.join(dir, `${Math.random().toString(36).slice(2)}.db`)),
+    undefined,
+  ],
+  ...(pgUrl
+    ? ([
+        [
+          'pgvector',
+          () => new PgVectorStore(pgUrl, `rag_test_${Math.random().toString(36).slice(2, 10)}`),
+          async (s: VectorStore) => {
+            await (s as PgVectorStore).dropSchema();
+            await s.close();
+          },
+        ],
+      ] satisfies typeof stores)
+    : []),
 ];
 
-describe.each(stores)('%s store', (_name, make) => {
-  async function seeded() {
-    const store = make();
-    await store.replaceDocument({ path: 'docs/flaky.md', source: 'docs', hash: 'h1', chunks: 2 }, [
-      chunk('docs/flaky.md', 0, 'Flaky tests', 'A flaky test passes on retry. Quarantine it with a ticket.', {
-        vector: vec(1, 0, 0),
-      }),
-      chunk('docs/flaky.md', 1, 'Flaky tests > Causes', 'Timing, shared state and network calls.', {
-        vector: vec(0.8, 0.6, 0),
-      }),
-    ]);
-    await store.replaceDocument({ path: 'docs/adr/0006-store.md', source: 'adr', hash: 'h2', chunks: 1 }, [
-      chunk('docs/adr/0006-store.md', 0, 'Decision', 'The run store uses SQLite with a JSON fallback.', {
-        vector: vec(0, 0, 1),
-      }),
-    ]);
-    await store.replaceDocument({ path: 'run-history:x', source: 'run-history', hash: 'h3', chunks: 1 }, [
-      chunk('run-history:x', 0, '', 'Timeout waiting for the flaky checkout button.', {
-        trust: 'untrusted',
-        vector: vec(0.9, 0.1, 0),
-      }),
-    ]);
-    return store;
-  }
-
-  it('starts empty, keeps meta, and counts', async () => {
-    const store = make();
-    expect(await store.getMeta()).toBeUndefined();
-    await store.setMeta({ model: 'fake-3', dims: 3, chunkSize: 1500, builtAt: '2026-12-12T00:00:00.000Z' });
-    expect(await store.getMeta()).toEqual({
-      model: 'fake-3',
-      dims: 3,
-      chunkSize: 1500,
-      builtAt: '2026-12-12T00:00:00.000Z',
-    });
-    expect(await store.counts()).toEqual({ documents: 0, chunks: 0, vectors: 0 });
-    await store.close();
-  });
-
-  it('finds by keyword, best first, and nothing for stop words', async () => {
-    const store = await seeded();
-    const hits = await store.keywordSearch('how do I quarantine a flaky test', 5);
-    expect(hits[0]?.chunk.id).toBe('docs/flaky.md#0');
-    expect(hits.every((h, i) => i === 0 || (hits[i - 1] as typeof h).score >= h.score)).toBe(true);
-    expect(await store.keywordSearch('what is the', 5)).toEqual([]);
-    await store.close();
-  });
-
-  it('finds by vector, best first, and returns chunks without their vectors', async () => {
-    const store = await seeded();
-    const hits = await store.vectorSearch(vec(0, 0.1, 1), 2);
-    expect(hits[0]?.chunk.path).toBe('docs/adr/0006-store.md');
-    expect(hits).toHaveLength(2);
-    expect('vector' in (hits[0]?.chunk ?? {})).toBe(false);
-    await store.close();
-  });
-
-  it('filters by source and by trust', async () => {
-    const store = await seeded();
-    const adrOnly = await store.vectorSearch(vec(1, 0, 0), 5, { sources: ['adr'] });
-    expect(adrOnly.map((h) => h.chunk.source)).toEqual(['adr']);
-    const trusted = await store.keywordSearch('flaky', 5, { trustedOnly: true });
-    expect(trusted.length).toBeGreaterThan(0);
-    expect(trusted.every((h) => h.chunk.trust === 'trusted')).toBe(true);
-    await store.close();
-  });
-
-  it('replaces a document whole, removes one, and reuses vectors by hash', async () => {
-    const store = await seeded();
-    const keep = chunk(
-      'docs/flaky.md',
-      0,
-      'Flaky tests',
-      'A flaky test passes on retry. Quarantine it with a ticket.',
-    );
-    const byHash = await store.vectorsByHash([keep.hash, 'nope']);
-    expect([...byHash.keys()]).toEqual([keep.hash]);
-    expect(byHash.get(keep.hash)?.length).toBe(3);
-
-    await store.replaceDocument({ path: 'docs/flaky.md', source: 'docs', hash: 'h1b', chunks: 1 }, [
-      { ...keep, vector: byHash.get(keep.hash) },
-    ]);
-    expect(await store.getChunks(['docs/flaky.md#1', 'docs/flaky.md#0'])).toMatchObject([
-      { id: 'docs/flaky.md#0' },
-    ]);
-    expect(await store.keywordSearch('network', 5)).toEqual([]);
-
-    await store.removeDocument('run-history:x');
-    expect((await store.listDocuments()).map((d) => d.path).sort((a, b) => a.localeCompare(b))).toEqual([
-      'docs/adr/0006-store.md',
-      'docs/flaky.md',
-    ]);
-    expect(await store.counts()).toEqual({ documents: 2, chunks: 2, vectors: 2 });
-    await store.close();
-  });
-
-  it('keeps chunks with no vector for keyword search, and clears everything', async () => {
-    const store = make();
-    await store.replaceDocument({ path: 'docs/k.md', source: 'docs', hash: 'k', chunks: 1 }, [
-      chunk('docs/k.md', 0, 'Keyword', 'only keywords here'),
-    ]);
-    expect(await store.counts()).toEqual({ documents: 1, chunks: 1, vectors: 0 });
-    expect((await store.keywordSearch('keywords', 5)).length).toBe(1);
-    expect(await store.vectorSearch(vec(1, 0, 0), 5)).toEqual([]);
-    await store.setMeta({ model: 'none', dims: 0, chunkSize: 1500, builtAt: 'x' });
-    await store.clear();
-    expect(await store.getMeta()).toBeUndefined();
-    expect(await store.counts()).toEqual({ documents: 0, chunks: 0, vectors: 0 });
-    await store.close();
-  });
+describe.each(stores)('%s store', (_name, make, dispose) => {
+  for (const check of storeContract(make, dispose)) it(check.name, check.run);
 });
 
 describe('query helpers', () => {
   it('drops stop words and one-letter words, and quotes FTS terms so punctuation is safe', () => {
     expect(queryTerms('How do I fix a flaky "login" test?')).toEqual(['fix', 'flaky', 'login', 'test']);
     expect(toFtsQuery('flaky login')).toBe('"flaky" OR "login"');
+  });
+
+  it("writes and reads pgvector's text form", () => {
+    expect(toVectorLiteral(Float32Array.from([0.5, -1, 0]))).toBe('[0.5,-1,0]');
+    expect(Array.from(fromVectorLiteral('[0.5,-1,0]'))).toEqual([0.5, -1, 0]);
+    expect(fromVectorLiteral('[]')).toHaveLength(0);
+  });
+});
+
+describe('PgVectorStore', () => {
+  it('names only the database in messages, never the password', () => {
+    const store = new PgVectorStore('postgres://aiqa:secret@db:5432/rag');
+    expect(store.location).toBe('postgres:rag');
+    expect(new PgVectorStore('postgres://aiqa:secret@db:5432/rag', 'rag_x').location).toBe(
+      'postgres:rag/rag_x',
+    );
+    void store.close();
+  });
+
+  it('refuses a schema name that is not a plain identifier', () => {
+    expect(() => new PgVectorStore('postgres://db/rag', 'x; DROP TABLE y')).toThrow(/Not a schema name/);
   });
 });
 

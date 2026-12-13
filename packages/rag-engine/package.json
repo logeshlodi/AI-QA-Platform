@@ -10,7 +10,11 @@
     "@aiqa/interview-learning": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",
+    "pg": "catalog:",
     "typescript": "catalog:",
     "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/pg": "catalog:"
   }
 }

@@ -43,6 +43,20 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## RAG pipeline, Sprint R4: pgvector (Phase 10, 13 Dec)
+
+The knowledge index gains a pgvector store, for a shared index on Postgres (`RAG_STORE=pgvector`,
+`RAG_DATABASE_URL`). It passes the same seven contract checks as the SQLite and in-memory stores and
+finds the same passages: keyword search is BM25 in SQL over the same terms. The Docker stack and the
+Kubernetes chart gain `rag-db` (Postgres 17 with pgvector), and the data suite runs the contract
+against it.
+
+| Check                                  | Where                        | Result                                                                                     |
+| -------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| Store contract on memory and SQLite    | CI                           | 7 checks each in `rag-engine/tests/store.contract.test.ts`                                 |
+| Store contract on pgvector             | `pnpm stack:test`, k8s data  | 7 checks in `data-framework/tests/postgres/rag-store.spec.ts`, against `rag-db`            |
+| Golden set on pgvector, keywords alone | Local Postgres with pgvector | recall@5 0.85 (34 of 40), MRR 0.615, the same as SQLite (`pnpm rag:eval --store pgvector`) |
+
 ## RAG pipeline, Sprint R3: the agents search the index (Phase 10, 13 Dec)
 
 Triage, the Generator, the Planner and Healing review gain a `retrieve` tool over the knowledge index,

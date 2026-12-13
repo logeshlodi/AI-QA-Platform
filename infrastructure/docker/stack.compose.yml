@@ -23,6 +23,19 @@ services:
       timeout: 3s
       retries: 20
 
+  # The knowledge index on pgvector (Phase 10 R4, ADR 0020): RAG_STORE=pgvector with
+  # RAG_DATABASE_URL=postgres://aiqa:aiqa@localhost:5433/rag. Its own database, so the order
+  # service's Postgres keeps its own image and data.
+  rag-db:
+    image: pgvector/pgvector:1.0.0-pg17
+    environment: { POSTGRES_USER: aiqa, POSTGRES_PASSWORD: aiqa, POSTGRES_DB: rag }
+    ports: ['5433:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U aiqa -d rag']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   mongo:
     image: mongo:8.0
     ports: ['27017:27017']
@@ -339,6 +352,7 @@ services:
     environment:
       CI: 'true'
       DATABASE_URL: postgres://aiqa:aiqa@postgres:5432/shop
+      RAG_TEST_DATABASE_URL: postgres://aiqa:aiqa@rag-db:5432/rag
       MONGO_URL: mongodb://mongo:27017
       KAFKA_BROKERS: kafka:19092
       RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
@@ -367,3 +381,4 @@ services:
     depends_on:
       order-service: { condition: service_healthy }
       edge: { condition: service_healthy }
+      rag-db: { condition: service_healthy }

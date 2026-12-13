@@ -35,6 +35,8 @@ spec:
             - { name: WIREMOCK_URL, value: 'none' }
             - { name: JAEGER_URL, value: 'none' }
             - { name: PROMETHEUS_URL, value: 'http://prometheus:9090' }
+            # The pgvector store contract runs against the chart's rag-db.
+            - { name: RAG_TEST_DATABASE_URL, value: 'postgres://aiqa:aiqa@rag-db:5432/rag' }
             {{- include "aiqa.tokenEnv" . | nindent 12 }}
             {{- include "aiqa.testEnv" . | nindent 12 }}
           resources:

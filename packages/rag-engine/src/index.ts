@@ -8,6 +8,8 @@ export { FakeEmbedder, tokenize } from './embed/fake';
 export * from './store/store';
 export { MemoryVectorStore } from './store/memory';
 export { SqliteVectorStore, RAG_SCHEMA } from './store/sqlite';
+export { PgVectorStore, toVectorLiteral, fromVectorLiteral } from './store/pgvector';
+export { storeContract, type StoreCheck } from './store/contract';
 export * from './sources/files';
 export * from './sources/records';
 export * from './config';

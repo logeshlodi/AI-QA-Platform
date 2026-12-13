@@ -19,7 +19,8 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   a deterministic `FakeEmbedder` for tests and trials, and `NoEmbedder` for a keyword-only index.
 - **Stores** (`src/store/`): one `VectorStore` interface (ADR 0006). SQLite on Node's built-in driver
   (FTS5 for BM25, vectors as Float32 blobs, cosine in memory) is the default at `.aiqa/rag/index.db`;
-  an in-memory store backs the unit tests. Both pass the same contract tests. pgvector comes in R4.
+  an in-memory store backs the unit tests. pgvector joins them in R4 (below); all three pass the same
+  contract tests.
 - **Indexer** (`src/indexer.ts`): incremental twice over. An unchanged document is skipped; in a
   changed one, a chunk whose hash is already stored keeps its vector. A new chunk size re-chunks
   everything but still reuses vectors. Two embedding models are never mixed in one index.
@@ -64,6 +65,20 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   halves; the Jenkins nightly does this after `rag index` (parameter `RUN_RAG_AB`).
 - **MCP**: `knowledge_search` now follows the same switch: off unless `RAG_ENABLED=true`.
 
+## Sprint R4: pgvector
+
+- **pgvector store** (`src/store/pgvector.ts`): the same `VectorStore` on Postgres with the pgvector
+  extension, for a team that wants one shared index instead of a file per laptop. `RAG_STORE=pgvector`
+  and `RAG_DATABASE_URL` switch to it. Keyword search is BM25 in SQL over a column of the same stemmed
+  terms the other stores use, so a question finds the same passages whichever store holds them
+  (recall@5 0.85 on keywords alone, as SQLite). Vectors use the `<=>` cosine operator. Each store can
+  live in its own schema, so tests and evals never touch a real index.
+- **Contract** (`src/store/contract.ts`): seven checks every store must pass, run by the unit tests on
+  memory and SQLite, and on pgvector when `RAG_TEST_DATABASE_URL` is set. The data suite runs them
+  against the stack's `rag-db` (Docker and the Kubernetes chart), so `pnpm stack:test` covers it.
+- **Eval on pgvector**: `pnpm rag:eval --store pgvector` scores the golden set on a pgvector index in
+  its own schema and drops it afterwards.
+
 ## Use it
 
 ```bash
@@ -73,6 +88,7 @@ pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
+pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)
 pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to the run history
 RAG_ENABLED=true pnpm aiqa agents eval all --ab   # the agents with and without the retrieve tool
 ```
