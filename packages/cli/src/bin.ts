@@ -38,6 +38,7 @@ import {
   knowledgeRetriever,
   MemoryVectorStore,
   openStore,
+  PgVectorStore,
   readGolden,
   readNegatives,
   runAnswerEval,
@@ -46,6 +47,7 @@ import {
   type EmbedderChoice,
   type FaithfulnessJudge,
   type SearchFilter,
+  type VectorStore,
 } from '@aiqa/rag-engine';
 import { createProvider } from '@aiqa/ai-engine';
 import { trace } from './commands/trace';
@@ -1585,6 +1587,11 @@ rag
       .default('auto'),
   )
   .option('-k <n>', 'how many results count', (v) => Number.parseInt(v, 10), 5)
+  .addOption(
+    new Option('--store <kind>', 'where the eval builds its index: memory, or pgvector (RAG_DATABASE_URL)')
+      .choices(['memory', 'pgvector'])
+      .default('memory'),
+  )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
   .option(
     '--answers',
@@ -1602,6 +1609,7 @@ rag
       judge?: boolean;
       record?: boolean;
       out?: string;
+      store: 'memory' | 'pgvector';
     }) => {
       const env = loadEnv();
       if (opts.judge && !opts.answers) throw new Error('--judge scores answers: add --answers.');
@@ -1615,9 +1623,15 @@ rag
         throw new Error('--judge needs a judge model: set AI_ENABLED=true or AGENT_PROVIDER.');
       const started = new Date().toISOString();
       const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
-      // A fresh index in memory: the eval measures the pipeline on the repository as it is, and leaves
-      // the person's own index alone. Run history and decisions are left out so CI and laptop agree.
-      const store = new MemoryVectorStore();
+      // A fresh index: the eval measures the pipeline on the repository as it is, and leaves the
+      // person's own index alone. Run history and decisions are left out so CI and laptop agree.
+      // --store pgvector measures Postgres full-text and pgvector search in a schema of its own.
+      let store: VectorStore = new MemoryVectorStore();
+      if (opts.store === 'pgvector') {
+        if (!env.RAG_DATABASE_URL) throw new Error('--store pgvector needs RAG_DATABASE_URL.');
+        store = new PgVectorStore(env.RAG_DATABASE_URL, 'rag_eval');
+        await store.clear();
+      }
       await indexDocuments({
         store,
         embedder,
@@ -1724,6 +1738,8 @@ rag
         repo.close();
         console.log(`\nRecorded as run ${runId} in the run history (suite "rag").`);
       }
+      if (store instanceof PgVectorStore) await store.dropSchema();
+      await store.close();
       if (belowFloor) {
         console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
         process.exitCode = 1;

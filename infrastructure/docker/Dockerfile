@@ -24,6 +24,7 @@ COPY packages/load-tests/package.json packages/load-tests/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/mobile-framework/package.json packages/mobile-framework/
 COPY packages/playwright-framework/package.json packages/playwright-framework/
+COPY packages/rag-engine/package.json packages/rag-engine/
 COPY packages/reporting-engine/package.json packages/reporting-engine/
 COPY packages/self-healing-engine/package.json packages/self-healing-engine/
 COPY packages/shared/package.json packages/shared/

@@ -6,6 +6,8 @@ images:
   web: aiqa/web:dev
   keycloak: quay.io/keycloak/keycloak:26.7.0
   postgres: postgres:17-alpine
+  # Postgres 17 with pgvector, for the knowledge index store contract (rag-db)
+  ragDb: pgvector/pgvector:1.0.0-pg17
   mongo: mongo:8.0
   kafka: apache/kafka:4.3.2
   rabbitmq: rabbitmq:4.4.1-management

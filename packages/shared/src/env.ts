@@ -43,6 +43,8 @@ export const envSchema = z.object({
   RAG_EMBED_MODEL: z.string().min(1).default('nomic-embed-text'),
   // Where the index lives: Node's SQLite file in .aiqa/rag (default), memory (tests), or pgvector.
   RAG_STORE: z.enum(['sqlite', 'memory', 'pgvector']).default('sqlite'),
+  // The Postgres database for RAG_STORE=pgvector (the Docker stack's rag-db, or the cluster's).
+  RAG_DATABASE_URL: z.string().url().optional(),
   // Chunks given to a model per question: enough to answer, few enough for a CPU's context.
   RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
   // Largest chunk in characters; R0 compared 800, 1500 and 2500.

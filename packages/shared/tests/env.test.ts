@@ -31,11 +31,20 @@ describe('parseEnv', () => {
       RAG_MIN_SIMILARITY: 0.3,
       RAG_AGENTS: 'all',
     });
-    expect(parseEnv({ RAG_ENABLED: '1', RAG_STORE: 'pgvector', RAG_TOP_K: '4' })).toMatchObject({
+    expect(
+      parseEnv({
+        RAG_ENABLED: '1',
+        RAG_STORE: 'pgvector',
+        RAG_DATABASE_URL: 'postgres://aiqa:aiqa@rag-db:5432/rag',
+        RAG_TOP_K: '4',
+      }),
+    ).toMatchObject({
       RAG_ENABLED: true,
       RAG_STORE: 'pgvector',
+      RAG_DATABASE_URL: 'postgres://aiqa:aiqa@rag-db:5432/rag',
       RAG_TOP_K: 4,
     });
+    expect(parseEnv({}).RAG_DATABASE_URL).toBeUndefined();
   });
 
   it('refuses a retrieval store it does not know and a top-k outside 1..20', () => {

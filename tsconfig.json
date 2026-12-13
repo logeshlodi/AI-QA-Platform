@@ -11,6 +11,7 @@
       "@aiqa/ai-agents": ["./packages/ai-agents/src/index.ts"],
       "@aiqa/templates": ["./packages/templates/src/index.ts"],
       "@aiqa/rag-engine": ["./packages/rag-engine/src/index.ts"],
+      "@aiqa/rag-engine/serve": ["./packages/rag-engine/src/serve.ts"],
       "@aiqa/mcp-server": ["./packages/mcp-server/src/index.ts"],
       "@aiqa/playwright-framework": ["./packages/playwright-framework/src/index.ts"],
       "@aiqa/api-framework": ["./packages/api-framework/src/index.ts"],

@@ -6,6 +6,7 @@ import { NoEmbedder } from './embed/provider';
 import { OllamaEmbedder } from './embed/ollama';
 import { FakeEmbedder } from './embed/fake';
 import { MemoryVectorStore } from './store/memory';
+import { PgVectorStore } from './store/pgvector';
 import { SqliteVectorStore } from './store/sqlite';
 import type { VectorStore } from './store/store';
 
@@ -49,11 +50,16 @@ export async function chooseEmbedder(
   return { embedder: ollama, reason: `${env.RAG_EMBED_MODEL} on Ollama` };
 }
 
-/** Opens the configured store. pgvector arrives in R4; until then it is refused with a reason. */
-export function openStore(kind: Env['RAG_STORE'] = loadEnv().RAG_STORE, file = RAG_INDEX_FILE): VectorStore {
+/** Opens the configured store: the SQLite file, or pgvector at `databaseUrl` (refused with a reason without one). */
+export function openStore(
+  kind: Env['RAG_STORE'] = loadEnv().RAG_STORE,
+  file = RAG_INDEX_FILE,
+  databaseUrl: string | undefined = kind === 'pgvector' ? loadEnv().RAG_DATABASE_URL : undefined,
+): VectorStore {
   if (kind === 'memory') return new MemoryVectorStore();
   if (kind === 'pgvector') {
-    throw new Error('RAG_STORE=pgvector is not built yet (Phase 10 R4). Use sqlite, the default.');
+    if (!databaseUrl) throw new Error('RAG_STORE=pgvector needs RAG_DATABASE_URL (see .env.example).');
+    return new PgVectorStore(databaseUrl);
   }
   return new SqliteVectorStore(file);
 }

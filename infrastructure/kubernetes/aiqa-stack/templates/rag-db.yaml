@@ -1,0 +1,37 @@
+# rag-db: Postgres with the pgvector extension, for the knowledge index's pgvector store
+# (RAG_STORE=pgvector). Only the data suite's store contract uses it here; it starts empty like
+# the shop database, because the contract makes and drops its own schema.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-db
+  labels:
+    app: rag-db
+    {{- include "aiqa.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: rag-db } }
+  template:
+    metadata: { labels: { app: rag-db } }
+    spec:
+      # No Kubernetes API access needed: no service account token in the pod.
+      automountServiceAccountToken: false
+      containers:
+        - name: rag-db
+          image: {{ .Values.images.ragDb }}
+          env:
+            - { name: POSTGRES_USER, value: aiqa }
+            - { name: POSTGRES_PASSWORD, value: aiqa }
+            - { name: POSTGRES_DB, value: rag }
+          ports: [{ containerPort: 5432 }]
+          readinessProbe:
+            exec: { command: ['pg_isready', '-U', 'aiqa', '-d', 'rag'] }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi, ephemeral-storage: 1Gi }
+          volumeMounts: [{ name: data, mountPath: /var/lib/postgresql/data }]
+      volumes: [{ name: data, emptyDir: {} }]
+---
+{{ include "aiqa.service" (dict "name" "rag-db" "port" 5432) }}

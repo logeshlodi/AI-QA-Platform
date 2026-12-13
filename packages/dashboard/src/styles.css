@@ -656,6 +656,51 @@ button:disabled {
   display: grid;
   gap: 16px;
 }
+/* Ask the docs (apps/web chat page) */
+.aiqa-docs {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.aiqa-docs__option {
+  justify-self: start;
+  font-size: 0.9rem;
+}
+.aiqa-docs__option[aria-pressed='true'] {
+  border-color: var(--link);
+  font-weight: 600;
+}
+.aiqa-docs__option[aria-pressed='true']::before {
+  content: '\2713\00a0' / ''; /* shown, but not part of the button's name: aria-pressed says it */
+}
+.aiqa-docs__result h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+.aiqa-docs__answer {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+.aiqa-docs__sources {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-left: 24px;
+}
+.aiqa-docs__sources li:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.aiqa-docs__untrusted {
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.aiqa-docs__excerpt {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
 
 /* Changes a viewer sent from the chat, waiting in the admin area. */
 .aiqa-requests {

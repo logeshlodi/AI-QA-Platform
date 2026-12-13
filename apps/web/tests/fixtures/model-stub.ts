@@ -51,6 +51,12 @@ export function script(body: Body): Reply {
   const system = text(messages.find((m) => m.role === 'system')?.content);
   if (/You explore a web application/.test(system)) return explore(text(messages.at(-1)?.content));
   if (/usability reviewer applying Nielsen/.test(system)) return usability();
+  // "Ask the docs": an answer that cites the first source it was given, as a grounded model would.
+  if (/You answer questions about a test automation platform from its own documents/.test(system))
+    return {
+      kind: 'text',
+      text: 'AI features are off by default, so every feature works without a model [1].',
+    };
   const offered = new Set((body.tools ?? []).map((t) => t.function.name));
   const last = messages[messages.length - 1]!;
   const question = text([...messages].reverse().find((m) => m.role === 'user')?.content).toLowerCase();

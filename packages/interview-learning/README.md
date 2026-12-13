@@ -17,5 +17,5 @@ In a quiz, think through your answer, press Enter to see the outline, then mark 
 At the end you get the files to go back to for the ones you missed.
 
 Topics follow the learning path: framework, locators, waiting, network, api, data, ai, performance,
-contracts, security, platform. Questions live in [`src/bank.ts`](src/bank.ts); add one by copying an
+contracts, security, platform, rag. Questions live in [`src/bank.ts`](src/bank.ts); add one by copying an
 entry, and run `pnpm test:unit` to check its paths.

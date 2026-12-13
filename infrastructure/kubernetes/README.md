@@ -33,6 +33,7 @@ with kind 0.33.0 (Kubernetes 1.37), Helm 4.3.2 and Docker Desktop on Windows.
 | Web app           | `web:3200`                | http://localhost:30200 |
 | Keycloak          | `keycloak:8080`           | http://localhost:30180 |
 | Postgres          | `postgres:5432`           | localhost:30432        |
+| pgvector (rag-db) | `rag-db:5432`             | in the cluster only    |
 | MongoDB           | `mongo:27017`             | localhost:30017        |
 | Kafka             | `kafka:19092`             | localhost:30092        |
 | Loki, Tempo       | `loki:3100`, `tempo:3200` | through Grafana        |

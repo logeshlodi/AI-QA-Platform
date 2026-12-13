@@ -65,6 +65,8 @@ export const config = {
     ),
     /** Feature flags and A/B variants (src/lib/flags.ts); missing means every flag is off. */
     flags: env('AIQA_WEB_FLAGS', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'web-flags.json')),
+    /** The knowledge index "Ask the docs" searches (pnpm aiqa rag index); with RAG_STORE=sqlite. */
+    ragIndex: env('AIQA_RAG_INDEX', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'rag', 'index.db')),
     /** Chat budgets and switches the admin area changes. */
     settings: env(
       'AIQA_WEB_SETTINGS',

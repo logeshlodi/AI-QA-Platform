@@ -82,6 +82,11 @@
       "title": "A feature flag shows each person one variant, the same one every time, and only while it is on"
     },
     {
+      "id": "WEB-9",
+      "area": "platform",
+      "title": "Ask the docs answers only from sources it found, links each citation to its source, and says why when it cannot answer"
+    },
+    {
       "id": "MOB-1",
       "area": "mobile",
       "title": "The demo Android apps' main flows work on an emulator"

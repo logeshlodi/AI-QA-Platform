@@ -14,6 +14,8 @@ export default defineConfig({
       '@aiqa/interview-learning': pkg('interview-learning'),
       '@aiqa/ai-agents': pkg('ai-agents'),
       '@aiqa/templates': pkg('templates'),
+      // Before the package itself: an alias also matches what follows it after a slash.
+      '@aiqa/rag-engine/serve': path.resolve(__dirname, 'packages/rag-engine/src/serve.ts'),
       '@aiqa/rag-engine': pkg('rag-engine'),
     },
   },

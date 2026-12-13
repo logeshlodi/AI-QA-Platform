@@ -18,6 +18,7 @@
     "@aiqa/ai-agents": "workspace:*",
     "@aiqa/dashboard": "workspace:*",
     "@aiqa/mcp-server": "workspace:*",
+    "@aiqa/rag-engine": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/self-healing-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",

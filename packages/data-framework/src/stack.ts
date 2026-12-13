@@ -4,6 +4,8 @@
  */
 export const stack = {
   databaseUrl: process.env.DATABASE_URL ?? 'postgres://aiqa:aiqa@localhost:5432/shop',
+  /** The knowledge index's pgvector database (rag-db); "none" where it is not deployed. */
+  ragDatabaseUrl: process.env.RAG_TEST_DATABASE_URL ?? 'postgres://aiqa:aiqa@localhost:5433/rag',
   mongoUrl: process.env.MONGO_URL ?? 'mongodb://localhost:27017',
   mongoDb: process.env.MONGO_DB ?? 'shop',
   kafkaBrokers: (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),

@@ -40,8 +40,11 @@ describe('chooseEmbedder', () => {
 });
 
 describe('openStore', () => {
-  it('opens memory, and refuses pgvector until R4', () => {
+  it('opens memory, and pgvector only with a database URL', async () => {
     expect(openStore('memory').kind).toBe('memory');
-    expect(() => openStore('pgvector')).toThrow(/R4/);
+    expect(() => openStore('pgvector', undefined, undefined)).toThrow(/RAG_DATABASE_URL/);
+    const pg = openStore('pgvector', undefined, 'postgres://aiqa:aiqa@localhost:5433/rag');
+    expect(pg).toMatchObject({ kind: 'pgvector', location: 'postgres:rag' });
+    await pg.close();
   });
 });

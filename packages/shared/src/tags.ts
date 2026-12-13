@@ -42,6 +42,7 @@ export const TAGS = {
     '@rabbitmq': 'RabbitMQ',
     '@email': 'mail the stack sends, caught and read in Mailpit',
     '@flags': 'feature flags and A/B variants',
+    '@rag': 'retrieval over the knowledge index (search, cited answers)',
     '@healing': 'self-healing',
     '@ai': 'needs a model',
     '@exploratory': 'explores the app on its own instead of following a script',

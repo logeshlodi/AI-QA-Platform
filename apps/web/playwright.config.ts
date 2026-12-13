@@ -24,6 +24,9 @@ const appEnv = {
   AIQA_UX_SCORECARD: path.join(DATA, 'ux-scorecard.json'),
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
   AIQA_WEB_FLAGS: path.join(DATA, 'web-flags.json'),
+  // "Ask the docs" on the seeded keyword-only index (tests/fixtures/seed.ts).
+  RAG_ENABLED: 'true',
+  AIQA_RAG_INDEX: path.join(DATA, 'rag', 'index.db'),
   AGENT_PROVIDER: 'openai-compatible',
   AGENT_BASE_URL: `http://localhost:${MODEL_PORT}/v1`,
   AGENT_MODEL: 'stub',

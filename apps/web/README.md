@@ -8,6 +8,9 @@ of the Phase 5 plan: one app):
 - **Chat** (`/chat`): questions answered from the platform's MCP tools, streamed. A change the
   assistant asks for (`quarantine_test`) becomes an approval card; only a `platform-admin` can approve
   it, anyone can refuse it (ADR 0016).
+  Under it, **Ask the docs**: one question answered from the platform's knowledge index (ADR 0020),
+  each `[n]` linked to its source; the sources alone, with the reason, when no model is available. Off
+  unless `RAG_ENABLED=true` and the index exists (`pnpm aiqa rag index`).
 - **Admin** (`/admin`, `platform-admin` only): the model in use (from `.env`, key never shown), the
   chat's step and time budget, whether the chat may ask for changes at all, and the quarantined tests.
 
@@ -30,19 +33,20 @@ role again itself (`requireViewer`), so a matcher change cannot expose a page.
 
 ## Settings
 
-| Variable                                              | Default                                        |
-| ----------------------------------------------------- | ---------------------------------------------- |
-| `APP_URL`                                             | `http://localhost:3200` (redirect URIs use it) |
-| `SESSION_SECRET`                                      | required for `next start`; 32+ characters      |
-| `AUTH_ISSUER`                                         | `http://localhost:8180/realms/aiqa`            |
-| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`                | `web`, the realm's published test secret       |
-| `AUTH_ROLE`                                           | `dashboard-viewer`                             |
-| `AIQA_HISTORY_DIR`, `AIQA_HEAL_DIR`, `AIQA_AGENT_LOG` | the repository's own `.aiqa` folders           |
+| Variable                                              | Default                                                                                     |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `APP_URL`                                             | `http://localhost:3200` (redirect URIs use it)                                              |
+| `SESSION_SECRET`                                      | required for `next start`; 32+ characters                                                   |
+| `AUTH_ISSUER`                                         | `http://localhost:8180/realms/aiqa`                                                         |
+| `AUTH_CLIENT_ID`, `AUTH_CLIENT_SECRET`                | `web`, the realm's published test secret                                                    |
+| `AUTH_ROLE`                                           | `dashboard-viewer`                                                                          |
+| `AIQA_HISTORY_DIR`, `AIQA_HEAL_DIR`, `AIQA_AGENT_LOG` | the repository's own `.aiqa` folders                                                        |
+| `RAG_ENABLED`, `AIQA_RAG_INDEX`                       | `false`, `.aiqa/rag/index.db` (Ask the docs; `RAG_STORE=pgvector` reads `RAG_DATABASE_URL`) |
 
 ## Tests
 
-`pnpm test:web` seeds a fixed data set (`tests/fixtures/seed.ts`: 12 runs, 2 heals, 3 agent runs),
-builds the app and starts it on that data, then:
+`pnpm test:web` seeds a fixed data set (`tests/fixtures/seed.ts`: 12 runs, 2 heals, 3 agent runs, a
+three-document keyword-only knowledge index), builds the app and starts it on that data, then:
 
 | Project     | Specs                               | What                                                                                                                                             |
 | ----------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
