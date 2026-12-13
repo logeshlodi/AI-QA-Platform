@@ -33,6 +33,7 @@ export * from './review/agent';
 export * from './kit-eval';
 export * from './contracts';
 export * from './handoffs';
+export * from './supervisor';
 export * from './story/parse';
 export * from './trace/summary';
 export { readZip } from './trace/zip';

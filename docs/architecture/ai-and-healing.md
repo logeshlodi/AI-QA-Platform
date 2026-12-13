@@ -63,6 +63,16 @@ flowchart TB
 The engine never returns a guess: one clear winner or a refusal with what it saw. Code only changes
 through a patch a person accepts; no agent pushes or merges.
 
+## Supervisor and sub-agents
+
+`supervise()` (`packages/ai-agents/src/supervisor.ts`) lets one agent hand parts of a task to
+others. Each sub-agent names the hand-off contract it accepts and the one it gives back
+(`packages/ai-agents/src/handoffs.ts`); both are checked at the boundary, so bad
+input is refused before the sub-agent runs and bad output is refused before the supervisor sees it.
+Refusals and failures come back to the supervisor as results it can act on, not as exceptions. The
+whole task shares one budget (8 hand-offs and 100,000 tokens by default), each sub-agent is told
+what is left when it starts, and tokens spent on a refused answer still count.
+
 ## Agent communication
 
 ```mermaid
