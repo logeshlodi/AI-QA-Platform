@@ -225,7 +225,7 @@ export function createPlatformServer(data: PlatformData): McpServer {
       if (!data.knowledge) {
         return reply({
           mode: 'off',
-          note: 'There is no knowledge index here: run pnpm aiqa rag index.',
+          note: 'Knowledge search is off: set RAG_ENABLED=true and run pnpm aiqa rag index.',
           hits: [],
         });
       }

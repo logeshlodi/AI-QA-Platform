@@ -29,6 +29,7 @@ describe('parseEnv', () => {
       RAG_TOP_K: 6,
       RAG_CHUNK_SIZE: 1500,
       RAG_MIN_SIMILARITY: 0.3,
+      RAG_AGENTS: 'all',
     });
     expect(parseEnv({ RAG_ENABLED: '1', RAG_STORE: 'pgvector', RAG_TOP_K: '4' })).toMatchObject({
       RAG_ENABLED: true,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
-import type { RunLog } from '../log';
+import type { RunLog, ToolCallRecord } from '../log';
 import type { ModelChoice } from '../model';
+import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import type { TestPlan } from '../planner/agent';
 
@@ -88,7 +89,16 @@ function promptFor(input: GenerateInput, previous?: { code: string; errors: stri
 export async function generateSpec(
   input: GenerateInput,
   check: SpecCheck,
-  options: { model?: ModelChoice; log?: RunLog; maxAttempts?: number; timeoutMs?: number } = {},
+  options: {
+    model?: ModelChoice;
+    log?: RunLog;
+    maxAttempts?: number;
+    timeoutMs?: number;
+    /** Search over the repo's specs, page objects and domain records (RAG_ENABLED). */
+    retriever?: Retriever;
+    /** Tool calls per attempt when the retriever is given. Default 2. */
+    maxToolCalls?: number;
+  } = {},
 ): Promise<GenerateResult> {
   const started = Date.now();
   const model = options.model;
@@ -96,6 +106,7 @@ export async function generateSpec(
   const maxAttempts = options.maxAttempts ?? 2;
   let previous: { code: string; errors: string } | undefined;
   const tokens = { input: 0, output: 0 };
+  const toolCalls: ToolCallRecord[] = [];
   let attempts = 0;
   let result: GenerateResult = { status: 'failed', attempts: 0 };
 
@@ -107,15 +118,16 @@ export async function generateSpec(
         agent: 'generator',
         model: model.model,
         modelLabel: model.label,
-        system: GENERATOR_SYSTEM,
+        system: options.retriever ? `${GENERATOR_SYSTEM}\n${RETRIEVE_HINT}` : GENERATOR_SYSTEM,
         prompt: promptFor(input, previous),
-        tools: [],
+        tools: options.retriever ? [retrieveTool('generator', options.retriever)] : [],
         output: specSchema,
-        maxToolCalls: 0,
+        maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
         timeoutMs: options.timeoutMs,
       });
       tokens.input += run.tokens.input;
       tokens.output += run.tokens.output;
+      toolCalls.push(...run.toolCalls);
       code = repairSpec(run.output.code.replace(/^```\w*\n|```\s*$/g, ''), input.file);
     } catch (error) {
       result = {
@@ -144,7 +156,7 @@ export async function generateSpec(
       fallbackReason: result.status === 'failed' ? errorSummary(result.errors) : undefined,
       input: { scenario: input.scenario.title, file: input.file },
       output: { status: result.status, attempts: result.attempts },
-      toolCalls: [],
+      toolCalls,
       tokens,
     }),
   );

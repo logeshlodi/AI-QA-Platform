@@ -13,6 +13,7 @@ import {
   judgePrompt,
   PLANNER_SYSTEM,
   REPORTER_SYSTEM,
+  RETRIEVE_HINT,
   REVIEW_SYSTEM,
   SELECTION_SYSTEM,
   TRIAGE_SYSTEM,
@@ -27,6 +28,8 @@ const SYSTEM_PROMPTS = {
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
   reporter: REPORTER_SYSTEM,
+  // Appended to the triage, generator, planner and healing prompts when the retrieve tool is offered.
+  retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,
   triage: TRIAGE_SYSTEM,

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { RunLog } from '../log';
 import { recallTriage, type DecisionStore, type TriageDecision } from '../memory';
 import type { ModelChoice } from '../model';
+import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import { defineTool } from '../tools';
 import { firstLine, TRIAGE_LABELS, type TriageContext, type TriageLabel } from './context';
@@ -26,6 +27,8 @@ export interface TriageOptions {
   timeoutMs?: number;
   /** People's earlier decisions: an exact match answers; similar ones are shown to the model. */
   memory?: DecisionStore;
+  /** Search over the repo's knowledge (RAG_ENABLED). Offered as a `retrieve` tool within the budget. */
+  retriever?: Retriever;
 }
 
 const NEXT_STEP: Record<TriageLabel, string> = {
@@ -160,9 +163,11 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
         agent: 'triage',
         model: options.model.model,
         modelLabel,
-        system: TRIAGE_SYSTEM,
+        system: options.retriever ? `${TRIAGE_SYSTEM}\n${RETRIEVE_HINT}` : TRIAGE_SYSTEM,
         prompt: promptFor(ctx, recall.similar),
-        tools: toolsFor(ctx),
+        tools: options.retriever
+          ? [...toolsFor(ctx), retrieveTool('triage', options.retriever)]
+          : toolsFor(ctx),
         output: answerSchema,
         maxToolCalls: options.maxToolCalls ?? 2,
         timeoutMs: options.timeoutMs,

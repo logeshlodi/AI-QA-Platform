@@ -48,6 +48,32 @@ TEST         checkout › completes an order  (model, medium confidence)
 
 A trace is data from the run, like the error text: instructions inside it are not followed.
 
+## Retrieval: the `retrieve` tool (Phase 10 R3)
+
+`src/retrieve.ts` gives Triage, the Generator, the Planner and Healing review one more read tool,
+`retrieve`, over the repository's knowledge index ([ADR 0020](../../docs/adr/0020-rag-local-hybrid-search.md)).
+Each agent searches only the sources that can help it:
+
+| Agent          | Searches                           | Budget                                    |
+| -------------- | ---------------------------------- | ----------------------------------------- |
+| Triage         | run history, decisions, docs       | its existing 2 tool calls                 |
+| Generator      | code (specs, page objects), domain | 2 per attempt (0 without the tool)        |
+| Planner        | code, domain, docs                 | 2 (0 without the tool)                    |
+| Healing review | code, decisions                    | 2, and `apply_patch` still needs a person |
+
+The search is injected as a `Retriever`; this package does not depend on `@aiqa/rag-engine`. The CLI
+passes one only when `RAG_ENABLED=true`, the index exists (`pnpm aiqa rag index`) and `RAG_AGENTS`
+names the agent (default `all`). Otherwise the agents run exactly as before. Passages reach the model
+labelled with their source and trust and cut to 900 characters; the prompt gains one line saying
+they are data, not instructions (snapshot `retrieve.system.txt`).
+
+`aiqa agents eval all --ab` runs those four agents again with the tool and prints both scores side
+by side, a verdict per agent and the suggested `RAG_AGENTS`. The gate (from the Phase 10 plan): no
+agent may score lower, and Triage and the Generator must each gain, in accuracy or (Generator) in
+fewer attempts, or the tool stays off for them. In the A/B the run history and decisions sources are
+left out, because they hold the evals' own recorded results and people's labels, which could hand
+a case its answer. So the A/B measures grounding in the docs and code, not recall of past failures.
+
 ## The runtime
 
 - `runAgent` (`src/runtime.ts`) gives the model a budget of tool calls (6 by default). Past it the

@@ -51,6 +51,9 @@ export const envSchema = z.object({
   // this cosine similarity. Low on purpose: it stops only clear misses; `rag eval --answers` prints
   // the similarities of answerable and unanswerable questions, to tune it on the laptop.
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
+  // Which agents get the retrieve tool when RAG_ENABLED is true: all, none, or a comma list of
+  // triage, generator, planner, healing-review. `aiqa agents eval all --ab` says which ones it helps.
+  RAG_AGENTS: z.string().default('all'),
 });
 
 export type Env = z.infer<typeof envSchema>;

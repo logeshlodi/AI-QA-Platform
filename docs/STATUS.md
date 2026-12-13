@@ -43,6 +43,25 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## RAG pipeline, Sprint R3: the agents search the index (Phase 10, 13 Dec)
+
+Triage, the Generator, the Planner and Healing review gain a `retrieve` tool over the knowledge index,
+within their tool budgets, each searching only the sources that help it. It is off unless
+`RAG_ENABLED=true` and the index exists; `RAG_AGENTS` (default `all`) picks the agents. The MCP
+server's `knowledge_search` follows the same switch. `aiqa agents eval all --ab` runs the four agents
+with and without the tool, records both halves side by side, and suggests `RAG_AGENTS`. The Jenkins
+nightly does this after `rag index` (parameter `RUN_RAG_AB`). The A/B leaves the run history and
+decisions out of the search, since they hold the evals' own results and people's labels.
+
+| Check                                | Where                           | Result                                                                                                                   |
+| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Unit tests                           | CI                              | 10 in `ai-agents/tests/retrieve.test.ts`, 6 in `rag-engine/tests/retriever.test.ts`, 12 in `cli/tests/retrieval.test.ts` |
+| Prompt snapshot of the retrieve hint | CI                              | `retrieve.system.txt`                                                                                                    |
+| A/B, with and without (`--ab`)       | Windows laptop, Jenkins nightly | Not run yet: `pnpm aiqa rag index`, then `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`                      |
+
+Gate to close R3: no agent scores lower with the tool, and Triage and the Generator each gain on at
+least one measure, or the tool stays off for that agent (`RAG_AGENTS` lists only the agents that pass).
+
 ## RAG pipeline, Sprint R2: search, ask and the retrieval eval (Phase 10, 13 Dec)
 
 `pnpm aiqa rag search` merges BM25 and vector results by reciprocal rank fusion and falls back to

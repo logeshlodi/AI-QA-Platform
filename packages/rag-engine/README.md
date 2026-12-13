@@ -50,6 +50,20 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   the Jenkins nightly (`Jenkinsfile.agents-nightly`, stage "RAG evals"), not in GitHub's CI.
 - **MCP**: the platform's MCP server has a `knowledge_search` tool over the same index.
 
+## Sprint R3: the agents search the index
+
+- **Retriever** (`src/retriever.ts`): `knowledgeRetriever()` turns the laptop's index into a plain
+  search that gives passages (path, heading, line, source, trust, text, score). It is off unless
+  `RAG_ENABLED=true` and the index exists, and opens the store for each search, so a long-running
+  caller never holds the file while `rag index` rebuilds it. `storeRetriever()` does the same over a
+  store that stays open.
+- **Agents**: ai-agents' `retrieve` tool uses it in Triage, the Generator, the Planner and Healing
+  review, within each agent's tool budget. `RAG_AGENTS` (default `all`, or a comma list, or `none`)
+  says which agents get it. See the ai-agents README.
+- **A/B**: `aiqa agents eval all --ab` runs those agents with and without it and records both
+  halves; the Jenkins nightly does this after `rag index` (parameter `RUN_RAG_AB`).
+- **MCP**: `knowledge_search` now follows the same switch: off unless `RAG_ENABLED=true`.
+
 ## Use it
 
 ```bash
@@ -60,9 +74,10 @@ pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to the run history
+RAG_ENABLED=true pnpm aiqa agents eval all --ab   # the agents with and without the retrieve tool
 ```
 
 For vectors: `AI_ENABLED=true`, Ollama running, and `ollama pull nomic-embed-text` once. Without
 them the index is keyword-only, and adding vectors later needs no `--rebuild`.
 
-The agents' retrieve tool and the A/B evals come in R3; the web panel and pgvector in R4.
+The web panel and pgvector come in R4.
