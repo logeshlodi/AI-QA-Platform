@@ -87,7 +87,8 @@ export class ApiChecks {
   }
 
   private async record(method: string, url: string, response: APIResponse, ms: number): Promise<void> {
-    const path = new URL(url, 'http://relative.invalid').pathname;
+    // The base only lets a relative URL parse; it is never fetched, and only the path is kept.
+    const path = new URL(url, 'https://relative.invalid').pathname;
     const template = templateOf(this.contract.document, path);
     const call: CheckedCall = { method, path, status: response.status(), ms, problems: [] };
     this.calls.push(call);
