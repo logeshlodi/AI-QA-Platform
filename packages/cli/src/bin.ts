@@ -12,15 +12,28 @@ import {
   type TargetName,
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
-import { formatIndexReport, formatIndexStatus } from './commands/rag';
 import {
+  formatAsk,
+  formatHits,
+  formatIndexReport,
+  formatIndexStatus,
+  formatRetrievalEval,
+} from './commands/rag';
+import {
+  ask,
   chooseEmbedder,
   collectDocuments,
   indexDocuments,
   indexStatus,
+  MemoryVectorStore,
   openStore,
+  readGolden,
+  runRetrievalEval,
+  search as ragSearch,
   type EmbedderChoice,
+  type SearchFilter,
 } from '@aiqa/rag-engine';
+import { createProvider } from '@aiqa/ai-engine';
 import { trace } from './commands/trace';
 import { insideDir } from './commands/paths';
 import { Argument, Command, InvalidArgumentError, Option } from 'commander';
@@ -1327,6 +1340,15 @@ function throttle(print: (message: string) => void): (message: string) => void {
   };
 }
 
+/** The search filter from --source and --trusted-only. */
+function ragFilter(opts: { source?: string; trustedOnly?: boolean }): SearchFilter {
+  const sources = opts.source
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return { ...(sources?.length ? { sources } : {}), ...(opts.trustedOnly ? { trustedOnly: true } : {}) };
+}
+
 interface RagSourceOptions {
   runHistory: boolean;
   decisions: boolean;
@@ -1388,6 +1410,117 @@ rag
       if (opts.strict && !status.upToDate) process.exitCode = 1;
     } finally {
       await store.close();
+    }
+  });
+
+rag
+  .command('search')
+  .description('the chunks that best match a question: keyword and vector search merged')
+  .argument('<query...>', 'what to look for')
+  .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10))
+  .option(
+    '--source <names>',
+    'only these sources, comma-separated: adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
+  )
+  .option('--trusted-only', "leave out run errors and people's notes")
+  .option('--json', 'print the hits as JSON')
+  .action(
+    async (
+      words: string[],
+      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean },
+    ) => {
+      const env = loadEnv();
+      const { embedder } = await chooseEmbedder('auto', env);
+      const store = openStore(env.RAG_STORE);
+      try {
+        const result = await ragSearch({
+          store,
+          embedder,
+          query: words.join(' '),
+          topK: opts.top ?? env.RAG_TOP_K,
+          filter: ragFilter(opts),
+        });
+        console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
+      } finally {
+        await store.close();
+      }
+    },
+  );
+
+rag
+  .command('ask')
+  .description(
+    'an answer from the docs by the local model, every claim cited and checked; the sources alone when AI is off',
+  )
+  .argument('<question...>', 'the question')
+  .option('-k, --top <n>', 'how many sources the model reads (default RAG_TOP_K)', (v) =>
+    Number.parseInt(v, 10),
+  )
+  .option('--trusted-only', "leave out run errors and people's notes")
+  .action(async (words: string[], opts: { top?: number; trustedOnly?: boolean }) => {
+    const env = loadEnv();
+    const { embedder } = await chooseEmbedder('auto', env);
+    const store = openStore(env.RAG_STORE);
+    try {
+      const outcome = await ask({
+        store,
+        embedder,
+        llm: createProvider(env),
+        query: words.join(' '),
+        topK: opts.top ?? env.RAG_TOP_K,
+        filter: ragFilter(opts),
+        timeoutMs: env.OLLAMA_TIMEOUT_MS,
+      });
+      console.log(formatAsk(outcome));
+    } finally {
+      await store.close();
+    }
+  });
+
+rag
+  .command('eval')
+  .description(
+    'recall@k and MRR of retrieval on the golden questions (packages/rag-engine/eval/golden.jsonl)',
+  )
+  .addOption(
+    new Option(
+      '--embedder <name>',
+      'auto: Ollama when AI_ENABLED is true and the model answers, otherwise keyword-only',
+    )
+      .choices(['auto', 'ollama', 'fake', 'none'])
+      .default('auto'),
+  )
+  .option('-k <n>', 'how many results count', (v) => Number.parseInt(v, 10), 5)
+  .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
+  .option('--out <file>', 'also write the full report as JSON')
+  .action(async (opts: { embedder: EmbedderChoice; k: number; minRecall?: number; out?: string }) => {
+    const env = loadEnv();
+    const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
+    // A fresh index in memory: the eval measures the pipeline on the repository as it is, and leaves
+    // the person's own index alone. Run history and decisions are left out so CI and laptop agree.
+    const store = new MemoryVectorStore();
+    await indexDocuments({
+      store,
+      embedder,
+      documents: collectDocuments({ runHistory: false, decisions: false }),
+      chunkSize: env.RAG_CHUNK_SIZE,
+    });
+    const report = await runRetrievalEval(
+      readGolden(),
+      async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
+      opts.k,
+    );
+    console.log(formatRetrievalEval(report, reason));
+    if (opts.out) {
+      fs.mkdirSync(path.dirname(path.resolve(opts.out)), { recursive: true });
+      fs.writeFileSync(
+        opts.out,
+        `${JSON.stringify({ embedder: embedder.model, chunkSize: env.RAG_CHUNK_SIZE, ...report }, null, 2)}\n`,
+      );
+    }
+    if (opts.minRecall !== undefined && report.recall < opts.minRecall) {
+      console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
+      process.exitCode = 1;
     }
   });
 

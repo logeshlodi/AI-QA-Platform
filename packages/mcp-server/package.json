@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "dependencies": {
     "@aiqa/ai-agents": "workspace:*",
+    "@aiqa/rag-engine": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/self-healing-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",

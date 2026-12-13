@@ -763,6 +763,9 @@ importers:
       '@aiqa/ai-agents':
         specifier: workspace:*
         version: link:../ai-agents
+      '@aiqa/rag-engine':
+        specifier: workspace:*
+        version: link:../rag-engine
       '@aiqa/reporting-engine':
         specifier: workspace:*
         version: link:../reporting-engine
@@ -883,6 +886,9 @@ importers:
 
   packages/rag-engine:
     dependencies:
+      '@aiqa/ai-engine':
+        specifier: workspace:*
+        version: link:../ai-engine
       '@aiqa/interview-learning':
         specifier: workspace:*
         version: link:../interview-learning

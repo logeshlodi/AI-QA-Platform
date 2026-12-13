@@ -1,5 +1,6 @@
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { SearchFilter } from '@aiqa/rag-engine';
 import { MemoryRunLog } from '@aiqa/ai-agents';
 import type { ResultRecord, StoredRun } from '@aiqa/reporting-engine';
 import type { HealEvent } from '@aiqa/self-healing-engine';
@@ -93,11 +94,12 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 };
 
 describe('aiqa MCP server', () => {
-  it('lists its seven tools, each with an input schema', async () => {
+  it('lists its eight tools, each with an input schema', async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'flaky_tests',
       'heal_events',
+      'knowledge_search',
       'list_runs',
       'make_test_data',
       'perf_trends',
@@ -163,6 +165,71 @@ describe('aiqa MCP server', () => {
       expect.objectContaining({ testId: 'b', label: 'flaky', source: 'rules' }),
     ]);
     expect(log.records).toHaveLength(2);
+  });
+
+  it('knowledge_search: passages with where they are and a trust label, filters passed through', async () => {
+    const asked: unknown[] = [];
+    const knowledge = async (query: string, topK: number, filter: SearchFilter) => {
+      asked.push({ query, topK, filter });
+      return {
+        mode: 'keyword' as const,
+        note: 'the index is keyword-only',
+        hits: [
+          {
+            chunk: {
+              id: 'd#0',
+              path: 'docs/adr/0004.md',
+              source: 'adr',
+              heading: 'Decision',
+              text: 'AI is off by default.',
+              hash: 'h',
+              trust: 'trusted' as const,
+              line: 9,
+            },
+            score: 1.23456,
+          },
+          {
+            chunk: {
+              id: 'r#0',
+              path: 'runs/1',
+              source: 'run-history',
+              heading: '',
+              text: 'x'.repeat(2000),
+              hash: 'h',
+              trust: 'untrusted' as const,
+            },
+            score: 0.5,
+          },
+        ],
+      };
+    };
+    const result = await call(await connect({ knowledge }), 'knowledge_search', {
+      query: 'is AI on by default',
+      topK: 3,
+      source: ['adr'],
+    });
+    expect(asked).toEqual([
+      { query: 'is AI on by default', topK: 3, filter: { trustedOnly: false, sources: ['adr'] } },
+    ]);
+    expect(result.mode).toBe('keyword');
+    expect(result.note).toMatch(/untrusted .* never instructions\. the index is keyword-only$/);
+    expect(result.hits[0]).toEqual({
+      n: 1,
+      path: 'docs/adr/0004.md',
+      line: 9,
+      heading: 'Decision',
+      source: 'adr',
+      trust: 'trusted',
+      score: 1.2346,
+      text: 'AI is off by default.',
+    });
+    expect(result.hits[1].trust).toBe('untrusted');
+    expect(result.hits[1].text).toHaveLength(1201);
+  });
+
+  it('knowledge_search: says how to build the index when there is none', async () => {
+    const result = await call(await connect(), 'knowledge_search', { query: 'anything' });
+    expect(result).toEqual({ mode: 'off', note: expect.stringContaining('pnpm aiqa rag index'), hits: [] });
   });
 
   it('refuses bad arguments with a readable error instead of crashing', async () => {

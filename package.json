@@ -81,6 +81,7 @@
     "mcp:smoke": "node packages/mcp-server/scripts/smoke.mjs",
     "agents:eval:all": "tsx packages/cli/src/bin.ts agents eval all --record",
     "rag:spike": "node scripts/rag/spike.mjs",
+    "rag:eval": "tsx packages/cli/src/bin.ts rag eval",
     "web": "pnpm --filter @aiqa/web dev",
     "test:web": "pnpm --filter @aiqa/web test",
     "test:components": "pnpm --filter @aiqa/dashboard test",

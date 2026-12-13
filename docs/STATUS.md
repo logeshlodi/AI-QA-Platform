@@ -43,6 +43,24 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## RAG pipeline, Sprint R2: search, ask and the retrieval eval (Phase 10, 13 Dec)
+
+`pnpm aiqa rag search` merges BM25 and vector results by reciprocal rank fusion and falls back to
+keywords, saying why, when the index has no vectors or another model's. `pnpm aiqa rag ask` has the
+local model answer from numbered, trust-labelled sources and checks every `[n]` citation; an answer that
+cites nothing or a source it was not given is replaced by the sources. The MCP server gains
+`knowledge_search`. `pnpm rag:eval` scores 40 golden questions (`packages/rag-engine/eval/golden.jsonl`).
+
+| Check                                   | Where                         | Result                                                                                                       |
+| --------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Unit tests, incl. prompt-injection ones | CI                            | 18 in `retrieval.test.ts`, 5 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts`    |
+| Retrieval eval, keywords alone          | CI and Linux workspace        | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 % |
+| Retrieval eval, `nomic-embed-text`      | Windows laptop, Ollama on CPU | Not run yet: `pnpm aiqa rag index`, then `pnpm rag:eval`                                                     |
+| `rag ask` answers with valid citations  | Windows laptop, Ollama on CPU | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                         |
+
+The six keyword misses are all questions asked by meaning ("Which job runs only once a week?"); they are
+what the vectors are for. Gate to close R2: recall@5 of at least 80 % with the model on the laptop.
+
 ## RAG pipeline, Sprint R1: ingest and index (Phase 10, 12 Dec)
 
 New package `@aiqa/rag-engine` with sources (an allow-list of folders plus interview, run-history and
