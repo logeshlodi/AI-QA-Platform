@@ -78,6 +78,8 @@ catalog:
   # JWT checks in the order service (signature, expiry, issuer, audience)
   'jose': 6.2.19
   'fast-xml-parser': 5.12.1
+  # Payments: ISO 20022 XML checked against the official XSDs (libxml2 as WebAssembly, no native build).
+  'xmllint-wasm': 5.3.0
   '@faker-js/faker': 10.6.0
 
   # Agents (packages/ai-agents) and the platform's MCP server (packages/mcp-server)

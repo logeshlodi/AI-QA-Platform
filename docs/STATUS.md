@@ -43,6 +43,16 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
+
+`packages/payments` closes the last planned row of `docs/testing-types.md`, so the Phase 9 gate
+(`AIQA_TESTING_TYPES_STRICT=1`) now passes: every type has a running example. ISO 8583:1987
+authorisations (0100, 0110, 0400, 0800) are built, packed with primary and secondary bitmaps,
+unpacked and checked field by field; pain.001.001.09 and pacs.008.001.08 are built, read back and
+validated against the official XSDs (`xmllint-wasm`, libxml2 as WebAssembly). A property test found
+one real bug while it was written: Node's `ascii` decoder drops a byte's top bit, so a corrupted
+`0xB0` read back as `0`; the parser now decodes as latin1 and refuses it.
+
 ## Phase 10, the RAG pipeline: built, with laptop runs to close it (13 Dec)
 
 Sprints R0 to R4 of the plan are built and green in GitHub's CI: the index, hybrid search, cited

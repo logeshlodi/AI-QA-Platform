@@ -22,6 +22,7 @@ is not one of the three.
 | Consumer-driven contracts (Pact, HTTP and Kafka)                                                                                                  | `@aiqa/contract-tests`                | stable       |
 | k6 load tests (smoke, load, stress profiles)                                                                                                      | `@aiqa/load-tests`                    | stable       |
 | Test data: seeded builders and generators                                                                                                         | `@aiqa/test-data-engine`              | stable       |
+| Payments messages: ISO 8583 build, parse and field checks; ISO 20022 pain.001 and pacs.008 checked against the official XSDs                      | `@aiqa/payments`                      | beta         |
 | Shared configuration, targets, logging, correlation ids, flaky quarantine                                                                         | `@aiqa/shared`                        | stable       |
 | Custom matchers: toast, table row, download, API schema, axe                                                                                      | `@aiqa/expect`                        | beta         |
 | UX checks: layout, touch targets, reflow, zoom, text spacing, keyboard, pseudo-locale, RTL                                                        | `@aiqa/ux`                            | beta         |
