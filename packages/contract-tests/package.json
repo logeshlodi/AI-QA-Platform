@@ -20,8 +20,9 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@bufbuild/buf": "catalog:",
     "allure-vitest": "catalog:",
-    "vitest": "catalog:",
-    "tsx": "catalog:"
+    "tsx": "catalog:",
+    "vitest": "catalog:"
   }
 }

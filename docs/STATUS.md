@@ -49,6 +49,18 @@ The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 
 (built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
 table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
 
+## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
+
+The pull-request check that already compared the OpenAPI document with the base branch now does the
+same for the events and the gRPC contract. `pnpm contract:openapi asyncapi-breaking` compares the
+AsyncAPI payloads by who reads them: backward compatible for what the service receives, forward
+compatible for what it sends, both for `orders.placed`, which it does both with.
+`pnpm contract:openapi proto-breaking` runs `buf breaking` with the `WIRE_JSON` rules
+(`apps/order-service/proto/buf.yaml`). The label `breaking-change` lets an agreed break through, as
+for OpenAPI. `pnpm snapshots:check` fails on a snapshot file over 20 KB, an entry over 150 lines, or a
+UUID, timestamp or JWT left in it. On a pull request, a changed snapshot also needs the label
+`snapshots-reviewed`.
+
 ## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
 
 `packages/payments` closes the last planned row of `docs/testing-types.md`, so the Phase 9 gate
