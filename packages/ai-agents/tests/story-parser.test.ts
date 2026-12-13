@@ -65,7 +65,7 @@ describe('parseStory', () => {
     expect(r.conditions[0]).toMatchObject({
       given: ['I am signed in as standard_user'],
       when: ['I add the backpack to the cart', 'I open the inventory again'],
-      then: ['the cart badge shows 1', 'the checkout button stays enabled'],
+      outcome: ['the cart badge shows 1', 'the checkout button stays enabled'],
     });
     expect(r.conditions[1]!.examples).toBe(2);
     expect(r.gaps.map((g) => [g.kind, g.conditionId])).toEqual([
@@ -89,7 +89,7 @@ describe('parseStory', () => {
       kind: 'given-when-then',
       given: ['a cart with 2 items'],
       when: ['I remove one'],
-      then: ['the badge shows 1'],
+      outcome: ['the badge shows 1'],
     });
     expect(r.conditions[5]!.kind).toBe('note');
   });

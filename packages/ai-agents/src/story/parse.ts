@@ -21,7 +21,7 @@ const NEGATIVE =
   /\b(error|invalid|wrong|fail(?:s|ed|ure)?|reject(?:s|ed)?|denied|empty|missing|not allowed|cannot|can't|blocked|disabled|unavailable|locked|expired|too (?:many|long|short)|exceed(?:s|ed)?)\b/i;
 const OVER_LIMIT_OUTCOME =
   /\b(error|message|warn(?:s|ing)?|reject(?:s|ed)?|block(?:s|ed)?|disabl(?:e|es|ed)|prevent(?:s|ed)?|not allowed|cannot|can't|refus(?:e|es|ed)|stop(?:s|ped)?|truncat(?:e|es|ed))\b/i;
-const OPEN = /\b(tbd|tbc|todo|to be (?:decided|confirmed|defined)|unknown)\b|\?\s*$/i;
+const OPEN = /(?:\b(?:tbd|tbc|todo|to be (?:decided|confirmed|defined)|unknown)\b)|(?:\?\s*$)/i;
 
 /** A story longer than this is a document, not a story: split it first. */
 export const MAX_STORY = 50_000;
@@ -72,78 +72,102 @@ function storyHeader(text: string): Pick<StoryConditions['story'], 'asA' | 'iWan
   return out;
 }
 
+/** Given, When and Then steps. The Then steps are kept as outcome (see the condition schema). */
+interface Steps {
+  given: string[];
+  when: string[];
+  outcome: string[];
+}
+type StepKey = keyof Steps;
+const STEP_KEY: Record<string, StepKey> = {
+  given: 'given',
+  when: 'when',
+  then: 'outcome',
+  'and then': 'outcome',
+};
+const noSteps = (): Steps => ({ given: [], when: [], outcome: [] });
+
 interface Block {
   text: string;
   /** Written as an item under the criteria, rather than found in running text. */
   listed?: boolean;
-  steps?: { given: string[]; when: string[]; then: string[] };
+  steps?: Steps;
   examples?: number;
 }
 
-/** One block per Scenario (or Scenario Outline), with the Background's steps in front. */
-function gherkinBlocks(text: string): Block[] {
-  const lines = text.split('\n').map((l) => l.trim());
-  const blocks: Block[] = [];
-  const background: string[] = [];
-  let current: { title: string; lines: string[]; examples: number; inExamples: boolean } | undefined;
-  let inBackground = false;
-  const close = () => {
-    if (!current) return;
-    const steps = stepsOf([...background, ...current.lines]);
-    blocks.push({
-      text: current.title,
-      steps,
-      ...(current.examples ? { examples: current.examples } : {}),
-    });
-    current = undefined;
-  };
-  for (const l of lines) {
-    if (!l || l.startsWith('#') || l.startsWith('@')) continue;
-    if (/^background:/i.test(l)) {
-      close();
-      inBackground = true;
-      continue;
+interface Scenario {
+  title: string;
+  lines: string[];
+  examples: number;
+  inExamples: boolean;
+}
+
+/** Reads a feature file line by line: the Background's steps, then one scenario at a time. */
+class GherkinReader {
+  readonly blocks: Block[] = [];
+  private readonly background: string[] = [];
+  private current: Scenario | undefined;
+  private inBackground = false;
+
+  read(line: string): void {
+    if (!line || line.startsWith('#') || line.startsWith('@')) return;
+    if (this.heading(line)) return;
+    if (/^(examples|scenarios):/i.test(line)) {
+      if (this.current) this.current.inExamples = true;
+      return;
     }
-    const scenario = /^scenario(?: outline| template)?:\s*(.*)$/i.exec(l);
-    if (scenario) {
-      close();
-      inBackground = false;
-      current = {
+    if (this.current?.inExamples && line.startsWith('|')) {
+      this.current.examples++;
+      return;
+    }
+    if (!STEP.test(line)) return;
+    if (this.inBackground) this.background.push(line);
+    else this.current?.lines.push(line);
+  }
+
+  /** Background, Scenario, Feature and Rule lines; true when the line was one of them. */
+  private heading(line: string): boolean {
+    const scenario = /^scenario(?: outline| template)?:\s*(.*)$/i.exec(line);
+    const background = /^background:/i.test(line);
+    if (!scenario && !background && !/^(feature|rule):/i.test(line)) return false;
+    this.close();
+    this.inBackground = background;
+    if (scenario)
+      this.current = {
         title: scenario[1]!.trim() || 'Unnamed scenario',
         lines: [],
         examples: 0,
         inExamples: false,
       };
-      continue;
-    }
-    if (/^(feature|rule):/i.test(l)) {
-      close();
-      inBackground = false;
-      continue;
-    }
-    if (/^(examples|scenarios):/i.test(l)) {
-      if (current) current.inExamples = true;
-      continue;
-    }
-    if (current?.inExamples && l.startsWith('|')) {
-      current.examples++;
-      continue;
-    }
-    if (!STEP.test(l)) continue;
-    if (inBackground) background.push(l);
-    else current?.lines.push(l);
+    return true;
   }
-  close();
-  // Each Examples table's first row is its header.
-  return blocks.map((b) => (b.examples ? { ...b, examples: Math.max(0, b.examples - 1) } : b));
+
+  close(): void {
+    if (!this.current) return;
+    const { title, lines, examples } = this.current;
+    // Each Examples table's first row is its header.
+    this.blocks.push({
+      text: title,
+      steps: stepsOf([...this.background, ...lines]),
+      ...(examples ? { examples: Math.max(0, examples - 1) } : {}),
+    });
+    this.current = undefined;
+  }
 }
 
-function stepsOf(lines: string[]): { given: string[]; when: string[]; then: string[] } {
-  const steps = { given: [] as string[], when: [] as string[], then: [] as string[] };
-  let last: keyof typeof steps = 'given';
+/** One block per Scenario (or Scenario Outline), with the Background's steps in front. */
+function gherkinBlocks(text: string): Block[] {
+  const reader = new GherkinReader();
+  for (const line of text.split('\n')) reader.read(line.trim());
+  reader.close();
+  return reader.blocks;
+}
+
+function stepsOf(lines: string[]): Steps {
+  const steps = noSteps();
+  let last: StepKey = 'given';
   for (const l of lines) {
-    const word = STEP.exec(l)?.[1]?.toLowerCase();
-    if (word === 'given' || word === 'when' || word === 'then') last = word;
+    last = STEP_KEY[STEP.exec(l)?.[1]?.toLowerCase() ?? ''] ?? last;
     const rest = l.replace(STEP, '').trim();
     if (rest) steps[last].push(clip(rest, 300));
   }
@@ -173,7 +197,7 @@ function sectionAfter(lines: string[], start: number): string[] {
   const out: string[] = [];
   // The heading line may carry the criteria itself: "Acceptance criteria: the total ...".
   const inline = lines[start]!.replace(/^.*acceptance criteria\s*:?\s*/i, '').trim();
-  if (inline && !/^#/.test(lines[start]!.trim())) out.push(inline);
+  if (inline && !lines[start]!.trim().startsWith('#')) out.push(inline);
   for (const l of lines.slice(start + 1)) {
     const heading = /^\s*(#{1,6})\s/.exec(l)?.[1]?.length;
     if (heading !== undefined && (level === undefined || heading <= level)) break;
@@ -205,27 +229,27 @@ function inlineSteps(text: string): Pick<Block, 'steps'> {
   const parts = text.split(/[,;]?\s*\b(given|when|then|and then)\b\s*/i).filter((p) => p !== undefined);
   const lower = parts.map((p) => p.toLowerCase());
   if (!lower.includes('then') && !lower.includes('and then')) return {};
-  const steps = { given: [] as string[], when: [] as string[], then: [] as string[] };
-  let key: keyof typeof steps | undefined;
+  const steps = noSteps();
+  let key: StepKey | undefined;
   for (const [i, p] of parts.entries()) {
-    const word = lower[i];
-    if (word === 'given' || word === 'when' || word === 'then') key = word;
-    else if (word === 'and then') key = 'then';
+    const word = STEP_KEY[lower[i]!];
+    if (word) key = word;
     else if (key && p.trim()) steps[key].push(clip(p.trim().replace(/[.,;]$/, ''), 300));
   }
-  return steps.then.length ? { steps } : {};
+  return steps.outcome.length ? { steps } : {};
 }
 
 function toCondition(id: string, block: Block): Condition {
-  const steps = block.steps ?? { given: [], when: [], then: [] };
-  const all = [block.text, ...steps.given, ...steps.when, ...steps.then].join(' ');
+  const steps = block.steps ?? noSteps();
+  const all = [block.text, ...steps.given, ...steps.when, ...steps.outcome].join(' ');
   // A line listed as a criterion states a rule unless it is a placeholder ("Gift wrap: TBD") or has no
   // verb at all ("Totals"). A sentence found in running text counts only with should, must and the like.
   const stated = block.listed
     ? !OPEN.test(block.text) && block.text.trim().split(/\s+/).length >= 3
     : RULE.test(block.text);
-  const kind: Condition['kind'] = block.steps ? 'given-when-then' : stated ? 'rule' : 'note';
-  const text = block.steps && !block.text.match(/\bthen\b/i) ? summarise(block.text, steps) : block.text;
+  let kind: Condition['kind'] = stated ? 'rule' : 'note';
+  if (block.steps) kind = 'given-when-then';
+  const text = block.steps && !/\bthen\b/i.test(block.text) ? summarise(block.text, steps) : block.text;
   return {
     id,
     text: clip(text, 600),
@@ -236,9 +260,9 @@ function toCondition(id: string, block: Block): Condition {
   };
 }
 
-function summarise(title: string, s: { given: string[]; when: string[]; then: string[] }): string {
+function summarise(title: string, s: Steps): string {
   const part = (w: string, xs: string[]) => (xs.length ? ` ${w} ${xs.join(' and ')}` : '');
-  return `${title}:${part('given', s.given)}${part('when', s.when)}${part('then', s.then)}`;
+  return `${title}:${part('given', s.given)}${part('when', s.when)}${part('then', s.outcome)}`;
 }
 
 const NUM = String.raw`(\d+(?:[.,]\d+)?)`;
@@ -268,33 +292,36 @@ const NOT_UNIT = /^(and|or|the|a|an|to|of|in|on|at|is|are|be|it|then|when|per|fo
 
 /** Every limit the rules recognise, in the order they appear, with the values worth testing. */
 export function readLimits(text: string): Limit[] {
-  const found: { at: number; limit: Limit }[] = [];
-  const taken: [number, number][] = [];
+  const found: { at: number; end: number; limit: Limit }[] = [];
   for (const { op, re } of LIMIT_RULES) {
     for (const m of text.matchAll(re)) {
       const at = m.index;
       const end = at + m[0].length;
-      if (taken.some(([a, b]) => at < b && end > a)) continue;
-      const value = toNumber(m[1]!);
-      const to = op === 'range' ? toNumber(m[2]!) : undefined;
-      const rawUnit = (op === 'range' ? m[3] : m[2])?.trim();
-      const unit = unitOf(rawUnit);
-      const limit: Limit = {
-        op,
-        value,
-        ...(to !== undefined ? { to } : {}),
-        ...(unit ? { unit } : {}),
-        text: clip(
-          m[0].trim().replace(/(\s+\S+)$/, (w) => (NOT_UNIT.test(w.trim()) ? '' : w)),
-          120,
-        ),
-        boundaries: boundaries(op, value, to),
-      };
-      taken.push([at, end]);
-      found.push({ at, limit });
+      if (!found.some((f) => at < f.end && end > f.at)) found.push({ at, end, limit: toLimit(op, m) });
     }
   }
-  return found.sort((a, b) => a.at - b.at).map((f) => f.limit);
+  return found.toSorted((a, b) => a.at - b.at).map((f) => f.limit);
+}
+
+function toLimit(op: Limit['op'], m: RegExpMatchArray): Limit {
+  const range = op === 'range';
+  const value = toNumber(m[1]!);
+  const to = range ? toNumber(m[2]!) : undefined;
+  const unit = unitOf((range ? m[3] : m[2])?.trim());
+  return {
+    op,
+    value,
+    ...(to === undefined ? {} : { to }),
+    ...(unit ? { unit } : {}),
+    text: clip(dropTrailingWord(m[0].trim()), 120),
+    boundaries: boundaries(op, value, to),
+  };
+}
+
+/** "at most 3 and" → "at most 3": a last word that belongs to the sentence, not the unit. */
+function dropTrailingWord(text: string): string {
+  const cut = text.lastIndexOf(' ');
+  return cut > 0 && NOT_UNIT.test(text.slice(cut + 1)) ? text.slice(0, cut).trimEnd() : text;
 }
 
 function unitOf(raw: string | undefined): string | undefined {
@@ -314,9 +341,11 @@ function boundaries(op: Limit['op'], value: number, to: number | undefined): num
   return op === 'range' && to !== undefined ? [...near(value), ...near(to)] : near(value);
 }
 
+type AddGap = (kind: GapKind, detail: string, question: string, conditionId?: string) => void;
+
 function findGaps(conditions: Condition[], header: ReturnType<typeof storyHeader>): Gap[] {
   const gaps: Gap[] = [];
-  const add = (kind: GapKind, detail: string, question: string, conditionId?: string) =>
+  const add: AddGap = (kind, detail, question, conditionId) =>
     gaps.push({
       kind,
       detail: clip(detail, 300),
@@ -336,64 +365,61 @@ function findGaps(conditions: Condition[], header: ReturnType<typeof storyHeader
       'The story does not say why ("so that ...").',
       'What does the user get from this, so tests can check it?',
     );
-
-  for (const c of conditions) {
-    const all = [c.text, ...c.given, ...c.when, ...c.then].join(' ');
-    if (c.kind === 'given-when-then' && c.then.length === 0)
-      add(
-        'no-outcome',
-        `${c.id} has steps but no outcome (no "Then").`,
-        `In ${c.id}, what should the user see afterwards?`,
-        c.id,
-      );
-    if (c.kind === 'note' && !OPEN.test(all))
-      add(
-        'no-outcome',
-        `${c.id} states no rule or outcome a test can check.`,
-        `In ${c.id}, what exactly should happen?`,
-        c.id,
-      );
-    const vague = VAGUE.exec(all)?.[1];
-    if (vague)
-      add(
-        'vague',
-        `${c.id} says "${vague}", which a test cannot measure.`,
-        `In ${c.id}, what counts as "${vague}"? A number or an exact result would do.`,
-        c.id,
-      );
-    if (OPEN.test(all))
-      add('open-item', `${c.id} is marked as not decided yet.`, `What is the decision on ${c.id}?`, c.id);
-    if (/\band\/or\b/i.test(all))
-      add(
-        'ambiguous',
-        `${c.id} says "and/or".`,
-        `In ${c.id}, is it both, either, or one of them only?`,
-        c.id,
-      );
-    for (const l of c.limits.filter((l) => l.op === 'max' || l.op === 'min' || l.op === 'range')) {
-      if (OVER_LIMIT_OUTCOME.test(all)) continue;
-      const unit = l.unit ? ` ${l.unit}` : '';
-      const past =
-        l.op === 'min'
-          ? `below ${l.value}${unit}`
-          : l.op === 'range'
-            ? `below ${l.value} or above ${l.to}${unit}`
-            : `past ${l.value}${unit}`;
-      add(
-        'over-limit',
-        `${c.id} sets a limit (${l.text}) but not what happens outside it.`,
-        `In ${c.id}, what should happen when someone goes ${past}?`,
-        c.id,
-      );
-    }
-  }
-  if (conditions.length > 0 && !conditions.some((c) => NEGATIVE.test([c.text, ...c.then].join(' '))))
+  for (const c of conditions) conditionGaps(c, add);
+  if (conditions.length > 0 && !conditions.some((c) => NEGATIVE.test([c.text, ...c.outcome].join(' '))))
     add(
       'no-negative-path',
       'No condition says what happens when the input is wrong or the action fails.',
       'What should happen when the input is invalid or the action fails?',
     );
   return gaps.slice(0, 50);
+}
+
+function conditionGaps(c: Condition, add: AddGap): void {
+  const all = [c.text, ...c.given, ...c.when, ...c.outcome].join(' ');
+  const open = OPEN.test(all);
+  if (c.kind === 'given-when-then' && c.outcome.length === 0)
+    add(
+      'no-outcome',
+      `${c.id} has steps but no outcome (no "Then").`,
+      `In ${c.id}, what should the user see afterwards?`,
+      c.id,
+    );
+  if (c.kind === 'note' && !open)
+    add(
+      'no-outcome',
+      `${c.id} states no rule or outcome a test can check.`,
+      `In ${c.id}, what exactly should happen?`,
+      c.id,
+    );
+  const vague = VAGUE.exec(all)?.[1];
+  if (vague)
+    add(
+      'vague',
+      `${c.id} says "${vague}", which a test cannot measure.`,
+      `In ${c.id}, what counts as "${vague}"? A number or an exact result would do.`,
+      c.id,
+    );
+  if (open)
+    add('open-item', `${c.id} is marked as not decided yet.`, `What is the decision on ${c.id}?`, c.id);
+  if (/\band\/or\b/i.test(all))
+    add('ambiguous', `${c.id} says "and/or".`, `In ${c.id}, is it both, either, or one of them only?`, c.id);
+  if (OVER_LIMIT_OUTCOME.test(all)) return;
+  for (const l of c.limits.filter((l) => l.op !== 'within' && l.op !== 'exact'))
+    add(
+      'over-limit',
+      `${c.id} sets a limit (${l.text}) but not what happens outside it.`,
+      `In ${c.id}, what should happen when someone goes ${outside(l)}?`,
+      c.id,
+    );
+}
+
+/** Where a limit is broken: below a minimum, past a maximum, either side of a range. */
+function outside(l: Limit): string {
+  const unit = l.unit ? ` ${l.unit}` : '';
+  if (l.op === 'min') return `below ${l.value}${unit}`;
+  if (l.op === 'range') return `below ${l.value} or above ${l.to}${unit}`;
+  return `past ${l.value}${unit}`;
 }
 
 function clip(s: string, max: number): string {

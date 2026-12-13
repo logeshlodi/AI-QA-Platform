@@ -51,7 +51,8 @@ export const conditionSchema = z.object({
   kind: z.enum(['given-when-then', 'rule', 'note']),
   given: z.array(line()).max(12),
   when: z.array(line()).max(12),
-  then: z.array(line()).max(12),
+  /** The Then steps. Named outcome, because an object with a then key looks like a promise. */
+  outcome: z.array(line()).max(12),
   limits: z.array(limitSchema).max(6),
   /** Rows under a Scenario Outline's Examples. */
   examples: z.number().int().min(0).max(200).optional(),
