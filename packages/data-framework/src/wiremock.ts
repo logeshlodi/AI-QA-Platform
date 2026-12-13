@@ -18,6 +18,14 @@ export type LoggedRequest = z.infer<typeof loggedRequest>;
 
 const found = z.object({ requests: z.array(loggedRequest) });
 const created = z.object({ id: z.string() });
+const recorded = z.object({
+  mappings: z.array(
+    z.object({
+      id: z.string(),
+      request: z.object({ url: z.string().optional(), urlPath: z.string().optional() }),
+    }),
+  ),
+});
 
 /** One answer: a status, or a fault such as a reset connection (WireMock's names). */
 export type StubResponse =
@@ -76,6 +84,27 @@ export class WireMock {
     });
     if (!res.ok) throw new Error(`WireMock request search failed: ${res.status}`);
     return found.parse(await res.json()).requests;
+  }
+
+  /**
+   * Records what WireMock proxies to `targetBaseUrl` until `stopRecording`, which returns the stubs it
+   * made. They are kept in memory only (`persist: false`): the stack mounts the mapping files read-only.
+   */
+  async startRecording(targetBaseUrl: string): Promise<void> {
+    const res = await fetch(`${this.baseUrl}/__admin/recordings/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targetBaseUrl, persist: false, repeatsAsScenarios: false }),
+    });
+    if (!res.ok) throw new Error(`WireMock would not start recording: ${res.status} ${await res.text()}`);
+  }
+
+  async stopRecording(): Promise<{ id: string; urlPath: string }[]> {
+    const res = await fetch(`${this.baseUrl}/__admin/recordings/stop`, { method: 'POST' });
+    if (!res.ok) throw new Error(`WireMock would not stop recording: ${res.status} ${await res.text()}`);
+    return recorded
+      .parse(await res.json())
+      .mappings.map((m) => ({ id: m.id, urlPath: m.request.url ?? m.request.urlPath ?? '' }));
   }
 }
 
