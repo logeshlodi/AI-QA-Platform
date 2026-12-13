@@ -38,6 +38,8 @@ export interface SearchResult {
   mode: SearchMode;
   /** Why the search fell back to keywords, when it did. */
   note?: string;
+  /** Cosine similarity of the best vector match (hybrid only): how close the nearest chunk is at all. */
+  topSimilarity?: number;
 }
 
 /**
@@ -64,6 +66,7 @@ export async function search(options: SearchOptions): Promise<SearchResult> {
   const merged = rrf([keyword.map((h) => h.chunk.id), semantic.map((h) => h.chunk.id)]).slice(0, topK);
   return {
     mode: 'hybrid',
+    ...(semantic[0] ? { topSimilarity: semantic[0].score } : {}),
     hits: merged.map(({ id, score }) => ({ chunk: byId.get(id) as Hit['chunk'], score })),
   };
 }

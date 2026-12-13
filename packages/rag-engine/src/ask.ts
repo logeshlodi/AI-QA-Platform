@@ -36,7 +36,7 @@ export function checkCitations(answer: string, sources: readonly ContextSource[]
 
 export type AskOutcome =
   | { kind: 'answer'; answer: string; sources: ContextSource[]; search: SearchResult }
-  | { kind: 'not-in-docs'; sources: ContextSource[]; search: SearchResult }
+  | { kind: 'not-in-docs'; reason?: string; sources: ContextSource[]; search: SearchResult }
   | { kind: 'sources-only'; reason: string; sources: ContextSource[]; search: SearchResult };
 
 export interface AskOptions extends SearchOptions {
@@ -44,13 +44,27 @@ export interface AskOptions extends SearchOptions {
   llm: LlmProvider;
   maxContextChars?: number;
   timeoutMs?: number;
+  /**
+   * In hybrid mode, below this cosine similarity of the best match the answer is "not in the docs"
+   * and the model is not asked: a model handed only weak matches tends to answer anyway.
+   */
+  minSimilarity?: number;
 }
 
 export async function ask(options: AskOptions): Promise<AskOutcome> {
   const found = await search(options);
   const context = buildContext(found.hits, options.maxContextChars);
   const base = { sources: context.sources, search: found };
-  if (!context.sources.length) return { kind: 'not-in-docs', ...base };
+  if (!context.sources.length)
+    return { kind: 'not-in-docs', reason: 'nothing in the index matched', ...base };
+  const best = found.topSimilarity;
+  if (options.minSimilarity && found.mode === 'hybrid' && (best ?? 0) < options.minSimilarity) {
+    return {
+      kind: 'not-in-docs',
+      reason: `the closest passage is only ${(best ?? 0).toFixed(2)} similar (the floor is ${options.minSimilarity})`,
+      ...base,
+    };
+  }
   if (!(await options.llm.isAvailable())) {
     return {
       kind: 'sources-only',
@@ -70,7 +84,8 @@ export async function ask(options: AskOptions): Promise<AskOutcome> {
   } catch (error) {
     return { kind: 'sources-only', reason: `the model failed: ${(error as Error).message}`, ...base };
   }
-  if (answer.startsWith(NOT_IN_DOCS)) return { kind: 'not-in-docs', ...base };
+  if (answer.startsWith(NOT_IN_DOCS))
+    return { kind: 'not-in-docs', reason: 'the model found no answer in the sources', ...base };
   const check = checkCitations(answer, context.sources);
   if (check.unknown.length) {
     return {

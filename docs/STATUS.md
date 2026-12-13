@@ -50,13 +50,16 @@ keywords, saying why, when the index has no vectors or another model's. `pnpm ai
 local model answer from numbered, trust-labelled sources and checks every `[n]` citation; an answer that
 cites nothing or a source it was not given is replaced by the sources. The MCP server gains
 `knowledge_search`. `pnpm rag:eval` scores 40 golden questions (`packages/rag-engine/eval/golden.jsonl`).
+A best match under `RAG_MIN_SIMILARITY` (0.3) gives "not in the docs" without asking the model, and
+`rag eval --answers --judge` scores the answers too, nightly in Jenkins (stage "RAG evals").
 
-| Check                                   | Where                         | Result                                                                                                       |
-| --------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Unit tests, incl. prompt-injection ones | CI                            | 18 in `retrieval.test.ts`, 5 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts`    |
-| Retrieval eval, keywords alone          | CI and Linux workspace        | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 % |
-| Retrieval eval, `nomic-embed-text`      | Windows laptop, Ollama on CPU | Not run yet: `pnpm aiqa rag index`, then `pnpm rag:eval`                                                     |
-| `rag ask` answers with valid citations  | Windows laptop, Ollama on CPU | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                         |
+| Check                                              | Where                           | Result                                                                                                                                |
+| -------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests, incl. prompt-injection ones            | CI                              | 18 in `retrieval.test.ts`, 9 in `answer-eval.test.ts`, 7 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts` |
+| Retrieval eval, keywords alone                     | CI and Linux workspace          | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 %                          |
+| Retrieval eval, `nomic-embed-text`                 | Windows laptop, Ollama on CPU   | Not run yet: `pnpm aiqa rag index`, then `pnpm rag:eval`                                                                              |
+| `rag ask` answers with valid citations             | Windows laptop, Ollama on CPU   | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                                                  |
+| Answer eval, judged (`rag eval --answers --judge`) | Windows laptop, Jenkins nightly | Not run yet: the "RAG evals" stage records it as suite "rag"                                                                          |
 
 The six keyword misses are all questions asked by meaning ("Which job runs only once a week?"); they are
 what the vectors are for. Gate to close R2: recall@5 of at least 80 % with the model on the laptop.

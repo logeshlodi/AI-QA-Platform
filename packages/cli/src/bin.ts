@@ -17,10 +17,12 @@ import {
   formatHits,
   formatIndexReport,
   formatIndexStatus,
+  formatAnswerEval,
   formatRetrievalEval,
 } from './commands/rag';
 import {
   ask,
+  buildContext,
   chooseEmbedder,
   collectDocuments,
   indexDocuments,
@@ -28,9 +30,12 @@ import {
   MemoryVectorStore,
   openStore,
   readGolden,
+  readNegatives,
+  runAnswerEval,
   runRetrievalEval,
   search as ragSearch,
   type EmbedderChoice,
+  type FaithfulnessJudge,
   type SearchFilter,
 } from '@aiqa/rag-engine';
 import { createProvider } from '@aiqa/ai-engine';
@@ -107,6 +112,7 @@ import {
   formatKitEval,
   kitEvalPassed,
   runKitEvals,
+  judge,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -1470,6 +1476,7 @@ rag
         topK: opts.top ?? env.RAG_TOP_K,
         filter: ragFilter(opts),
         timeoutMs: env.OLLAMA_TIMEOUT_MS,
+        minSimilarity: env.RAG_MIN_SIMILARITY,
       });
       console.log(formatAsk(outcome));
     } finally {
@@ -1477,10 +1484,22 @@ rag
     }
   });
 
+const FAITHFULNESS_RUBRIC = [
+  {
+    id: 'grounded',
+    question: 'Is every claim in the answer stated in the numbered sources, with nothing added?',
+  },
+  {
+    id: 'cited-right',
+    question: 'Does each [n] citation point at a source that says what the sentence says?',
+  },
+  { id: 'answers', question: 'Does the answer address the question that was asked?' },
+] as const;
+
 rag
   .command('eval')
   .description(
-    'recall@k and MRR of retrieval on the golden questions (packages/rag-engine/eval/golden.jsonl)',
+    'recall@k and MRR of retrieval on the golden questions (packages/rag-engine/eval/golden.jsonl); with --answers, the answers too',
   )
   .addOption(
     new Option(
@@ -1492,37 +1511,150 @@ rag
   )
   .option('-k <n>', 'how many results count', (v) => Number.parseInt(v, 10), 5)
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
+  .option(
+    '--answers',
+    'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
+  )
+  .option('--judge', 'with --answers: score faithfulness with the judge model, 1 to 5')
+  .option('--record', 'save the scores to the run history as suite "rag"')
   .option('--out <file>', 'also write the full report as JSON')
-  .action(async (opts: { embedder: EmbedderChoice; k: number; minRecall?: number; out?: string }) => {
-    const env = loadEnv();
-    const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
-    // A fresh index in memory: the eval measures the pipeline on the repository as it is, and leaves
-    // the person's own index alone. Run history and decisions are left out so CI and laptop agree.
-    const store = new MemoryVectorStore();
-    await indexDocuments({
-      store,
-      embedder,
-      documents: collectDocuments({ runHistory: false, decisions: false }),
-      chunkSize: env.RAG_CHUNK_SIZE,
-    });
-    const report = await runRetrievalEval(
-      readGolden(),
-      async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
-      opts.k,
-    );
-    console.log(formatRetrievalEval(report, reason));
-    if (opts.out) {
-      fs.mkdirSync(path.dirname(path.resolve(opts.out)), { recursive: true });
-      fs.writeFileSync(
-        opts.out,
-        `${JSON.stringify({ embedder: embedder.model, chunkSize: env.RAG_CHUNK_SIZE, ...report }, null, 2)}\n`,
+  .action(
+    async (opts: {
+      embedder: EmbedderChoice;
+      k: number;
+      minRecall?: number;
+      answers?: boolean;
+      judge?: boolean;
+      record?: boolean;
+      out?: string;
+    }) => {
+      const env = loadEnv();
+      if (opts.judge && !opts.answers) throw new Error('--judge scores answers: add --answers.');
+      const llm = createProvider(env);
+      if (opts.answers && !(await llm.isAvailable()))
+        throw new Error(
+          'The answer eval needs the local model: set AI_ENABLED=true and start Ollama (see .env.example).',
+        );
+      const judgeModel = chooseJudge(env);
+      if (opts.judge && !judgeModel.model)
+        throw new Error('--judge needs a judge model: set AI_ENABLED=true or AGENT_PROVIDER.');
+      const started = new Date().toISOString();
+      const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
+      // A fresh index in memory: the eval measures the pipeline on the repository as it is, and leaves
+      // the person's own index alone. Run history and decisions are left out so CI and laptop agree.
+      const store = new MemoryVectorStore();
+      await indexDocuments({
+        store,
+        embedder,
+        documents: collectDocuments({ runHistory: false, decisions: false }),
+        chunkSize: env.RAG_CHUNK_SIZE,
+      });
+      const golden = readGolden();
+      const report = await runRetrievalEval(
+        golden,
+        async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
+        opts.k,
       );
-    }
-    if (opts.minRecall !== undefined && report.recall < opts.minRecall) {
-      console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
-      process.exitCode = 1;
-    }
-  });
+      console.log(formatRetrievalEval(report, reason));
+
+      let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
+      if (opts.answers) {
+        const faithfulness: FaithfulnessJudge | undefined = opts.judge
+          ? async (question, outcome) =>
+              (
+                await judge(
+                  `Answer this question from the numbered sources only.\nQuestion: ${question}\n\n${buildContext(outcome.search.hits).text}`,
+                  outcome.answer,
+                  FAITHFULNESS_RUBRIC,
+                  { model: judgeModel, log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS },
+                )
+              ).mean
+          : undefined;
+        console.log('');
+        answers = await runAnswerEval({
+          golden,
+          negatives: readNegatives(),
+          ask: (question) =>
+            ask({
+              store,
+              embedder,
+              llm,
+              query: question,
+              topK: env.RAG_TOP_K,
+              timeoutMs: env.OLLAMA_TIMEOUT_MS,
+              minSimilarity: env.RAG_MIN_SIMILARITY,
+            }),
+          ...(faithfulness ? { judge: faithfulness } : {}),
+          onProgress: (done, total) => {
+            if (done % 10 === 0 || done === total) console.log(`asked ${done} of ${total}`);
+          },
+        });
+        console.log(formatAnswerEval(answers));
+      }
+
+      if (opts.out) {
+        fs.mkdirSync(path.dirname(path.resolve(opts.out)), { recursive: true });
+        fs.writeFileSync(
+          opts.out,
+          `${JSON.stringify({ embedder: embedder.model, chunkSize: env.RAG_CHUNK_SIZE, ...report, answers }, null, 2)}\n`,
+        );
+      }
+      const belowFloor = opts.minRecall !== undefined && report.recall < opts.minRecall;
+      if (opts.record) {
+        const runId = randomUUID();
+        const repo = createRunRepository(HISTORY_DIR);
+        repo.saveRun({
+          run: {
+            id: runId,
+            suite: 'rag',
+            pipeline: pipelineName(),
+            startedAt: started,
+            finishedAt: new Date().toISOString(),
+            environment: `${embedder.model}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
+          },
+          results: [
+            {
+              runId,
+              testId: 'rag:retrieval',
+              retry: 0,
+              title: `rag › retrieval recall@${opts.k}`,
+              file: 'rag/retrieval',
+              project: embedder.model,
+              status: belowFloor ? 'failed' : 'passed',
+              durationMs: 0,
+              metrics: { recall: report.recall, mrr: report.mrr },
+            },
+            ...(answers
+              ? [
+                  {
+                    runId,
+                    testId: 'rag:answers',
+                    retry: 0,
+                    title: 'rag › answers',
+                    file: 'rag/answers',
+                    project: embedder.model,
+                    status: 'passed' as const,
+                    durationMs: 0,
+                    metrics: {
+                      answered: answers.answered,
+                      cited_expected: answers.citedExpected,
+                      declined: answers.declined,
+                      ...(answers.faithfulness === undefined ? {} : { faithfulness: answers.faithfulness }),
+                    },
+                  },
+                ]
+              : []),
+          ],
+        });
+        repo.close();
+        console.log(`\nRecorded as run ${runId} in the run history (suite "rag").`);
+      }
+      if (belowFloor) {
+        console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
+        process.exitCode = 1;
+      }
+    },
+  );
 
 program.parseAsync().catch((error: unknown) => {
   console.error((error as Error).message);

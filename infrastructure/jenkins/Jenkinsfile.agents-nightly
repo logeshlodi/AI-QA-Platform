@@ -8,6 +8,9 @@
 //   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
 // - `aiqa agents eval kit --record`: every ai-kit skill and prompt answers its fixture with planted
 //   issues; recall per skill and prompt, recorded with its version (suite "kit-evals").
+// - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then every
+//   golden question asked of the model (answered with valid citations, cited the right file,
+//   faithfulness by the judge) and the not-in-the-docs questions (declined), suite "rag".
 //
 // Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
 // app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
@@ -16,7 +19,7 @@
 // Job: New Item > Pipeline "AI-QA-Platform-agents-nightly" > "Pipeline script from SCM" > Git > this
 // repository, branch main, Script Path infrastructure/jenkins/Jenkinsfile.agents-nightly.
 // Needs Ollama running on the machine with both models pulled (ollama pull qwen2.5-coder:7b,
-// ollama pull qwen3:8b).
+// ollama pull qwen3:8b) and the embedding model (ollama pull nomic-embed-text, or RAG_EMBED_MODEL).
 
 pipeline {
   agent any
@@ -27,6 +30,7 @@ pipeline {
     booleanParam(name: 'RUN_LABELLED', defaultValue: true, description: 'The labelled evals of every agent (aiqa agents eval all)')
     booleanParam(name: 'RUN_KIT', defaultValue: true, description: 'The ai-kit skill and prompt evals (aiqa agents eval kit)')
     booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
+    booleanParam(name: 'RUN_RAG', defaultValue: true, description: 'The RAG retrieval and answer evals (aiqa rag eval --answers --judge)')
   }
 
   options {
@@ -125,6 +129,26 @@ pipeline {
         }
       }
     }
+
+    stage('RAG evals') {
+      when { expression { params.RUN_RAG != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          // Without the embedding model the eval falls back to keywords and measures the wrong thing.
+          powershell '''
+            $m = if ($env:RAG_EMBED_MODEL) { $env:RAG_EMBED_MODEL } else { 'nomic-embed-text' }
+            $tags = Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 10
+            if (-not ($tags.models.name -contains $m -or $tags.models.name -contains "${m}:latest")) {
+              throw "Ollama has no $m (ollama pull $m)"
+            }
+          '''
+          timeout(time: 45, unit: 'MINUTES') {
+            // GitHub's CI gates keyword-only recall at 75 %; with embeddings the floor is higher.
+            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa rag eval --answers --judge --record --min-recall 0.8 --out .aiqa/agents/rag-eval.json'
+          }
+        }
+      }
+    }
   }
 
   post {
@@ -133,6 +157,7 @@ pipeline {
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents-quality --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite kit-evals --limit 7')
+      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite rag --limit 7')
       bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
       // The agent evals and their judged quality as an Allure report (they need a model, so they run
       // here and not in GitHub's CI), with its history kept in this job's workspace.

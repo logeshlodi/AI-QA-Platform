@@ -1,6 +1,7 @@
 // Text for the `aiqa rag` commands. The work is in @aiqa/rag-engine; these only format.
 import {
   citeLabel,
+  type AnswerReport,
   type AskOutcome,
   type ContextSource,
   type EvalReport,
@@ -77,7 +78,10 @@ export function formatAsk(outcome: AskOutcome): string {
       return [outcome.answer, '', 'Sources:', ...sourceList(outcome.sources)].join('\n');
     case 'not-in-docs':
       return outcome.sources.length
-        ? ['The documents do not say. The closest sources were:', ...sourceList(outcome.sources)].join('\n')
+        ? [
+            `The documents do not say${outcome.reason ? ` (${outcome.reason})` : ''}. The closest sources were:`,
+            ...sourceList(outcome.sources),
+          ].join('\n')
         : 'The documents do not say: nothing in the index matched.';
     case 'sources-only':
       return [
@@ -98,5 +102,22 @@ export function formatRetrievalEval(report: EvalReport, label: string): string {
     `Retrieval eval, ${label}: recall@${report.k} ${pct(report.recall)} (${report.questions - report.misses.length} of ${report.questions}), MRR ${report.mrr}`,
     ...kinds,
     ...(misses.length ? ['Missed:', ...misses] : []),
+  ].join('\n');
+}
+
+export function formatAnswerEval(report: AnswerReport): string {
+  const sim = (v?: number) => (v === undefined ? 'n/a' : v.toFixed(2));
+  const wrong = report.scores
+    .filter((s) => !s.correct)
+    .map(
+      (s) =>
+        `  ${s.id}: ${s.answerable ? `no answer (${s.reason ?? s.outcome})` : 'answered a question the docs do not cover'}`,
+    );
+  return [
+    `Answer eval: ${pct(report.answered)} of ${report.answerable} answerable questions answered with valid citations; ${pct(report.citedExpected)} of those cite an expected file.`,
+    `  Declined ${pct(report.declined)} of ${report.unanswerable} questions the docs do not cover.`,
+    ...(report.faithfulness === undefined ? [] : [`  Faithfulness (judge, 1 to 5): ${report.faithfulness}`]),
+    `  Best-match similarity, median: answerable ${sim(report.similarity.answerable)}, not covered ${sim(report.similarity.unanswerable)} (RAG_MIN_SIMILARITY sits between them).`,
+    ...(wrong.length ? ['Wrong:', ...wrong] : []),
   ].join('\n');
 }

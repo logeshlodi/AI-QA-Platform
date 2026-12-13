@@ -35,10 +35,19 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Ask** (`src/ask.ts`): the local model (ai-engine's `LlmProvider`) answers from the sources and
   cites them as `[n]`. Every citation is checked. An answer that cites a source it was not given, or
   cites nothing, is not shown; the person gets the sources instead. With AI off, `rag ask` gives the
-  sources and no answer (ADR 0004).
+  sources and no answer (ADR 0004). In hybrid mode, when the best passage is less similar than
+  `RAG_MIN_SIMILARITY` (default 0.3), it says "not in the docs" with that reason and never asks the
+  model, so a weak match cannot turn into a confident guess.
 - **Eval** (`src/eval.ts`, `eval/golden.jsonl`): 40 questions with the files that answer them, by kind
   (exact names, meaning, code, records), scored by recall@5 and MRR. CI runs it on keywords alone
   with a floor of 0.75 (today 0.85); the R2 gate with the model is 0.80.
+- **Answer eval** (`src/answer-eval.ts`, `eval/not-in-docs.jsonl`): `rag eval --answers` asks the
+  model every golden question and 8 questions the docs do not cover. It reports the share answered
+  with valid citations, the share of those that cite an expected file, the share of unanswerable
+  questions declined, and with `--judge` a faithfulness score from the ai-agents judge (1 to 5). It
+  also prints the median best-match similarity of each group, to set `RAG_MIN_SIMILARITY` by data.
+  `--record` saves the scores to the run history as suite "rag". It needs the model, so it runs in
+  the Jenkins nightly (`Jenkinsfile.agents-nightly`, stage "RAG evals"), not in GitHub's CI.
 - **MCP**: the platform's MCP server has a `knowledge_search` tool over the same index.
 
 ## Use it
@@ -50,6 +59,7 @@ pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
+pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to the run history
 ```
 
 For vectors: `AI_ENABLED=true`, Ollama running, and `ollama pull nomic-embed-text` once. Without

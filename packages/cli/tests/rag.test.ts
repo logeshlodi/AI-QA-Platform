@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatAnswerEval,
   formatAsk,
   formatHits,
   formatIndexReport,
   formatIndexStatus,
   formatRetrievalEval,
 } from '../src/commands/rag';
-import type { Chunk, EvalReport, IndexReport, IndexStatus, SearchResult } from '@aiqa/rag-engine';
+import type {
+  AnswerReport,
+  Chunk,
+  EvalReport,
+  IndexReport,
+  IndexStatus,
+  SearchResult,
+} from '@aiqa/rag-engine';
 
 const report: IndexReport = {
   model: 'nomic-embed-text',
@@ -131,6 +139,54 @@ describe('aiqa rag ask', () => {
     expect(formatAsk({ kind: 'not-in-docs', sources: [], search })).toBe(
       'The documents do not say: nothing in the index matched.',
     );
+    expect(
+      formatAsk({ kind: 'not-in-docs', reason: 'the closest passage is only 0.21 similar', sources, search }),
+    ).toContain(
+      'The documents do not say (the closest passage is only 0.21 similar). The closest sources were:',
+    );
+  });
+});
+
+describe('aiqa rag eval --answers', () => {
+  const answers: AnswerReport = {
+    answerable: 40,
+    unanswerable: 8,
+    answered: 0.9,
+    citedExpected: 0.861,
+    declined: 0.75,
+    faithfulness: 4.2,
+    similarity: { answerable: 0.71, unanswerable: 0.24 },
+    scores: [
+      {
+        id: 'weekly-job',
+        answerable: true,
+        outcome: 'sources-only',
+        reason: 'the answer cited no source',
+        correct: false,
+      },
+      { id: 'payroll', answerable: false, outcome: 'answer', correct: false },
+      { id: 'ok', answerable: true, outcome: 'answer', correct: true },
+    ],
+  };
+
+  it('gives the answered, cited, declined and faithfulness figures and lists what went wrong', () => {
+    const text = formatAnswerEval(answers);
+    expect(text).toContain(
+      '90 % of 40 answerable questions answered with valid citations; 86.1 % of those cite an expected file.',
+    );
+    expect(text).toContain('Declined 75 % of 8 questions the docs do not cover.');
+    expect(text).toContain('Faithfulness (judge, 1 to 5): 4.2');
+    expect(text).toContain('answerable 0.71, not covered 0.24');
+    expect(text).toContain('weekly-job: no answer (the answer cited no source)');
+    expect(text).toContain('payroll: answered a question the docs do not cover');
+    expect(text).not.toContain('  ok:');
+  });
+
+  it('leaves out the judge line and shows n/a without similarity', () => {
+    const text = formatAnswerEval({ ...answers, faithfulness: undefined, similarity: {}, scores: [] });
+    expect(text).not.toContain('Faithfulness');
+    expect(text).toContain('answerable n/a, not covered n/a');
+    expect(text).not.toContain('Wrong:');
   });
 });
 
