@@ -38,6 +38,12 @@ pnpm vitest run -u packages/ai-agents/tests/prompts.snapshot.test.ts
 In CI (`CI=true`) Vitest never writes a missing snapshot; it fails instead, so a snapshot cannot
 appear without someone committing it.
 
+A changed system prompt also needs a new version. Bump its number in
+`packages/ai-agents/src/prompt-versions.ts`, then run the unit tests locally: the prompt-library
+test adds the new version's hash to `__snapshots__/prompts/versions.lock.json` and never changes an
+old one. A text changed with the same version fails the test, so every `prompt: triage@2` in the
+run log means one exact text. In CI the lock is never written, like a snapshot.
+
 ## Contracts
 
 `AGENT_OUTPUT_CONTRACTS` in `packages/ai-agents/src/contracts.ts` lists one zod schema per agent.

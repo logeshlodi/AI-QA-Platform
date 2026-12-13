@@ -7,6 +7,7 @@ import { runAgent, runRecord } from '../runtime';
 import { defineTool } from '../tools';
 import { firstLine, TRIAGE_LABELS, type TriageContext, type TriageLabel } from './context';
 import { triageByRules } from './rules';
+import { promptRef } from '../prompt-versions';
 
 export interface TriageVerdict {
   label: TriageLabel | 'unknown';
@@ -183,6 +184,7 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
           durationMs: run.durationMs,
           model: modelLabel,
           source: 'model',
+          prompt: promptRef('triage', { retrieve: Boolean(options.retriever) }),
           input: logInput,
           output: verdict,
           toolCalls: run.toolCalls,

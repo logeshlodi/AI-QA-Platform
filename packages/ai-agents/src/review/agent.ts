@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { fileKind, reviewByRules, type ReviewFinding } from './rules';
+import { promptRef } from '../prompt-versions';
 
 export const MODEL_CHECKS = [
   'title-matches-test',
@@ -82,6 +83,7 @@ export async function reviewSpec(
     'review',
     {
       system: REVIEW_SYSTEM,
+      promptRef: promptRef('review'),
       prompt: [
         `<file path="${file}">\n${numbered(text).slice(0, 14_000)}\n</file>`,
         `<already-found>\n${JSON.stringify(byRules.map((f) => ({ line: f.line, rule: f.rule })))}\n</already-found>`,

@@ -12,6 +12,7 @@ import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import { denyWrites, type Approver } from '../tools';
+import { promptRef } from '../prompt-versions';
 
 export interface HealingReview {
   locatorKey: string;
@@ -172,6 +173,9 @@ export async function reviewHeals(
         model: options.model?.label ?? 'off',
         source,
         fallbackReason,
+        prompt: options.model?.model
+          ? promptRef('healing', { retrieve: Boolean(options.retriever) })
+          : undefined,
         input: { locatorKey: event.locatorKey, failedSelector: event.failedSelector },
         output: { status, file: patch.file, line: patch.line, title: text.title },
         toolCalls: [

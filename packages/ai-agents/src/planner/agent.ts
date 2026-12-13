@@ -3,6 +3,7 @@ import type { RunLog, ToolCallRecord } from '../log';
 import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
+import { promptRef } from '../prompt-versions';
 
 export interface PlanInput {
   /** Short name, used for the file: "inventory" -> specs/inventory.plan.md */
@@ -148,6 +149,7 @@ export async function planPage(
       fallbackReason?: string;
       tokens?: { input: number; output: number };
       toolCalls?: ToolCallRecord[];
+      prompt?: string;
     } = {},
   ) =>
     options.log?.write(
@@ -193,12 +195,17 @@ export async function planPage(
       {
         tokens: run.tokens,
         toolCalls: run.toolCalls,
+        prompt: promptRef('planner', { retrieve: Boolean(options.retriever) }),
       },
     );
     return { plan: run.output, markdown: renderPlan(run.output, input) };
   } catch (error) {
     const reason = `model failed: ${(error as Error).message.split('\n')[0]}`;
-    log('rules', { scenarios: 0 }, { fallbackReason: reason });
+    log(
+      'rules',
+      { scenarios: 0 },
+      { fallbackReason: reason, prompt: promptRef('planner', { retrieve: Boolean(options.retriever) }) },
+    );
     return { reason };
   }
 }

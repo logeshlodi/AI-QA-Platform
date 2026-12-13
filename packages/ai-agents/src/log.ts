@@ -24,6 +24,11 @@ export interface AgentRunRecord {
   source: 'model' | 'rules';
   /** Why the model was not used or did not answer, when it was not or did not. */
   fallbackReason?: string;
+  /**
+   * The system prompt sent, as `triage@1` or `triage@1+retrieve@1` (see prompt-versions.ts). Only on
+   * runs that called a model: a rules-only answer sent no prompt.
+   */
+  prompt?: string;
   input: unknown;
   output: unknown;
   toolCalls: ToolCallRecord[];

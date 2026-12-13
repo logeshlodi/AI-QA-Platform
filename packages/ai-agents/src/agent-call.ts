@@ -21,6 +21,8 @@ export async function askModel<O>(
     output: z.ZodType<O>;
     logInput: unknown;
     logOutput?: (o: O) => unknown;
+    /** The run log's label for the system prompt, from promptRef(): `flaky@1`. */
+    promptRef?: string;
   },
   options: AgentCallOptions,
 ): Promise<{ output?: O; reason?: string }> {
@@ -55,6 +57,7 @@ export async function askModel<O>(
         ...base,
         durationMs: run.durationMs,
         source: 'model',
+        prompt: call.promptRef,
         output: call.logOutput ? call.logOutput(run.output) : run.output,
         tokens: run.tokens,
       }),
@@ -68,6 +71,7 @@ export async function askModel<O>(
         durationMs: Date.now() - started,
         source: 'rules',
         fallbackReason: reason,
+        prompt: call.promptRef,
         output: null,
       }),
     );

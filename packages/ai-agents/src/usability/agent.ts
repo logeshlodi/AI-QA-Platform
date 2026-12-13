@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
+import { promptRef } from '../prompt-versions';
 
 /**
  * Usability heuristics: Nielsen's ten, checked two ways. A few have a plain, checkable form (does the
@@ -157,6 +158,7 @@ export async function reviewUsability(
     'usability',
     {
       system: USABILITY_SYSTEM,
+      promptRef: promptRef('usability'),
       prompt: usabilityPrompt(screen),
       output: answer,
       logInput: { path: screen.path, snapshotChars: screen.snapshot.length },
