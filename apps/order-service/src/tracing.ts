@@ -1,4 +1,4 @@
-import { context, propagation, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
+import { context, propagation, ROOT_CONTEXT, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
@@ -74,6 +74,35 @@ export async function inMessageSpan<T>(
       span.end();
     }
   });
+}
+
+/**
+ * Runs an outgoing HTTP call as a client span and hands `fn` the trace headers to send, so the
+ * gateway's side (WireMock's journal, a real acquirer) can be tied to the order's trace.
+ */
+export async function inClientSpan<T>(
+  name: string,
+  fn: (headers: Record<string, string>) => Promise<T>,
+): Promise<T> {
+  return tracer.startActiveSpan(name, { kind: SpanKind.CLIENT }, async (span) => {
+    try {
+      return await fn(traceHeaders());
+    } catch (error) {
+      span.recordException(error as Error);
+      span.setStatus({ code: SpanStatusCode.ERROR, message: (error as Error).message });
+      throw error;
+    } finally {
+      span.end();
+    }
+  });
+}
+
+/**
+ * Runs `fn` outside any trace. The outbox relay sends rows from many orders at once; started inside
+ * one order's span, its queries would be filed under that order's trace.
+ */
+export function outsideTrace<T>(fn: () => T): T {
+  return context.with(ROOT_CONTEXT, fn);
 }
 
 /** The current trace id, for log lines (Grafana links a log line to its trace). */

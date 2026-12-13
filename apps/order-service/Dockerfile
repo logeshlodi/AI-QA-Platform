@@ -4,8 +4,9 @@ WORKDIR /work
 # pnpm pinned to the root package.json's devDependency, installed without lifecycle scripts.
 RUN npm install -g --ignore-scripts pnpm@10.34.9
 
-# Every workspace manifest, because a frozen install checks the whole lockfile;
-# only the order service's own dependencies are then installed (--filter).
+# Every workspace manifest, because a frozen install checks the whole lockfile; then only what the
+# service runs is installed: its own dependencies and those of the workspace packages it uses
+# ("..." after the name), runtime dependencies only (--prod).
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY packages/shared/package.json packages/shared/
 COPY packages/ai-engine/package.json packages/ai-engine/
@@ -17,9 +18,12 @@ COPY packages/data-framework/package.json packages/data-framework/
 COPY packages/playwright-framework/package.json packages/playwright-framework/
 COPY packages/api-framework/package.json packages/api-framework/
 COPY packages/load-tests/package.json packages/load-tests/
+COPY packages/payments/package.json packages/payments/
 COPY apps/order-service/package.json apps/order-service/
-RUN pnpm install --frozen-lockfile --filter @aiqa/order-service --ignore-scripts
+RUN pnpm install --frozen-lockfile --filter "@aiqa/order-service..." --prod --ignore-scripts
 
+# The one workspace package the service runs: ISO 8583 response codes for the payment gateway (payments.ts).
+COPY packages/payments packages/payments
 COPY apps/order-service apps/order-service
 WORKDIR /work/apps/order-service
 ENV NODE_ENV=production

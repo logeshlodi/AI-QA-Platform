@@ -79,7 +79,9 @@ export function rabbitNotifier(
         });
         await ch.waitForConfirms();
       } catch (error) {
+        // Rethrown: the outbox relay keeps the notification and tries again (outbox.ts).
         log('notification not published', { routingKey, messageId, error: (error as Error).message });
+        throw error;
       }
     },
     async close() {

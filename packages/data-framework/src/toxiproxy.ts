@@ -6,7 +6,7 @@ import { z } from 'zod';
  * infrastructure/docker/toxiproxy/toxiproxy.json, so a toxic here is a fault the service sees.
  */
 
-export type ProxyName = 'postgres' | 'mongo';
+export type ProxyName = 'postgres' | 'mongo' | 'payments';
 
 export type Toxic =
   | { type: 'latency'; attributes: { latency: number; jitter?: number } }

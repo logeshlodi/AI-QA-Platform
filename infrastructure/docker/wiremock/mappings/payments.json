@@ -1,0 +1,53 @@
+{
+  "mappings": [
+    {
+      "name": "payments: approve by default",
+      "priority": 10,
+      "request": { "method": "POST", "urlPath": "/payments/authorisations" },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "jsonBody": { "authorisationId": "auth-{{jsonPath request.body '$.orderId'}}", "responseCode": "00" },
+        "transformers": ["response-template"]
+      }
+    },
+    {
+      "name": "payments: the insufficient-funds customer is declined with 51",
+      "priority": 1,
+      "request": {
+        "method": "POST",
+        "urlPath": "/payments/authorisations",
+        "bodyPatterns": [
+          { "matchesJsonPath": "$[?(@.customerId == '00000000-0000-4000-8000-000000000051')]" }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "jsonBody": { "authorisationId": "none", "responseCode": "51" }
+      }
+    },
+    {
+      "name": "payments: the unreachable-issuer customer gets 91",
+      "priority": 1,
+      "request": {
+        "method": "POST",
+        "urlPath": "/payments/authorisations",
+        "bodyPatterns": [
+          { "matchesJsonPath": "$[?(@.customerId == '00000000-0000-4000-8000-000000000091')]" }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": { "content-type": "application/json" },
+        "jsonBody": { "authorisationId": "none", "responseCode": "91" }
+      }
+    },
+    {
+      "name": "payments: a void is accepted",
+      "priority": 10,
+      "request": { "method": "POST", "urlPathPattern": "/payments/authorisations/[^/]+/void" },
+      "response": { "status": 204 }
+    }
+  ]
+}

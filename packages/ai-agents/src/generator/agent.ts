@@ -4,6 +4,8 @@ import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import type { TestPlan } from '../planner/agent';
+import { promptRef } from '../prompt-versions';
+import { emptyReport, failureReason, mergeReports, reportHasFindings } from '../guardrails';
 
 export type Scenario = TestPlan['scenarios'][number];
 
@@ -107,6 +109,7 @@ export async function generateSpec(
   let previous: { code: string; errors: string } | undefined;
   const tokens = { input: 0, output: 0 };
   const toolCalls: ToolCallRecord[] = [];
+  let guardReport = emptyReport();
   let attempts = 0;
   let result: GenerateResult = { status: 'failed', attempts: 0 };
 
@@ -128,12 +131,13 @@ export async function generateSpec(
       tokens.input += run.tokens.input;
       tokens.output += run.tokens.output;
       toolCalls.push(...run.toolCalls);
+      guardReport = mergeReports(guardReport, run.guardrails);
       code = repairSpec(run.output.code.replace(/^```\w*\n|```\s*$/g, ''), input.file);
     } catch (error) {
       result = {
         status: 'failed',
         attempts,
-        errors: `model failed: ${(error as Error).message.split('\n')[0]}`,
+        errors: failureReason(error),
         code: previous?.code,
       };
       break;
@@ -153,11 +157,13 @@ export async function generateSpec(
       durationMs: Date.now() - started,
       model: model.label,
       source: 'model',
+      prompt: promptRef('generator', { retrieve: Boolean(options.retriever) }),
       fallbackReason: result.status === 'failed' ? errorSummary(result.errors) : undefined,
       input: { scenario: input.scenario.title, file: input.file },
       output: { status: result.status, attempts: result.attempts },
       toolCalls,
       tokens,
+      guardrails: reportHasFindings(guardReport) ? guardReport : undefined,
     }),
   );
   return result;

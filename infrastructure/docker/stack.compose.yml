@@ -161,6 +161,15 @@ services:
       # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
       # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
       WEBHOOK_ALLOWED_HOSTS: data-tests,wiremock
+      # The payment gateway is WireMock (wiremock/mappings/payments.json) behind Toxiproxy, so the fault
+      # specs can slow it down or cut it off. Small timeouts so a slow gateway trips the breaker in seconds.
+      PAYMENT_URL: http://toxiproxy:18080
+      PAYMENT_TIMEOUT_MS: '1000'
+      PAYMENT_RETRIES: '2'
+      PAYMENT_BREAKER_FAILURES: '5'
+      PAYMENT_BREAKER_OPEN_MS: '5000'
+      PAYMENT_MAX_CONCURRENT: '8'
+      PAYMENT_MAX_QUEUED: '200'
     # Host port 8088, not 8080: Jenkins and many dev tools already listen on 8080.
     ports: ['8088:8080', '9464:9464', '50051:50051']
     depends_on:
@@ -170,6 +179,7 @@ services:
       keycloak: { condition: service_healthy }
       rabbitmq: { condition: service_healthy }
       toxiproxy: { condition: service_started }
+      wiremock: { condition: service_started }
       jaeger: { condition: service_started }
     healthcheck:
       test:
@@ -212,12 +222,14 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
       mongo: { condition: service_healthy }
+      wiremock: { condition: service_started }
 
-  # Stands in for a webhook receiver: the virtualisation specs give it answers (a 503, a reset
-  # connection) through its admin API and read back what the order service sent it.
+  # Stands in for a webhook receiver and for the payment gateway (wiremock/README.md): the specs give
+  # it answers (a 503, a reset connection) through its admin API and read back what was sent to it.
   wiremock:
     image: wiremock/wiremock:3.13.2
     command: ['--disable-banner']
+    volumes: ['./wiremock/mappings:/home/wiremock/mappings:ro']
     ports: ['8091:8080']
 
   # Traces from the order service over OTLP; the tracing specs read them back from its query API.

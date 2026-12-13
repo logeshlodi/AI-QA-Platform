@@ -124,6 +124,33 @@ export class KafkaBus {
   }
 
   /** Partition count per topic, read from the cluster's metadata. */
+  /**
+   * How far a consumer group is behind on a topic: per partition, the newest offset minus the group's
+   * committed one (a partition it never committed counts from 0). The service commits after handling,
+   * so 0 everywhere means every message sent so far has been handled.
+   */
+  async consumerLag(groupId: string, topic: string): Promise<{ total: number; byPartition: number[] }> {
+    const partitions = (await this.partitionCounts([topic]))[topic] ?? 0;
+    const indexes = Array.from({ length: partitions }, (_, i) => i);
+    const [latest] = await this.admin.listOffsets({
+      topics: [
+        { name: topic, partitions: indexes.map((partitionIndex) => ({ partitionIndex, timestamp: -1n })) },
+      ],
+    });
+    const [group] = await this.admin.listConsumerGroupOffsets({ groups: [groupId] });
+    const committed = new Map(
+      (group?.topics.find((t) => t.name === topic)?.partitions ?? []).map((p) => [
+        p.partitionIndex,
+        p.committedOffset < 0n ? 0n : p.committedOffset,
+      ]),
+    );
+    const byPartition = indexes.map((i) => {
+      const end = latest?.partitions.find((p) => p.partitionIndex === i)?.offset ?? 0n;
+      return Number(end - (committed.get(i) ?? 0n));
+    });
+    return { total: byPartition.reduce((a, b) => a + b, 0), byPartition };
+  }
+
   async partitionCounts(topics: string[]): Promise<Record<string, number>> {
     const metadata = await this.admin.metadata({ topics, forceUpdate: true });
     return Object.fromEntries(topics.map((t) => [t, metadata.topics.get(t)?.partitionsCount ?? 0]));

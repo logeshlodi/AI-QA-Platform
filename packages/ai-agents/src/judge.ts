@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from './agent-call';
+import { promptRef } from './prompt-versions';
 
 /**
  * LLM-as-judge: a second model call that scores an agent's prose against a rubric, for outputs with
@@ -94,6 +95,7 @@ export async function judge(
     'judge',
     {
       system: JUDGE_SYSTEM,
+      promptRef: promptRef('judge'),
       prompt: judgePrompt(task, output, rubric),
       output: verdictSchema,
       logInput: { criteria: rubric.map((c) => c.id), outputChars: output.length },
