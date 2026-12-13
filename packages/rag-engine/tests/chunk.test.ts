@@ -36,6 +36,19 @@ describe('chunkMarkdown', () => {
     expect(chunks.map((c) => c.text).join(' ')).toContain('Paragraph 6');
   });
 
+  it('strips closing hashes from a heading and ignores four or more hashes', () => {
+    const chunks = chunkMarkdown('# Title ##  \ntext\n#### Not a heading\nmore');
+    expect(chunks.map((c) => c.heading)).toEqual(['Title']);
+  });
+
+  it('stays fast on a line of many spaces (no polynomial backtracking)', () => {
+    const line = `# a${' '.repeat(50_000)}b`;
+    const started = performance.now();
+    const chunks = chunkMarkdown(`${line}\n${'#'.repeat(2)}${' '.repeat(50_000)}`);
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(chunks[0]?.heading.startsWith('a')).toBe(true);
+  });
+
   it('gives nothing for an empty file', () => {
     expect(chunkMarkdown('   \n', 1500)).toEqual([]);
   });

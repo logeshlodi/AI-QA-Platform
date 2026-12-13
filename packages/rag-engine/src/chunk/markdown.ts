@@ -12,7 +12,17 @@ export interface TextChunk {
 }
 
 const FENCE = /^\s*(```|~~~)/;
-const HEADING = /^(#{1,3})\s+(.*?)\s*#*\s*$/;
+// One space or tab after the hashes, then the rest of the line taken whole. Trailing `#`s and spaces
+// are stripped by `headingText`, not by the regex: `(.*?)\s*#*\s*$` backtracks polynomially on a line
+// of many spaces (CodeQL js/polynomial-redos), and repo files are input we don't control.
+const HEADING = /^(#{1,3})[ \t](.*)$/;
+
+function headingText(rest: string): string {
+  let end = rest.length;
+  while (end > 0 && /\s/.test(rest.charAt(end - 1))) end--;
+  while (end > 0 && rest.charAt(end - 1) === '#') end--;
+  return rest.slice(0, end).trim();
+}
 
 interface Section {
   heading: string;
@@ -42,7 +52,7 @@ export function chunkMarkdown(text: string, maxChars = 1500): TextChunk[] {
     if (current.lines.join('').trim()) sections.push(current);
     const level = (match[1] as string).length;
     trail.length = level - 1;
-    trail[level - 1] = match[2] as string;
+    trail[level - 1] = headingText(match[2] as string);
     current = { heading: trail.filter(Boolean).join(' > '), line: index + 1, lines: [line] };
   });
   if (current.lines.join('').trim()) sections.push(current);
