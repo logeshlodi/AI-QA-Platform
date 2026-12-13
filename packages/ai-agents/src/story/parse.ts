@@ -79,12 +79,20 @@ interface Steps {
   outcome: string[];
 }
 type StepKey = keyof Steps;
-const STEP_KEY: Record<string, StepKey> = {
-  given: 'given',
-  when: 'when',
-  then: 'outcome',
-  'and then': 'outcome',
-};
+/** The list a step word starts: Given, When, or Then (kept as outcome). And and But keep the last one. */
+function stepKey(word: string | undefined): StepKey | undefined {
+  switch (word?.toLowerCase()) {
+    case 'given':
+      return 'given';
+    case 'when':
+      return 'when';
+    case 'then':
+    case 'and then':
+      return 'outcome';
+    default:
+      return undefined;
+  }
+}
 const noSteps = (): Steps => ({ given: [], when: [], outcome: [] });
 
 interface Block {
@@ -167,7 +175,7 @@ function stepsOf(lines: string[]): Steps {
   const steps = noSteps();
   let last: StepKey = 'given';
   for (const l of lines) {
-    last = STEP_KEY[STEP.exec(l)?.[1]?.toLowerCase() ?? ''] ?? last;
+    last = stepKey(STEP.exec(l)?.[1]) ?? last;
     const rest = l.replace(STEP, '').trim();
     if (rest) steps[last].push(clip(rest, 300));
   }
@@ -232,7 +240,7 @@ function inlineSteps(text: string): Pick<Block, 'steps'> {
   const steps = noSteps();
   let key: StepKey | undefined;
   for (const [i, p] of parts.entries()) {
-    const word = STEP_KEY[lower[i]!];
+    const word = stepKey(lower[i]);
     if (word) key = word;
     else if (key && p.trim()) steps[key].push(clip(p.trim().replace(/[.,;]$/, ''), 300));
   }
