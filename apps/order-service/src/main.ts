@@ -526,14 +526,34 @@ let stream: MessagesStream<string, string, string, string> | undefined;
 /**
  * Commits at most once a second per partition, after the message is handled: a commit is a round
  * trip to Kafka, and committing an offset also covers every earlier one in that partition. The last
- * handled message of each partition is committed again on shutdown. At-least-once: after a crash up
- * to a second of orders is handled again, which saveOrder's duplicate check makes harmless.
+ * handled message of each partition is committed by the trailing commit below, and again on shutdown.
+ * At-least-once: after a crash up to a second of orders is handled again, which saveOrder's duplicate check makes harmless.
  */
 const lastHandled = new Map<number, PlacedMessage>();
 const lastCommitAt = new Map<number, number>();
+const lastCommitted = new Map<number, PlacedMessage>();
 const commitHandled = async () => {
   await Promise.allSettled([...lastHandled.values()].map((message) => message.commit()));
 };
+
+/**
+ * The trailing commit. The throttle above skips the commit of a message that came less than a second
+ * after the last one, so without this the end of a burst stayed uncommitted until the next order
+ * arrived: consumer lag never came back to 0 while the service was idle, and a crash would have
+ * handled the whole tail again (found by tests/kafka/consumer-lag.spec.ts).
+ */
+const trailingCommits = setInterval(() => {
+  for (const [partition, message] of lastHandled) {
+    if (lastCommitted.get(partition) === message) continue;
+    if (Date.now() - (lastCommitAt.get(partition) ?? 0) < 1000) continue;
+    lastCommitAt.set(partition, Date.now());
+    lastCommitted.set(partition, message);
+    Promise.resolve(message.commit()).catch((error: unknown) =>
+      log('offset commit failed; the next one covers it', { partition, error: (error as Error).message }),
+    );
+  }
+}, 1000);
+trailingCommits.unref();
 
 const workers = new PartitionWorkers<PlacedMessage>(
   async (message) => {
@@ -578,6 +598,7 @@ const workers = new PartitionWorkers<PlacedMessage>(
     lastHandled.set(message.partition, message);
     if (Date.now() - (lastCommitAt.get(message.partition) ?? 0) >= 1000) {
       lastCommitAt.set(message.partition, Date.now());
+      lastCommitted.set(message.partition, message);
       await message.commit();
     }
   },
@@ -658,6 +679,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     await drainHttp(config.shutdownGraceMs);
     // Stop reading, finish what is queued, commit it, then let go of the group.
     await stream?.close().catch(() => undefined);
+    clearInterval(trailingCommits);
     await workers.drain();
     await commitHandled();
     // Rows the relay has not sent stay in the outbox; the next start (or another replica) sends them.
