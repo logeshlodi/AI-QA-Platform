@@ -10,11 +10,15 @@ import { expect, test } from '../../src/fixtures';
 // These checks run that same schema again, and into an empty Postgres schema, each inside a
 // transaction that is always rolled back, so the shared database is never changed.
 
-/** Runs the work in a transaction that is always rolled back. */
+/**
+ * Runs the work in a transaction that is always rolled back, on one snapshot (REPEATABLE READ): the
+ * other suites keep committing orders meanwhile, and under the default READ COMMITTED a count taken
+ * before and after the work saw theirs too (137, then 139).
+ */
 async function inRollback<T>(db: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await db.connect();
   try {
-    await client.query('BEGIN');
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
     return await work(client);
   } finally {
     await client.query('ROLLBACK');
