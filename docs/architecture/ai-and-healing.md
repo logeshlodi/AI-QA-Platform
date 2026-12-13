@@ -91,3 +91,40 @@ sequenceDiagram
 
 The MCP server offers the same read-only tools to any MCP client, and the web app's chat calls them
 in process ([ADR 0016](../adr/0016-chat-over-mcp-with-approval-and-a-stub-model.md)).
+
+## Workflow runs: plans, checkpoints and resume
+
+A task longer than one agent call (find the failing test, run it, triage it, open a fix) is a
+**workflow run** (`packages/ai-agents/src/workflow`). It starts from a plan of typed steps; each step
+names a handler (`run-specs`, `triage`) and its input, and a step that changes something outside the
+run is marked `risky`.
+
+- **One step at a time:** a step sees the results of the steps before it, by step id.
+- **Checkpoint after every step:** the run's state is written to `.aiqa/runs/<id>/state.json`
+  (beside the file, then renamed over it, so a crash mid-write leaves the last good state).
+  `resumeWorkflow(id)` carries on from the first step without a result, and a damaged or hand-edited
+  checkpoint is refused with the field that is wrong.
+- **Re-plan on failure:** when a step fails, the replanner is asked for the steps still to run.
+  Finished steps are kept and never run again; at most two re-plans, and 20 steps in all, by default.
+- **Approval per risky step:** a person sees the step, why the planner wants it, and what the run has
+  found so far (each result clipped to 500 characters). With nobody to ask, risky steps are declined
+  and the run stops as `denied`.
+
+```mermaid
+flowchart LR
+  P[Plan of steps] --> N{Next step without a result}
+  N -- none left --> D[done]
+  N --> R{risky?}
+  R -- yes --> A{person agrees?}
+  A -- no --> X[denied]
+  A -- yes --> S[Run the step]
+  R -- no --> S
+  S -- ok --> C[Save checkpoint] --> N
+  S -- failed --> Q{re-plan allowed?}
+  Q -- yes --> C
+  Q -- no --> F[failed]
+```
+
+The sprint's gate is the first test in `packages/ai-agents/tests/workflow.test.ts`: a three-step run
+stopped after step two resumes from its checkpoint and ends with the same results as a run that was
+never stopped, running only the third step again.
