@@ -42,6 +42,20 @@ What else a client can rely on (Phase 9):
 - **Conditional requests:** `GET /orders/:id` and a customer's orders carry an `ETag`; send it back in
   `If-None-Match` and an unchanged answer is `304` with no body. A customer's next page is in the
   `Link` header (`rel="next"`).
+- **Filtering and sorting:** a customer's orders take `?status=confirmed|rejected` and
+  `?sort=-createdAt` (newest first, the default) or `createdAt`; the `Link` keeps both, a cursor only
+  runs the way it was made, and an unknown parameter is refused by name (`?stauts=` is a 400, not
+  every order).
+- **Optimistic locking:** `GET /products/:sku` has an `ETag`. `PUT` with `If-Match: <etag>` replaces
+  only that version (412 when it changed meanwhile; the row is locked while checked, so two writers
+  holding one ETag cannot both win); `If-None-Match: *` only creates.
+- **Bulk upload:** `POST /products/import`, a CSV (`sku,name,priceCents,stock`) as multipart/form-data
+  in the field `file`, up to 1 MB. Good lines are written in one transaction; bad ones come back by
+  line number with the reason.
+- **Asynchronous work:** `POST /orders` answers 202 with `Location: /orders/:id/status` and
+  `Retry-After`. The status says `pending` until the order is decided, then `303 See Other` to the
+  order. It is this process's memory: with several replicas, the status call must reach the one that
+  took the order.
 - **Quota:** a client that names itself with `x-client-id` gets `RATE_LIMIT` requests per
   `RATE_LIMIT_WINDOW_MS` (60 a minute), reported in `RateLimit-*` headers, then `429` with
   `Retry-After`. Anonymous callers, the load tests among them, are not counted.

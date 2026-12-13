@@ -49,6 +49,15 @@ The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 
 (built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
 table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
 
+## HTTP behaviour: filtering and sorting, If-Match, multipart upload, the 202 pattern (Phase 9, 13 Dec)
+
+The order service now filters and sorts a customer's orders (unknown parameters refused by name; a
+cursor runs one way only; Duet's query-plan test now also checks oldest-first and a status filter read
+the index with no sort step), locks products optimistically (`ETag` on `GET /products/{sku}`,
+`If-Match` and `If-None-Match: *` on `PUT`, with the row locked while the check runs), takes a CSV of
+products as multipart/form-data, and does the 202 pattern fully (`Location` to a status resource that
+answers pending with `Retry-After`, then `303` to the order). All of it is in the OpenAPI document.
+
 ## Payments module: ISO 8583 and ISO 20022 (Phase 9, 13 Dec)
 
 `packages/payments` closes the last planned row of `docs/testing-types.md`, so the Phase 9 gate
