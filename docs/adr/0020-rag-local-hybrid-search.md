@@ -1,8 +1,8 @@
 # 0020. Retrieval (RAG): a local index in Node's SQLite, hybrid search, answers that must cite
 
-Date: 2026-12-12. Status: accepted (13 Dec 2026), as built in Phase 10, Sprints R1 to R4. One choice
-stays open: the embedding model. It is `nomic-embed-text` until the laptop's R0 table in
-`docs/STATUS.md` shows a clear winner, and changing it is one setting and a re-index.
+Date: 2026-12-12. Status: accepted (13 Dec 2026), as built in Phase 10, Sprints R1 to R4. The embedding
+model, left open until the laptop's R0 spike, is `all-minilm` at 800 characters (13 Dec 2026, tables in
+`docs/STATUS.md`); changing it is one setting and a re-index.
 
 ## Context
 
@@ -30,9 +30,13 @@ The laptop (Dell Latitude 7420, i7-1185G7, 32 GB, no dedicated GPU) is the only 
   `/api/embed` and a deterministic fake), a `VectorStore` interface, retrieval, a context builder and
   `ask()`. The rest of the repository gains small, optional call sites: `aiqa rag …`, one read-only
   MCP tool (`knowledge_search`), a `retrieve` tool for four agents, and a web panel.
-- **Embeddings from Ollama on the laptop.** The default model is `nomic-embed-text` (Apache-2.0, 768
-  dimensions) unless the R0 spike shows a clear winner among it, `all-minilm` and
-  `qwen3-embedding:0.6b`. The model is a setting (`RAG_EMBED_MODEL`); the index records which model
+- **Embeddings from Ollama on the laptop.** The default model is `all-minilm` (Apache-2.0, 384
+  dimensions) with chunks of up to 800 characters. On the laptop's CPU it found the right file for all
+  14 R0 questions, as `nomic-embed-text` (768 dimensions) did, but indexed in 70 s against 638 s, and
+  only it meets R1's full index in under five minutes. It reads at most 256 tokens, so chunks stay at
+  800 characters to keep each one whole in its vector. `qwen3-embedding:0.6b` was not measured, being
+  larger and slower than `nomic-embed-text`. If the questions grow and recall drops, `nomic-embed-text`
+  is the first model to try again, on a machine with a GPU. The model is a setting (`RAG_EMBED_MODEL`); the index records which model
   built it and refuses to mix vectors from two models.
 - **The default store is `node:sqlite`.** A chunk table, an FTS5 full-text index for keywords, and
   embeddings as Float32 blobs scored by cosine in TypeScript. A few thousand chunks score by brute

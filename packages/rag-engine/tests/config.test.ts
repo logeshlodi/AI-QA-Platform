@@ -24,17 +24,15 @@ describe('chooseEmbedder', () => {
     const spy = vi.spyOn(OllamaEmbedder.prototype, 'isAvailable').mockResolvedValue(false);
     const off = await chooseEmbedder('auto', env({ AI_ENABLED: 'true' }));
     expect(off.embedder.model).toBe('none');
-    expect(off.reason).toMatch(/ollama pull nomic-embed-text/);
+    expect(off.reason).toMatch(/ollama pull all-minilm/);
     spy.mockResolvedValue(true);
-    expect((await chooseEmbedder('auto', env({ AI_ENABLED: 'true' }))).embedder.model).toBe(
-      'nomic-embed-text',
-    );
+    expect((await chooseEmbedder('auto', env({ AI_ENABLED: 'true' }))).embedder.model).toBe('all-minilm');
   });
 
   it('insists on the model when asked for ollama', async () => {
     vi.spyOn(OllamaEmbedder.prototype, 'isAvailable').mockResolvedValue(false);
-    await expect(chooseEmbedder('ollama', env({ RAG_EMBED_MODEL: 'all-minilm' }))).rejects.toThrow(
-      /ollama pull all-minilm/,
+    await expect(chooseEmbedder('ollama', env({ RAG_EMBED_MODEL: 'nomic-embed-text' }))).rejects.toThrow(
+      /ollama pull nomic-embed-text/,
     );
   });
 });

@@ -103,14 +103,14 @@ answers, the evals, the agents' retrieve tool, pgvector and "Ask the docs" in th
 accepted. What closes the phase is measured only where the model runs, on the laptop, so these gates
 stay open until those rows below are filled in:
 
-| Gate                                                                     | State                                                                      |
-| ------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| R0: the laptop's spike table and a pick of embedding model               | Open: `pnpm rag:spike -- --chunk-sizes 800,1500,2500` with Ollama          |
-| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Open: `AI_ENABLED=true pnpm aiqa rag index`, twice                         |
-| R2: recall@5 of at least 80 % with the model                             | Open: `pnpm rag:eval` after the index (keywords alone: 85 % in CI)         |
-| R3: no agent worse with retrieval; Triage and the Generator better       | Open: `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`           |
-| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open |
-| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                            |
+| Gate                                                                     | State                                                                         |
+| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| R0: the laptop's spike table and a pick of embedding model               | Done (13 Dec): `all-minilm` at 800 characters, tables in the R0 section below |
+| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Open: `AI_ENABLED=true pnpm aiqa rag index`, twice                            |
+| R2: recall@5 of at least 80 % with the model                             | Open: `pnpm rag:eval` after the index (keywords alone: 85 % in CI)            |
+| R3: no agent worse with retrieval; Triage and the Generator better       | Open: `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`              |
+| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open    |
+| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                               |
 
 ## RAG pipeline, Sprint R4: pgvector and Ask the docs (Phase 10, 13 Dec)
 
@@ -193,21 +193,43 @@ one edit under 30 seconds.
 
 ## RAG pipeline, Sprint R0: the spike (Phase 10, 12 Dec)
 
-Phase 10 adds a local retrieval pipeline (plan: ADR 0020, draft). R0 measures before anything is built:
+Phase 10 adds a local retrieval pipeline (ADR 0020). R0 measures before anything is built:
 `pnpm rag:spike` indexes the docs, ADRs, ai-kit and domain records (215 files) with each embedding model,
 times it, and scores recall@5 on 14 questions whose answer file is known (`scripts/rag/spike-questions.json`)
 for keyword search alone, vectors alone and both merged. `--chunk-sizes 800,1500,2500` repeats the first
 model at each size. The result goes to `reports/rag-spike/result.md`; paste its table below.
 
-| Check                                  | Where                         | Result                                                                                                                                                          |
-| -------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node:sqlite` has FTS5 and `bm25()`    | Linux workspace, Node 22.23   | Yes                                                                                                                                                             |
-| Keyword-only (BM25) recall@5, no model | Linux workspace, Node 22.23   | 13 of 14 (93 %) at 800, 1500 and 2500 characters (1,332, 1,094 and 986 chunks); the miss is the leaked-secret question                                          |
-| `node:sqlite` has FTS5 on the laptop   | Windows laptop, Node 24       | Not run yet: `pnpm rag:spike` prints it                                                                                                                         |
-| Embedding models, time and recall      | Windows laptop, Ollama on CPU | Not run yet: `ollama pull nomic-embed-text`, `ollama pull all-minilm`, `ollama pull qwen3-embedding:0.6b`, then `pnpm rag:spike -- --chunk-sizes 800,1500,2500` |
+| Check                                  | Where                         | Result                                                                                                                 |
+| -------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `node:sqlite` has FTS5 and `bm25()`    | Linux workspace, Node 22.23   | Yes                                                                                                                    |
+| Keyword-only (BM25) recall@5, no model | Linux workspace, Node 22.23   | 13 of 14 (93 %) at 800, 1500 and 2500 characters (1,332, 1,094 and 986 chunks); the miss is the leaked-secret question |
+| `node:sqlite` has FTS5 on the laptop   | Windows laptop, Node 24.24    | Yes; keyword-only recall@5 13 of 14 (93 %) there too                                                                   |
+| Embedding models, time and recall      | Windows laptop, Ollama on CPU | Run 13 Dec: the two tables below. `all-minilm` chosen                                                                  |
 
-Gate to close R0: the laptop's table here and a pick of embedding model. Until then the default is
-`nomic-embed-text` at 1,500 characters, and R1 is built so the model is one setting (`RAG_EMBED_MODEL`).
+Laptop, 13 Dec (Windows, Node 24.24, Ollama on the CPU, 219 files, 14 questions). The models at
+1,500 characters, `RAG_SPIKE_MODELS=nomic-embed-text,all-minilm pnpm rag:spike`:
+
+| Model            | Chunk size | Chunks | Dims | Index time | Chunks/s | Query embed | Vector recall@5 | Hybrid recall@5 |
+| ---------------- | ---------- | ------ | ---- | ---------- | -------- | ----------- | --------------- | --------------- |
+| nomic-embed-text | 1500       | 1160   | 768  | 637.8 s    | 1.8      | 108 ms      | 100 %           | 100 %           |
+| all-minilm       | 1500       | 1160   | 384  | 70.3 s     | 16.5     | 26 ms       | 100 %           | 100 %           |
+
+The chunk sizes with `all-minilm`, `RAG_SPIKE_MODELS=all-minilm pnpm rag:spike -- --chunk-sizes 800,1500,2500`:
+
+| Model      | Chunk size | Chunks | Dims | Index time | Chunks/s | Query embed | Vector recall@5 | Hybrid recall@5 |
+| ---------- | ---------- | ------ | ---- | ---------- | -------- | ----------- | --------------- | --------------- |
+| all-minilm | 800        | 1426   | 384  | 102.3 s    | 13.9     | 232 ms      | 100 %           | 100 %           |
+| all-minilm | 1500       | 1160   | 384  | 116.5 s    | 10       | 157 ms      | 100 %           | 100 %           |
+| all-minilm | 2500       | 1039   | 384  | 87.2 s     | 11.9     | 122 ms      | 100 %           | 100 %           |
+
+`qwen3-embedding:0.6b` was not measured: it is larger than `nomic-embed-text`, which already needs over
+ten minutes here, and the first full run (three models, three sizes) was stopped after hours.
+
+R0 is closed. The default is `all-minilm` at 800 characters. Recall is the same for both models and every
+size, so the pick is on time: `nomic-embed-text` misses R1's five-minute full index on this CPU and
+`all-minilm` makes it with room to spare. 800 characters because `all-minilm` reads at most 256 tokens
+(about 1,000 characters) and cuts the rest, so at 800 the whole chunk is in its vector. Two runs of the
+same 1,500 setting took 70 s and 116 s, so the index times are only a rough guide.
 
 ## UI and UX in depth, step 1 (Phase 7, 7 Dec)
 

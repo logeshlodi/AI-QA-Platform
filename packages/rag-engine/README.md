@@ -14,8 +14,8 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   whatever a source says. Run errors and people's notes are marked `untrusted`.
 - **Chunkers** (`src/chunk/`): Markdown at H1 to H3 with the heading path kept and code fences
   respected, TypeScript by symbol with the compiler's own parser (a large class splits by member, a
-  test by its title), JSONL one record per chunk. Default size 1,500 characters (`RAG_CHUNK_SIZE`).
-- **Embedders** (`src/embed/`): Ollama's `/api/embed` (default `nomic-embed-text`, `RAG_EMBED_MODEL`),
+  test by its title), JSONL one record per chunk. Default size 800 characters (`RAG_CHUNK_SIZE`).
+- **Embedders** (`src/embed/`): Ollama's `/api/embed` (default `all-minilm`, `RAG_EMBED_MODEL`),
   a deterministic `FakeEmbedder` for tests and trials, and `NoEmbedder` for a keyword-only index.
 - **Stores** (`src/store/`): one `VectorStore` interface (ADR 0006). SQLite on Node's built-in driver
   (FTS5 for BM25, vectors as Float32 blobs, cosine in memory) is the default at `.aiqa/rag/index.db`;
@@ -107,7 +107,7 @@ pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to 
 RAG_ENABLED=true pnpm aiqa agents eval all --ab   # the agents with and without the retrieve tool
 ```
 
-For vectors: `AI_ENABLED=true`, Ollama running, and `ollama pull nomic-embed-text` once. Without
+For vectors: `AI_ENABLED=true`, Ollama running, and `ollama pull all-minilm` once. Without
 them the index is keyword-only, and adding vectors later needs no `--rebuild`.
 
 The web panel: `RAG_ENABLED=true pnpm web`, then "Ask the docs" at http://localhost:3200/chat.
