@@ -75,3 +75,17 @@ sequenceDiagram
 
 Partitions run in parallel and each in order, so every event for one order is handled in the
 sequence it was sent.
+
+## Agent traces
+
+Agents trace their work with OpenTelemetry, using the Gen AI conventions
+(`packages/ai-agents/src/tracing.ts`). `inAgentSpan()` wraps an agent call, a tool call or a workflow
+step in a span named for its operation (`invoke_agent triage`, `execute_tool run-specs`), with
+`gen_ai.agent.name`, `gen_ai.request.model`, `gen_ai.provider.name`, `gen_ai.conversation.id` (the
+run id) and the tokens used (`gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`). Spans
+started inside another become its children, so a workflow run is one trace with a span per step.
+
+`startAgentTracing()` writes every span to `.aiqa/agents/spans.jsonl` as it ends, so a trace can be
+read on any machine, and a crashed run keeps its spans up to the crash. When
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set, the same spans also go to that endpoint: Jaeger in the Docker
+stack (`http://localhost:4318`), Tempo in the cluster. Without tracing started, the spans are no-ops.

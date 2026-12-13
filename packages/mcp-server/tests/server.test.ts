@@ -94,14 +94,16 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 };
 
 describe('aiqa MCP server', () => {
-  it('lists its eight tools, each with an input schema', async () => {
+  it('lists its ten tools, each with an input schema', async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'diagnose_flaky',
       'flaky_tests',
       'heal_events',
       'knowledge_search',
       'list_runs',
       'make_test_data',
+      'parse_story',
       'perf_trends',
       'run_failures',
       'triage_failures',
@@ -165,6 +167,32 @@ describe('aiqa MCP server', () => {
       expect.objectContaining({ testId: 'b', label: 'flaky', source: 'rules' }),
     ]);
     expect(log.records).toHaveLength(2);
+  });
+
+  it('diagnose_flaky: the flaky test with a cause, read from history only', async () => {
+    const log = new MemoryRunLog();
+    const { model, findings } = await call(await connect({ log }), 'diagnose_flaky', { limit: 3 });
+    expect(model).toBe('off');
+    const b = findings.find((f: { test: { testId: string } }) => f.test.testId === 'b');
+    expect(b).toBeDefined();
+    expect(b.verdict).toBe('not-rerun');
+    expect(b.diagnosis.source).toBe('rules');
+    expect(typeof b.quarantineNote).toBe('string');
+  });
+
+  it('parse_story: numbered conditions and the questions a tester would raise', async () => {
+    const story = [
+      'As a shopper I want to log in.',
+      'Acceptance criteria:',
+      '- Given a locked-out user, when they log in, then they see an error',
+      '- Login should be fast',
+    ].join('\n');
+    const { conditions, questions } = await call(await connect(), 'parse_story', { story });
+    expect(conditions.map((c: { id: string; kind: string }) => [c.id, c.kind])).toEqual([
+      ['AC1', 'given-when-then'],
+      ['AC2', 'rule'],
+    ]);
+    expect(questions.join(' ')).toMatch(/fast/);
   });
 
   it('knowledge_search: passages with where they are and a trust label, filters passed through', async () => {

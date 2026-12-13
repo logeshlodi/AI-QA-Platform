@@ -24,6 +24,15 @@ Every agent follows this shape ([ADR 0014](../adr/0014-agents-rules-first-on-the
 is measured nightly on labelled cases, and its writing is scored by a judge model that must first
 tell a good sample from a poor one.
 
+## Reflection: a critic and one retry
+
+`reflect()` (`packages/ai-agents/src/reflect.ts`) wraps an agent's answer in a critic pass. The judge
+scores the answer against the agent's rubric; if any criterion is under the gate (4 of 5 by
+default), the agent is asked once more with the critic's reasons and its first answer, and the
+answer the critic scores higher is kept. There is never a second retry. With no critic model, or a
+verdict that cannot be read, the first answer stands: reflection can improve an answer, never block
+one.
+
 ## Self-healing flow
 
 ```mermaid
