@@ -36,6 +36,17 @@ export const envSchema = z.object({
   AGENT_MAX_TOOL_CALLS: z.coerce.number().int().min(0).max(30).default(6),
   // How long one model answer may take. A 7B model on CPU needs minutes for a plan or a spec.
   AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(900_000),
+  // Retrieval over the repository's knowledge (packages/rag-engine, ADR 0020). Off by default: agents
+  // and the MCP server use it only when RAG_ENABLED is true. `aiqa rag …` works either way, and
+  // builds a keyword-only index when AI is off or the embedding model does not answer.
+  RAG_ENABLED: flag.default(false),
+  RAG_EMBED_MODEL: z.string().min(1).default('nomic-embed-text'),
+  // Where the index lives: Node's SQLite file in .aiqa/rag (default), memory (tests), or pgvector.
+  RAG_STORE: z.enum(['sqlite', 'memory', 'pgvector']).default('sqlite'),
+  // Chunks given to a model per question: enough to answer, few enough for a CPU's context.
+  RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
+  // Largest chunk in characters; R0 compared 800, 1500 and 2500.
+  RAG_CHUNK_SIZE: z.coerce.number().int().min(200).max(8000).default(1500),
 });
 
 export type Env = z.infer<typeof envSchema>;

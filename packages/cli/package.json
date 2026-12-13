@@ -9,6 +9,7 @@
     "@aiqa/ai-agents": "workspace:*",
     "@aiqa/ai-engine": "workspace:*",
     "@aiqa/interview-learning": "workspace:*",
+    "@aiqa/rag-engine": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/self-healing-engine": "workspace:*",
     "@aiqa/templates": "workspace:*",

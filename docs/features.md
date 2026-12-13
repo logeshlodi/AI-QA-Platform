@@ -47,3 +47,4 @@ is not one of the three.
 | Model-written tests, plans, summaries and reviews; the judge model                              | `@aiqa/ai-agents`            | experimental |
 | The model tie-breaker in self-healing                                                           | `@aiqa/self-healing-engine`  | experimental |
 | Kit evals answered by a local model (`aiqa agents eval kit`)                                    | `@aiqa/ai-agents`            | experimental |
+| Local index of docs, code and run history (`aiqa rag index`, `rag status`), keyword and vector  | `@aiqa/rag-engine`           | beta         |

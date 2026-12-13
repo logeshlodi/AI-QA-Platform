@@ -590,6 +590,9 @@ importers:
       '@aiqa/interview-learning':
         specifier: workspace:*
         version: link:../interview-learning
+      '@aiqa/rag-engine':
+        specifier: workspace:*
+        version: link:../rag-engine
       '@aiqa/reporting-engine':
         specifier: workspace:*
         version: link:../reporting-engine
@@ -877,6 +880,24 @@ importers:
       electron:
         specifier: 'catalog:'
         version: 45.6.1
+
+  packages/rag-engine:
+    dependencies:
+      '@aiqa/interview-learning':
+        specifier: workspace:*
+        version: link:../interview-learning
+      '@aiqa/reporting-engine':
+        specifier: workspace:*
+        version: link:../reporting-engine
+      '@aiqa/shared':
+        specifier: workspace:*
+        version: link:../shared
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   packages/reporting-engine:
     dependencies:

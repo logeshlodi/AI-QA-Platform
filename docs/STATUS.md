@@ -43,6 +43,23 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## RAG pipeline, Sprint R1: ingest and index (Phase 10, 12 Dec)
+
+New package `@aiqa/rag-engine` with sources (an allow-list of folders plus interview, run-history and
+decision records), Markdown, TypeScript and JSONL chunkers, Ollama, fake and keyword-only embedders, and
+one `VectorStore` interface on SQLite (FTS5 and vectors in one file, `.aiqa/rag/index.db`) and memory.
+`pnpm aiqa rag index` builds or refreshes the index and `pnpm aiqa rag status` lists what is out of date.
+
+| Check                                       | Where                         | Result                                                                                           |
+| ------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
+| Unit and store contract tests               | CI                            | 54 tests in `packages/rag-engine/tests`, 7 in `packages/cli/tests/rag.test.ts`                   |
+| Full index, fake embedder                   | Linux workspace, Node 22.23   | 459 documents, 1,542 chunks in about 1 s of indexing (3 s with start-up)                         |
+| Re-index after editing one doc              | Linux workspace, Node 22.23   | 1 document changed, 458 skipped, 0.01 s                                                          |
+| Full index and re-index, `nomic-embed-text` | Windows laptop, Ollama on CPU | Not run yet: `AI_ENABLED=true`, `ollama pull nomic-embed-text`, then `pnpm aiqa rag index` twice |
+
+Gate to close R1: the tests green in CI, a full index on the laptop under 5 minutes and a re-index after
+one edit under 30 seconds.
+
 ## RAG pipeline, Sprint R0: the spike (Phase 10, 12 Dec)
 
 Phase 10 adds a local retrieval pipeline (plan: ADR 0020, draft). R0 measures before anything is built:

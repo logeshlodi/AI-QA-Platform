@@ -1,0 +1,15 @@
+{
+  "name": "@aiqa/rag-engine",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Retrieval over the repository's own knowledge: sources, chunkers, embeddings, a local index and hybrid search (Phase 10, ADR 0020)",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@aiqa/interview-learning": "workspace:*",
+    "@aiqa/reporting-engine": "workspace:*",
+    "@aiqa/shared": "workspace:*",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  }
+}
