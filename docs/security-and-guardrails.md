@@ -23,25 +23,29 @@ threats this page answers.
 
 ## Guardrails in place
 
-| Risk                                                           | Guardrail                                                                                                                                                | Where                                                 |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Prompt injection from page text, error messages or test output | Content reaches the model wrapped in tags and labelled as data, not instructions; the agent's tools are read-only, so injected text cannot make it write | agent prompts in `packages/ai-agents/src`             |
-| An agent doing too much                                        | Each agent gets only its own tools and a tool-call budget (6 by default); over budget, the tool is not run and the model must answer                     | `packages/ai-agents/src/runtime.ts`                   |
-| An unwanted write                                              | Writes need an approval from a platform admin (web chat); healing patches need a yes at the prompt                                                       | ADR 0016, `aiqa agents heal-review`                   |
-| Unsafe generated code                                          | A generated spec is linted, type-checked and run three times before it is offered; review rules block fixed waits, focused tests and secrets in specs    | `packages/ai-agents/src/generator`, `review/rules.ts` |
-| Hallucinated facts                                             | Numbers, names and selectors in model output checked against the input; anything unbacked falls back to rules                                            | run reporter, locator generator, healing              |
-| No record of what happened                                     | Every agent run logged: input, tool calls, time, tokens, source                                                                                          | `.aiqa/agents/runs.jsonl`                             |
-| Over-trusting a judge                                          | The judge counts only if it scores a hand-written good sample above the gate and a poor one below it                                                     | `packages/ai-agents/src/judge.ts`                     |
+| Risk                                                           | Guardrail                                                                                                                                                                                                                                | Where                                                 |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Prompt injection from page text, error messages or test output | Content reaches the model wrapped in tags and labelled as data, not instructions; the agent's tools are read-only, so injected text cannot make it write                                                                                 | agent prompts in `packages/ai-agents/src`             |
+| An agent doing too much                                        | Each agent gets only its own tools and a tool-call budget (6 by default); over budget, the tool is not run and the model must answer                                                                                                     | `packages/ai-agents/src/runtime.ts`                   |
+| Personal data or secrets reaching a hosted model               | Emails, phone numbers, Luhn-valid cards, mod-97-valid IBANs, JWTs, bearer tokens and API keys become placeholders such as `[card-1]` in prompts and tool results; on by default for a hosted model, off for local Ollama                 | `packages/ai-agents/src/guardrails/pii.ts`            |
+| Instructions hidden in page text, test output or tool results  | Seven rules flag text that looks like instructions (ignore your instructions, fake role turns, tool bait, exfiltration, hidden characters); the model is warned, the run log keeps the finding, and `injection: 'block'` refuses instead | `packages/ai-agents/src/guardrails/injection.ts`      |
+| A run that never ends                                          | A token budget per run (100,000 by default): once spent, the tools are taken away; with no answer, the run is refused                                                                                                                    | `packages/ai-agents/src/runtime.ts`                   |
+| An agent stopping without saying why                           | One refusal type (`AgentRefusal`); every agent falls back to its rules and logs `refused (injection)` or `refused (token-budget)`                                                                                                        | `packages/ai-agents/src/guardrails/refusal.ts`        |
+| An unwanted write                                              | Writes need an approval from a platform admin (web chat); healing patches need a yes at the prompt                                                                                                                                       | ADR 0016, `aiqa agents heal-review`                   |
+| Unsafe generated code                                          | A generated spec is linted, type-checked and run three times before it is offered; review rules block fixed waits, focused tests and secrets in specs                                                                                    | `packages/ai-agents/src/generator`, `review/rules.ts` |
+| Hallucinated facts                                             | Numbers, names and selectors in model output checked against the input; anything unbacked falls back to rules                                                                                                                            | run reporter, locator generator, healing              |
+| No record of what happened                                     | Every agent run logged: input, tool calls, time, tokens, source                                                                                                                                                                          | `.aiqa/agents/runs.jsonl`                             |
+| Over-trusting a judge                                          | The judge counts only if it scores a hand-written good sample above the gate and a poor one below it                                                                                                                                     | `packages/ai-agents/src/judge.ts`                     |
 
 ## Not covered yet
 
 Said plainly, so nobody assumes otherwise:
 
-- **Secret and PII masking** in prompts and logs. Today nothing secret is sent because nothing secret
-  is used; masking comes before any hosted model is supported.
-- **Token and cost budgets** per run, and a refusal path every agent handles the same way.
-- **Prompt-injection detection** as a check of its own, rather than relying on read-only tools and
-  data labelling.
+- **Masking in the run log.** Prompts are masked before a hosted model sees them; the run log keeps
+  the agent's input as it was, on the machine that ran it.
+- **Cost budgets** in money: the token budget caps a run, but no price list turns tokens into cost.
+- **Injection in other languages**, or written to slip past the rules. Detection is a flag, not a
+  wall: read-only tools and approval for writes still stand behind it.
 - **Unsafe shell commands** in agent tool use: no agent runs shell commands today; hooks that block
   them come with the AI engineering kit.
 
