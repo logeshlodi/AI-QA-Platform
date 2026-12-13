@@ -16,7 +16,7 @@
 // Prompt snapshots of the agents (packages/ai-agents/tests/__snapshots__/prompts) are text a person
 // reads anyway; they are held to the same rules.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -92,13 +92,25 @@ function writtenInSource(root, value) {
   }
 }
 
+/** The file's text, or undefined when git still lists a file that is gone from the working tree. */
+function readSnapshot(full) {
+  // Read straight away rather than check first: a check and a later read can see different files.
+  try {
+    return readFileSync(full, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') return undefined;
+    throw error;
+  }
+}
+
 function main(argv) {
   const root = process.cwd();
   const problems = [];
   for (const file of trackedSnapshots(root)) {
     const full = path.join(root, file);
-    if (!statSync(full, { throwIfNoEntry: false })) continue;
-    problems.push(...problemsIn(file, readFileSync(full, 'utf8'), (value) => writtenInSource(root, value)));
+    const text = readSnapshot(full);
+    if (text === undefined) continue;
+    problems.push(...problemsIn(file, text, (value) => writtenInSource(root, value)));
   }
   const at = argv.indexOf('--changed-since');
   if (at >= 0) {

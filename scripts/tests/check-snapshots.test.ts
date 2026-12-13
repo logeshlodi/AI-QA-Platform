@@ -36,9 +36,10 @@ describe('snapshot lint', () => {
     const uuid = '7d1c5a8e-3f2b-4c6d-9e8a-1b2c3d4e5f60';
     expect(check('a.json', `{"id":"${uuid}"}`)[0]).toMatch(/holds a UUID \(7d1c5a8e/);
     expect(check('a.json', '{"at":"2026-12-13T10:00:00.123Z"}')[0]).toMatch(/holds a ISO timestamp/);
-    expect(
-      check('a.json', '{"t":"eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.c2lnbmF0dXJlLXZhbHVl"}')[0],
-    ).toMatch(/holds a JWT/);
+    // A made-up token ({"alg":"RS256"}, subject "test", signature "signature-value"), joined here so
+    // the secret scanners do not read it as a real one.
+    const jwt = ['eyJhbGciOiJSUzI1NiJ9', 'eyJzdWIiOiJ0ZXN0In0', 'c2lnbmF0dXJlLXZhbHVl'].join('.');
+    expect(check('a.json', `{"t":"${jwt}"}`)[0]).toMatch(/holds a JWT/);
     expect(check('prompt.txt', `UUIDs like ${uuid}`, (v) => v === uuid)).toEqual([]);
   });
 });
