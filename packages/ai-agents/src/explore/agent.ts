@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
+import { promptRef } from '../prompt-versions';
 
 /**
  * Exploratory crawler: on each screen it chooses the next thing to press, the way a curious tester
@@ -119,6 +120,7 @@ export async function chooseNextAction(
     'explorer',
     {
       system: EXPLORE_SYSTEM,
+      promptRef: promptRef('explore'),
       prompt: explorePrompt(screen, memory, choices),
       output: answer,
       logInput: { path: screen.path, actions: choices.length, seen: memory.seen.size },
