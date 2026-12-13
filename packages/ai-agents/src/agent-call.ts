@@ -2,11 +2,14 @@ import type { z } from 'zod';
 import type { RunLog } from './log';
 import type { ModelChoice } from './model';
 import { runAgent, runRecord } from './runtime';
+import { failureReason, type GuardrailOptions, reportHasFindings } from './guardrails';
 
 export interface AgentCallOptions {
   model?: ModelChoice;
   log?: RunLog;
   timeoutMs?: number;
+  /** Overrides for PII masking, injection detection and the token budget. */
+  guardrails?: GuardrailOptions;
 }
 
 /**
@@ -21,6 +24,8 @@ export async function askModel<O>(
     output: z.ZodType<O>;
     logInput: unknown;
     logOutput?: (o: O) => unknown;
+    /** The run log's label for the system prompt, from promptRef(): `flaky@1`. */
+    promptRef?: string;
   },
   options: AgentCallOptions,
 ): Promise<{ output?: O; reason?: string }> {
@@ -49,25 +54,29 @@ export async function askModel<O>(
       output: call.output,
       maxToolCalls: 0,
       timeoutMs: options.timeoutMs,
+      guardrails: options.guardrails,
     });
     options.log?.write(
       runRecord({
         ...base,
         durationMs: run.durationMs,
         source: 'model',
+        prompt: call.promptRef,
         output: call.logOutput ? call.logOutput(run.output) : run.output,
         tokens: run.tokens,
+        guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
       }),
     );
     return { output: run.output };
   } catch (error) {
-    const reason = `model failed: ${(error as Error).message.split('\n')[0]}`;
+    const reason = failureReason(error);
     options.log?.write(
       runRecord({
         ...base,
         durationMs: Date.now() - started,
         source: 'rules',
         fallbackReason: reason,
+        prompt: call.promptRef,
         output: null,
       }),
     );

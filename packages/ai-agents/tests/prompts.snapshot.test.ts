@@ -4,8 +4,10 @@
 import { prompts } from '@aiqa/ai-engine';
 import { describe, expect, it } from 'vitest';
 import {
+  A11Y_SYSTEM,
   API_SYSTEM,
   DATA_SYSTEM,
+  EXPLORE_SYSTEM,
   FLAKY_SYSTEM,
   GENERATOR_SYSTEM,
   HEALING_SYSTEM,
@@ -17,11 +19,14 @@ import {
   REVIEW_SYSTEM,
   SELECTION_SYSTEM,
   TRIAGE_SYSTEM,
+  USABILITY_SYSTEM,
 } from '../src';
 
 const SYSTEM_PROMPTS = {
+  a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
   data: DATA_SYSTEM,
+  explore: EXPLORE_SYSTEM,
   flaky: FLAKY_SYSTEM,
   generator: GENERATOR_SYSTEM,
   healing: HEALING_SYSTEM,
@@ -33,6 +38,7 @@ const SYSTEM_PROMPTS = {
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,
   triage: TRIAGE_SYSTEM,
+  usability: USABILITY_SYSTEM,
 };
 
 describe('prompts given to models', () => {

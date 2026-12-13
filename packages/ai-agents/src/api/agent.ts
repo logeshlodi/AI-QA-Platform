@@ -2,6 +2,7 @@ import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
+import { promptRef } from '../prompt-versions';
 
 /** One operation of an OpenAPI 3.1 document, as the agent needs it. */
 export interface ApiOperation {
@@ -187,6 +188,7 @@ export async function planApiTests(document: unknown, options: AgentCallOptions 
       'api-tester',
       {
         system: API_SYSTEM,
+        promptRef: promptRef('api'),
         prompt: `<operation>\n${JSON.stringify({ operationId, method, path, summary, requestSchema, statuses, secured })}\n</operation>\nAnswer with the cases in "cases".`,
         output: opCasesSchema(op),
         logInput: { operation: operationId },
