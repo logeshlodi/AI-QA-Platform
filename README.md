@@ -197,7 +197,7 @@ Requires Node 24 LTS (22.22+ also works; see `.nvmrc`). If your global `pnpm` wo
 | `packages/test-data-engine`     | Seeded customer, product and order builders on zod schemas; `shop()` scenarios; optional model-written records       | Vitest                |
 | `packages/cli`                  | `aiqa`: page and project generators, history, flaky, data, quiz, and the agents (`aiqa agents ...`)                  | Vitest                |
 | `packages/ai-agents`            | Agent runtime on the AI SDK (tool budget, approval, run log, evals, memory) and eleven agents, each with rules first | Vitest, mock models   |
-| `packages/mcp-server`           | The platform's MCP server: runs, failures, flaky tests, perf trends, heal audit, test data, triage                   | Vitest, MCP client    |
+| `packages/mcp-server`           | The platform's MCP server: runs, failures, flaky tests, perf trends, heal audit, test data, agents                   | Vitest, MCP client    |
 | `packages/dashboard`            | React components of the web app, a story per state, a gallery for Playwright's `mount`                               | Playwright components |
 | `packages/examples`             | Eight break-it labs: a spec with one planted mistake and a reference solution that CI keeps green                    | Playwright            |
 | `packages/templates`            | Starter projects for `aiqa new project`: UI, API or both, standalone, CI-tested                                      | Vitest, CI smoke      |
@@ -369,6 +369,7 @@ npx pnpm aiqa agents a11y --path /inventory.html --logged-in            # axe fi
 npx pnpm aiqa agents report --suite ui           # a summary whose every number is checked
 npx pnpm agents:eval:all                         # every agent with an eval (ten), recorded
 npx pnpm aiqa agents log                         # every agent run: tools called, answer, model, time
+npx pnpm aiqa agents workflow --resume <id>      # carry on a stopped plan of agent steps from its checkpoint
 npx pnpm aiqa select --budget 10                 # the specs this branch can break, riskiest first, in 10 minutes
 npx pnpm aiqa agents review                      # changed specs against CONTRIBUTING's standards, by line
 npx pnpm aiqa agents feedback triage <id> product --note "BUG-311"   # correct triage once; it remembers

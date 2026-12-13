@@ -5,7 +5,9 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { MongoClient, type Db } from 'mongodb';
 import pg from 'pg';
-import { clientToken, CLIENTS } from './auth';
+import { CLIENTS } from './auth';
+import { TokenManager } from './token-manager';
+import { ApiChecks } from './api-checks';
 import { KafkaBus } from './bus';
 import { ContractChecker, type OpenApiDocument } from './openapi';
 import { OrdersClient } from './grpc';
@@ -20,6 +22,8 @@ interface WorkerFixtures {
   contract: ContractChecker;
   /** Whether the service asks for tokens on product writes (its OpenAPI document says so). */
   authEnabled: boolean;
+  /** Access tokens per Keycloak client, fetched once per worker and refreshed before they expire. */
+  tokens: TokenManager;
 }
 
 /** One POST the order service made to the webhook receiver. */
@@ -29,6 +33,11 @@ export interface WebhookDelivery {
 }
 
 interface TestFixtures {
+  /**
+   * Checks every answer `service` and `catalogAdmin` get against the OpenAPI document and the endpoint's
+   * latency objective (api-checks.ts); attached as api-checks.json, and fails the test on a violation.
+   */
+  apiChecks: ApiChecks;
   /** This test's request id and trace id; `service` and `catalogAdmin` send them on every call. */
   correlation: { correlation: Correlation; record: (log: ApiCallLog) => void };
   service: APIRequestContext;
@@ -86,6 +95,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     },
     { scope: 'worker' },
   ],
+  tokens: [
+    async ({}, use) => {
+      await use(new TokenManager());
+    },
+    { scope: 'worker' },
+  ],
   authEnabled: [
     async ({ contract }, use) => {
       await use('securitySchemes' in ((contract.document as { components?: object }).components ?? {}));
@@ -97,20 +112,48 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     await use(t);
     await t.done();
   },
-  catalogAdmin: async ({ playwright, authEnabled, correlation }, use) => {
-    const headers = authEnabled
-      ? { authorization: `Bearer ${await clientToken(CLIENTS.catalogAdmin)}` }
-      : undefined;
+  apiChecks: async ({ contract }, use, testInfo) => {
+    const checks = new ApiChecks(contract);
+    await use(checks);
+    const calls = await checks.settle();
+    if (calls.length === 0) return;
+    await testInfo.attach('api-checks.json', {
+      body: JSON.stringify(calls, null, 2),
+      contentType: 'application/json',
+    });
+    // Report only where slowness or odd answers are the point, or when asked to (AIQA_API_CHECKS=report).
+    const reportOnly =
+      process.env.AIQA_API_CHECKS === 'report' ||
+      testInfo.project.name === 'faults' ||
+      testInfo.annotations.some((a) => a.type === 'api-checks' && a.description === 'off');
+    const violations = await checks.violations();
+    if (violations.length === 0) return;
+    if (reportOnly) {
+      testInfo.annotations.push({
+        type: 'api-checks',
+        description: `${violations.length} reported, not failed`,
+      });
+      return;
+    }
+    // Only a test that otherwise passed is failed for this: a failing test already says what broke.
+    if (testInfo.status === testInfo.expectedStatus) throw new Error(violations.join('\n'));
+  },
+  catalogAdmin: async ({ playwright, authEnabled, correlation, tokens, apiChecks }, use) => {
+    const headers = authEnabled ? await tokens.headers(CLIENTS.catalogAdmin) : undefined;
     const request = await playwright.request.newContext({
       baseURL: stack.serviceUrl,
       extraHTTPHeaders: headers,
     });
-    await use(correlated(request, correlation.correlation, correlation.record));
+    await use(correlated(apiChecks.wrap(request), correlation.correlation, correlation.record));
+    // The checks read response bodies, which go when the context is disposed.
+    await apiChecks.settle();
     await request.dispose();
   },
-  service: async ({ playwright, correlation }, use) => {
+  service: async ({ playwright, correlation, apiChecks }, use) => {
     const request = await playwright.request.newContext({ baseURL: stack.serviceUrl });
-    await use(correlated(request, correlation.correlation, correlation.record));
+    await use(correlated(apiChecks.wrap(request), correlation.correlation, correlation.record));
+    // The checks read response bodies, which go when the context is disposed.
+    await apiChecks.settle();
     await request.dispose();
   },
   orders: async ({}, use) => {

@@ -24,6 +24,15 @@ Every agent follows this shape ([ADR 0014](../adr/0014-agents-rules-first-on-the
 is measured nightly on labelled cases, and its writing is scored by a judge model that must first
 tell a good sample from a poor one.
 
+## Reflection: a critic and one retry
+
+`reflect()` (`packages/ai-agents/src/reflect.ts`) wraps an agent's answer in a critic pass. The judge
+scores the answer against the agent's rubric; if any criterion is under the gate (4 of 5 by
+default), the agent is asked once more with the critic's reasons and its first answer, and the
+answer the critic scores higher is kept. There is never a second retry. With no critic model, or a
+verdict that cannot be read, the first answer stands: reflection can improve an answer, never block
+one.
+
 ## Self-healing flow
 
 ```mermaid
@@ -53,6 +62,16 @@ flowchart TB
 
 The engine never returns a guess: one clear winner or a refusal with what it saw. Code only changes
 through a patch a person accepts; no agent pushes or merges.
+
+## Supervisor and sub-agents
+
+`supervise()` (`packages/ai-agents/src/supervisor.ts`) lets one agent hand parts of a task to
+others. Each sub-agent names the hand-off contract it accepts and the one it gives back
+(`packages/ai-agents/src/handoffs.ts`); both are checked at the boundary, so bad
+input is refused before the sub-agent runs and bad output is refused before the supervisor sees it.
+Refusals and failures come back to the supervisor as results it can act on, not as exceptions. The
+whole task shares one budget (8 hand-offs and 100,000 tokens by default), each sub-agent is told
+what is left when it starts, and tokens spent on a refused answer still count.
 
 ## Agent communication
 
@@ -113,6 +132,19 @@ flowchart LR
   S -- failed --> Q{re-plan allowed?}
   Q -- yes --> C
   Q -- no --> F[failed]
+```
+
+On the command line, `aiqa agents workflow <plan.json>` runs a plan from a file, and `--resume <id>`
+carries on a run that was stopped (Ctrl+C, a crash, a closed laptop) from its first unfinished step.
+`--list` shows the saved runs. The command knows three step kinds, all read-only: `parse-story`
+(`{ "story": "..." }`), `triage` (`{ "suite": "ui" }`) and `diagnose-flaky` (`{ "limit": 5 }`); a plan
+naming any other kind is refused before anything runs. `packages/cli/workflows/release-check.json` is
+a sample with all three:
+
+```bash
+npx pnpm aiqa agents workflow packages/cli/workflows/release-check.json --id release-check
+npx pnpm aiqa agents workflow --resume release-check   # after a stop: runs only what is left
+npx pnpm aiqa agents workflow --list
 ```
 
 The sprint's gate is the first test in `packages/ai-agents/tests/workflow.test.ts`: a three-step run

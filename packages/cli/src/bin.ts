@@ -13,6 +13,13 @@ import {
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
 import {
+  formatSavedRuns,
+  formatWorkflowState,
+  listSavedRuns,
+  readPlanFile,
+  workflowHandlers,
+} from './commands/workflow';
+import {
   formatAsk,
   formatHits,
   formatIndexReport,
@@ -126,6 +133,10 @@ import {
   judge,
   RETRIEVE_SOURCES,
   type Retriever,
+  FileCheckpointStore,
+  resumeWorkflow,
+  runWorkflow,
+  type StepApprover,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -1322,6 +1333,43 @@ agents
   .description('the agent run log, newest first')
   .option('--limit <n>', 'how many runs', positiveInt, 20)
   .action((opts: { limit: number }) => console.log(formatAgentLog(new JsonlRunLog().read(opts.limit))));
+
+// A plan of agent steps with a checkpoint after each one (.aiqa/runs/<id>/state.json). A run that
+// was stopped half-way carries on with --resume, from the first step that has not finished.
+agents
+  .command('workflow')
+  .description('run a plan of agent steps, saved after each step; --resume <id> carries on a stopped run')
+  .argument('[plan]', 'a JSON plan: { "goal": "...", "steps": [{ "id", "kind", "input" }] }')
+  .option('--resume <id>', 'carry on the saved run with this id')
+  .option('--id <id>', 'the id for a new run (default: a random one)')
+  .option('--list', 'list the saved runs, newest first')
+  .action(async (planFile: string | undefined, opts: { resume?: string; id?: string; list?: boolean }) => {
+    if (opts.list) return console.log(formatSavedRuns(listSavedRuns()));
+    const env = loadEnv();
+    const handlers = workflowHandlers({
+      runs: loadRuns,
+      model: chooseModel(env),
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+    });
+    // A risky step shows the person its reason and what the run found so far; no terminal means no.
+    const approve: StepApprover = async ({ step, evidence }) => {
+      console.log(`\nStep ${step.id} (${step.kind}) changes something outside the run. ${step.why ?? ''}`);
+      for (const e of evidence) console.log(`  ${e.stepId}: ${e.output.slice(0, 200)}`);
+      return askOnTerminal('Run it?');
+    };
+    const options = { handlers, store: new FileCheckpointStore(), approve };
+    let state;
+    if (opts.resume) state = await resumeWorkflow(opts.resume, options);
+    else if (planFile)
+      state = await runWorkflow(readPlanFile(planFile, Object.keys(handlers)), { ...options, id: opts.id });
+    else
+      return console.log(
+        'Give a plan file, --resume <id> or --list. See docs/architecture/ai-and-healing.md.',
+      );
+    console.log(formatWorkflowState(state));
+    if (state.status !== 'done') process.exitCode = 1;
+  });
 
 // Playwright's own planner, generator and healer against ours, on the same tasks and the same checks
 // (docs/agents-vs-playwright.md). The Playwright agents run in Claude Code; these commands set the

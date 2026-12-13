@@ -43,6 +43,18 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
+
+The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
+the status and body against the service's OpenAPI document (built from its zod schemas), and the
+time against the endpoint's latency objective, the same table the k6 profiles gate on. A call slower
+than four times its objective fails the test; every call's verdict is attached as `api-checks.json`.
+The first full run with it on found one class of violation, in the checker itself (methods the
+document does not list were checked); after that fix, three full runs passed, 118 of 118. A token
+manager fixture fetches one Keycloak token per client per worker, refreshes it before it expires,
+reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
+event arriving after a later one, and that the body's event time puts them back in order.
+
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
@@ -63,10 +75,16 @@ millisecond as a page's last one, and oldest-first returned that last order fore
 the microseconds; a spec pages three orders microseconds apart both ways. Laptop: 127 of 127, twice,
 retries off.
 Sprint A0 (guardrails, prompt versions, hand-off contracts, the story parser, the SauceDemo Escape fix)
-is on `main`. Sprint A1 has started with workflow runs: plans of typed steps, a checkpoint after
-every step, resume, re-planning and approval per risky step; its first gate test (a run stopped after
-step two resumes with the same result) passes in the unit tests. Still to come in A1: the critic, the
-supervisor, `gen_ai.*` tracing to Tempo, `--resume` on the CLI and agents as MCP tools.
+is on `main`.
+
+Sprint A1 (agent runtime patterns) is built. On `main`: workflow runs (plans of typed steps, a
+checkpoint after every step, resume, re-planning, approval per risky step with its evidence), the
+critic with one retry, the supervisor with sub-agents in a shared budget, `gen_ai.*` tracing to
+`.aiqa/agents/spans.jsonl` and an OTLP endpoint, and the read-only agents (`diagnose_flaky`,
+`parse_story`) as MCP tools. In review: `aiqa agents workflow` with `--resume` and `--list` on the
+command line, and a trace per workflow run with a span per step. The first half of A1's gate (a run
+stopped after step two resumes with the same result) passes in the unit tests. The second half, the
+run's trace in Tempo through `pnpm stack:test`, needs the laptop.
 
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 

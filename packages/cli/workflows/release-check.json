@@ -1,0 +1,25 @@
+{
+  "goal": "Before a release: what the login story asks for, why the latest UI run failed, and which tests are flaky",
+  "steps": [
+    {
+      "id": "story",
+      "kind": "parse-story",
+      "why": "Turn the story into conditions the run can be checked against",
+      "input": {
+        "story": "As a shopper I want to log in.\nAcceptance criteria:\n- Given a locked-out user, when they log in, then they see that the user is locked out\n- Given a standard user, when they log in, then they see the products page"
+      }
+    },
+    {
+      "id": "triage",
+      "kind": "triage",
+      "why": "Say why each failed test of the latest UI run failed",
+      "input": { "suite": "ui" }
+    },
+    {
+      "id": "flaky",
+      "kind": "diagnose-flaky",
+      "why": "Name the tests the history cannot trust",
+      "input": { "limit": 5 }
+    }
+  ]
+}

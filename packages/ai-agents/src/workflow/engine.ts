@@ -2,7 +2,11 @@
 // After every step the run's state goes to a checkpoint, so a run killed half-way resumes from the
 // last finished step. A failed step can be re-planned (a bounded number of times), and a risky step
 // runs only when a person agrees to that step, with what the run has found so far as evidence.
+// Every run is one trace: a root span for the run and a child span per step, by the Gen AI
+// conventions, so a run can be followed step by step in Jaeger or Tempo or in spans.jsonl.
 import { randomUUID } from 'node:crypto';
+import type { Tracer } from '@opentelemetry/api';
+import { inAgentSpan } from '../tracing';
 import { type CheckpointStore, MemoryCheckpointStore } from './checkpoint';
 import {
   type WorkflowPlan,
@@ -60,6 +64,11 @@ export interface WorkflowOptions {
   /** Called after each step's checkpoint is saved (tracing uses it; tests use it to stop a run). */
   onStep?: (result: StepResult, state: WorkflowState) => void | Promise<void>;
   now?: () => Date;
+  /**
+   * Where the run's spans go. Default: the global tracer, which records nothing until a process
+   * calls startAgentTracing, so a run without tracing pays next to nothing for it.
+   */
+  tracer?: Tracer;
 }
 
 /** Starts a run from a plan. The plan is checked first: a plan from a model is outside data. */
@@ -95,7 +104,31 @@ export async function resumeWorkflow(
   return state.status === 'running' ? carryOn(state, options) : state;
 }
 
+/** Runs what is left of a run inside the run's span; a resumed run is a new trace with the same id. */
 async function carryOn(
+  state: WorkflowState,
+  options: WorkflowOptions & { store: CheckpointStore },
+): Promise<WorkflowState> {
+  return inAgentSpan(
+    {
+      operation: 'invoke_agent',
+      agent: 'workflow',
+      conversationId: state.id,
+      extra: { 'workflow.resumed': state.results.length > 0 },
+    },
+    async (span) => {
+      const finished = await runSteps(state, options);
+      // A failed or declined run is an outcome, not a crash, so the span stays OK and says which.
+      span.set('workflow.status', finished.status);
+      span.set('workflow.steps', finished.results.length);
+      if (finished.reason) span.set('workflow.reason', finished.reason.slice(0, 300));
+      return finished;
+    },
+    options.tracer,
+  );
+}
+
+async function runSteps(
   state: WorkflowState,
   options: WorkflowOptions & { store: CheckpointStore },
 ): Promise<WorkflowState> {
@@ -145,7 +178,18 @@ async function runStep(
   if (step.risky && !(await (options.approve ?? denyRiskySteps)(approvalRequest(state, step))))
     return { ...base, status: 'denied', durationMs: elapsed() };
   try {
-    const output = await handler({ goal: state.goal, input: step.input, results: latestResults(state) });
+    // The handler runs inside the step's span, so an agent's own spans (a model call, a tool) nest
+    // under it, and a thrown error marks this step's span as failed before the run records it.
+    const output = await inAgentSpan(
+      {
+        operation: 'invoke_agent',
+        agent: step.kind,
+        conversationId: state.id,
+        extra: { 'step.id': step.id, 'step.risky': step.risky },
+      },
+      () => handler({ goal: state.goal, input: step.input, results: latestResults(state) }),
+      options.tracer,
+    );
     return { ...base, status: 'ok', output, durationMs: elapsed() };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
