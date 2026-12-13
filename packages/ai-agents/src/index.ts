@@ -23,6 +23,7 @@ export * from './evals/cases';
 export * from './evals/index';
 export * from './evals/quality';
 export * from './judge';
+export * from './reflect';
 export * from './selection/graph';
 export * from './selection/impact';
 export * from './selection/agent';
