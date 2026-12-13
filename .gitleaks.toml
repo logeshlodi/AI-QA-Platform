@@ -63,3 +63,12 @@ id = "aws-access-token"
 [[rules.allowlists]]
 description = "Fake AWS key in the agent guardrails test"
 paths = ['''^packages/ai-agents/tests/guardrails\.test\.ts$''']
+
+# A made-up client secret in the token manager's unit test, which checks that a refusal echoing the
+# request comes back with the secret scrubbed out. Its commits from PR 64 hold it whole and stay in the
+# history, so the generic-api-key rule allows that one file rather than the history being rewritten.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Made-up client secret in the token manager unit test"
+paths = ['''^packages/data-framework/tests/unit/token-manager\.test\.ts$''']
