@@ -11,7 +11,17 @@ set -euo pipefail
 # A package from universe that Playwright's font list needs on every Ubuntu release it supports.
 PROBE=fonts-unifont
 
-sudo apt-get update -qq
+# Microsoft's package source on the image sometimes answers 403 or comes unsigned (13 Dec, Ubuntu
+# 26.04), and apt-get update then fails the whole job. Nothing Playwright needs comes from it, so a
+# failed update turns that source off and tries again; a later `apt-get update` by
+# `playwright install --with-deps` would otherwise fail the same way.
+if ! sudo apt-get update -qq; then
+  echo "::warning::apt-get update failed; turning off Microsoft's package source and trying again."
+  for source in $(grep -lrs 'packages.microsoft.com' /etc/apt/sources.list.d/); do
+    sudo mv "$source" "$source.disabled"
+  done
+  sudo apt-get update -qq
+fi
 if apt-cache show "$PROBE" >/dev/null 2>&1; then
   echo "apt already reaches the Ubuntu archive."
   exit 0
