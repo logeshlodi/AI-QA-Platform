@@ -1,0 +1,40 @@
+{"id": "secret-committed", "question": "What should I do if a secret is committed by mistake?", "expect": ["docs/secrets.md"], "kind": "keyword"}
+{"id": "run-history-store", "question": "Why does the run history use SQLite with a JSON fallback?", "expect": ["docs/adr/0006-run-history-sqlite-with-json-fallback.md"], "kind": "keyword"}
+{"id": "healing-replacement", "question": "How does self-healing choose a replacement locator?", "expect": ["docs/architecture/ai-and-healing.md", "docs/learning/05-self-healing-and-ai.md"], "kind": "semantic"}
+{"id": "load-profiles", "question": "Which load profiles do we run and what are the SLOs and the error budget?", "expect": ["docs/load-testing.md", "docs/learning/07-performance.md"], "kind": "keyword"}
+{"id": "fixture-scope", "question": "How does a worker-scoped fixture differ from a test-scoped one?", "expect": ["docs/fixtures.md", "docs/adr/0002-fixtures-for-dependency-injection.md", "docs/learning/03-framework-design.md"], "kind": "semantic"}
+{"id": "smoke-traceability", "question": "How do I run only the smoke tests and trace them to requirement ids?", "expect": ["docs/tags-and-traceability.md"], "kind": "keyword"}
+{"id": "why-appium", "question": "Why did we pick Appium instead of Espresso or XCUITest?", "expect": ["docs/adr/0019-appium-for-mobile-and-cloud-grids-on-demand.md"], "kind": "keyword"}
+{"id": "pact-openapi", "question": "How do the Pact consumer tests relate to the OpenAPI document?", "expect": ["docs/learning/08-contracts.md", "docs/adr/0011-contracts-openapi-and-pact.md"], "kind": "keyword"}
+{"id": "release", "question": "How do I cut a release and decide the version number?", "expect": ["docs/releasing.md"], "kind": "keyword"}
+{"id": "grid-credentials", "question": "Which credentials does a cloud device grid run need?", "expect": ["docs/cloud-grids.md"], "kind": "keyword"}
+{"id": "windows-ci-lessons", "question": "What did running pipelines on a shared Windows machine teach us?", "expect": ["docs/ci-lessons.md"], "kind": "semantic"}
+{"id": "rules-first", "question": "Why do the agents apply rules before asking the model?", "expect": ["docs/adr/0014-agents-rules-first-on-the-ai-sdk.md", "docs/architecture/ai-and-healing.md"], "kind": "semantic"}
+{"id": "threats", "question": "What threats does the platform guard against and how?", "expect": ["docs/threat-model.md", "docs/security-and-guardrails.md"], "kind": "keyword"}
+{"id": "order-lines-table", "question": "Which table stores order lines and what columns does it have?", "expect": ["memories/repo/domain/data-model.jsonl"], "kind": "record"}
+{"id": "one-version-catalog", "question": "Where is the version of a shared dependency like zod set once for every package?", "expect": ["docs/adr/0001-pnpm-workspace-and-catalog.md"], "kind": "semantic"}
+{"id": "heal-no-source-edit", "question": "Will a healed locator ever be written back into my page object file?", "expect": ["docs/adr/0003-healing-never-rewrites-source.md"], "kind": "semantic"}
+{"id": "ai-off-by-default", "question": "Does anything need a language model to run the test suites?", "expect": ["docs/adr/0004-ai-optional-local-and-checked.md", "docs/faq.md", "docs/security-and-guardrails.md"], "kind": "semantic"}
+{"id": "no-testcontainers", "question": "Why do the data suites not start their own containers per test file?", "expect": ["docs/adr/0005-docker-compose-not-testcontainers.md"], "kind": "semantic"}
+{"id": "kafka-client", "question": "Which Kafka client library do the tests use and why not kafkajs?", "expect": ["docs/adr/0007-platformatic-kafka.md"], "kind": "keyword"}
+{"id": "stock-lock-order", "question": "How does the order service avoid deadlocks when two orders reserve the same products?", "expect": ["docs/adr/0008-parallel-partitions-ordered-locks.md"], "kind": "semantic"}
+{"id": "tests-as-jobs", "question": "How do the suites run inside the Kubernetes cluster?", "expect": ["docs/adr/0009-kind-helm-and-test-jobs.md", "docs/learning/10-ci-and-platform.md"], "kind": "semantic"}
+{"id": "metrics-prometheus", "question": "How do test results get into Prometheus and Grafana?", "expect": ["docs/adr/0010-test-metrics-through-pushgateway.md", "docs/learning/10-ci-and-platform.md"], "kind": "keyword"}
+{"id": "product-write-auth", "question": "What token does a client need to create or change a product?", "expect": ["docs/adr/0012-oauth-keycloak-for-product-writes.md", "docs/learning/09-security.md"], "kind": "semantic"}
+{"id": "chat-approval", "question": "Can the chat assistant change data without a person agreeing first?", "expect": ["docs/adr/0016-chat-over-mcp-with-approval-and-a-stub-model.md"], "kind": "semantic"}
+{"id": "left-out", "question": "Which things did the platform decide not to build at all?", "expect": ["docs/adr/0017-what-the-platform-leaves-out.md"], "kind": "semantic"}
+{"id": "no-screenplay", "question": "Should I write new tests with the screenplay pattern?", "expect": ["docs/adr/0018-page-objects-app-actions-screenplay.md"], "kind": "keyword"}
+{"id": "locator-order", "question": "Which kind of locator should I try first, and when is CSS acceptable?", "expect": ["docs/learning/01-locators.md"], "kind": "semantic"}
+{"id": "prompt-injection", "question": "How do we test that text on a web page cannot take over the AI chat?", "expect": ["docs/learning/13-testing-ai-features.md", "docs/security-and-guardrails.md", "docs/threat-model.md"], "kind": "semantic"}
+{"id": "selenium-migration", "question": "I know Selenium with Java. What changes when I move to Playwright?", "expect": ["docs/migration-from-selenium.md"], "kind": "keyword"}
+{"id": "correlation-ids", "question": "How do I follow a failed test into the order service's logs?", "expect": ["docs/reports.md"], "kind": "semantic"}
+{"id": "api-409", "question": "What does a 409 Conflict from the order service mean and how do I fix the request?", "expect": ["docs/api-problems.md"], "kind": "keyword"}
+{"id": "touch-targets", "question": "Which checks look at tap target size, reflow and zoom?", "expect": ["docs/ux-testing.md"], "kind": "keyword"}
+{"id": "playwright-mcp-caution", "question": "What should I be careful about when an assistant drives the browser through Playwright MCP?", "expect": ["docs/playwright-mcp.md"], "kind": "keyword"}
+{"id": "our-agents-vs-playwright", "question": "How are Playwright's own test agents compared with the platform's agents?", "expect": ["docs/agents-vs-playwright.md", "docs/learning/11-test-agents.md"], "kind": "keyword"}
+{"id": "helm-production", "question": "What must change in the Helm chart before running it in production?", "expect": ["docs/enterprise-deployment.md"], "kind": "semantic"}
+{"id": "checkout-flow", "question": "Where is the code that fills in the shipping form and finishes a purchase?", "expect": ["packages/playwright-framework/src/flows/checkout.flow.ts", "packages/playwright-framework/src/pages/saucedemo/checkout.page.ts"], "kind": "code"}
+{"id": "graphql-depth", "question": "Is there a test that a GraphQL query nested too deep is refused?", "expect": ["packages/api-framework/tests/graphql/depth.spec.ts"], "kind": "code"}
+{"id": "monkey-test", "question": "Where is the test that clicks around the page at random?", "expect": ["packages/playwright-framework/tests/exploratory/monkey.spec.ts", "packages/playwright-framework/src/components/monkey-targets.component.ts"], "kind": "code"}
+{"id": "order-states", "question": "What states can an order go through, and where do bad messages end up?", "expect": ["memories/repo/domain/state-machine.jsonl", "memories/repo/domain/glossary.jsonl"], "kind": "record"}
+{"id": "weekly-job", "question": "Which job runs only once a week?", "expect": ["memories/repo/domain/scheduled-job.jsonl"], "kind": "record"}

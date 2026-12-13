@@ -47,6 +47,10 @@ export const envSchema = z.object({
   RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(6),
   // Largest chunk in characters; R0 compared 800, 1500 and 2500.
   RAG_CHUNK_SIZE: z.coerce.number().int().min(200).max(8000).default(1500),
+  // `rag ask` says "not in the docs" without asking the model when the best vector match is below
+  // this cosine similarity. Low on purpose: it stops only clear misses; `rag eval --answers` prints
+  // the similarities of answerable and unanswerable questions, to tune it on the laptop.
+  RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
 });
 
 export type Env = z.infer<typeof envSchema>;

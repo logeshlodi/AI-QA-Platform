@@ -49,6 +49,9 @@ jobs:
       - run: pnpm ai-kit:check
       # Every domain-knowledge record is valid and points at a real file and line.
       - run: pnpm knowledge:check
+      # Retrieval eval on keywords alone (CI never calls a model, ADR 0014): the golden questions must
+      # still find their files. 0.75 sits under today's 0.85 so a doc rename warns before it fails.
+      - run: pnpm rag:eval --embedder none --min-recall 0.75
       # Warns when a Playwright Docker image tag lags @playwright/test (Dependabot cannot bump both).
       - run: node scripts/check-playwright-image.mjs
 

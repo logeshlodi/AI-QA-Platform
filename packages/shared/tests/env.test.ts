@@ -28,6 +28,7 @@ describe('parseEnv', () => {
       RAG_STORE: 'sqlite',
       RAG_TOP_K: 6,
       RAG_CHUNK_SIZE: 1500,
+      RAG_MIN_SIMILARITY: 0.3,
     });
     expect(parseEnv({ RAG_ENABLED: '1', RAG_STORE: 'pgvector', RAG_TOP_K: '4' })).toMatchObject({
       RAG_ENABLED: true,
@@ -39,6 +40,7 @@ describe('parseEnv', () => {
   it('refuses a retrieval store it does not know and a top-k outside 1..20', () => {
     expect(() => parseEnv({ RAG_STORE: 'qdrant' })).toThrow(/RAG_STORE/);
     expect(() => parseEnv({ RAG_TOP_K: '0' })).toThrow(/RAG_TOP_K/);
+    expect(() => parseEnv({ RAG_MIN_SIMILARITY: '1.5' })).toThrow(/RAG_MIN_SIMILARITY/);
   });
 });
 

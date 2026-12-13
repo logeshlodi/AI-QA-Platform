@@ -36,6 +36,8 @@ stages:
             displayName: AI kit in step with ai-kit/
           - script: pnpm knowledge:check
             displayName: Domain knowledge records valid
+          - script: pnpm rag:eval --embedder none --min-recall 0.75
+            displayName: RAG retrieval recall (keyword)
 
   - stage: tests
     displayName: API, UI and data suites

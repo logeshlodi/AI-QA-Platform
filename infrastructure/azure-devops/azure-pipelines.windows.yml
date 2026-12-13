@@ -113,6 +113,9 @@ jobs:
         displayName: AI kit in step with ai-kit/
       - script: $(PNPM) knowledge:check
         displayName: Domain knowledge records valid
+      # Keyword-only here (AI is off in this pipeline); the Jenkins nightly runs it with embeddings.
+      - script: $(PNPM) rag:eval --embedder none --min-recall 0.75
+        displayName: RAG retrieval recall (keyword)
 
       - script: $(PNPM) test:api
         displayName: API specs

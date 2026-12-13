@@ -1,0 +1,8 @@
+{"id": "neg-world-cup", "question": "Who won the 2022 football World Cup final?"}
+{"id": "neg-mainframe", "question": "How do I run the test suites on an IBM mainframe?"}
+{"id": "neg-recipe", "question": "What is a good recipe for masala chai?"}
+{"id": "neg-salesforce", "question": "Which Salesforce org does the platform deploy its builds to?"}
+{"id": "neg-story-points", "question": "How many story points did the last sprint deliver?"}
+{"id": "neg-payroll", "question": "When does the team get paid each month, and how is payroll run?"}
+{"id": "neg-cassandra", "question": "How is the Cassandra cluster replicated across data centres?"}
+{"id": "neg-leave", "question": "How many days of parental leave does the company give?"}

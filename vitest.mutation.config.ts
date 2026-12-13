@@ -16,6 +16,7 @@ export default mergeConfig(
         'packages/self-healing-engine/tests/**/*.test.ts',
         'packages/ai-agents/tests/triage.test.ts',
         'packages/ai-agents/tests/triage-rules.test.ts',
+        'packages/rag-engine/tests/**/*.test.ts',
       ],
     },
   }),

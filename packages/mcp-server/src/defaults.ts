@@ -1,5 +1,7 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { chooseModel, JsonlDecisionStore, JsonlRunLog } from '@aiqa/ai-agents';
+import { chooseEmbedder, openStore, RAG_INDEX_FILE, search, type SearchFilter } from '@aiqa/rag-engine';
 import { HISTORY_DIR, openRunHistory } from '@aiqa/reporting-engine';
 import { createHealRepository } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -30,5 +32,17 @@ export function localData(): PlatformData {
     model: chooseModel(loadEnv()),
     log: new JsonlRunLog(),
     decisions: new JsonlDecisionStore(),
+    knowledge: fs.existsSync(RAG_INDEX_FILE) ? searchIndex : undefined,
   };
+}
+
+/** Opens the index for one search and closes it again: the server may run for hours while it is rebuilt. */
+async function searchIndex(query: string, topK: number, filter: SearchFilter) {
+  const store = openStore();
+  try {
+    const { embedder } = await chooseEmbedder('auto');
+    return await search({ store, embedder, query, topK, filter });
+  } finally {
+    await store.close();
+  }
 }

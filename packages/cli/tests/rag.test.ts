@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { formatIndexReport, formatIndexStatus } from '../src/commands/rag';
-import type { IndexReport, IndexStatus } from '@aiqa/rag-engine';
+import {
+  formatAnswerEval,
+  formatAsk,
+  formatHits,
+  formatIndexReport,
+  formatIndexStatus,
+  formatRetrievalEval,
+} from '../src/commands/rag';
+import type {
+  AnswerReport,
+  Chunk,
+  EvalReport,
+  IndexReport,
+  IndexStatus,
+  SearchResult,
+} from '@aiqa/rag-engine';
 
 const report: IndexReport = {
   model: 'nomic-embed-text',
@@ -60,5 +74,140 @@ describe('aiqa rag status', () => {
     expect(text).toContain('… and 2 more');
     expect(text).toContain('changed since (1):');
     expect(text).not.toContain('deleted, still indexed');
+  });
+});
+
+const chunk = (over: Partial<Chunk> = {}): Chunk => ({
+  id: 'docs/a.md#0',
+  path: 'docs/a.md',
+  source: 'docs',
+  heading: 'A',
+  text: 'Alpha text.',
+  hash: 'h',
+  trust: 'trusted',
+  line: 3,
+  ...over,
+});
+
+describe('aiqa rag search', () => {
+  it('lists hits with where they are, a short preview and an untrusted flag', () => {
+    const result: SearchResult = {
+      mode: 'hybrid',
+      hits: [
+        { chunk: chunk({ text: `${'word '.repeat(40)}end` }), score: 0.03 },
+        {
+          chunk: chunk({ path: 'reports/x.md', heading: '', line: undefined, trust: 'untrusted' }),
+          score: 0.02,
+        },
+      ],
+    };
+    const text = formatHits(result);
+    expect(text).toContain('2 result(s), by keyword and vector search:');
+    expect(text).toContain('1. docs/a.md:3 (A)');
+    expect(text).toContain('…');
+    expect(text).toContain('2. reports/x.md [untrusted]');
+  });
+
+  it('says why it fell back to keywords, and when nothing matched', () => {
+    expect(
+      formatHits({
+        mode: 'keyword',
+        note: 'the index is keyword-only',
+        hits: [{ chunk: chunk(), score: 1 }],
+      }),
+    ).toContain('by keyword search (the index is keyword-only)');
+    expect(formatHits({ mode: 'keyword', note: 'there is no index yet', hits: [] })).toBe(
+      'Nothing found (there is no index yet).',
+    );
+  });
+});
+
+describe('aiqa rag ask', () => {
+  const search: SearchResult = { mode: 'hybrid', hits: [] };
+  const sources = [{ n: 1, path: 'docs/a.md', heading: 'A', line: 3, trust: 'trusted' as const }];
+
+  it('shows the answer with its sources', () => {
+    const text = formatAsk({ kind: 'answer', answer: 'It is local [1].', sources, search });
+    expect(text).toBe('It is local [1].\n\nSources:\n  [1] docs/a.md:3 (A)');
+  });
+
+  it('shows sources instead of an answer that did not hold up, with the reason', () => {
+    expect(
+      formatAsk({ kind: 'sources-only', reason: 'the answer cited no source', sources, search }),
+    ).toContain('No answer shown: the answer cited no source. The sources to read:');
+    expect(formatAsk({ kind: 'not-in-docs', sources, search })).toContain('The closest sources were:');
+    expect(formatAsk({ kind: 'not-in-docs', sources: [], search })).toBe(
+      'The documents do not say: nothing in the index matched.',
+    );
+    expect(
+      formatAsk({ kind: 'not-in-docs', reason: 'the closest passage is only 0.21 similar', sources, search }),
+    ).toContain(
+      'The documents do not say (the closest passage is only 0.21 similar). The closest sources were:',
+    );
+  });
+});
+
+describe('aiqa rag eval --answers', () => {
+  const answers: AnswerReport = {
+    answerable: 40,
+    unanswerable: 8,
+    answered: 0.9,
+    citedExpected: 0.861,
+    declined: 0.75,
+    faithfulness: 4.2,
+    similarity: { answerable: 0.71, unanswerable: 0.24 },
+    scores: [
+      {
+        id: 'weekly-job',
+        answerable: true,
+        outcome: 'sources-only',
+        reason: 'the answer cited no source',
+        correct: false,
+      },
+      { id: 'payroll', answerable: false, outcome: 'answer', correct: false },
+      { id: 'ok', answerable: true, outcome: 'answer', correct: true },
+    ],
+  };
+
+  it('gives the answered, cited, declined and faithfulness figures and lists what went wrong', () => {
+    const text = formatAnswerEval(answers);
+    expect(text).toContain(
+      '90 % of 40 answerable questions answered with valid citations; 86.1 % of those cite an expected file.',
+    );
+    expect(text).toContain('Declined 75 % of 8 questions the docs do not cover.');
+    expect(text).toContain('Faithfulness (judge, 1 to 5): 4.2');
+    expect(text).toContain('answerable 0.71, not covered 0.24');
+    expect(text).toContain('weekly-job: no answer (the answer cited no source)');
+    expect(text).toContain('payroll: answered a question the docs do not cover');
+    expect(text).not.toContain('  ok:');
+  });
+
+  it('leaves out the judge line and shows n/a without similarity', () => {
+    const text = formatAnswerEval({ ...answers, faithfulness: undefined, similarity: {}, scores: [] });
+    expect(text).not.toContain('Faithfulness');
+    expect(text).toContain('answerable n/a, not covered n/a');
+    expect(text).not.toContain('Wrong:');
+  });
+});
+
+describe('aiqa rag eval', () => {
+  it('gives recall, MRR, each kind and the misses', () => {
+    const report: EvalReport = {
+      k: 5,
+      questions: 4,
+      recall: 0.75,
+      mrr: 0.6,
+      byKind: { semantic: { questions: 2, recall: 0.5 }, keyword: { questions: 2, recall: 1 } },
+      misses: [{ id: 'q4', kind: 'semantic', top: ['a.md', 'b.md', 'c.md', 'd.md'] }],
+      scores: [],
+    };
+    const text = formatRetrievalEval(report, 'keyword only');
+    expect(text.split('\n')).toEqual([
+      'Retrieval eval, keyword only: recall@5 75 % (3 of 4), MRR 0.6',
+      '  keyword: 100 % of 2',
+      '  semantic: 50 % of 2',
+      'Missed:',
+      '  q4: got a.md, b.md, c.md',
+    ]);
   });
 });
