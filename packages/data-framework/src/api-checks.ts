@@ -78,9 +78,8 @@ export class ApiChecks {
           const response = await (value as Call).call(target, url, options);
           const ms = Math.round(performance.now() - started);
           const method = (prop === 'fetch' ? (options.method ?? 'GET') : String(prop)).toUpperCase();
-          this.pending.push(
-            this.record(method, typeof url === 'string' ? url : response.url(), response, ms),
-          );
+          // The final URL when a redirect was followed (a 303 answers for its target), else the one asked.
+          this.pending.push(this.record(method, response.url() || String(url), response, ms));
           return response;
         };
       },

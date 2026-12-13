@@ -36,7 +36,8 @@ const response = (status: number, body: unknown, type = 'application/json') =>
     status: () => status,
     headers: () => ({ 'content-type': type }),
     json: async () => body,
-    url: () => 'http://service/x',
+    // Empty: the fake request did not go anywhere, so the checker falls back to the path asked for.
+    url: () => '',
   }) as never;
 
 /** A request context whose every call answers `answer` after `delayMs`. */
@@ -110,6 +111,17 @@ describe('ApiChecks', () => {
     expect(api.dispose()).toBe('not checked');
     expect(await c.violations()).toEqual([]);
     expect(c.calls[0]?.template).toBeUndefined();
+  });
+
+  it('checks a followed redirect against where it ended, not where it started', async () => {
+    const c = checks();
+    const ended = {
+      ...(response(200, { id: 'a', status: 'confirmed' }) as object),
+      url: () => 'http://service/orders/a',
+    };
+    await c.wrap(fakeRequest(ended as never)).get('/orders/a/status');
+    expect(await c.violations()).toEqual([]);
+    expect(c.calls[0]).toMatchObject({ path: '/orders/a', template: '/orders/{id}' });
   });
 
   it('does not check a method the document does not list for a path, e.g. TRACE /orders', async () => {
