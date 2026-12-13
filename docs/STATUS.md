@@ -43,6 +43,24 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Phase 11, agentic AI and test case to automation: planned (13 Dec)
+
+The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
+(built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
+table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
+
+## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
+
+The pull-request check that already compared the OpenAPI document with the base branch now does the
+same for the events and the gRPC contract. `pnpm contract:openapi asyncapi-breaking` compares the
+AsyncAPI payloads by who reads them: backward compatible for what the service receives, forward
+compatible for what it sends, both for `orders.placed`, which it does both with.
+`pnpm contract:openapi proto-breaking` runs `buf breaking` with the `WIRE_JSON` rules
+(`apps/order-service/proto/buf.yaml`). The label `breaking-change` lets an agreed break through, as
+for OpenAPI. `pnpm snapshots:check` fails on a snapshot file over 20 KB, an entry over 150 lines, or a
+UUID, timestamp or JWT left in it. On a pull request, a changed snapshot also needs the label
+`snapshots-reviewed`.
+
 ## The order service pays, and announces through an outbox (Phase 9, 13 Dec)
 
 The order service now authorises each order's total with a payment gateway before reserving stock,

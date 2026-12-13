@@ -12,6 +12,8 @@ import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
 import { denyWrites, type Approver } from '../tools';
+import { promptRef } from '../prompt-versions';
+import { failureReason, type GuardrailReport, reportHasFindings } from '../guardrails';
 
 export interface HealingReview {
   locatorKey: string;
@@ -115,6 +117,7 @@ export async function reviewHeals(
     let source: HealingReview['source'] = 'rules';
     let fallbackReason: string | undefined = options.model?.model ? undefined : 'no model configured';
     let tokens: { input: number; output: number } | undefined;
+    let guardReport: GuardrailReport | undefined;
     let modelCalls: ToolCallRecord[] = [];
     if (options.model?.model) {
       try {
@@ -133,8 +136,9 @@ export async function reviewHeals(
         source = 'model';
         tokens = run.tokens;
         modelCalls = run.toolCalls;
+        guardReport = run.guardrails;
       } catch (error) {
-        fallbackReason = `model failed: ${(error as Error).message.split('\n')[0]}`;
+        fallbackReason = failureReason(error);
       }
     }
 
@@ -172,6 +176,9 @@ export async function reviewHeals(
         model: options.model?.label ?? 'off',
         source,
         fallbackReason,
+        prompt: options.model?.model
+          ? promptRef('healing', { retrieve: Boolean(options.retriever) })
+          : undefined,
         input: { locatorKey: event.locatorKey, failedSelector: event.failedSelector },
         output: { status, file: patch.file, line: patch.line, title: text.title },
         toolCalls: [
@@ -188,6 +195,7 @@ export async function reviewHeals(
             : []),
         ],
         tokens,
+        guardrails: guardReport && reportHasFindings(guardReport) ? guardReport : undefined,
       }),
     );
   }

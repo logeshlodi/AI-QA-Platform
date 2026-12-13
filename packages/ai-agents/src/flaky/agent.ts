@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { detectFlaky, type FlakyTest, type StoredRun } from '@aiqa/reporting-engine';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { firstLine } from '../triage/context';
+import { promptRef } from '../prompt-versions';
 
 export const FLAKY_CAUSES = ['timing', 'shared-data', 'test-order', 'external-service', 'unknown'] as const;
 export type FlakyCause = (typeof FLAKY_CAUSES)[number];
@@ -69,6 +70,7 @@ export async function diagnoseFlaky(
     'flaky',
     {
       system: FLAKY_SYSTEM,
+      promptRef: promptRef('flaky'),
       prompt: `<flaky-test>\n${JSON.stringify({ title: e.title, file: e.file, errors: e.errors.slice(0, 5) }, null, 2)}\n</flaky-test>`,
       output: answer,
       logInput: { testId: e.testId, title: e.title },

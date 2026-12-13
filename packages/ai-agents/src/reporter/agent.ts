@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { detectFlaky, metricTrends, outcomesOf, summarize, type StoredRun } from '@aiqa/reporting-engine';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { firstLine } from '../triage/context';
+import { promptRef } from '../prompt-versions';
 
 /** The JSON the model must answer with: its contract, checked in tests/contracts.test.ts. */
 export const reporterOutputSchema = z.object({ markdown: z.string().min(20).max(2000) });
@@ -149,6 +150,7 @@ export async function reportRun(facts: RunFacts, options: AgentCallOptions = {})
     'run-reporter',
     {
       system: REPORTER_SYSTEM,
+      promptRef: promptRef('reporter'),
       prompt: `<run-facts>\n${JSON.stringify(facts, null, 2)}\n</run-facts>`,
       output: reporterOutputSchema,
       logInput: { suite: facts.suite, runId: facts.runId },

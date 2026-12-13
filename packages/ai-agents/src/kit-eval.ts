@@ -112,16 +112,18 @@ export async function runKitEvals(
       continue;
     }
     const { system, prompt } = kitEvalPrompt(e);
+    // A kit eval sends the skill's or prompt's own text, so its version is the kit's, not the library's.
+    const kitRef = `kit:${e.name}@${e.version ?? 'unversioned'}`;
     const answer =
       e.kind === 'skill'
         ? await askModel(
             'kit-eval',
-            { system, prompt, output: anyObject, logInput: { eval: e.name } },
+            { system, prompt, output: anyObject, logInput: { eval: e.name }, promptRef: kitRef },
             options,
           )
         : await askModel(
             'kit-eval',
-            { system, prompt, output: markdownAnswer, logInput: { eval: e.name } },
+            { system, prompt, output: markdownAnswer, logInput: { eval: e.name }, promptRef: kitRef },
             options,
           );
     if (!answer.output) {

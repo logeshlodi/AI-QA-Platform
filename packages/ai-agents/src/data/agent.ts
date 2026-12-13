@@ -8,6 +8,7 @@ import {
 } from '@aiqa/test-data-engine';
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
+import { promptRef } from '../prompt-versions';
 
 /** An edge the data must reach. `holds` checks a record; `make` builds one from a valid record. */
 export interface Boundary<T> {
@@ -147,6 +148,7 @@ export async function edgeCaseData<E extends DataEntity>(
     'test-data',
     {
       system: DATA_SYSTEM,
+      promptRef: promptRef('data'),
       prompt: [
         `Entity: ${entity}`,
         `<field-rules>${spec.fields}</field-rules>`,

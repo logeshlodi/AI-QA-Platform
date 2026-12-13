@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
+import { promptRef } from '../prompt-versions';
 
 export interface A11yFinding {
   /** axe rule id, e.g. "color-contrast". */
@@ -53,6 +54,7 @@ export async function rankA11yFindings(
     'accessibility',
     {
       system: A11Y_SYSTEM,
+      promptRef: promptRef('a11y'),
       prompt: `<axe-findings>\n${JSON.stringify(findings, null, 2)}\n</axe-findings>\nAnswer with every finding id, in "findings".`,
       output: answer,
       logInput: { findings: findings.length },
