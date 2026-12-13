@@ -48,6 +48,7 @@ const fakeRequest = (answer: ReturnType<typeof response>, delayMs = 0) => ({
     return answer;
   },
   post: async (url: string) => (void url, answer),
+  fetch: async (url: string, options: { method?: string }) => (void url, void options, answer),
   dispose: () => 'not checked',
 });
 
@@ -109,6 +110,12 @@ describe('ApiChecks', () => {
     expect(api.dispose()).toBe('not checked');
     expect(await c.violations()).toEqual([]);
     expect(c.calls[0]?.template).toBeUndefined();
+  });
+
+  it('does not check a method the document does not list for a path, e.g. TRACE /orders', async () => {
+    const c = checks();
+    await c.wrap(fakeRequest(response(404, {}))).fetch('/orders/a', { method: 'TRACE' });
+    expect(await c.violations()).toEqual([]);
   });
 });
 

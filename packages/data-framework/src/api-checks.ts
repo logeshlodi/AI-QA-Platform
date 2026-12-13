@@ -92,8 +92,9 @@ export class ApiChecks {
     const template = templateOf(this.contract.document, path);
     const call: CheckedCall = { method, path, status: response.status(), ms, problems: [] };
     this.calls.push(call);
-    // An undocumented path (a test probing what is not there) has no contract to check against.
-    if (!template) return;
+    // An undocumented path or method (a test probing what is not there, such as TRACE /orders) has
+    // no contract to check against; the test asserts what such a call should get.
+    if (!template || !this.contract.document.paths[template]?.[method.toLowerCase()]) return;
     call.template = template;
     const objective = ENDPOINT_SLOS[sloKey(method, template)];
     if (objective) call.slo = { p95: objective.p95, apdex: apdexOf(ms, objective.p95) };
