@@ -13,6 +13,7 @@ export * from './healing/agent';
 export * from './planner/agent';
 export * from './generator/agent';
 export * from './agent-call';
+export * from './tracing';
 export * from './flaky/agent';
 export * from './flaky/quarantine';
 export * from './data/agent';
