@@ -246,7 +246,9 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --web.enable-otlp-receiver
-    volumes: ['../kubernetes/aiqa-stack/files/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    volumes:
+      - '../kubernetes/aiqa-stack/files/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro'
+      - '../kubernetes/aiqa-stack/files/prometheus/synthetic.rules.yml:/etc/prometheus/synthetic.rules.yml:ro'
     ports: ['9090:9090']
     depends_on: [order-service]
 
