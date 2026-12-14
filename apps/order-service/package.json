@@ -30,6 +30,8 @@
     "mongodb": "catalog:",
     "pg": "catalog:",
     "tsx": "catalog:",
+    "graphql": "catalog:",
+    "graphql-ws": "catalog:",
     "ws": "catalog:",
     "zod": "catalog:"
   },
