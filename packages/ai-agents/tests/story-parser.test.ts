@@ -112,6 +112,14 @@ describe('parseStory', () => {
     expect(r.questions).toHaveLength(r.gaps.length);
   });
 
+  it('stops the "so that" at the first scenario when the line has no full stop', () => {
+    const r = parseStory(
+      'Feature: Sort products\n  As a shopper\n  I want to sort the products\n  So that I find what I need quickly\n\n  Scenario: By price\n    When I sort by price\n    Then the prices go up',
+    );
+    expect(r.story.soThat).toBe('I find what I need quickly');
+    expect(r.conditions).toHaveLength(1);
+  });
+
   it('reads plain text: sentences with must and should, and the story line', () => {
     const r = parseStory(TEXT);
     expect(r.story).toMatchObject({

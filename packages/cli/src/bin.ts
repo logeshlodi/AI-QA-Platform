@@ -66,6 +66,7 @@ import { formatFiles, renderPage, writeFiles } from './commands/new-page';
 import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
 import { playwrightRunner } from './commands/execute';
+import { formatOrchestration, healProposer, preApproved, specGenerator } from './commands/orchestrate';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -148,6 +149,10 @@ import {
   RETRIEVE_SOURCES,
   type Retriever,
   FileCheckpointStore,
+  orchestrate as runOrchestration,
+  parseStory,
+  orchestrationRunId,
+  RUNS_DIR,
   resumeWorkflow,
   runWorkflow,
   type StepApprover,
@@ -1625,6 +1630,126 @@ compare
   });
 
 // Retrieval over the repository's own knowledge (Phase 10, ADR 0020). R1: build and check the index.
+// One story from requirement to release note in a single run (Phase 11, Sprint A3): nine steps, each
+// saved and logged in .aiqa/runs/<id>/, with a person's yes before a step writes specs or starts
+// browsers. docs/architecture/ai-and-healing.md has the steps and the gates.
+program
+  .command('orchestrate')
+  .description(
+    'one story from requirement to release note: plan, generate, execute, triage, bug, heal, report and release in one logged run',
+  )
+  .option('--story <file>', 'the story: Gherkin, Markdown or plain text, inside the repository')
+  .option(
+    '--specs <paths...>',
+    'existing specs that test the story (repository-relative), run with the new ones',
+  )
+  .option('--approve <steps...>', 'agree up front to the risky steps: generate, execute')
+  .addOption(
+    new Option('--target <target>', 'demo target the specs open').choices(targetNames).default('saucedemo'),
+  )
+  .option('--path <path>', 'path relative to the target base URL', '/')
+  .option('--runs <n>', 'runs in a row a generated spec must pass', positiveInt, 3)
+  .option('--release <name>', 'the release the note is for (default: the story title)')
+  .option('--id <id>', 'the id for a new run (default: from the story title and the time)')
+  .option('--resume <id>', 'carry on a run that was cut off')
+  .option('--list', 'list the saved runs, newest first')
+  .action(
+    async (opts: {
+      story?: string;
+      specs?: string[];
+      approve?: string[];
+      target: string;
+      path: string;
+      runs: number;
+      release?: string;
+      id?: string;
+      resume?: string;
+      list?: boolean;
+    }) => {
+      if (opts.list) return console.log(formatSavedRuns(listSavedRuns()));
+      if (!opts.story && !opts.resume)
+        return console.log(
+          'Give --story <file>, --resume <id> or --list. See docs/architecture/ai-and-healing.md.',
+        );
+      const env = loadEnv();
+      const model = chooseModel(env);
+      const log = new JsonlRunLog();
+      const call = { model, log, timeoutMs: env.AGENT_TIMEOUT_MS };
+      const store = new FileCheckpointStore();
+      const saved = opts.resume ? store.load(opts.resume) : undefined;
+      if (opts.resume && !saved) throw new Error(`There is no saved run called ${opts.resume}.`);
+      const since = saved?.startedAt ?? new Date().toISOString();
+      const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
+      const generatorRetriever = agentRetriever('generator', env);
+      const generate = specGenerator({
+        framework: FRAMEWORK,
+        root: REPO_ROOT,
+        url: new URL(opts.path, targetUrl(opts.target as TargetName)).toString(),
+        examples: [
+          'tests/seed.spec.ts',
+          'tests/journeys/checkout.spec.ts',
+          'src/pages/saucedemo/inventory.page.ts',
+        ],
+        check: (file) => specCheck(FRAMEWORK, file, opts.runs),
+        rejectedDir: path.join(FRAMEWORK_STATE, 'agents', 'rejected'),
+        ...call,
+        ...(generatorRetriever ? { retriever: generatorRetriever } : {}),
+      });
+      const proposeHeals = healProposer({
+        since,
+        events: () => {
+          const repo = createHealRepository(FRAMEWORK_STATE);
+          try {
+            return repo.listEvents();
+          } finally {
+            repo.close();
+          }
+        },
+        // apply is off: the run only proposes; `aiqa agents heal-review --apply` writes, with a yes.
+        review: (events) =>
+          reviewHeals(events, {
+            root: FRAMEWORK,
+            sources: readPatchableSources(FRAMEWORK),
+            ...call,
+            apply: false,
+          }),
+      });
+      const agreed = preApproved(opts.approve);
+      const approve: StepApprover = async ({ step, evidence }) => {
+        if (agreed.has(step.kind)) return true;
+        console.log(`\nStep ${step.id} changes something outside the run: ${step.why ?? ''}`);
+        for (const e of evidence) console.log(`  ${e.stepId}: ${e.output.slice(0, 200)}`);
+        return askOnTerminal('Run it?');
+      };
+      const story = opts.story ? fs.readFileSync(insideDir(REPO_ROOT, opts.story), 'utf8') : '';
+      // The parser's title, so the run's id and goal name the story as the requirement step reads it.
+      const title = story ? parseStory(story).story.title : (saved?.goal ?? 'story');
+      const id = opts.resume ?? opts.id ?? orchestrationRunId(title);
+      const state = await runOrchestration(
+        opts.resume
+          ? { resume: opts.resume }
+          : { id, story: { story, title, specs: opts.specs ?? [], writesSpecs: Boolean(model.model) } },
+        {
+          store,
+          approve,
+          deps: {
+            ...call,
+            ...(found?.retriever ? { retriever: found.retriever } : {}),
+            generate,
+            runner: playwrightRunner(REPO_ROOT, () => loadRuns(undefined, 50)),
+            proposeHeals,
+            ...(opts.release ? { release: opts.release } : {}),
+          },
+          onStep: (result) => console.log(`  ${result.status.padEnd(7)} ${result.stepId}`),
+        },
+      );
+      const folder = path.relative(process.cwd(), path.join(RUNS_DIR, state.id));
+      const web = process.env.AIQA_WEB_URL ?? 'http://localhost:3200';
+      console.log(`\n${formatOrchestration(state, folder, `${web}/workflows/${state.id}`)}`);
+      if (state.status !== 'done') process.exitCode = 1;
+    },
+  );
+
 const rag = program
   .command('rag')
   .description("search the repository's docs, code and history: build and check the index");

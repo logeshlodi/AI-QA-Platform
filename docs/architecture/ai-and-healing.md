@@ -150,3 +150,45 @@ npx pnpm aiqa agents workflow --list
 The sprint's gate is the first test in `packages/ai-agents/tests/workflow.test.ts`: a three-step run
 stopped after step two resumes from its checkpoint and ends with the same results as a run that was
 never stopped, running only the third step again.
+
+## Orchestrated runs: one story to a release note
+
+`pnpm aiqa orchestrate --story <file>` (Phase 11, Sprint A3) takes one user story through nine steps
+in a single workflow run (`packages/ai-agents/src/orchestrate`). Each step is an agent that already
+exists, joined by the checked hand-offs above:
+
+| Step          | What it does                                                                       | Writes                     |
+| ------------- | ---------------------------------------------------------------------------------- | -------------------------- |
+| `requirement` | Reads the story: conditions, gaps with one question each, and what covers them     | `requirement.md`           |
+| `plan`        | One scenario per condition with an outcome, by rules (no browser, no model)        | `plan.md`                  |
+| `generate`    | A spec per scenario, kept only if it lints clean and passes N runs (needs a model) | specs in `tests/generated` |
+| `execute`     | Runs the story's specs, the new ones first as the riskiest                         |                            |
+| `triage`      | Decides each failure: product, test, flaky or environment                          |                            |
+| `bug`         | A bug report for each product failure                                              | `bugs/<slug>.md`           |
+| `heal`        | Locator fixes for failures the tests caused, as proposals only                     |                            |
+| `report`      | The run summary, every number checked against the run                              | `report.md`                |
+| `release`     | Six gates by rules, then the go or no-go note                                      | `release-note.md`          |
+
+- **Approvals:** `generate` (writes spec files) and `execute` (starts browsers) are risky, so a person
+  agrees on the terminal first, or up front with `--approve generate execute`. With no model,
+  `generate` writes nothing and is not asked about. A declined step stops the run as `denied`.
+- **Log and files:** everything a run writes stays in `.aiqa/runs/<id>/`: the checkpoint
+  (`state.json`), one line per step in `steps.jsonl` (time, status, duration and what it found), and
+  each step's Markdown. A step's output is read back through its schema, so a damaged checkpoint is
+  refused by step name. `--resume <id>` carries on a run that was cut off; `--list` shows them all.
+- **The gates:** story is clear (no open questions), every condition has a test planned, specs written
+  for the story, tests pass, no product bugs, heals and undecided failures reviewed. The rules decide
+  go or no-go; a model may only word the note.
+- **AI optional:** with no model every step still runs: questions, plan, triage, bug reports, summary
+  and note come from the rules, and the story is tested with the specs given by `--specs` or found by
+  the search (RAG on).
+
+```bash
+npx pnpm aiqa orchestrate --story docs/examples/sort-products.feature \
+  --specs packages/playwright-framework/tests/journeys/checkout.spec.ts --approve execute
+npx pnpm aiqa orchestrate --list
+```
+
+The sprint's gate is the first test in `packages/ai-agents/tests/orchestrate.test.ts`: the example
+story goes through all nine steps with a fake runner, every step is logged in `steps.jsonl`, and the
+release note is written.
