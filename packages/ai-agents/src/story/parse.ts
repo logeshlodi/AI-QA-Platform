@@ -60,8 +60,11 @@ function storyTitle(text: string, format: Format): string {
 }
 
 function storyHeader(text: string): Pick<StoryConditions['story'], 'asA' | 'iWant' | 'soThat'> {
-  // One space between words, so each pattern below can match a literal space and stay linear.
-  const flat = text.replace(/\s+/g, ' ');
+  // Only the lines before the criteria: a "so that" with no full stop would otherwise run on into
+  // the first scenario. Then one space between words, so each pattern below can match a literal
+  // space and stay linear.
+  const head = text.split(/\n[ \t]*#*[ \t]*(?:scenario|background|rule|examples|acceptance criteria)\b/i)[0]!;
+  const flat = head.replace(/\s+/g, ' ');
   const asA = /\bas an? ([^,.]+?)(?:,| i (?:want|need|would like))/i.exec(flat)?.[1];
   const iWant = /\bi (?:want|need|would like) (?:to )?([^.]+?)(?:,? so that\b|\.|$)/i.exec(flat)?.[1];
   const soThat = /\bso that ([^.]+)/i.exec(flat)?.[1];
