@@ -15,6 +15,13 @@ const summary = z.object({
 
 const searchResult = z.object({ messages: z.array(summary) });
 
+const attachment = z.object({
+  PartID: z.string(),
+  FileName: z.string(),
+  ContentType: z.string(),
+  Size: z.number(),
+});
+
 const message = z.object({
   ID: z.string(),
   From: address,
@@ -22,16 +29,20 @@ const message = z.object({
   Subject: z.string(),
   Text: z.string(),
   HTML: z.string(),
+  Attachments: z.array(attachment).default([]),
 });
 
 export type MailSummary = z.infer<typeof summary>;
 export type Mail = z.infer<typeof message>;
+export type MailAttachment = z.infer<typeof attachment>;
 
-async function get(path: string): Promise<unknown> {
+async function fetchOk(path: string): Promise<Response> {
   const response = await fetch(`${MAILPIT_URL}${path}`, { signal: AbortSignal.timeout(10_000) });
   if (!response.ok) throw new Error(`Mailpit ${path}: HTTP ${response.status}`);
-  return response.json();
+  return response;
 }
+
+const get = async (path: string): Promise<unknown> => (await fetchOk(path)).json();
 
 /** Fails early, with the fix, when Mailpit is not running. */
 export async function expectMailpitRunning(): Promise<void> {
@@ -62,5 +73,35 @@ export async function readMail(id: string): Promise<Mail> {
   return message.parse(await get(`/api/v1/message/${encodeURIComponent(id)}`));
 }
 
+/** The bytes of one attachment, exactly as the sender attached them. */
+export async function readAttachment(id: string, part: MailAttachment): Promise<Buffer> {
+  const response = await fetchOk(
+    `/api/v1/message/${encodeURIComponent(id)}/part/${encodeURIComponent(part.PartID)}`,
+  );
+  return Buffer.from(await response.arrayBuffer());
+}
+
 /** Every link in a plain-text body, in order. */
 export const linksIn = (text: string): string[] => text.match(/https?:\/\/[^\s"<>]+/g) ?? [];
+
+/** Every link of an HTML body with its text, in order, with &amp; written back as &. */
+export const htmlLinks = (html: string): { href: string; text: string }[] =>
+  [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
+    href: m[1]!.replaceAll('&amp;', '&'),
+    text: stripTags(m[2]!).trim(),
+  }));
+
+/**
+ * Drops tags until none is left. One pass can join the pieces around a removed tag into a new one
+ * ("<scr<b>ipt>"), so the pass repeats until the text stops changing, and any < or > left after
+ * that are pieces of a broken tag and go too.
+ */
+function stripTags(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text.replace(/[<>]/g, '');
+}

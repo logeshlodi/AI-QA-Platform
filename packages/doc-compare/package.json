@@ -1,0 +1,31 @@
+{
+  "name": "@aiqa/doc-compare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Compare documents with a baseline and say what differs, in words: PDF (text, pages as pictures, metadata, fonts, accessibility tags), Excel and CSV (cell by cell), Word (text and structure), JSON and XML (deep, with ignored paths) and images (pixels and perception), with Vitest and Playwright matchers",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./playwright": "./src/playwright.ts"
+  },
+  "dependencies": {
+    "@aiqa/test-data-engine": "workspace:*",
+    "@napi-rs/canvas": "catalog:",
+    "exceljs": "catalog:",
+    "fast-xml-parser": "catalog:",
+    "mammoth": "catalog:",
+    "pdfjs-dist": "catalog:",
+    "pixelmatch": "catalog:",
+    "pngjs": "catalog:"
+  },
+  "peerDependencies": {
+    "@playwright/test": "catalog:"
+  },
+  "devDependencies": {
+    "@playwright/test": "catalog:",
+    "@types/pngjs": "catalog:",
+    "jszip": "catalog:",
+    "pdf-lib": "catalog:"
+  }
+}

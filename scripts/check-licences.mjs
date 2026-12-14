@@ -42,6 +42,9 @@ const EXCEPTIONS = {
   'spdx-exceptions':
     'CC-BY-3.0, data only: the list of SPDX licence-exception names. appium -> @appium/docutils -> ' +
     'normalize-package-data -> spdx-expression-parse -> spdx-exceptions.',
+  duck:
+    'BSD-2-Clause by its LICENSE file; its package.json says only "BSD". mammoth -> lop -> duck, for ' +
+    '@aiqa/doc-compare reading Word documents.',
   'truncate-utf8-bytes':
     'WTFPL, a permissive public-domain-style licence (free software by the FSF). appium -> ' +
     '@appium/support -> sanitize-filename -> truncate-utf8-bytes.',

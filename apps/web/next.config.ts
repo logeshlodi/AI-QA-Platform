@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
     '@aiqa/ai-engine',
     '@aiqa/rag-engine',
   ],
+  // Loaded from node_modules at run time, not bundled: exceljs reaches (through unzipper) an optional
+  // AWS SDK import the bundler cannot resolve, and neither package is meant for a bundle.
+  serverExternalPackages: ['exceljs', 'nodemailer'],
   // The pnpm workspace root, for module resolution and for tracing files into a standalone build.
   turbopack: { root: ROOT },
   outputFileTracingRoot: ROOT,

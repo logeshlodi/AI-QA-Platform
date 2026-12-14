@@ -1,0 +1,9 @@
+Run,Suite,Started (UTC),Environment,Passed,Failed,Flaky,Skipped,Duration (s)
+ui-08,ui,2026-11-20 09:00,chromium,3,1,1,1,415.4
+ui-07,ui,2026-11-19 09:00,chromium,5,0,0,1,407.5
+ui-06,ui,2026-11-18 09:00,chromium,5,0,0,1,399.6
+ui-05,ui,2026-11-17 09:00,chromium,4,0,1,1,391.7
+ui-04,ui,2026-11-16 09:00,chromium,5,0,0,1,413.8
+ui-03,ui,2026-11-15 09:00,chromium,5,0,0,1,405.8
+ui-02,ui,2026-11-14 09:00,chromium,4,0,1,1,397.9
+ui-01,ui,2026-11-13 09:00,chromium,5,0,0,1,390

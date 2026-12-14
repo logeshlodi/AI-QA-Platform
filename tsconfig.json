@@ -18,6 +18,8 @@
       "@aiqa/data-framework": ["./packages/data-framework/src/index.ts"],
       "@aiqa/mobile-framework": ["./packages/mobile-framework/src/index.ts"],
       "@aiqa/payments": ["./packages/payments/src/index.ts"],
+      "@aiqa/doc-compare": ["./packages/doc-compare/src/index.ts"],
+      "@aiqa/doc-compare/playwright": ["./packages/doc-compare/src/playwright.ts"],
       "@aiqa/order-service/*": ["./apps/order-service/src/*"],
       "@aiqa/data-framework/*": ["./packages/data-framework/src/*"]
     }
