@@ -13,6 +13,7 @@
  * Customer ids are opaque UUIDs and orders hold no names or addresses, so nothing here needs masking;
  * personal data is masked where it exists (@aiqa/test-data-engine masking).
  */
+import { createHash } from 'node:crypto';
 import type pg from 'pg';
 import { migrateTo } from '../../../apps/order-service/src/migrations';
 
@@ -50,16 +51,12 @@ export async function subset(db: pg.Pool, target: string, options: SubsetOptions
     await client.query(`SET search_path TO ${schema}`);
     await migrateTo(client);
     await client.query('BEGIN');
-    // The chosen customers: as named, or the first `count` in an order fixed by the seed.
-    const chosen = options.customerIds
-      ? options.customerIds
-      : (
-          await client.query<{ customer_id: string }>(
-            `SELECT customer_id FROM (SELECT DISTINCT customer_id FROM ${source}.orders) c
-              ORDER BY md5(customer_id::text || $1::text) LIMIT $2`,
-            [String(options.seed ?? 0), options.count ?? 10],
-          )
-        ).rows.map((r) => r.customer_id);
+    // The chosen customers: as named, or `count` of them from a starting point fixed by the seed,
+    // in customer-id order. That reads the customer index from one point (a few pages), never the
+    // whole table: the laptop's database holds the volume profile's million orders, and a full scan
+    // there slowed every other suite running beside it.
+    const chosen =
+      options.customerIds ?? (await pickCustomers(client, source, options.count ?? 10, options.seed ?? 0));
     await client.query(
       `INSERT INTO ${schema}.orders SELECT * FROM ${source}.orders WHERE customer_id = ANY($1::uuid[])`,
       [chosen],
@@ -82,6 +79,30 @@ export async function subset(db: pg.Pool, target: string, options: SubsetOptions
     await client.query('RESET search_path').catch(() => undefined);
     client.release();
   }
+}
+
+/** A UUID-shaped starting point from a seed: the same seed, the same point, the same customers. */
+export function startFromSeed(seed: number): string {
+  const hex = createHash('sha256').update(String(seed)).digest('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+
+async function pickCustomers(
+  client: Pick<pg.PoolClient, 'query'>,
+  source: string,
+  count: number,
+  seed: number,
+): Promise<string[]> {
+  const page = (where: string) =>
+    client.query<{ customer_id: string }>(
+      `SELECT DISTINCT customer_id FROM ${source}.orders WHERE ${where} ORDER BY customer_id LIMIT $2`,
+      [startFromSeed(seed), count],
+    );
+  const from = (await page('customer_id >= $1::uuid')).rows.map((r) => r.customer_id);
+  // Near the top of the id range there may be fewer than `count` left: carry on from the bottom.
+  const rest =
+    from.length < count ? (await page('customer_id < $1::uuid')).rows.map((r) => r.customer_id) : [];
+  return [...from, ...rest].slice(0, count);
 }
 
 export async function counts(client: Pick<pg.PoolClient, 'query'>, target: string): Promise<SubsetCounts> {

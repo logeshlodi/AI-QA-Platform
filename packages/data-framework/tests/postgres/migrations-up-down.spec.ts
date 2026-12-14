@@ -37,12 +37,12 @@ test.describe(
       await inScratchSchema(db, async (client, schema) => {
         await migrateTo(client);
         const latest = await schemaShape(client, schema);
+        // Down to just below each migration, then up to the latest again: every down is undone exactly.
         for (const m of [...MIGRATIONS].reverse()) {
-          const above = await schemaShape(client, schema);
           await migrateTo(client, m.id - 1);
-          await migrateTo(client, m.id);
-          expect(await schemaShape(client, schema), `down and up again through ${m.id} (${m.name})`).toEqual(
-            above,
+          await migrateTo(client, LATEST);
+          expect(await schemaShape(client, schema), `down below ${m.id} (${m.name}) and up again`).toEqual(
+            latest,
           );
         }
         expect(await schemaShape(client, schema)).toEqual(latest);
