@@ -83,10 +83,16 @@ test.describe("The next nightly run, in the viewer's own time zone", () => {
       // Summer time starts at 01:00 UTC on Sunday 28 March 2027.
       await page.clock.install({ time: new Date('2027-03-26T12:00:00Z') });
       await page.goto('/kpis');
-      await expect(nightly(page)).toHaveText('Next nightly CI run: Sat 27 Mar, 01:30 GMT, in 13 h 30 min');
+      // The zone's short name comes from the browser's time-zone data: Chromium writes "GMT+0" where
+      // Node writes "GMT" (and may write "GMT+1" for "BST"); the hour and the offset are what matter.
+      await expect(nightly(page)).toHaveText(
+        /^Next nightly CI run: Sat 27 Mar, 01:30 GMT(\+0)?, in 13 h 30 min$/,
+      );
 
       await page.clock.fastForward('24:00:00');
-      await expect(nightly(page)).toHaveText('Next nightly CI run: Sun 28 Mar, 02:30 BST, in 13 h 30 min');
+      await expect(nightly(page)).toHaveText(
+        /^Next nightly CI run: Sun 28 Mar, 02:30 (BST|GMT\+1), in 13 h 30 min$/,
+      );
     });
   });
 });
