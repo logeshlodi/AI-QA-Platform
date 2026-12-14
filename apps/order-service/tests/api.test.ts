@@ -41,6 +41,8 @@ describe('the OpenAPI document', () => {
   it('documents every route the service serves', () => {
     expect(Object.keys(doc.paths).sort()).toEqual([
       '/customers/{id}/orders',
+      '/graphql',
+      '/graphql/schema',
       '/health',
       '/livez',
       '/orders',
