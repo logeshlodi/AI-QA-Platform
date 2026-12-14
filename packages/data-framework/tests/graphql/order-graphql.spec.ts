@@ -49,12 +49,24 @@ test.describe('GraphQL: the order service', { tag: ['@graphql', '@regression', '
     });
     try {
       const events: { status: string }[] = [];
+      let listening!: () => void;
+      const subscribed = new Promise<void>((resolve) => (listening = resolve));
       const finished = new Promise<void>((resolve, reject) =>
         client.subscribe<{ orderStatus: { status: string } }>(
           { query: `subscription { orderStatus(id: "${order.id}") { orderId status } }` },
-          { next: (e) => events.push(e.data!.orderStatus), error: reject, complete: resolve },
+          {
+            next: (e) => {
+              events.push(e.data!.orderStatus);
+              listening();
+            },
+            error: reject,
+            complete: resolve,
+          },
         ),
       );
+      // The order does not exist yet, so the first event is PENDING: once it is here, the
+      // subscription is live and cannot miss the decision.
+      await subscribed;
       const input = inputOf(order);
       const placed = await ask(service, { query: PLACE, variables: { input } });
       expect(placed).toEqual({
