@@ -47,6 +47,10 @@ test.describe('PDF report', () => {
   // document, because the line and page breaks move with the fonts of the machine that prints it;
   // Creator (the browser's user agent) and Producer (Skia's version) name the printer, not the report.
   const baseline = path.join(__dirname, 'baselines', 'run-report.pdf');
+  // A line made only of the run table's column names, whether the PDF keeps the row on one line or
+  // gives each cell a line of its own.
+  const TABLE_HEADER =
+    /^(?:(?:Started \(UTC\)|Suite|Where|Commit|Tests|Passed|Failed|Flaky|Skipped|Pass rate|Duration)\s*)+$/;
   const generatedAt = new Date(Date.UTC(2026, 11, 1, 9));
 
   test('matches its baseline: words, title, language and the structure its tags give', async ({
@@ -55,8 +59,15 @@ test.describe('PDF report', () => {
     const pdf = await renderPdfReport(browser, runs, { suite: 'ui', generatedAt });
     await docExpect(pdf).toMatchPdf(baseline, {
       // The running footer (the title, "page 2 of 3") repeats once a page, so it goes; the title is
-      // still checked as the document's Title and its first heading.
-      text: { words: true, drop: [/page \d+ of \d+$/, /^AI-QA-Platform test report: ui suite$/] },
+      // still checked as the document's Title and its first heading. The table's header row repeats
+      // at the top of each new page too, at a place that moves with the page breaks, so its text goes
+      // as well; its cells are still checked as TH tags, and the repeated copy's NonStruct tags are
+      // left out of the structure.
+      text: {
+        words: true,
+        drop: [/page \d+ of \d+$/, /^AI-QA-Platform test report: ui suite$/, TABLE_HEADER],
+      },
+      ignoreRoles: ['NonStruct'],
       textByPage: false,
       pages: false,
       fonts: false,

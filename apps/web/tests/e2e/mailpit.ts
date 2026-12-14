@@ -88,5 +88,9 @@ export const linksIn = (text: string): string[] => text.match(/https?:\/\/[^\s"<
 export const htmlLinks = (html: string): { href: string; text: string }[] =>
   [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
     href: m[1]!.replaceAll('&amp;', '&'),
-    text: m[2]!.replace(/<[^>]+>/g, '').trim(),
+    // Dropping any < or > left after the tags means no piece of a tag can survive into the text.
+    text: m[2]!
+      .replace(/<[^>]+>/g, '')
+      .replace(/[<>]/g, '')
+      .trim(),
   }));

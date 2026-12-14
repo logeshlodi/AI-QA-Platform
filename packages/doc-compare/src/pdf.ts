@@ -49,6 +49,11 @@ export interface PdfOptions {
   fonts?: boolean;
   /** Compare tagging and the structure tree (default true). */
   tags?: boolean;
+  /**
+   * Structure roles left out of the comparison. Chromium tags the table header it repeats at the top
+   * of each new page as NonStruct, so where the page breaks fall decides where those tags appear.
+   */
+  ignoreRoles?: string[];
   /** Compare each page as a picture (default false: rendering costs a second or so a page). */
   visual?: (ImageOptions & { scale?: number }) | false;
 }
@@ -221,10 +226,12 @@ export async function comparePdf(
         `tags: expected a ${want.tagged ? 'tagged' : 'untagged'} PDF, got a ${got.tagged ? 'tagged' : 'untagged'} one`,
       );
     const line = (s: PdfStructure) => (s.alt ? `${s.role} "${s.alt}"` : s.role);
+    const ignoredRoles = new Set(options.ignoreRoles ?? []);
+    const kept = (structure: PdfStructure[]) => structure.filter((s) => !ignoredRoles.has(s.role));
     differences.push(
       ...compareLines(
-        want.structure.map(line).join('\n'),
-        got.structure.map(line).join('\n'),
+        kept(want.structure).map(line).join('\n'),
+        kept(got.structure).map(line).join('\n'),
         {},
         'structure',
       ).map((d) => d.replace(/line (\d+)/, 'tag $1')),

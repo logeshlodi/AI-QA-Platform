@@ -14,6 +14,9 @@ const plain = (html: string) =>
   html
     .replace(/<br\s*\/?>/g, ' ')
     .replace(/<[^>]+>/g, '')
+    // Mammoth writes a literal < or > as an entity, so any left after the tags are gone are pieces
+    // of a broken tag; dropping them means no tag can survive into the compared text.
+    .replace(/[<>]/g, '')
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/\s+/g, ' ')
     .trim();

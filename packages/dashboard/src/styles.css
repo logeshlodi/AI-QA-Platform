@@ -735,6 +735,7 @@ button:disabled {
   .aiqa-user a,
   .aiqa-pill,
   .aiqa-table a,
+  .aiqa-form a,
   button {
     display: inline-flex;
     align-items: center;

@@ -66,22 +66,29 @@ async function expectedOf(
       : isFile(expected)
         ? expected.path
         : undefined;
-  if (asPath && (!fs.existsSync(asPath) || process.env.AIQA_UPDATE_BASELINES === '1')) {
-    if (!fs.existsSync(asPath) && process.env.CI === 'true')
-      return {
-        verdict: {
-          pass: false,
-          message: () =>
-            `${asPath} — the baseline is missing breaks "compare each file with a baseline": nothing is checked. Run the test locally to record it, review it, and commit it.`,
-        },
-      };
-    fs.mkdirSync(path.dirname(asPath), { recursive: true });
-    fs.writeFileSync(asPath, actual);
-    return {
-      verdict: { pass: true, message: () => `recorded the baseline ${asPath}; review and commit it` },
-    };
+  if (!asPath) return { bytes: await bytesOf(expected, textFormat) };
+  // Reading the baseline straight away, rather than asking first whether it exists, leaves no gap
+  // in which the file could change between the check and the read.
+  let baseline: Buffer | undefined;
+  try {
+    baseline = fs.readFileSync(asPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
-  return { bytes: asPath ? fs.readFileSync(asPath) : await bytesOf(expected, textFormat) };
+  if (baseline && process.env.AIQA_UPDATE_BASELINES !== '1') return { bytes: baseline };
+  if (!baseline && process.env.CI === 'true')
+    return {
+      verdict: {
+        pass: false,
+        message: () =>
+          `${asPath} — the baseline is missing breaks "compare each file with a baseline": nothing is checked. Run the test locally to record it, review it, and commit it.`,
+      },
+    };
+  fs.mkdirSync(path.dirname(asPath), { recursive: true });
+  fs.writeFileSync(asPath, actual);
+  return {
+    verdict: { pass: true, message: () => `recorded the baseline ${asPath}; review and commit it` },
+  };
 }
 
 function verdict(kind: string, differences: string[]): Result {
