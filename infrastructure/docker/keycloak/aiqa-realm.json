@@ -235,6 +235,122 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "cli-pkce",
+      "name": "cli-pkce",
+      "description": "A command-line tool signing a person in: authorization code with PKCE (S256), a public client with a loopback redirect. The token matrix's OAuth and OIDC specs.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:8765/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:8765/signed-out"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-exchanger",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "exchanger",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "device-cli",
+      "name": "device-cli",
+      "description": "A device with no browser of its own: the device authorization grant (RFC 8628). The token matrix's device-code spec.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "exchanger",
+      "name": "exchanger",
+      "description": "A backend that trades a person's token for one meant for the order service: standard token exchange (RFC 8693). The token matrix's exchange spec.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-exchanger-secret",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "order-service",
+      "name": "order-service",
+      "description": "The order service as a resource server: it never signs anyone in (every flow off), but token exchange can only name an audience that is a client.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-order-service-secret",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {}
     }
   ],
   "users": [
@@ -341,6 +457,29 @@
       ],
       "requiredActions": [],
       "realmRoles": []
+    },
+    {
+      "username": "qa-catalog-editor",
+      "enabled": true,
+      "firstName": "Catalog",
+      "lastName": "Editor",
+      "email": "qa-catalog-editor@aiqa.test",
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "dev-only-qa-catalog-editor-password",
+          "temporary": false
+        }
+      ],
+      "requiredActions": [],
+      "realmRoles": ["catalog-admin"],
+      "clientConsents": [
+        {
+          "clientId": "device-cli",
+          "grantedClientScopes": ["profile", "email", "roles", "web-origins", "acr", "basic"]
+        }
+      ]
     }
   ]
 }

@@ -37,10 +37,10 @@ allowBuilds:
 
 # Playwright MCP pins an alpha build of Playwright in every release. The MCP server code is also in
 # stable Playwright (playwright-core's tools bundle), so it runs on ours: one Playwright, one set of
-# browsers. 0.0.84 is the release built on 1.65.
+# browsers. 0.0.87 is the release built on 1.66.
 overrides:
-  '@playwright/mcp>playwright': 1.65.2
-  '@playwright/mcp>playwright-core': 1.65.2
+  '@playwright/mcp>playwright': 1.66.0
+  '@playwright/mcp>playwright-core': 1.66.0
   # Two moderate advisories in build-time tools, fixed one major ahead of what those tools ask for.
   # Both newer majors keep the same named exports (CommonJS and ESM), so the tools run unchanged.
   # Drop each line once its tool's own range reaches the fixed version.
@@ -49,7 +49,13 @@ overrides:
   '@allurereport/core>glob': ^14.0.2
   'readdir-glob>minimatch': ^11.0.1 # GHSA-g3hv-75wg-m249, through Appium's fake driver (archiver)
   '@stryker-mutator/core>minimatch': ^11.0.1 # the same, in mutation testing (pnpm test:mutation)
+  'archiver-utils>glob': ^14.0.6 # GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4 (its minimatch), through Testcontainers (archiver)
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
+  # exceljs 4.4's unzipper 0.10 pulls in binary -> buffers, which has no licence at all. exceljs only uses
+  # unzipper for its streaming reader (not used here); 0.12 has the same API and drops binary.
+  'exceljs>unzipper': ^0.12.3
+  # GHSA-w5hq-g745-h8pq in uuid 8. exceljs only calls v4, which uuid 11 still exports to CommonJS.
+  'exceljs>uuid': ^11.1.1
   # Three css-what advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), through
   # cheerio (webdriverio) and svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
   'css-what': ^8.1.0
@@ -57,14 +63,14 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.65.2
+  '@playwright/test': 1.66.0
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
-  'electron': 45.6.1
-  'allure-playwright': 3.15.0
-  'allure-vitest': 3.15.0
-  'allure': 3.33.0
+  'electron': 45.7.0
+  'allure-playwright': 3.16.0
+  'allure-vitest': 3.16.0
+  'allure': 3.34.1
   '@axe-core/playwright': 4.14.1
-  'lighthouse': 13.7.0
+  'lighthouse': 13.8.0
   # Google's Core Web Vitals library, injected into pages by the performance specs.
   'web-vitals': 6.2.3
 
@@ -77,22 +83,38 @@ catalog:
   '@seriousme/openapi-schema-validator': 2.12.0
   '@pact-foundation/pact': 17.1.4
   # JWT checks in the order service (signature, expiry, issuer, audience)
-  'jose': 6.2.19
+  'jose': 6.3.1
   'fast-xml-parser': 5.12.1
+  # @aiqa/doc-compare: reading PDFs (Apache-2.0), rendering their pages (MIT), Excel (MIT), Word (BSD-2),
+  # pixel comparison (ISC, MIT); pdf-lib (MIT) builds the PDFs its unit tests compare.
+  'pdfjs-dist': 6.5.438
+  '@napi-rs/canvas': 1.2.1
+  'exceljs': 4.4.0
+  'mammoth': 1.13.1
+  'pixelmatch': 8.0.0
+  'pngjs': 7.0.0
+  '@types/pngjs': 6.0.5
+  'pdf-lib': 1.17.1
+  'jszip': 3.10.2
+  # The web app e-mails an export to the signed-in user (MIT-0); Mailpit catches it in the stack.
+  'nodemailer': 10.6.2
+  # The order service's GraphQL API: the reference implementation, and subscriptions over WebSocket (both MIT).
+  'graphql': 17.1.0
+  'graphql-ws': 6.5.0
   # Payments: ISO 20022 XML checked against the official XSDs (libxml2 as WebAssembly, no native build).
   'xmllint-wasm': 5.3.0
   '@faker-js/faker': 10.6.0
 
   # Agents (packages/ai-agents) and the platform's MCP server (packages/mcp-server)
-  'ai': 7.1.0
-  'ai-sdk-ollama': 4.6.5
-  '@ai-sdk/openai-compatible': 3.0.99
-  '@modelcontextprotocol/server': 2.4.0
-  '@modelcontextprotocol/client': 2.4.0
-  '@playwright/mcp': 0.0.86
+  'ai': 7.1.4
+  'ai-sdk-ollama': 4.7.0
+  '@ai-sdk/openai-compatible': 3.0.104
+  '@modelcontextprotocol/server': 2.5.0
+  '@modelcontextprotocol/client': 2.5.0
+  '@playwright/mcp': 0.0.87
 
   # Web app (apps/web) and its shared components (packages/dashboard)
-  'next': 16.5.0
+  'next': 16.5.1
   'react': 19.3.1
   'react-dom': 19.3.1
   '@types/react': 19.3.3
@@ -100,11 +122,11 @@ catalog:
   # OpenID Connect sign-in through the stack's Keycloak
   'openid-client': 6.9.1
   # Serves the component-test story gallery (Playwright's stories model needs a dev server)
-  'vite': 8.4.1
+  'vite': 8.4.2
   '@vitejs/plugin-react': 6.3.1
 
   # Docs site (apps/documentation): Astro with Starlight, built from docs/
-  'astro': 7.4.14
+  'astro': 7.5.0
   '@astrojs/starlight': 0.43.2
 
   # Runtime utilities
@@ -122,9 +144,9 @@ catalog:
   'mongodb': 7.10.0
   # Maintained, pure-TypeScript Kafka client (replaced kafkajs, unmaintained since 2023).
   # Needs Node 22.22+ or 24.6+. Tests reach it only through KafkaBus in data-framework.
-  '@platformatic/kafka': 2.20.0
+  '@platformatic/kafka': 2.21.0
   # The order service's WebSocket stream of order updates (GET /orders/{id}/updates)
-  'ws': 8.23.1
+  'ws': 8.23.2
   '@types/ws': 8.18.2
   'amqplib': 2.4.3
   'yaml': 2.9.1
@@ -149,9 +171,9 @@ catalog:
   # Mobile (packages/mobile-framework): Appium server and drivers, driven from Playwright Test by
   # WebdriverIO's standalone client. Drivers are found through APPIUM_HOME (the package's own
   # package.json), so there is no `appium driver install`. docs/mobile-plan.md has the reasons.
-  'appium': 4.0.2
-  'appium-uiautomator2-driver': 10.4.2
-  '@appium/fake-driver': 7.0.2
+  'appium': 4.1.0
+  'appium-uiautomator2-driver': 10.8.0
+  '@appium/fake-driver': 7.1.0
   'webdriverio': 10.2.0
 
   # Language, unit tests, quality gates
@@ -159,20 +181,22 @@ catalog:
   # Dependabot skips TypeScript majors until that changes (.github/dependabot.yml).
   'typescript': 6.0.3
   # Types match the oldest Node the project runs on (22, as in CI), so code cannot use newer APIs by mistake.
-  '@types/node': ^22.20.7
+  '@types/node': ^22.20.8
   'vitest': 5.1.2
   '@vitest/coverage-v8': 5.1.2
   '@changesets/cli': 3.1.0
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
   'eslint': 10.16.0
-  'typescript-eslint': 8.74.0
+  'typescript-eslint': 8.75.0
   'eslint-plugin-playwright': 2.12.2
   'eslint-plugin-react-hooks': 7.1.1
   'prettier': 3.10.2
   'husky': 9.1.7
-  'lint-staged': 17.6.3
+  'lint-staged': 17.7.0
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
   # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
   '@bufbuild/buf': 1.76.0
+  # Component tests of the order service on a real Postgres in a throwaway container (MIT)
+  '@testcontainers/postgresql': 12.2.2

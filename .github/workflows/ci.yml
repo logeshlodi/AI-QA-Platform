@@ -124,7 +124,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      # Chromium for the web app's sign-in suite, run under refresh-token rotation below.
       - uses: ./.github/actions/setup
+        with: { browsers: chromium }
       - uses: actions/cache@v6
         with:
           path: .aiqa/history
@@ -139,6 +141,14 @@ jobs:
       # then restart each under the running service and check it still confirms an order.
       - name: Backup, restore and failover
         run: pnpm stack:backup-check
+      # Keycloak rotates refresh tokens realm-wide, so it is on only for this step, after the suites:
+      # the rotation specs, then the web app's sign-in suite, then the realm's settings put back.
+      # The suites above ran as root in the test container; the rotation specs run on the runner and
+      # write to the same report folders, so those are handed back first.
+      - name: Give the suites' output back to the runner user
+        run: sudo chown -R "$(id -u):$(id -g)" .aiqa packages/data-framework
+      - name: Refresh-token rotation (on for these tests only)
+        run: pnpm test:rotation
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service
@@ -414,7 +424,7 @@ jobs:
     # Same image that created the baselines (docker compose ... run --rm snapshots), so fonts and
     # rendering match. If @playwright/test is newer than the tag, the setup step adds the matching
     # browser, so a Playwright update does not break this job; bump the tag when the quality job warns.
-    container: { image: 'mcr.microsoft.com/playwright:v1.65.2-noble', options: --ipc=host }
+    container: { image: 'mcr.microsoft.com/playwright:v1.66.0-noble', options: --ipc=host }
     env: { PW_VISUAL: '1', HOME: /root }
     steps:
       - uses: actions/checkout@v7
@@ -431,7 +441,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The image the visual baselines were made in, as for the UI suite's visual job.
-    container: { image: 'mcr.microsoft.com/playwright:v1.65.2-noble', options: --ipc=host }
+    container: { image: 'mcr.microsoft.com/playwright:v1.66.0-noble', options: --ipc=host }
     env: { PW_VISUAL: '1', HOME: /root }
     steps:
       - uses: actions/checkout@v7

@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import {
   A11Y_SYSTEM,
   API_SYSTEM,
+  BUG_SYSTEM,
   DATA_SYSTEM,
+  EXECUTION_SYSTEM,
   EXPLORE_SYSTEM,
   FLAKY_SYSTEM,
   GENERATOR_SYSTEM,
@@ -15,6 +17,7 @@ import {
   judgePrompt,
   PLANNER_SYSTEM,
   REPORTER_SYSTEM,
+  REQUIREMENT_SYSTEM,
   RETRIEVE_HINT,
   REVIEW_SYSTEM,
   SELECTION_SYSTEM,
@@ -25,7 +28,9 @@ import {
 const SYSTEM_PROMPTS = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
+  bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
+  execution: EXECUTION_SYSTEM,
   explore: EXPLORE_SYSTEM,
   flaky: FLAKY_SYSTEM,
   generator: GENERATOR_SYSTEM,
@@ -33,6 +38,7 @@ const SYSTEM_PROMPTS = {
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
   reporter: REPORTER_SYSTEM,
+  requirement: REQUIREMENT_SYSTEM,
   // Appended to the triage, generator, planner and healing prompts when the retrieve tool is offered.
   retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,

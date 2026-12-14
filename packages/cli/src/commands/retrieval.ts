@@ -6,7 +6,7 @@ import type { Env } from '@aiqa/shared';
 
 /**
  * The retriever for one agent, or undefined: RAG_ENABLED must be true, the index must exist, and
- * RAG_AGENTS must name the agent (default all). Agents then search through their `retrieve` tool.
+ * RAG_AGENTS must name the agent (default the Planner and Healing review). Agents then search through their `retrieve` tool.
  */
 export function agentRetriever(
   agent: RetrievingAgent,

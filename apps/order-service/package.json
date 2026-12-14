@@ -30,11 +30,14 @@
     "mongodb": "catalog:",
     "pg": "catalog:",
     "tsx": "catalog:",
+    "graphql": "catalog:",
+    "graphql-ws": "catalog:",
     "ws": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@seriousme/openapi-schema-validator": "catalog:",
+    "@testcontainers/postgresql": "catalog:",
     "@types/pg": "catalog:",
     "@types/ws": "catalog:",
     "ajv": "catalog:",

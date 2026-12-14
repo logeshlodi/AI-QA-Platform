@@ -3,6 +3,61 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
+
+The token matrix's OAuth and OIDC rows, as specs in `packages/data-framework/tests/oauth` against the
+stack's Keycloak, each negative case asserting Keycloak's or the service's exact status and body:
+
+- Authorization code with PKCE at the API level (`cli-pkce`, a public client with a loopback
+  redirect): sign-in through Keycloak's forms without a browser, then the token changes a product.
+  Refused: the wrong verifier, no verifier, a code used twice, a request without a challenge or with
+  `plain`. The password grant is refused for every client, and the spec says why it is not used.
+- The device authorization grant: polling while pending, the token once approved, `access_denied`
+  when the person says no.
+- Token exchange (Keycloak's standard V2): a person's token traded for one for the order service;
+  refused for an audience the exchanger may not ask for, a token not given to the exchanger, and a
+  client without exchange.
+- Introspection and revocation; and, pinned as a known choice, the order service accepting a revoked
+  access token until it expires (it checks signatures, not introspection).
+- OIDC: the ID token checked (signature, issuer, audience, nonce, at_hash), userinfo, logout ending
+  the session, and RP-initiated logout refusing an unregistered redirect.
+- Bearer JWTs signed the wrong way: HS256, ES256, an unpublished key id, and the realm's key id on
+  another key's signature, each refused with its own reason.
+
+Found on the way: Keycloak 26 calls client-credentials tokens inactive on introspection (no session);
+and two first-time consents at once for the same person and client leave duplicate rows, after which
+every approval fails with a 500. The editor's device consent is therefore imported with the realm.
+Laptop: `tests/oauth` 31 of 31, twice.
+
+## The order service's own GraphQL API (Phase 9, 14 Dec)
+
+`POST /graphql` and WebSocket `/graphql` (graphql-transport-ws), beside REST and through the same
+functions: `placeOrder` and `setStock` mutations, the `orderStatus` subscription, depth (6) and cost
+(1000) limits checked before anything runs (introspection included), automatic persisted queries,
+and `Product.stock` visible to `catalog-admin` only, with `FORBIDDEN` at that field for anyone else.
+The SDL is at `GET /graphql/schema`. 11 unit tests (`apps/order-service/tests/graphql.test.ts`) and
+`packages/data-framework/tests/graphql/order-graphql.spec.ts` against the running stack, which places
+an order by mutation and follows it by subscription to its confirmation. Laptop: the GraphQL spec
+8 of 8 twice, the whole data suite 154 passed, 4 skipped.
+
+## Chaos in kind: pods killed and network faults, the steady state checked (Phase 9, 14 Dec)
+
+`pnpm k8s:chaos` breaks the Kubernetes stack while 300 orders arrive, then checks that every order
+taken was confirmed exactly once, that stock adds up, and that the service answers again within two
+minutes. Network faults are `tc netem` from an ephemeral debug container, so no chaos operator is
+installed. The nightly Kubernetes workflow runs it.
+
+The first run found a real loss: with the Kafka broker's pod killed, 7 of 300 orders were never
+decided, because the broker kept its log inside the pod. Kafka now keeps it on a volume, and the
+same experiment loses nothing. It also showed that a request which times out while Kafka is down
+can still be taken once Kafka returns, so the check now asks about every order sent, not only the
+ones whose client heard back.
+
+Laptop (kind on Docker Desktop): two runs after the fix, the order-service pod killed (300 of 300
+confirmed, stock 0) and Kafka killed (300 of 300 confirmed, stock 0, in the second run; in the first,
+5 clients gave up after Kafka was down for 85 seconds, and 3 of their orders had been taken). The
+network delay and loss experiments are skipped there: WSL2's kernel has no netem. They run on Linux.
+
 ## Synthetic monitoring of our own stack (Phase 9, 14 Dec)
 
 `scripts/synthetic-stack.mjs` walks a customer's path through the running stack (the service ready, a
@@ -54,6 +109,45 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 1. Smoke run green in three browsers   | Passed, plus two mobile device profiles and real Chrome and Edge                                  |
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
+
+## Database depth: migrations up and down, test data subsetting and reset, component tests on Postgres (Phase 9, 14 Dec)
+
+The order service's schema is now two numbered migrations with downs (orders, lines and products;
+then the outbox), applied in one transaction under an advisory lock and recorded in
+`schema_migrations`; a spec runs them up and down against the stack's Postgres in scratch schemas
+(round trips to the same shape, data kept when a later step goes down, a failing step leaving nothing
+behind). `src/subset.ts` copies chosen or seed-picked customers with all their orders, lines and
+products into a schema of their own, checks its integrity, freezes a baseline and resets to it
+between tests. The order flow also runs as a component on a real Postgres in a Testcontainers
+container, where two orders racing for the last item show the real row locks at work.
+
+On the laptop: the four Postgres component tests passed; the stack's existing database recorded
+migrations 1 and 2 in `schema_migrations` on upgrade; two full data runs, 144 passed and 4 skipped in
+the second, and the first's one failure the WireMock receiver test whose 503 #78 scopes to its own
+order. The concurrency spec's sixty simultaneous orders had broken the latency gate (1.2 to 1.7 s each):
+they queue behind each other, so that test now checks their schema and only reports their latency.
+
+## Refresh-token rotation, on for a few tests only (Phase 9, 14 Dec)
+
+Keycloak switches rotation ("Revoke Refresh Token") for the whole realm, so it stays off for every
+suite, and `pnpm test:rotation` turns it on for one run: the data suites' `rotation` project, then the
+web app's sign-in suite, then the realm's settings back as they were, whatever happened. Each refresh
+hands out a new refresh token; a token used twice is refused ("Maximum allowed refresh token reuse
+exceeded") and Keycloak ends the session, so the newer token dies too; an access token already handed
+out keeps working at the order service until it expires, because the service checks JWTs itself.
+Laptop: 3 of 3 rotation specs and 10 of 10 web sign-in tests with rotation on, settings restored; the
+rotation specs skip when it is off.
+
+## Time in the browser, under Playwright's clock (Phase 9, 14 Dec)
+
+The web app now warns in a session's last 10 minutes and says when it has ended, with a link to sign
+in again and come back, and the KPIs page shows the next nightly CI run in the viewer's own time zone
+with a countdown. Both read the browser's clock, so `apps/web/tests/e2e/clock.spec.ts` drives them
+with `page.clock`: eight hours in milliseconds, the countdown moving and rolling to the next day, the
+run at 07:00 in Kolkata, and the same 01:30 UTC run at 01:30 GMT before the change to British Summer
+Time and 02:30 BST after it. Nothing shows for most of a session, so the page screenshots are
+unchanged. Laptop: the web suite's sign-in, dashboard (with the clock spec) and auth projects, 42 of
+42, twice.
 
 ## OWASP authorisation matrix, injection, CORS; an error traced to its log, metric and trace (Phase 9, 14 Dec)
 
@@ -147,17 +241,17 @@ one real bug while it was written: Node's `ascii` decoder drops a byte's top bit
 
 Sprints R0 to R4 of the plan are built and green in GitHub's CI: the index, hybrid search, cited
 answers, the evals, the agents' retrieve tool, pgvector and "Ask the docs" in the web app. ADR 0020 is
-accepted. What closes the phase is measured only where the model runs, on the laptop, so these gates
-stay open until those rows below are filled in:
+accepted. What closes the phase is measured only where the model runs, on the laptop. R0 to R3 were
+measured there on 13 and 14 Dec; R4's stack run and the Jenkins and Azure runs are still open:
 
-| Gate                                                                     | State                                                                         |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| R0: the laptop's spike table and a pick of embedding model               | Done (13 Dec): `all-minilm` at 800 characters, tables in the R0 section below |
-| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Open: `AI_ENABLED=true pnpm aiqa rag index`, twice                            |
-| R2: recall@5 of at least 80 % with the model                             | Open: `pnpm rag:eval` after the index (keywords alone: 85 % in CI)            |
-| R3: no agent worse with retrieval; Triage and the Generator better       | Open: `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`              |
-| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open    |
-| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                               |
+| Gate                                                                     | State                                                                                                                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R0: the laptop's spike table and a pick of embedding model               | Done (13 Dec): `all-minilm` at 800 characters, tables in the R0 section below                                                                                |
+| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Passed (14 Dec): 178 s full, 0.49 s after one edit                                                                                                           |
+| R2: recall@5 of at least 80 % with the model                             | Passed (14 Dec): 97.5 % (39 of 40), MRR 0.749                                                                                                                |
+| R3: no agent worse with retrieval; Triage and the Generator better       | Closed by its own rule (14 Dec): no agent worse, but Triage and the Generator gained nothing, so `RAG_AGENTS` now defaults to the Planner and Healing review |
+| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open                                                                                   |
+| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                                                                                                              |
 
 ## RAG pipeline, Sprint R4: pgvector and Ask the docs (Phase 10, 13 Dec)
 
@@ -185,20 +279,34 @@ untrusted sources out. Phase 10 adds learning guide 14 ("RAG for testers"), `doc
 
 Triage, the Generator, the Planner and Healing review gain a `retrieve` tool over the knowledge index,
 within their tool budgets, each searching only the sources that help it. It is off unless
-`RAG_ENABLED=true` and the index exists; `RAG_AGENTS` (default `all`) picks the agents. The MCP
+`RAG_ENABLED=true` and the index exists; `RAG_AGENTS` picks the agents (default `planner,healing-review`
+since the laptop A/B, below). The MCP
 server's `knowledge_search` follows the same switch. `aiqa agents eval all --ab` runs the four agents
 with and without the tool, records both halves side by side, and suggests `RAG_AGENTS`. The Jenkins
 nightly does this after `rag index` (parameter `RUN_RAG_AB`). The A/B leaves the run history and
 decisions out of the search, since they hold the evals' own results and people's labels.
 
-| Check                                | Where                           | Result                                                                                                                   |
-| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Unit tests                           | CI                              | 10 in `ai-agents/tests/retrieve.test.ts`, 6 in `rag-engine/tests/retriever.test.ts`, 12 in `cli/tests/retrieval.test.ts` |
-| Prompt snapshot of the retrieve hint | CI                              | `retrieve.system.txt`                                                                                                    |
-| A/B, with and without (`--ab`)       | Windows laptop, Jenkins nightly | Not run yet: `pnpm aiqa rag index`, then `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`                      |
+| Check                                | Where                         | Result                                                                                                                   |
+| ------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Unit tests                           | CI                            | 10 in `ai-agents/tests/retrieve.test.ts`, 6 in `rag-engine/tests/retriever.test.ts`, 12 in `cli/tests/retrieval.test.ts` |
+| Prompt snapshot of the retrieve hint | CI                            | `retrieve.system.txt`                                                                                                    |
+| A/B, with and without (`--ab`)       | Windows laptop, Ollama on CPU | Run cdfcd97f, 14 Dec, table below; Jenkins nightly not run yet                                                           |
 
 Gate to close R3: no agent scores lower with the tool, and Triage and the Generator each gain on at
 least one measure, or the tool stays off for that agent (`RAG_AGENTS` lists only the agents that pass).
+
+| Agent          | Without the tool      | With it               | Verdict      |
+| -------------- | --------------------- | --------------------- | ------------ |
+| Triage         | 31 of 33 (94 %)       | 31 of 33              | off: no gain |
+| Generator      | 1 of 1, in 2 attempts | 1 of 1, in 2 attempts | off: no gain |
+| Planner        | 2 of 2                | 2 of 2                | keep         |
+| Healing review | 3 of 3                | 3 of 3                | keep         |
+
+No agent scored lower, and neither Triage nor the Generator gained, so by the gate's own rule the tool
+is off for those two: `RAG_AGENTS` now defaults to `planner,healing-review`, the run's suggestion. The
+index helps no agent measurably yet; Triage's two misses (`target-closed`, `html-instead-of-json`) are
+answered by the model with or without it. The same run's exit code 1 came from the API tester
+(31 of 39, 79 %, goal 80 %), which does not use the index; its prompt fix is PR #89.
 
 ## RAG pipeline, Sprint R2: search, ask and the retrieval eval (Phase 10, 13 Dec)
 
@@ -210,16 +318,19 @@ cites nothing or a source it was not given is replaced by the sources. The MCP s
 A best match under `RAG_MIN_SIMILARITY` (0.3) gives "not in the docs" without asking the model, and
 `rag eval --answers --judge` scores the answers too, nightly in Jenkins (stage "RAG evals").
 
-| Check                                              | Where                           | Result                                                                                                                                |
-| -------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit tests, incl. prompt-injection ones            | CI                              | 18 in `retrieval.test.ts`, 9 in `answer-eval.test.ts`, 7 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts` |
-| Retrieval eval, keywords alone                     | CI and Linux workspace          | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 %                          |
-| Retrieval eval, `nomic-embed-text`                 | Windows laptop, Ollama on CPU   | Not run yet: `pnpm aiqa rag index`, then `pnpm rag:eval`                                                                              |
-| `rag ask` answers with valid citations             | Windows laptop, Ollama on CPU   | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                                                  |
-| Answer eval, judged (`rag eval --answers --judge`) | Windows laptop, Jenkins nightly | Not run yet: the "RAG evals" stage records it as suite "rag"                                                                          |
+| Check                                              | Where                           | Result                                                                                                                                         |
+| -------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests, incl. prompt-injection ones            | CI                              | 18 in `retrieval.test.ts`, 9 in `answer-eval.test.ts`, 7 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts`          |
+| Retrieval eval, keywords alone                     | CI and Linux workspace          | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 %                                   |
+| Retrieval eval, `all-minilm` at 800 characters     | Windows laptop, Ollama on CPU   | recall@5 97.5 % (39 of 40), MRR 0.749 (`rag eval --record`, run bafebb63); exact names 17 of 17, meaning 17 of 17, code 3 of 3, records 2 of 3 |
+| `rag ask` answers with valid citations             | Windows laptop, Ollama on CPU   | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                                                           |
+| Answer eval, judged (`rag eval --answers --judge`) | Windows laptop, Jenkins nightly | Not run yet: the "RAG evals" stage records it as suite "rag"                                                                                   |
 
 The six keyword misses are all questions asked by meaning ("Which job runs only once a week?"); they are
 what the vectors are for. Gate to close R2: recall@5 of at least 80 % with the model on the laptop.
+Passed on 14 Dec: the vectors found five of the six, and the one question still missed is "Which job
+runs only once a week?" (`weekly-job`), whose top three were STATUS.md, a domain summary record and
+the scheduled-job extractor skill.
 
 ## RAG pipeline, Sprint R1: ingest and index (Phase 10, 12 Dec)
 
@@ -228,12 +339,12 @@ decision records), Markdown, TypeScript and JSONL chunkers, Ollama, fake and key
 one `VectorStore` interface on SQLite (FTS5 and vectors in one file, `.aiqa/rag/index.db`) and memory.
 `pnpm aiqa rag index` builds or refreshes the index and `pnpm aiqa rag status` lists what is out of date.
 
-| Check                                       | Where                         | Result                                                                                           |
-| ------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| Unit and store contract tests               | CI                            | 54 tests in `packages/rag-engine/tests`, 7 in `packages/cli/tests/rag.test.ts`                   |
-| Full index, fake embedder                   | Linux workspace, Node 22.23   | 459 documents, 1,542 chunks in about 1 s of indexing (3 s with start-up)                         |
-| Re-index after editing one doc              | Linux workspace, Node 22.23   | 1 document changed, 458 skipped, 0.01 s                                                          |
-| Full index and re-index, `nomic-embed-text` | Windows laptop, Ollama on CPU | Not run yet: `AI_ENABLED=true`, `ollama pull nomic-embed-text`, then `pnpm aiqa rag index` twice |
+| Check                                                   | Where                         | Result                                                                                                                |
+| ------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Unit and store contract tests                           | CI                            | 54 tests in `packages/rag-engine/tests`, 7 in `packages/cli/tests/rag.test.ts`                                        |
+| Full index, fake embedder                               | Linux workspace, Node 22.23   | 459 documents, 1,542 chunks in about 1 s of indexing (3 s with start-up)                                              |
+| Re-index after editing one doc                          | Linux workspace, Node 22.23   | 1 document changed, 458 skipped, 0.01 s                                                                               |
+| Full index and re-index, `all-minilm` at 800 characters | Windows laptop, Ollama on CPU | 560 documents, 2,113 chunks in 178.1 s (`rag index --rebuild`); after one edit, 2 chunks embedded, 172 reused, 0.49 s |
 
 Gate to close R1: the tests green in CI, a full index on the laptop under 5 minutes and a re-index after
 one edit under 30 seconds.

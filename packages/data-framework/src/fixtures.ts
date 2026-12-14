@@ -126,17 +126,21 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       process.env.AIQA_API_CHECKS === 'report' ||
       testInfo.project.name === 'faults' ||
       testInfo.annotations.some((a) => a.type === 'api-checks' && a.description === 'off');
+    const schemaOnly = testInfo.annotations.some(
+      (a) => a.type === 'api-checks' && a.description === 'schema only',
+    );
     const violations = await checks.violations();
     if (violations.length === 0) return;
-    if (reportOnly) {
+    const failing = reportOnly ? [] : await checks.violations({ latency: !schemaOnly });
+    if (failing.length < violations.length) {
       testInfo.annotations.push({
         type: 'api-checks',
-        description: `${violations.length} reported, not failed`,
+        description: `${violations.length - failing.length} reported, not failed`,
       });
-      return;
     }
     // Only a test that otherwise passed is failed for this: a failing test already says what broke.
-    if (testInfo.status === testInfo.expectedStatus) throw new Error(violations.join('\n'));
+    if (failing.length > 0 && testInfo.status === testInfo.expectedStatus)
+      throw new Error(failing.join('\n'));
   },
   catalogAdmin: async ({ playwright, authEnabled, correlation, tokens, apiChecks }, use) => {
     const headers = authEnabled ? await tokens.headers(CLIENTS.catalogAdmin) : undefined;

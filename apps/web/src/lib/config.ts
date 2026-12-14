@@ -73,6 +73,11 @@ export const config = {
       path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'web-settings.json'),
     ),
   },
+  /** Outgoing mail. The default is the stack's Mailpit, which keeps every message and sends none on. */
+  mail: {
+    smtpUrl: env('SMTP_URL', 'smtp://localhost:1025'), // NOSONAR the local stack's Mailpit, plain SMTP by design
+    from: env('MAIL_FROM', 'AI-QA Platform <no-reply@aiqa.test>'),
+  },
 };
 
 /** Secret that encrypts the session cookie. Required in production; a fixed value only for `next dev`. */

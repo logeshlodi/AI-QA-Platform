@@ -55,8 +55,9 @@ export const envSchema = z.object({
   // the similarities of answerable and unanswerable questions, to tune it on the laptop.
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
   // Which agents get the retrieve tool when RAG_ENABLED is true: all, none, or a comma list of
-  // triage, generator, planner, healing-review. `aiqa agents eval all --ab` says which ones it helps.
-  RAG_AGENTS: z.string().default('all'),
+  // triage, generator, planner, healing-review. The default is the A/B's verdict on the laptop
+  // (14 Dec): Triage and the Generator gained nothing from it, so they run without it.
+  RAG_AGENTS: z.string().default('planner,healing-review'),
 });
 
 export type Env = z.infer<typeof envSchema>;

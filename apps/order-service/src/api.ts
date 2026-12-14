@@ -58,6 +58,23 @@ export const webhookView = z.object({
   secret: z.string().regex(/^whsec_[A-Za-z0-9+/=]+$/),
 });
 
+const graphQlError = z.object({
+  message: z.string(),
+  path: z.array(z.union([z.string(), z.number()])).optional(),
+  locations: z.array(z.object({ line: z.number(), column: z.number() })).optional(),
+  extensions: z.record(z.string(), z.unknown()).optional(),
+});
+export const graphQlRequest = z.object({
+  query: z.string().optional(),
+  variables: z.record(z.string(), z.unknown()).nullable().optional(),
+  operationName: z.string().nullable().optional(),
+  extensions: z.record(z.string(), z.unknown()).optional(),
+});
+export const graphQlResponse = z.object({
+  data: z.record(z.string(), z.unknown()).nullable().optional(),
+  errors: z.array(graphQlError).optional(),
+});
+
 export type OrderView = z.infer<typeof orderView>;
 export type OrderAccepted = z.infer<typeof orderAccepted>;
 export type ProductView = z.infer<typeof productView>;
@@ -184,6 +201,34 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             '400': error('Not JSON, or not a valid order (including a total that does not match its lines)'),
             '413': error('Request body over 64 KB'),
             '503': error('The service is still starting, or Kafka is unavailable (Retry-After)'),
+          },
+        },
+      },
+      '/graphql': {
+        post: {
+          operationId: 'graphql',
+          summary: 'GraphQL: queries and mutations (subscriptions: WebSocket /graphql, graphql-transport-ws)',
+          description:
+            'The schema is in src/graphql.ts (SDL). Depth and cost are limited; automatic persisted queries are supported.',
+          requestBody: { required: true, ...json(graphQlRequest, 'A GraphQL request', 'input') },
+          responses: {
+            '200': json(
+              graphQlResponse,
+              'Executed (errors, if any, are in the body), or a persisted query not found',
+            ),
+            '400': json(
+              graphQlResponse,
+              'Not parsed or not valid, over a limit, or a persisted query whose hash does not match',
+            ),
+          },
+        },
+      },
+      '/graphql/schema': {
+        get: {
+          operationId: 'graphqlSchema',
+          summary: 'The GraphQL schema as SDL, so tools need not introspect deeply',
+          responses: {
+            '200': { description: 'The SDL', content: { 'text/plain': { schema: { type: 'string' } } } },
           },
         },
       },
