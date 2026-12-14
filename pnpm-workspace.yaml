@@ -165,12 +165,12 @@ catalog:
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
   'eslint': 10.16.0
-  'typescript-eslint': 8.74.0
+  'typescript-eslint': 8.75.0
   'eslint-plugin-playwright': 2.12.2
   'eslint-plugin-react-hooks': 7.1.1
   'prettier': 3.10.2
   'husky': 9.1.7
-  'lint-staged': 17.6.3
+  'lint-staged': 17.7.0
   '@commitlint/cli': 21.3.0
   '@commitlint/config-conventional': 21.3.0
   # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
