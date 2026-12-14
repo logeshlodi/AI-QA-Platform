@@ -11,6 +11,7 @@ import { HEALING_SYSTEM } from './healing/agent';
 import { JUDGE_SYSTEM } from './judge';
 import { PLANNER_SYSTEM } from './planner/agent';
 import { type PromptId, PROMPT_VERSIONS } from './prompt-versions';
+import { RELEASE_SYSTEM } from './release/agent';
 import { REPORTER_SYSTEM } from './reporter/agent';
 import { REQUIREMENT_SYSTEM } from './requirement/agent';
 import { RETRIEVE_HINT } from './retrieve';
@@ -39,6 +40,7 @@ const TEXTS: Record<PromptId, string> = {
   healing: HEALING_SYSTEM,
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
+  release: RELEASE_SYSTEM,
   reporter: REPORTER_SYSTEM,
   requirement: REQUIREMENT_SYSTEM,
   retrieve: RETRIEVE_HINT,

@@ -16,6 +16,7 @@ import {
   JUDGE_SYSTEM,
   judgePrompt,
   PLANNER_SYSTEM,
+  RELEASE_SYSTEM,
   REPORTER_SYSTEM,
   REQUIREMENT_SYSTEM,
   RETRIEVE_HINT,
@@ -37,6 +38,7 @@ const SYSTEM_PROMPTS = {
   healing: HEALING_SYSTEM,
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
+  release: RELEASE_SYSTEM,
   reporter: REPORTER_SYSTEM,
   requirement: REQUIREMENT_SYSTEM,
   // Appended to the triage, generator, planner and healing prompts when the retrieve tool is offered.

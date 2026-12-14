@@ -132,6 +132,7 @@ describe('quality evals', () => {
       'requirement',
       'execution',
       'bug',
+      'release',
     ]);
     for (const q of QUALITY_EVALS) {
       expect(q.rubric.length).toBeGreaterThanOrEqual(3);

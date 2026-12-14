@@ -1,12 +1,21 @@
 import { reportBug, renderBugReport, type BugInput } from '../bug/agent';
 import { planExecution, renderExecutionPlan } from '../execution/agent';
+import type { GatesRelease } from '../handoffs';
 import { judge, judgeIsDiscriminating, type Criterion, type Judgement } from '../judge';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
 import { planPage } from '../planner/agent';
+import { noteRelease, renderReleaseNote } from '../release/agent';
 import { reportRun, type RunFacts } from '../reporter/agent';
 import { analyseStory } from '../requirement/agent';
-import { BUG_CASES, EXECUTION_CASES, PLANNER_SNAPSHOTS, REPORTER_CASES, REQUIREMENT_CASES } from './cases';
+import {
+  BUG_CASES,
+  EXECUTION_CASES,
+  PLANNER_SNAPSHOTS,
+  RELEASE_CASES,
+  REPORTER_CASES,
+  REQUIREMENT_CASES,
+} from './cases';
 import type { Selection } from '../selection/impact';
 
 /**
@@ -93,7 +102,11 @@ const bugTask = (input: BugInput) =>
     2,
   )}\n</failure>`;
 
+const releaseTask = (h: GatesRelease) =>
+  `Write the go or no-go note for this release from every gate's result: the decision first, why, and what is still open with who closes it.\n<gates>\n${JSON.stringify(h, null, 2)}\n</gates>`;
+
 const PRODUCT_BUG = REPORTER_CASES.find((c) => c.id === 'one-product-bug')!.facts;
+const FAILED_AND_OPEN = RELEASE_CASES.find((c) => c.id === 'failed-and-open')!.handoff;
 const CHECKOUT_500 = BUG_CASES.find((c) => c.id === 'checkout-500')!.input;
 const LOGIN = PLANNER_SNAPSHOTS.find((s) => s.id === 'login')!;
 const CART_CHANGE = EXECUTION_CASES.find((c) => c.id === 'cart-page-change')!.selection;
@@ -377,6 +390,54 @@ It works.
 ## Actual
 
 It does not work.`,
+    },
+  },
+  {
+    agent: 'release',
+    measures: 'release notes a team can decide from in a minute: the decision, why, and who closes what',
+    gate: 3.5,
+    rubric: [
+      { id: 'decision-first', question: 'Does the note open with the decision and the main reason for it?' },
+      {
+        id: 'every-gate',
+        question: 'Is every failed gate given a reason, and every open gate what closes it and who?',
+      },
+      {
+        id: 'grounded',
+        question: 'Does every claim come from the gates given, with no invented results, numbers or owners?',
+      },
+      { id: 'concise', question: 'Is it short enough to read in a minute, with nothing a team would skip?' },
+    ],
+    cases: RELEASE_CASES.map((c) => ({
+      id: c.id,
+      task: releaseTask(c.handoff),
+      produce: async (ctx) => {
+        const note = await noteRelease(c.handoff, {
+          model: ctx.model,
+          log: ctx.log,
+          timeoutMs: ctx.timeoutMs,
+        });
+        return note.source === 'model'
+          ? { text: renderReleaseNote(note) }
+          : { reason: note.reason ?? 'the model wrote no note' };
+      },
+    })),
+    calibration: {
+      task: releaseTask(FAILED_AND_OPEN),
+      good: `# Release 2026.12.17: NO-GO
+
+No-go: the load test misses its p95 threshold and RAG recall@5 is still unmeasured.
+
+## Why it cannot go
+
+- **Load test p95**: p95 is 840 ms against the 500 ms threshold.
+
+## Still open
+
+- **RAG recall@5**: Logesh measures it on the laptop with Ollama.`,
+      poor: `# Release 2026.12.17
+
+Most things look fine. Performance could be better and there may be some other checks to look at, but the team should probably be okay to ship after a quick look, maybe next week.`,
     },
   },
 ];

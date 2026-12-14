@@ -17,6 +17,7 @@ export const PROMPT_VERSIONS = {
   healing: 1,
   judge: 1,
   planner: 1,
+  release: 1,
   reporter: 1,
   requirement: 1,
   /** The hint appended to the triage, generator, planner and healing prompts when retrieval is on. */

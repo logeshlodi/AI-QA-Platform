@@ -10,6 +10,7 @@ import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
 import type { Retriever } from '../retrieve';
 import { planPage } from '../planner/agent';
+import { noteRelease } from '../release/agent';
 import { reportRun } from '../reporter/agent';
 import { analyseStory } from '../requirement/agent';
 import { runTriageEval } from '../triage/eval';
@@ -20,6 +21,7 @@ import {
   FLAKY_CASES,
   HEAL_CASES,
   PLANNER_SNAPSHOTS,
+  RELEASE_CASES,
   REPORTER_CASES,
   REQUIREMENT_CASES,
   REVIEW_CASES,
@@ -306,5 +308,21 @@ export const AGENT_EVALS: AgentEval[] = [
         const report = await reportBug(input, ctx);
         return { label: report.severity, source: report.source };
       }),
+  },
+  {
+    agent: 'release',
+    gate: 0.8,
+    measures: '6 releases: the right go or no-go, with every failed and open gate named',
+    modelCalls: 6,
+    run: async (ctx) =>
+      runEval(
+        RELEASE_CASES.map((c) => ({ id: c.id, input: c.handoff, expected: c.expected as string })),
+        async (handoff) => {
+          const note = await noteRelease(handoff, ctx);
+          const named = new Set([...note.reasons.map((r) => r.gate), ...note.open.map((o) => o.gate)]);
+          const complete = handoff.gates.every((g) => g.status === 'pass' || named.has(g.name));
+          return { label: complete ? note.decision : 'unknown', source: note.source };
+        },
+      ),
   },
 ];

@@ -14,6 +14,7 @@ import { generatorOutputSchema } from './generator/agent';
 import { healingOutputSchema } from './healing/agent';
 import { judgeOutputSchema } from './judge';
 import { planSchema } from './planner/agent';
+import { releaseOutputSchema } from './release/agent';
 import { reporterOutputSchema } from './reporter/agent';
 import { requirementOutputSchema } from './requirement/agent';
 import { reviewOutputSchema } from './review/agent';
@@ -42,6 +43,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
   healing: healingOutputSchema,
   judge: judgeOutputSchema,
   planner: planSchema,
+  release: releaseOutputSchema,
   reporter: reporterOutputSchema,
   requirement: requirementOutputSchema,
   review: reviewOutputSchema,
