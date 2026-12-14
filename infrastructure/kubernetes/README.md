@@ -11,6 +11,7 @@ npx pnpm k8s:test ui all-browsers   # the same on Chromium, Firefox and WebKit
 npx pnpm k8s:test ui --project=firefox --grep @smoke   # any Playwright arguments
 npx pnpm k8s:test load stress    # k6 against the order service: smoke | load | stress
 npx pnpm k8s:scale               # one, three, then three-to-one order-service replicas: nothing lost or doubled
+npx pnpm k8s:chaos               # pods killed and network faults while orders arrive; the steady state must hold
 npx pnpm k8s:status              # pods, Jobs and services
 npx pnpm k8s:stop                # stop the node, keep the cluster (an idle one still uses 4+ CPUs); k8s:up restarts it
 npx pnpm k8s:down                # delete the cluster
@@ -49,6 +50,25 @@ is off in the cluster (`web.agentProvider`): set a provider and its variables to
 Ports 30180 and 30200 were added with the web app. kind publishes ports only when it creates the
 cluster, so a cluster from before needs `pnpm k8s:down && pnpm k8s:up` (`k8s:up` warns when this is
 the case).
+
+## Chaos
+
+`pnpm k8s:chaos` (`scripts/k8s-chaos.mjs`) breaks the stack while orders arrive and checks the steady
+state after each fault: every accepted order decided and confirmed exactly once, the product's stock
+equal to what the confirmed orders left, and the order service healthy again within two minutes.
+
+| Experiment           | Fault                                                        |
+| -------------------- | ------------------------------------------------------------ |
+| `service-pod-killed` | the order-service pod deleted a third of the way in          |
+| `kafka-killed`       | the Kafka broker's pod deleted a third of the way in         |
+| `network-delay`      | 200 ms (± 50 ms) on every packet the order-service pod sends |
+| `network-loss`       | 10 % of the packets the order-service pod sends dropped      |
+
+Network faults are `tc netem` in an ephemeral container that shares the pod's network
+(`kubectl debug --profile=netadmin`, image `nicolaka/netshoot`), so no chaos operator is installed;
+the fault is removed after 20 seconds, and again at the end whatever happened. `--only` picks
+experiments (`--only network-delay,network-loss`), `--orders` the burst size. Each run writes
+`.aiqa/k8s/chaos-<time>.json`.
 
 ## Synthetic monitoring
 

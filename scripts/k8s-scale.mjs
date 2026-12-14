@@ -118,8 +118,8 @@ function run(command, args, { allowFail = false } = {}) {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Runs `work` over `items` with at most `limit` at a time. */
-async function pool(items, limit, work) {
+/** Runs `work` over `items` with at most `limit` at a time; returns the results in order. */
+export async function pool(items, limit, work) {
   const results = new Array(items.length);
   let next = 0;
   await Promise.all(
@@ -201,7 +201,8 @@ class Cluster {
   }
 }
 
-async function adminToken(tokenUrl) {
+/** A catalog-admin token from the local test realm; the scale and chaos runs create their products with it. */
+export async function adminToken(tokenUrl) {
   const response = await fetch(tokenUrl, {
     method: 'POST',
     body: new URLSearchParams({
