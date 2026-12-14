@@ -112,7 +112,7 @@
     "eslint-plugin-react-hooks": "catalog:",
     "husky": "catalog:",
     "lint-staged": "catalog:",
-    "pnpm": "10.34.9",
+    "pnpm": "10.34.10",
     "prettier": "catalog:",
     "tslib": "catalog:",
     "tsx": "catalog:",
