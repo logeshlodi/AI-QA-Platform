@@ -210,7 +210,7 @@ stays a person's decision). Each has a rules-only path, a versioned prompt, an o
 eval set. The gate's model half (`pnpm aiqa agents eval <agent>` and `pnpm aiqa agents judge <agent>`
 with Ollama) needs the laptop.
 
-Sprint A3 (one orchestrated run) is in review, in two pull requests. #98 adds `pnpm aiqa orchestrate
+Sprint A3 (one orchestrated run) is on `main`, in two pull requests. #98 adds `pnpm aiqa orchestrate
 --story <file>`: one run takes a story through nine steps (requirement, plan, generate, execute,
 triage, bug, heal, report, release), each a step of the A1 workflow engine, so it checkpoints after
 every step, resumes with `--resume`, and asks a person before the two steps that write or run specs
