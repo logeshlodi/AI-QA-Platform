@@ -205,7 +205,30 @@ jobs:
           # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
           # Headless on the software renderer: the agent runs as a service with no desktop, where a
           # windowed emulator renders so slowly that Android's System UI stops responding.
-          - script: $(PNPM) mobile doctor && $(PNPM) mobile apps && $(PNPM) mobile emulator --wait --no-window && $(PNPM) mobile chromedriver
+          # The emulator needs 5 GB free: unload Ollama's models (the agents' nightly) and have Docker's
+          # VM drop the file cache the data suites left (.wslconfig's autoMemoryReclaim returns it),
+          # then wait up to three minutes for the memory. Jenkinsfile.windows does the same.
+          - powershell: |
+              try {
+                (Invoke-RestMethod http://127.0.0.1:11434/api/ps -TimeoutSec 5).models | ForEach-Object {
+                  $body = @{ model = $_.name; keep_alive = 0 } | ConvertTo-Json
+                  Invoke-RestMethod http://127.0.0.1:11434/api/generate -Method Post -Body $body -ContentType 'application/json' | Out-Null
+                  Write-Host "Unloaded $($_.name) from Ollama"
+                }
+              } catch { Write-Host 'Ollama is not running: nothing to unload' }
+              wsl -d docker-desktop -u root sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' 2>$null
+              $deadline = (Get-Date).AddMinutes(3)
+              do {
+                $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+                if ($free -ge 5) { break }
+                Start-Sleep -Seconds 10
+              } while ((Get-Date) -lt $deadline)
+              Write-Host ('Free memory for the emulator: {0:N1} GB' -f $free)
+              exit 0
+            displayName: Free memory for the emulator
+          # Apps before doctor: doctor checks every app it will install, and failed on the previous
+          # release (for the upgrade test), which `mobile apps` is the step that fetches.
+          - script: $(PNPM) mobile apps && $(PNPM) mobile doctor && $(PNPM) mobile emulator --wait --no-window && $(PNPM) mobile chromedriver
             displayName: Android SDK, apps, emulator and Chromedriver
             timeoutInMinutes: 10
           - script: $(PNPM) test:mobile
