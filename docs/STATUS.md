@@ -202,13 +202,26 @@ line, and a trace per workflow run with a span per step. The first half of A1's 
 after step two resumes with the same result) passes in the unit tests. The second half, the run's
 trace in Tempo through `pnpm stack:test`, needs the laptop.
 
-Sprint A2 (four new agents) is in review, one pull request each: the Requirement agent (#91), the
+Sprint A2 (four new agents) is on `main`, one pull request each: the Requirement agent (#91), the
 Execution agent (#92, `aiqa agents execute` runs only the tests a change touches), the Bug agent (#93,
 `aiqa agents bug` writes a Markdown bug report for each failure triage calls a product bug) and the
 Release agent (#94, `aiqa agents release` turns the gate results into a go or no-go note; shipping
 stays a person's decision). Each has a rules-only path, a versioned prompt, an output contract and an
 eval set. The gate's model half (`pnpm aiqa agents eval <agent>` and `pnpm aiqa agents judge <agent>`
 with Ollama) needs the laptop.
+
+Sprint A3 (one orchestrated run) is on `main`, in two pull requests. #98 adds `pnpm aiqa orchestrate
+--story <file>`: one run takes a story through nine steps (requirement, plan, generate, execute,
+triage, bug, heal, report, release), each a step of the A1 workflow engine, so it checkpoints after
+every step, resumes with `--resume`, and asks a person before the two steps that write or run specs
+(`--approve generate execute` agrees up front). Each step's output is checked with zod, logged to
+`.aiqa/runs/<id>/steps.jsonl`, and leaves its evidence beside it (requirement, plan, bug reports, run
+report, release note). Heals are only proposed, and the release note is a go or no-go for a person to
+act on. #99 adds `/workflows` to the web app: the list of runs, and each run's steps with where they
+stand and the evidence the steps wrote. The gate's offline half (one story from requirement to
+release note in a single run, every step logged) passes in the unit tests with scripted runs; the
+same run against a real browser, and the generate step with Ollama, need the laptop
+(`pnpm aiqa orchestrate --story docs/examples/sort-products.feature`).
 
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 
