@@ -21,6 +21,7 @@
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
     "amqplib": "catalog:",
+    "jose": "catalog:",
     "mongodb": "catalog:",
     "pg": "catalog:",
     "zod": "catalog:"
