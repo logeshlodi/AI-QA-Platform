@@ -29,6 +29,17 @@ and two first-time consents at once for the same person and client leave duplica
 every approval fails with a 500. The editor's device consent is therefore imported with the realm.
 Laptop: `tests/oauth` 31 of 31, twice.
 
+## The order service's own GraphQL API (Phase 9, 14 Dec)
+
+`POST /graphql` and WebSocket `/graphql` (graphql-transport-ws), beside REST and through the same
+functions: `placeOrder` and `setStock` mutations, the `orderStatus` subscription, depth (6) and cost
+(1000) limits checked before anything runs (introspection included), automatic persisted queries,
+and `Product.stock` visible to `catalog-admin` only, with `FORBIDDEN` at that field for anyone else.
+The SDL is at `GET /graphql/schema`. 11 unit tests (`apps/order-service/tests/graphql.test.ts`) and
+`packages/data-framework/tests/graphql/order-graphql.spec.ts` against the running stack, which places
+an order by mutation and follows it by subscription to its confirmation. Laptop: the GraphQL spec
+8 of 8 twice, the whole data suite 154 passed, 4 skipped.
+
 ## Chaos in kind: pods killed and network faults, the steady state checked (Phase 9, 14 Dec)
 
 `pnpm k8s:chaos` breaks the Kubernetes stack while 300 orders arrive, then checks that every order
