@@ -91,7 +91,7 @@ test.describe(
       const claims = claimsOf(tokenResponse.parse(await granted.json()).access_token);
       expect(claims.preferred_username).toBe(CATALOG_EDITOR.username);
       expect(claims.azp).toBe('device-cli');
-      expect(claims.aud).toEqual(expect.arrayContaining(['order-service']));
+      expect(claims.aud, 'its only audience').toBe('order-service');
     });
 
     test('a person who says no: the device is told access_denied, and gets no token', async () => {
