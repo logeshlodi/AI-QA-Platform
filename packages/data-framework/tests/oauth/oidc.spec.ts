@@ -3,7 +3,7 @@ import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { z } from 'zod';
 import { claimsOf } from '../../src/auth';
 import { expect, test } from '../../src/fixtures';
-import { atHash, CATALOG_EDITOR, CLI, oidcUrl, postForm, realmUrl, signInWithPkce } from '../../src/oauth';
+import { atHash, CATALOG_EDITOR, CLI, issuer, oidcUrl, postForm, signInWithPkce } from '../../src/oauth';
 
 // OpenID Connect on top of the code flow: the ID token says who signed in, and a client must check it
 // before believing it (signature, issuer, audience, nonce, at_hash); userinfo answers the same
@@ -29,7 +29,7 @@ test.describe(
       const { payload, protectedHeader } = await jwtVerify(
         tokens.id_token!,
         createRemoteJWKSet(new URL(oidcUrl('certs'))),
-        { issuer: realmUrl(), audience: CLI.clientId },
+        { issuer: issuer(), audience: CLI.clientId },
       );
       expect(protectedHeader.alg).toBe('RS256');
       expect(payload.typ).toBe('ID');
