@@ -57,6 +57,11 @@ What else a client can rely on (Phase 9):
 - **Conditional requests:** `GET /orders/:id` and a customer's orders carry an `ETag`; send it back in
   `If-None-Match` and an unchanged answer is `304` with no body. A customer's next page is in the
   `Link` header (`rel="next"`).
+- **Schema migrations:** numbered, each with an up and a down (`src/schema.ts`), applied by
+  `src/migrations.ts` in one transaction under an advisory lock and recorded in `schema_migrations`;
+  the service migrates to the latest at start-up. `migrateTo(client, n)` goes up or down to version
+  `n` (0 is empty). A database made before migrations were numbered is brought under them as it is,
+  since every up is safe to run again.
 - **Filtering and sorting:** a customer's orders take `?status=confirmed|rejected` and
   `?sort=-createdAt` (newest first, the default) or `createdAt`; the `Link` keeps both, a cursor only
   runs the way it was made, and an unknown parameter is refused by name (`?stauts=` is a 400, not

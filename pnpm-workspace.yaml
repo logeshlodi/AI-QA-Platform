@@ -48,6 +48,7 @@ overrides:
   '@allurereport/core>glob': ^14.0.2
   'readdir-glob>minimatch': ^11.0.1 # GHSA-g3hv-75wg-m249, through Appium's fake driver (archiver)
   '@stryker-mutator/core>minimatch': ^11.0.1 # the same, in mutation testing (pnpm test:mutation)
+  'archiver-utils>glob': ^14.0.6 # GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4 (its minimatch), through Testcontainers (archiver)
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
   # Three css-what advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), through
   # cheerio (webdriverio) and svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
@@ -178,3 +179,5 @@ catalog:
   '@commitlint/config-conventional': 21.3.0
   # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
   '@bufbuild/buf': 1.76.0
+  # Component tests of the order service on a real Postgres in a throwaway container (MIT)
+  '@testcontainers/postgresql': 12.2.2

@@ -5,7 +5,8 @@ import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
 import { enqueue, type OutboxEntry } from './outbox';
-import { CUSTOMER_ORDERS_PAGE, CUSTOMER_ORDERS_PAGE_OLDEST, POSTGRES_SCHEMA } from './schema';
+import { migrateTo } from './migrations';
+import { CUSTOMER_ORDERS_PAGE, CUSTOMER_ORDERS_PAGE_OLDEST } from './schema';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: config.pgPoolMax });
 // An idle connection that breaks (Postgres restarted) emits 'error' on the pool; without a handler
@@ -24,7 +25,13 @@ export const audit = (): Collection<AuditEvent> =>
 
 /** Schema is created by the service at start-up; tests read it, they never create it. */
 export async function migrate(): Promise<void> {
-  await pool.query(POSTGRES_SCHEMA);
+  // Up to the latest numbered migration (migrations.ts), on one connection: the run is one transaction.
+  const client = await pool.connect();
+  try {
+    await migrateTo(client);
+  } finally {
+    client.release();
+  }
   // One audit event of each kind per order: a redelivered message cannot add a second one.
   await audit().createIndex({ orderId: 1, event: 1 }, { unique: true, name: 'order_event_unique' });
 }
