@@ -46,6 +46,7 @@ import {
   outboxFailures,
   outboxSent,
   paymentCalls,
+  httpResponses,
   processingSeconds,
   shutdownMetrics,
 } from './metrics';
@@ -70,6 +71,7 @@ import {
   matchesIfNoneMatch,
   nextLink,
   parseOrderListQuery,
+  routeOf,
   parseProductCsv,
   PendingOrders,
   RateLimiter,
@@ -305,20 +307,40 @@ const server = http.createServer((req, res) => {
   const requestId = requestIdFrom(req.headers['x-request-id']);
   res.setHeader('x-request-id', requestId);
   const started = performance.now();
-  res.on('finish', () =>
-    withRequestContext({ requestId, callerTraceId: traceIdFrom(req.headers.traceparent) }, () =>
+  res.on('finish', () => {
+    httpResponses.add(1, {
+      method: req.method ?? 'GET',
+      route: routeOf(req.url ?? ''),
+      status_class: `${Math.floor(res.statusCode / 100)}xx`,
+    });
+    return withRequestContext({ requestId, callerTraceId: traceIdFrom(req.headers.traceparent) }, () =>
       log('http request', {
         method: req.method,
         path: (req.url ?? '').split('?')[0],
         status: res.statusCode,
         ms: Math.round(performance.now() - started),
       }),
-    ),
-  );
+    );
+  });
   void withRequestContext({ requestId, callerTraceId: traceIdFrom(req.headers.traceparent) }, () =>
     route(req, res),
   );
 });
+
+/**
+ * The catalog admin's token subject (who is calling), or undefined after sending the 401 or 403 itself.
+ * With auth off there is no subject, and `{}` lets the call through.
+ */
+async function admin(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+): Promise<{ subject?: string } | undefined> {
+  if (!authorize) return {};
+  const decision = await authorize(req.headers.authorization, 'catalog-admin');
+  if (decision.ok) return decision.subject ? { subject: decision.subject } : {};
+  fail(req, res, decision.status, decision.description, { 'www-authenticate': challenge(decision) });
+  return undefined;
+}
 
 /** Answers false when the caller may manage the catalogue; otherwise sends the 401 or 403 itself. */
 async function deniedAdmin(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
@@ -487,17 +509,20 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     }
 
     // Webhooks for order decisions (webhooks.ts), registered by a catalog admin.
+    // Each webhook belongs to the client that registered it; another client cannot remove it.
     if (req.method === 'POST' && req.url === '/webhooks') {
-      if (await deniedAdmin(req, res)) return;
-      const registered = webhooks.register(await readJson(req));
+      const caller = await admin(req, res);
+      if (!caller) return;
+      const registered = webhooks.register(await readJson(req), caller.subject);
       if (!registered.ok) return fail(req, res, registered.status, registered.error);
       const { subscription } = registered;
       return json(res, 201, subscription, { location: `/webhooks/${subscription.id}` });
     }
     const hook = /^\/webhooks\/([0-9a-f-]{36})$/i.exec(req.url ?? '');
     if (req.method === 'DELETE' && hook) {
-      if (await deniedAdmin(req, res)) return;
-      if (!webhooks.remove(hook[1]!)) return fail(req, res, 404, 'webhook not found');
+      const caller = await admin(req, res);
+      if (!caller) return;
+      if (!webhooks.remove(hook[1]!, caller.subject)) return fail(req, res, 404, 'webhook not found');
       return void res.writeHead(204, SECURITY_HEADERS).end();
     }
 

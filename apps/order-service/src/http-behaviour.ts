@@ -277,3 +277,26 @@ export class PendingOrders {
     return this.accepted.size;
   }
 }
+
+/**
+ * The route a path belongs to, with ids and skus replaced, for metric labels: one series per route,
+ * not one per order (an unbounded label would grow Prometheus without end). Paths the service does not
+ * serve all count as "other".
+ */
+export function routeOf(path: string): string {
+  const bare = path.split('?')[0] ?? '';
+  const uuid = '[0-9a-fA-F-]{36}';
+  const routes: [RegExp, string][] = [
+    [/^\/orders$/, '/orders'],
+    [new RegExp(`^/orders/${uuid}$`), '/orders/:id'],
+    [new RegExp(`^/orders/${uuid}/status$`), '/orders/:id/status'],
+    [new RegExp(`^/orders/${uuid}/events$`), '/orders/:id/events'],
+    [new RegExp(`^/customers/${uuid}/orders$`), '/customers/:id/orders'],
+    [/^\/products\/import$/, '/products/import'],
+    [/^\/products\/[A-Za-z0-9._-]{1,64}$/, '/products/:sku'],
+    [/^\/webhooks$/, '/webhooks'],
+    [new RegExp(`^/webhooks/${uuid}$`), '/webhooks/:id'],
+    [/^\/(openapi\.json|health|livez|readyz)$/, bare],
+  ];
+  return routes.find(([pattern]) => pattern.test(bare))?.[1] ?? 'other';
+}

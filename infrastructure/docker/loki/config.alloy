@@ -1,0 +1,33 @@
+// Grafana Alloy: reads the stack's container logs from the Docker daemon and sends them to Loki, so a
+// test (or a person, in Grafana's Explore) can find every line of one request by its request id.
+// Only this compose project's containers, each labelled with its compose service name.
+
+discovery.docker "stack" {
+  host = "unix:///var/run/docker.sock"
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=aiqa-stack"]
+  }
+}
+
+discovery.relabel "service" {
+  targets = []
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "stack" {
+  host          = "unix:///var/run/docker.sock"
+  targets       = discovery.docker.stack.targets
+  relabel_rules = discovery.relabel.service.rules
+  forward_to    = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}

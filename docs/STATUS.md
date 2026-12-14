@@ -54,6 +54,16 @@ Time and 02:30 BST after it. Nothing shows for most of a session, so the page sc
 unchanged. Laptop: the web suite's sign-in, dashboard (with the clock spec) and auth projects, 42 of
 42, twice.
 
+## OWASP authorisation matrix, injection, CORS; an error traced to its log, metric and trace (Phase 9, 14 Dec)
+
+Webhooks now belong to the client that registered them (object-level authorisation): another catalog
+admin cannot remove one and cannot tell it exists. New specs: the authorisation matrix (every
+operation as four kinds of caller, compared at once), injection payloads in path, query, body and
+headers, and CORS preflights. Orders stay readable by anyone holding the id, as a recorded decision.
+Loki and Grafana Alloy join the stack (container logs, queryable by request id), the service counts
+HTTP answers by route and status class, and a faults spec cuts Postgres and follows the failed
+request to its log line in Loki, its 5xx in the metric and its error span in Jaeger.
+
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 
 The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
