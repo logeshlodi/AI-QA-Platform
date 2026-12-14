@@ -23,10 +23,14 @@ import { config, TOPICS } from './config';
 import { openApiDocument, type OrderAccepted, type ProductView } from './api';
 import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
 import { placedOrder, productUpsert } from './contract';
+import { createGraphQl, SDL, type GraphQlRequest } from './graphql';
+import { GraphQLError } from 'graphql';
+import { useServer as useGraphQlWs } from 'graphql-ws/use/ws';
 import {
   decodeCursor,
   importProducts,
   listCustomerOrders,
+  listProducts,
   migrate,
   mongo,
   pool,
@@ -34,8 +38,8 @@ import {
   readProduct,
   recordAudit,
   saveOrder,
-  writeProduct,
   type ProductRow,
+  writeProduct,
 } from './db';
 import {
   handlingRetries,
@@ -398,6 +402,40 @@ function streamOrderEvents(res: http.ServerResponse, id: string): void {
   timer = setTimeout(tick, 0);
 }
 
+/**
+ * GraphQL (graphql.ts): the same reads and writes as REST, through the same functions. placeOrder
+ * takes the order exactly as POST /orders does (the total is worked out from the lines here, since
+ * a GraphQL client should not have to send a number the server can compute).
+ */
+const graphQl = createGraphQl({
+  readProduct,
+  listProducts,
+  readOrder: async (id) => readOrder(id),
+  setStock: async (sku, stock) => {
+    const current = await readProduct(sku);
+    if (!current) return undefined;
+    const written = await writeProduct({ ...current, stock });
+    return written.kind === 'written' ? written.product : undefined;
+  },
+  placeOrder: async (input) => {
+    if (!ready) throw new GraphQLError('not ready', { extensions: { code: 'UNAVAILABLE' } });
+    const lines = (input as { lines?: { quantity: number; unitPriceCents: number }[] }).lines ?? [];
+    const totalCents = lines.reduce((sum, l) => sum + l.quantity * l.unitPriceCents, 0);
+    const parsed = placedOrder.safeParse({ ...(input as object), totalCents });
+    if (!parsed.success)
+      throw new GraphQLError(issues(parsed.error), { extensions: { code: 'BAD_USER_INPUT' } });
+    try {
+      await publish(TOPICS.placed, parsed.data.id, parsed.data);
+    } catch (error) {
+      if (!isTransient(error)) throw error;
+      throw new GraphQLError('orders are paused, try again shortly', { extensions: { code: 'UNAVAILABLE' } });
+    }
+    pending.add(parsed.data.id);
+    return { orderId: parsed.data.id, status: 'accepted' };
+  },
+  authorize,
+});
+
 async function route(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   try {
     // /livez: the process answers, so a restart would not help. /readyz (and /health, kept for the
@@ -428,6 +466,14 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
     // Kafka path, then published to orders.placed. 202: accepted, the outcome follows asynchronously
     // (GET /orders/:id, or orders.confirmed / orders.rejected). An invalid order is refused here
     // with 400 instead of travelling to the dead-letter topic.
+    if (req.method === 'GET' && req.url === '/graphql/schema') {
+      res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }).end(SDL);
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/graphql') {
+      const answer = await graphQl.http((await readJson(req)) as GraphQlRequest, req.headers.authorization);
+      return json(res, answer.status, answer.body);
+    }
     if (req.method === 'POST' && req.url === '/orders') {
       if (!ready) return fail(req, res, 503, 'not ready');
       const parsed = placedOrder.safeParse(await readJson(req));
@@ -732,7 +778,34 @@ const workers = new PartitionWorkers<PlacedMessage>(
  * speak gRPC (a browser). Closes with 4408 after 30 s undecided; 4404 for an id that is not a UUID.
  */
 const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
+
+// GraphQL subscriptions (graphql-transport-ws). The bearer token comes in the connection's init
+// payload ({ authorization: 'Bearer …' }), since a browser cannot set headers on a WebSocket. Each
+// subscription is validated with the same depth and cost limits as HTTP.
+const graphQlSockets = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+useGraphQlWs(
+  {
+    schema: graphQl.schema,
+    context: (ctx) =>
+      graphQl.context((ctx.connectionParams?.authorization as string | undefined) ?? undefined),
+    onSubscribe: (_ctx, _id, payload) => {
+      const prepared = graphQl.prepare(
+        payload.query,
+        payload.variables ?? {},
+        payload.operationName ?? undefined,
+      );
+      if (prepared.errors) return prepared.errors;
+      return undefined;
+    },
+  },
+  graphQlSockets,
+);
+
 server.on('upgrade', (req, socket, head) => {
+  if (req.url === '/graphql') {
+    graphQlSockets.handleUpgrade(req, socket, head, (ws) => graphQlSockets.emit('connection', ws, req));
+    return;
+  }
   const id = /^\/orders\/([0-9a-f-]{36})\/updates$/i.exec(req.url ?? '')?.[1];
   sockets.handleUpgrade(req, socket, head, (ws) => {
     if (!id) return ws.close(4404, 'no such order stream');

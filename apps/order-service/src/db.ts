@@ -238,6 +238,15 @@ export async function readProduct(sku: string): Promise<ProductRow | undefined> 
   return rows[0] ? productOf(rows[0]) : undefined;
 }
 
+/** Products by SKU, the first `limit` of them (GraphQL's products(first)). */
+export async function listProducts(limit: number): Promise<ProductRow[]> {
+  const { rows } = await pool.query(
+    'SELECT sku, name, price_cents, stock FROM products ORDER BY sku LIMIT $1',
+    [limit],
+  );
+  return rows.map(productOf);
+}
+
 export type ProductWrite =
   | { kind: 'written'; created: boolean; product: ProductRow }
   | { kind: 'precondition-failed'; reason: string };

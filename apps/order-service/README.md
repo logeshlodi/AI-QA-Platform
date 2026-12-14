@@ -79,6 +79,11 @@ What else a client can rely on (Phase 9):
 - **Quota:** a client that names itself with `x-client-id` gets `RATE_LIMIT` requests per
   `RATE_LIMIT_WINDOW_MS` (60 a minute), reported in `RateLimit-*` headers, then `429` with
   `Retry-After`. Anonymous callers, the load tests among them, are not counted.
+- **GraphQL** (`src/graphql.ts`): `POST /graphql` for queries and mutations (`placeOrder`, `setStock`),
+  WebSocket `/graphql` (graphql-transport-ws) for the `orderStatus` subscription, and the SDL at
+  `GET /graphql/schema`. Depth at most 6 and cost at most 1000 per request, checked before anything
+  runs; automatic persisted queries (SHA-256); `Product.stock` and `setStock` need `catalog-admin`,
+  and a caller without it gets the rest of the answer with `FORBIDDEN` at that field.
 - **Server-Sent Events:** `GET /orders/:id/events`, the WebSocket stream's twin over plain HTTP.
 - **Problem details (RFC 9457):** errors as `application/problem+json` to a client that asks for
   them; every kind is explained in `docs/api-problems.md`.

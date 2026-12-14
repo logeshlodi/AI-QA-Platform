@@ -130,8 +130,9 @@ export class ApiChecks {
     const objective = ENDPOINT_SLOS[sloKey(method, template)];
     if (objective) call.slo = { p95: objective.p95, apdex: apdexOf(ms, objective.p95) };
     const type = response.headers()['content-type'] ?? '';
-    // A stream (Server-Sent Events) is read by the test as it arrives; its status is still checked.
-    if (type.startsWith('text/event-stream')) return;
+    // A stream (Server-Sent Events) is read by the test as it arrives, and plain text (the GraphQL
+    // SDL) has no JSON schema to hold it to; both are left to the test.
+    if (type.startsWith('text/event-stream') || type.startsWith('text/plain')) return;
     try {
       call.problems = (await this.contract.check(method, template, response)).problems;
     } catch (error) {
