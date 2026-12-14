@@ -58,6 +58,8 @@ const otlpTrace = z.object({
                     parentSpanId: z.string().optional(),
                     name: z.string(),
                     kind: z.union([z.number(), z.string()]).optional(),
+                    // 0 unset, 1 ok, 2 error; some encoders write the enum names instead.
+                    status: z.object({ code: z.union([z.number(), z.string()]).optional() }).optional(),
                     attributes,
                   }),
                 )
@@ -95,6 +97,13 @@ const kindName = (kind: number | string | undefined): string | undefined => {
   return name === 'unspecified' ? undefined : name;
 };
 
+const STATUSES = ['UNSET', 'OK', 'ERROR'];
+const statusName = (code: number | string | undefined): string | undefined => {
+  if (code === undefined) return undefined;
+  const name = typeof code === 'number' ? STATUSES[code] : code.replace(/^STATUS_CODE_/, '');
+  return name === 'UNSET' ? undefined : name;
+};
+
 /**
  * One trace from Jaeger's `/api/v3/traces/{id}` answer, in the span-and-reference shape: each
  * resource becomes a process named by its `service.name`, the parent becomes a CHILD_OF reference
@@ -119,6 +128,10 @@ export function fromOtlp(answer: unknown): Trace | undefined {
           tags: [
             ...s.attributes.map((a) => ({ key: a.key, value: plain(a.value) })),
             ...(kind ? [{ key: 'span.kind', value: kind }] : []),
+            // As Jaeger's UI shows it: "ERROR" when the span recorded a failure.
+            ...(statusName(s.status?.code)
+              ? [{ key: 'otel.status_code', value: statusName(s.status?.code) }]
+              : []),
           ],
           processID,
         });
