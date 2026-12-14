@@ -54,6 +54,12 @@ products into a schema of their own, checks its integrity, freezes a baseline an
 between tests. The order flow also runs as a component on a real Postgres in a Testcontainers
 container, where two orders racing for the last item show the real row locks at work.
 
+On the laptop: the four Postgres component tests passed; the stack's existing database recorded
+migrations 1 and 2 in `schema_migrations` on upgrade; two full data runs, 144 passed and 4 skipped in
+the second, and the first's one failure the WireMock receiver test whose 503 #78 scopes to its own
+order. The concurrency spec's sixty simultaneous orders had broken the latency gate (1.2 to 1.7 s each):
+they queue behind each other, so that test now checks their schema and only reports their latency.
+
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 
 The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
