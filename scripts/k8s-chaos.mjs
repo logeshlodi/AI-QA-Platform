@@ -229,13 +229,25 @@ async function adminToken(tokenUrl) {
   return (await response.json()).access_token;
 }
 
+/**
+ * Creates the experiment's product. Right after `pnpm k8s:up` the service can refuse a good token for
+ * a little while (its first fetch of Keycloak's keys failed while Keycloak was still starting), so a
+ * 401 or 5xx is tried again for up to 90 seconds before it counts.
+ */
 async function putProduct(o, token, sku, stock) {
-  const response = await fetch(`${o.service}/products/${sku}`, {
-    method: 'PUT',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-    body: JSON.stringify({ name: `Chaos ${sku}`, priceCents: 100, stock }),
-  });
-  if (!response.ok) throw new Error(`PUT /products/${sku}: HTTP ${response.status}`);
+  const until = Date.now() + 90_000;
+  for (;;) {
+    const response = await fetch(`${o.service}/products/${sku}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ name: `Chaos ${sku}`, priceCents: 100, stock }),
+    }).catch(() => undefined);
+    if (response?.ok) return;
+    const retryable = !response || response.status === 401 || response.status >= 500;
+    if (!retryable || Date.now() > until)
+      throw new Error(`PUT /products/${sku}: ${response ? `HTTP ${response.status}` : 'no answer'}`);
+    await sleep(2_000);
+  }
 }
 
 async function stockOf(o, sku) {
