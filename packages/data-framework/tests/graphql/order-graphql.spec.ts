@@ -15,11 +15,9 @@ type GraphQlBody = {
   errors?: { message: string; path?: (string | number)[]; extensions?: Record<string, unknown> }[];
 };
 
-/** An order as the mutation takes it: the server works the total out from the lines. */
-function inputOf(order: object): Record<string, unknown> {
-  const input: Record<string, unknown> = { ...order };
-  delete input.totalCents;
-  return input;
+/** An order as the mutation takes it: its own fields only; the server works the total out from the lines. */
+function inputOf(order: { id: string; customerId: string; currency: string; lines: unknown[] }) {
+  return { id: order.id, customerId: order.customerId, currency: order.currency, lines: order.lines };
 }
 
 const PLACE = `mutation ($input: PlaceOrderInput!) { placeOrder(input: $input) { orderId status } }`;
@@ -93,7 +91,7 @@ test.describe('GraphQL: the order service', { tag: ['@graphql', '@regression', '
     expect(answer.status).toBe(200);
     expect(answer.body.data).toBeNull();
     expect(answer.body.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
-    expect((await service.get(`/orders/${String(input.id)}`)).status()).toBe(404);
+    expect((await service.get(`/orders/${input.id}`)).status()).toBe(404);
   });
 
   test('a query past the depth limit, or over the cost limit, is refused before it runs', async ({

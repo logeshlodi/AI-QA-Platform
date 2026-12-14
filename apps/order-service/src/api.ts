@@ -223,6 +223,15 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           },
         },
       },
+      '/graphql/schema': {
+        get: {
+          operationId: 'graphqlSchema',
+          summary: 'The GraphQL schema as SDL, so tools need not introspect deeply',
+          responses: {
+            '200': { description: 'The SDL', content: { 'text/plain': { schema: { type: 'string' } } } },
+          },
+        },
+      },
       '/orders/{id}': {
         get: {
           operationId: 'getOrder',
