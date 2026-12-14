@@ -118,6 +118,9 @@ import {
   rankA11yFindings,
   renderApiSpec,
   reportRun,
+  noteRelease,
+  renderReleaseNote,
+  checkHandoff,
   runFacts,
   parsePlan,
   planPage,
@@ -499,6 +502,42 @@ agents
       });
     }
     console.log(formatTriage(items, model.label));
+  });
+
+agents
+  .command('release')
+  .description("a go or no-go note from every gate's result: go only when every gate passed")
+  .requiredOption(
+    '--gates <file>',
+    'a JSON file: { "release": "…", "gates": [{ "name", "status", "detail", "owner" }] }',
+  )
+  .option('--out <file>', 'also write the note as Markdown to this file, inside the repository')
+  .option('--strict', 'exit with code 1 when the note says no-go, for a pipeline step')
+  .action(async (opts: { gates: string; out?: string; strict?: boolean }) => {
+    const file = insideDir(REPO_ROOT, opts.gates);
+    const out = opts.out ? insideDir(REPO_ROOT, opts.out) : undefined;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (error) {
+      throw new Error(`${opts.gates} is not readable JSON: ${(error as Error).message}`);
+    }
+    // Checked here too, so a bad file is refused before any model is chosen.
+    const handoff = checkHandoff('gates-release', parsed);
+    const env = loadEnv();
+    const note = await noteRelease(handoff, {
+      model: chooseModel(env),
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+    });
+    const text = renderReleaseNote(note);
+    console.log(text);
+    if (out) {
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, text);
+      console.log(`Written to ${path.relative(REPO_ROOT, out)}.`);
+    }
+    if (opts.strict && note.decision === 'no-go') process.exitCode = 1;
   });
 
 agents

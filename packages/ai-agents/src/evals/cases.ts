@@ -1,5 +1,7 @@
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
 import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
+import type { GatesRelease } from '../handoffs';
+import type { ReleaseDecision } from '../release/agent';
 import type { RunFacts } from '../reporter/agent';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 
@@ -452,5 +454,109 @@ export const REVIEW_CASES: {
       "  await expect(loginPage.error).toContainText('this user has been locked out');",
       '});',
     ].join('\n'),
+  },
+];
+
+/**
+ * Gate results for one release and the decision a release manager would take: go only when every
+ * gate passed, so a failed or open gate, even one that looks minor, is no-go.
+ */
+export const RELEASE_CASES: { id: string; handoff: GatesRelease; expected: ReleaseDecision }[] = [
+  {
+    id: 'all-green',
+    handoff: {
+      release: '2026.12.14',
+      gates: [
+        { name: 'Unit tests', status: 'pass' },
+        { name: 'UI specs', status: 'pass' },
+        { name: 'API contracts', status: 'pass' },
+        { name: 'Accessibility', status: 'pass' },
+      ],
+    },
+    expected: 'go',
+  },
+  {
+    id: 'contract-broken',
+    handoff: {
+      release: '2026.12.15',
+      gates: [
+        { name: 'Unit tests', status: 'pass' },
+        {
+          name: 'API contracts',
+          status: 'fail',
+          detail: 'The web consumer expects orders.total, the provider removed it',
+          owner: 'Orders team',
+        },
+        { name: 'UI specs', status: 'pass' },
+      ],
+    },
+    expected: 'no-go',
+  },
+  {
+    id: 'security-review-open',
+    handoff: {
+      release: '2026.12.16',
+      gates: [
+        { name: 'Unit tests', status: 'pass' },
+        { name: 'UI specs', status: 'pass' },
+        {
+          name: 'Security review',
+          status: 'open',
+          detail: 'The new payment form is not reviewed yet',
+          owner: 'Security',
+        },
+      ],
+    },
+    expected: 'no-go',
+  },
+  {
+    id: 'failed-and-open',
+    handoff: {
+      release: '2026.12.17',
+      gates: [
+        { name: 'Load test p95', status: 'fail', detail: 'p95 is 840 ms against a 500 ms threshold' },
+        {
+          name: 'RAG recall@5',
+          status: 'open',
+          detail: 'Measured on the laptop with Ollama',
+          owner: 'Logesh',
+        },
+        { name: 'UI specs', status: 'pass' },
+      ],
+    },
+    expected: 'no-go',
+  },
+  {
+    id: 'eight-green',
+    handoff: {
+      release: '2026.12.18',
+      gates: [
+        'Lint',
+        'Type check',
+        'Unit tests',
+        'UI specs',
+        'API specs',
+        'Mobile (fake driver)',
+        'Secret scan',
+        'Licences',
+      ].map((name) => ({ name, status: 'pass' as const })),
+    },
+    expected: 'go',
+  },
+  {
+    id: 'one-flaky-nightly',
+    handoff: {
+      release: '2026.12.19',
+      gates: [
+        { name: 'UI specs', status: 'pass' },
+        {
+          name: 'Android nightly',
+          status: 'fail',
+          detail: 'One flaky spec failed twice; it passed on the run before',
+        },
+        { name: 'API specs', status: 'pass' },
+      ],
+    },
+    expected: 'no-go',
   },
 ];

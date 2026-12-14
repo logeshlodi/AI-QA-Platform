@@ -97,6 +97,24 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { title: 'I', overview: 'Sorting and adding.', scenarios: [{ title: 'x', steps: [], expected: [] }] },
     ],
   },
+  release: {
+    valid: {
+      decision: 'no-go',
+      headline: 'No-go: the API contract tests fail.',
+      reasons: [{ gate: 'API contracts', why: 'Two consumer contracts break on the orders endpoint.' }],
+      open: [],
+    },
+    invalid: [
+      { decision: 'maybe', headline: 'Maybe ship it later on.', reasons: [], open: [] },
+      { decision: 'go', headline: 'Go.', reasons: [], open: [] },
+      {
+        decision: 'go',
+        headline: 'Go: every gate passed.',
+        reasons: [{ gate: 'x', why: 'short' }],
+        open: [],
+      },
+    ],
+  },
   reporter: {
     valid: { markdown: '**Verdict: green.** 208 tests passed in 9 minutes.' },
     invalid: [{ markdown: 'ok' }, { markdown: text(2001) }],

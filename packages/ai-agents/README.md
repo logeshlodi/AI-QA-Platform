@@ -17,6 +17,7 @@ set of tools, a plain-code answer when no model is configured, and an eval with 
 | Run reporter   | A run summary whose every number is checked against the history       | A template                        | `src/reporter`  |
 | Test selection | The specs a change can affect, riskiest first, each with its reason   | Import graph, impact map, history | `src/selection` |
 | Spec review    | Changed specs against CONTRIBUTING's standards, by line               | The rules, with line numbers      | `src/review`    |
+| Release        | A go or no-go note from every gate, with what is still open           | Go only when every gate passed    | `src/release`   |
 
 ## Memory: people decide once
 

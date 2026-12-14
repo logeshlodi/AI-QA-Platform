@@ -126,7 +126,7 @@ describe('quality evals', () => {
   });
 
   it('has a rubric, a gate and both calibration samples for every agent it covers', () => {
-    expect(QUALITY_EVALS.map((q) => q.agent)).toEqual(['run-reporter', 'planner']);
+    expect(QUALITY_EVALS.map((q) => q.agent)).toEqual(['run-reporter', 'planner', 'release']);
     for (const q of QUALITY_EVALS) {
       expect(q.rubric.length).toBeGreaterThanOrEqual(3);
       expect(new Set(q.rubric.map((c) => c.id)).size).toBe(q.rubric.length);
