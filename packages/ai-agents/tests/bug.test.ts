@@ -76,6 +76,14 @@ describe('the rules-only report', () => {
     expect(r.severity).toBe('major');
   });
 
+  it('escapes backslashes and quotes in the title of the rerun command', () => {
+    const odd: BugInput = {
+      ...BADGE,
+      failure: { ...BADGE.failure, test: { ...BADGE.failure.test, title: 'shows C:\\temp as "path"' } },
+    };
+    expect(bugByRules(odd).steps[0]).toContain('-g "shows C:\\\\temp as \\"path\\""');
+  });
+
   it('puts the failed request in the actual result when the page answered 5xx', () => {
     expect(bugByRules(CHECKOUT).actual).toContain('POST http://localhost:3000/api/orders answered 500.');
   });

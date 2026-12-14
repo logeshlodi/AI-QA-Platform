@@ -116,7 +116,8 @@ export function expectedAndReceived(error: string): { expected?: string; receive
   return { ...(expected ? { expected } : {}), ...(received ? { received } : {}) };
 }
 
-const quote = (s: string) => s.replace(/"/g, '\\"');
+/** Escapes a test title for a double-quoted shell argument: backslashes first, then quotes. */
+const quote = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 const clip = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /** The whole report from the run's facts alone: what is used when there is no model or it is refused. */
@@ -351,14 +352,13 @@ export function renderBugReport(r: BugReport): string {
 
 /** A file name from the title: lower case, words joined by hyphens, at most 60 characters. */
 export function bugSlug(title: string): string {
-  return (
-    title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60)
-      .replace(/-+$/, '') || 'bug'
-  );
+  // Split and join rather than trim hyphens with a regular expression: linear on any title.
+  const words = title
+    .toLowerCase()
+    .split(/[^a-z0-9]/)
+    .filter(Boolean);
+  const slug = words.join('-').slice(0, 60);
+  return (slug.endsWith('-') ? slug.slice(0, -1) : slug) || 'bug';
 }
 
 /**
