@@ -1,0 +1,43 @@
+{{- if .Values.synthetic.enabled }}
+# Synthetic monitoring of the running stack (scripts/synthetic-stack.mjs): every 15 minutes a
+# customer's path is walked and timed, and the result pushed to the Pushgateway, where Prometheus's
+# rules (files/prometheus/synthetic.rules.yml) alert on a failed run or a silent schedule.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: aiqa-synthetic
+  labels:
+    app: aiqa-synthetic
+    {{- include "aiqa.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.synthetic.schedule | quote }}
+  # A run that overlaps the next means the stack is slow; the next one waits rather than piles up.
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 4
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata: { labels: { app: aiqa-synthetic } }
+        spec:
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          enableServiceLinks: false
+          containers:
+            - name: probe
+              image: {{ .Values.images.tests }}
+              imagePullPolicy: IfNotPresent
+              workingDir: /work
+              command: ['node', 'scripts/synthetic-stack.mjs']
+              env:
+                - { name: ORDER_SERVICE_URL, value: 'http://order-service:8080' }
+                - { name: WEB_URL, value: 'http://web:3200' }
+                - { name: AIQA_PUSHGATEWAY, value: 'http://pushgateway:9091' }
+                {{- include "aiqa.tokenEnv" . | nindent 16 }}
+              resources:
+                requests: { cpu: 50m, memory: 128Mi }
+                limits: { memory: 256Mi }
+{{- end }}

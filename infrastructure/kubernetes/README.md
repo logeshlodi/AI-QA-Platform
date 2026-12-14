@@ -50,6 +50,13 @@ Ports 30180 and 30200 were added with the web app. kind publishes ports only whe
 cluster, so a cluster from before needs `pnpm k8s:down && pnpm k8s:up` (`k8s:up` warns when this is
 the case).
 
+## Synthetic monitoring
+
+A CronJob (`templates/synthetic.yaml`, every 15 minutes) walks a customer's path through the running
+stack with `scripts/synthetic-stack.mjs` and pushes each step's timing to the Pushgateway; Prometheus's
+rules (`files/prometheus/synthetic.rules.yml`) fire `SyntheticProbeFailing` and `SyntheticProbeSilent`.
+By hand: `AIQA_PUSHGATEWAY=http://localhost:9091 pnpm synthetic:stack`.
+
 ## In GitHub Actions
 
 `.github/workflows/kubernetes.yml` does the same on a GitHub runner every night (and from the Actions
