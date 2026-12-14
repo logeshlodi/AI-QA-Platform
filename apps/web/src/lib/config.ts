@@ -67,6 +67,8 @@ export const config = {
     flags: env('AIQA_WEB_FLAGS', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'web-flags.json')),
     /** The knowledge index "Ask the docs" searches (pnpm aiqa rag index); with RAG_STORE=sqlite. */
     ragIndex: env('AIQA_RAG_INDEX', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'rag', 'index.db')),
+    /** Orchestrated runs (pnpm aiqa orchestrate): one folder per run, read by /workflows. */
+    runsDir: env('AIQA_RUNS_DIR', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'runs')),
     /** Chat budgets and switches the admin area changes. */
     settings: env(
       'AIQA_WEB_SETTINGS',

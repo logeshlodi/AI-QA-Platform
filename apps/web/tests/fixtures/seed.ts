@@ -24,6 +24,7 @@ export const SETTINGS_FILE = path.join(FIXTURE_DIR, 'web-settings.json');
 export const FLAGS_FILE = path.join(FIXTURE_DIR, 'web-flags.json');
 export const UX_SCORECARD = path.join(FIXTURE_DIR, 'ux-scorecard.json');
 export const RAG_INDEX = path.join(FIXTURE_DIR, 'rag', 'index.db');
+export const RUNS_DIR = path.join(FIXTURE_DIR, 'runs');
 
 /**
  * Three small documents for "Ask the docs": a keyword-only index (no model needed), so the panel's
@@ -212,6 +213,129 @@ function storefrontRun(): StoredRun {
   };
 }
 
+/** The nine steps of an orchestrated run, as `pnpm aiqa orchestrate` plans them (Phase 11, A3). */
+const ORCHESTRATED_STEPS = [
+  ['requirement', 'Read the story: its testable conditions, its gaps and what in the repository covers it'],
+  ['plan', 'Turn each condition with an outcome into a test scenario'],
+  ['generate', 'Write a spec for each scenario and keep only the ones that pass'],
+  ['execute', "Run the story's specs, riskiest first"],
+  ['triage', 'Decide why each failure failed: product, test, flaky or environment'],
+  ['bug', 'Write a bug report for each product failure'],
+  ['heal', 'Propose locator fixes for failures the tests caused'],
+  ['report', 'Summarise the run'],
+  ['release', 'Decide go or no-go from every step'],
+] as const;
+
+/**
+ * Writes one orchestrated run folder: the engine's checkpoint, the step log and the evidence files.
+ * `outcomes` lists the steps that ran, in order; the rest of the plan was not reached.
+ */
+function writeWorkflowRun(
+  id: string,
+  title: string,
+  startedAt: string,
+  status: 'done' | 'denied',
+  outcomes: { status: 'ok' | 'denied'; durationMs: number; summary: string }[],
+  files: Record<string, string>,
+  reason?: string,
+): void {
+  const folder = path.join(RUNS_DIR, id);
+  fs.mkdirSync(path.join(folder, 'bugs'), { recursive: true });
+  const start = Date.parse(startedAt);
+  const results = outcomes.map((o, i) => {
+    const kind = ORCHESTRATED_STEPS[i]?.[0];
+    if (!kind) throw new Error(`The run ${id} lists more outcomes than its plan has steps.`);
+    return {
+      stepId: kind,
+      kind,
+      status: o.status,
+      startedAt: new Date(start + i * 60_000).toISOString(),
+      durationMs: o.durationMs,
+    };
+  });
+  const goal = `From the story "${title}" to a release note`;
+  const state = {
+    version: 1,
+    id,
+    goal,
+    status,
+    plan: {
+      goal,
+      steps: ORCHESTRATED_STEPS.map(([kind, why]) => ({
+        id: kind,
+        kind,
+        input: {},
+        why,
+        risky: kind === 'generate' || kind === 'execute',
+      })),
+    },
+    results,
+    replans: 0,
+    startedAt,
+    updatedAt: new Date(start + outcomes.length * 60_000).toISOString(),
+    ...(reason ? { reason } : {}),
+  };
+  fs.writeFileSync(path.join(folder, 'state.json'), JSON.stringify(state, null, 2));
+  const log = results.map((r, i) => ({
+    at: new Date(Date.parse(r.startedAt) + r.durationMs).toISOString(),
+    runId: id,
+    step: r.stepId,
+    status: r.status,
+    durationMs: r.durationMs,
+    summary: outcomes[i]?.summary ?? '',
+  }));
+  // A torn last line, as a run killed mid-write leaves: the page skips it.
+  fs.writeFileSync(
+    path.join(folder, 'steps.jsonl'),
+    log.map((l) => JSON.stringify(l)).join('\n') + '\n{"at":"2026-11',
+  );
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(folder, name), text);
+}
+
+/** Two orchestrated runs: one story taken all the way to a release note, one a person stopped. */
+export function seedWorkflowRuns(): void {
+  writeWorkflowRun(
+    'story-sort-products-20261121100000',
+    'Sort products by price',
+    at(21, 10),
+    'done',
+    [
+      { status: 'ok', durationMs: 1_200, summary: '2 conditions, 1 question for the product owner.' },
+      { status: 'ok', durationMs: 300, summary: '2 scenarios planned; every condition is covered.' },
+      { status: 'ok', durationMs: 45_000, summary: '1 spec written with 2 tests; none rejected.' },
+      { status: 'ok', durationMs: 38_000, summary: '1 of 2 tests passed.' },
+      { status: 'ok', durationMs: 2_000, summary: '1 failure: product bug.' },
+      { status: 'ok', durationMs: 900, summary: '1 bug report written.' },
+      { status: 'ok', durationMs: 400, summary: 'No locator heals to propose.' },
+      { status: 'ok', durationMs: 600, summary: 'Pass rate 50%.' },
+      { status: 'ok', durationMs: 500, summary: 'No-go: tests fail and a product bug is open.' },
+    ],
+    {
+      'requirement.md':
+        '# Sort products by price\n\n- AC1: low to high puts the cheapest product first.\n- AC2: high to low puts the dearest product first.\n',
+      'plan.md': '# Test plan\n\n1. Sort low to high\n2. Sort high to low\n',
+      'report.md': '# Run report\n\n1 of 2 tests passed (50%).\n',
+      'release-note.md': '# Release note: Sort products by price\n\nDecision: no-go.\n',
+      // Markup in evidence must show as text: a story or an error message can hold anything.
+      'bugs/sort-high-to-low-wrong.md':
+        '# High to low sort puts a cheap product first\n\nThe page said <script>window.__xss=3</script> where the price should be.\n',
+    },
+  );
+  writeWorkflowRun(
+    'story-checkout-20261122090000',
+    'Checkout with two items',
+    at(22, 9),
+    'denied',
+    [
+      { status: 'ok', durationMs: 1_000, summary: '3 conditions, no questions.' },
+      { status: 'ok', durationMs: 250, summary: '3 scenarios planned; every condition is covered.' },
+      { status: 'denied', durationMs: 0, summary: 'A person declined this step.' },
+    ],
+    { 'requirement.md': '# Checkout with two items\n', 'plan.md': '# Test plan\n\n1. Pay for two items\n' },
+    'a person declined step generate',
+  );
+}
+
 export function seed(): void {
   fs.rmSync(FIXTURE_DIR, { recursive: true, force: true });
   fs.mkdirSync(HISTORY_DIR, { recursive: true });
@@ -287,6 +411,8 @@ export function seed(): void {
     },
   ];
   fs.writeFileSync(AGENT_LOG, agentRuns.map((r) => JSON.stringify(r)).join('\n') + '\n');
+
+  seedWorkflowRuns();
 
   // A UX scorecard as pnpm report:allure writes it (@aiqa/reporting-engine uxScorecard).
   const scorecard: UxScorecard = {

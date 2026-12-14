@@ -16,6 +16,8 @@ const PAGES = [
   '/agents',
   '/chat',
   '/runs/no-such-run',
+  '/workflows',
+  '/workflows/story-sort-products-20261121100000',
 ];
 
 for (const path of PAGES) {
