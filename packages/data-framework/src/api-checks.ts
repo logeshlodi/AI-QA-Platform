@@ -10,7 +10,9 @@
  *
  * The fixture (fixtures.ts) attaches every call's verdict to the report as api-checks.json and fails
  * the test on a schema problem or a frustrated call. The faults project, where slowness is the point,
- * and a test annotated `{ type: 'api-checks', description: 'off' }` only report.
+ * and a test annotated `{ type: 'api-checks', description: 'off' }` only report. A test annotated
+ * `{ type: 'api-checks', description: 'schema only' }` is still failed for a schema problem, but its
+ * slow calls are only reported: a burst of simultaneous calls measures queueing, not one customer's wait.
  */
 import type { APIResponse } from '@playwright/test';
 import type { ContractChecker, OpenApiDocument } from './openapi';
@@ -114,8 +116,11 @@ export class ApiChecks {
     return this.calls;
   }
 
-  /** One line per call that breaks the contract or is frustrated, in the repository's error format. */
-  async violations(): Promise<string[]> {
+  /**
+   * One line per call that breaks the contract or is frustrated, in the repository's error format.
+   * With `latency: false`, only the contract problems.
+   */
+  async violations({ latency = true }: { latency?: boolean } = {}): Promise<string[]> {
     const out: string[] = [];
     for (const c of await this.settle()) {
       const name = `${c.method} ${c.path} → ${c.status}`;
@@ -123,7 +128,7 @@ export class ApiChecks {
         out.push(
           `${name} — ${p} breaks "every response matches the OpenAPI document": a client built from the document would misread it. Document the answer or fix it.`,
         );
-      if (c.slo?.apdex === 'frustrated')
+      if (latency && c.slo?.apdex === 'frustrated')
         out.push(
           `${name} — ${c.ms} ms breaks "within 4 × its ${c.slo.p95} ms objective": a customer gives up on an answer this slow. Find what made this call slow (the trace of this request id).`,
         );
