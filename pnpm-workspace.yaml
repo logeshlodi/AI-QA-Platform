@@ -93,7 +93,7 @@ catalog:
   'pdf-lib': 1.17.1
   'jszip': 3.10.2
   # The web app e-mails an export to the signed-in user (MIT-0); Mailpit catches it in the stack.
-  'nodemailer': 10.6.7
+  'nodemailer': 10.6.2
   # Payments: ISO 20022 XML checked against the official XSDs (libxml2 as WebAssembly, no native build).
   'xmllint-wasm': 5.3.0
   '@faker-js/faker': 10.6.0
