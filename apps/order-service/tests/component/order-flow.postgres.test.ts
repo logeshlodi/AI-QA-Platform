@@ -1,5 +1,5 @@
 import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, type TestContext } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi, type TestContext } from 'vitest';
 import type { PlacedOrder } from '../../src/contract';
 import { createOrderFlow, type OrderFlow } from '../../src/order-flow';
 import { InMemoryShop, Outbox, ports } from './in-memory';
@@ -28,6 +28,9 @@ beforeAll(async () => {
   // container, and the metrics exporter it pulls in at a free port, then import it.
   process.env.DATABASE_URL = container.getConnectionUri();
   process.env.METRICS_PORT = '0';
+  // config.ts was already read through order-flow's import at the top, with the default
+  // localhost:5432. A fresh module graph makes db.ts read the container's address instead.
+  vi.resetModules();
   db = await import('../../src/db');
   const client = await db.pool.connect();
   try {

@@ -38,6 +38,7 @@ export const stack = {
   toxiproxyUrl: optionalUrl(process.env.TOXIPROXY_URL, 'http://localhost:8474'),
   jaegerUrl: optionalUrl(process.env.JAEGER_URL, 'http://localhost:16686'),
   prometheusUrl: optionalUrl(process.env.PROMETHEUS_URL, 'http://localhost:9090'),
+  lokiUrl: optionalUrl(process.env.LOKI_URL, 'http://localhost:3100'),
 };
 
 function optionalUrl(value: string | undefined, fallback: string): string | undefined {

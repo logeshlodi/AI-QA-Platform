@@ -31,6 +31,9 @@ export interface Subscription {
   secret: string;
 }
 
+/** Who registered each webhook: the token's subject (sub), when the service checks tokens. */
+type Owned = Subscription & { owner?: string };
+
 /** The signature header value for one delivery: `v1,` and base64 HMAC-SHA256 of id.timestamp.body. */
 export function sign(secret: string, id: string, timestamp: number, body: string): string {
   const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
@@ -62,7 +65,7 @@ export type Registered =
   { ok: true; subscription: Subscription } | { ok: false; status: number; error: string };
 
 export class Webhooks {
-  private readonly subscriptions = new Map<string, Subscription>();
+  private readonly subscriptions = new Map<string, Owned>();
 
   constructor(
     private readonly allowedHosts: readonly string[],
@@ -77,7 +80,11 @@ export class Webhooks {
     return this.allowedHosts.length > 0;
   }
 
-  register(input: unknown): Registered {
+  /**
+   * `owner` is the caller's token subject: only that caller can remove the webhook later (object-level
+   * authorisation). Without auth on the service there is no owner, and any caller can.
+   */
+  register(input: unknown, owner?: string): Registered {
     if (!this.enabled) return { ok: false, status: 404, error: 'webhooks are turned off on this service' };
     const parsed = webhookRegistration.safeParse(input);
     if (!parsed.success)
@@ -93,11 +100,17 @@ export class Webhooks {
       events: parsed.data.events,
       secret: `whsec_${randomBytes(24).toString('base64')}`,
     };
-    this.subscriptions.set(subscription.id, subscription);
+    this.subscriptions.set(subscription.id, { ...subscription, ...(owner ? { owner } : {}) });
     return { ok: true, subscription };
   }
 
-  remove(id: string): boolean {
+  /**
+   * Removes a webhook its owner registered. Someone else's is "not found", the same answer as one
+   * that does not exist, so a caller cannot learn which ids belong to other clients.
+   */
+  remove(id: string, caller?: string): boolean {
+    const found = this.subscriptions.get(id);
+    if (!found || (found.owner !== undefined && found.owner !== caller)) return false;
     return this.subscriptions.delete(id);
   }
 
