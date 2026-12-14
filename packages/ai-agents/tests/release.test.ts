@@ -113,6 +113,16 @@ describe('the Markdown note', () => {
     expect(md).toContain("Shipping is a person's decision.");
   });
 
+  it('escapes a backslash in a gate cell, so it cannot undo the escape in front of a pipe', async () => {
+    const md = renderReleaseNote(
+      await noteRelease({
+        release: '2026.12.20',
+        gates: [{ name: 'Paths', status: 'fail', detail: 'C:\\temp\\| broke' }],
+      }),
+    );
+    expect(md).toContain('| Paths | fail | C:\\\\temp\\\\\\| broke |');
+  });
+
   it('has no blocking sections when the release can go', async () => {
     const md = renderReleaseNote(await noteRelease(handoff('all-green')));
     expect(md.split('\n')[0]).toBe('# Release 2026.12.14: GO');

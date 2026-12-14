@@ -155,8 +155,11 @@ export async function noteRelease(
   return { ...base, ...output, source: 'model' };
 }
 
-/** A table cell: one line, with the table's own separator escaped. */
-const cell = (s = '') => s.replace(/\s+/g, ' ').replace(/\|/g, '\\|').trim() || ' ';
+/**
+ * A table cell: one line, with the table's own separator escaped. Backslashes are escaped first,
+ * so a detail that already ends in a backslash cannot cancel the escape in front of a pipe.
+ */
+const cell = (s = '') => s.replace(/\s+/g, ' ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|').trim() || ' ';
 
 /** The note as Markdown: the decision first, then what blocks it, what is open, and every gate. */
 export function renderReleaseNote(n: ReleaseNote): string {
