@@ -86,3 +86,9 @@ web:
 keycloak:
   enabled: true
   realm: ''
+
+# Synthetic monitoring: a CronJob walks a customer's path through the running stack and pushes the
+# result; Prometheus alerts on a failure or on silence (templates/synthetic.yaml).
+synthetic:
+  enabled: true
+  schedule: '*/15 * * * *'

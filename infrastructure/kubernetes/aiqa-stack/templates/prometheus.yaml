@@ -7,6 +7,8 @@ metadata:
 data:
   prometheus.yml: |-
 {{ .Files.Get "files/prometheus/prometheus.yml" | indent 4 }}
+  synthetic.rules.yml: |-
+{{ .Files.Get "files/prometheus/synthetic.rules.yml" | indent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -23,7 +25,7 @@ spec:
     metadata:
       labels: { app: prometheus }
       # A changed configuration restarts Prometheus on `helm upgrade`.
-      annotations: { checksum/config: {{ .Files.Get "files/prometheus/prometheus.yml" | sha256sum }} }
+      annotations: { checksum/config: {{ print (.Files.Get "files/prometheus/prometheus.yml") (.Files.Get "files/prometheus/synthetic.rules.yml") | sha256sum }} }
     spec:
       # No Kubernetes API access needed: no service account token in the pod.
       automountServiceAccountToken: false

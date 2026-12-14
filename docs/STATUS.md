@@ -3,6 +3,18 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Synthetic monitoring of our own stack (Phase 9, 14 Dec)
+
+`scripts/synthetic-stack.mjs` walks a customer's path through the running stack (the service ready, a
+token, the probe product stocked, an order accepted and confirmed within 30 seconds, the web app up),
+times each step and pushes the result to the Pushgateway. In the Kubernetes stack a CronJob runs it
+every 15 minutes. Prometheus's rules, shared by both stacks, fire `SyntheticProbeFailing` on a failed
+run and `SyntheticProbeSilent` when nothing has reported for 40 minutes. The existing storefront
+probe (`synthetic.yml`, against SauceDemo) stays as it is.
+
+Laptop, Docker stack: the probe passed every step, the rules loaded healthy, a run against an
+unreachable service set `SyntheticProbeFailing` firing, and the next good run cleared it.
+
 ## What was run, and the result
 
 | Check                                                                    | Where                                     | Result                                                                                                                                                                                         |
