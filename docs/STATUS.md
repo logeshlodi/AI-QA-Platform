@@ -55,8 +55,6 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
-<<<<<<< HEAD
-
 ## Database depth: migrations up and down, test data subsetting and reset, component tests on Postgres (Phase 9, 14 Dec)
 
 The order service's schema is now two numbered migrations with downs (orders, lines and products;
@@ -73,7 +71,6 @@ migrations 1 and 2 in `schema_migrations` on upgrade; two full data runs, 144 pa
 the second, and the first's one failure the WireMock receiver test whose 503 #78 scopes to its own
 order. The concurrency spec's sixty simultaneous orders had broken the latency gate (1.2 to 1.7 s each):
 they queue behind each other, so that test now checks their schema and only reports their latency.
-=======
 
 ## Time in the browser, under Playwright's clock (Phase 9, 14 Dec)
 
@@ -95,8 +92,6 @@ headers, and CORS preflights. Orders stay readable by anyone holding the id, as 
 Loki and Grafana Alloy join the stack (container logs, queryable by request id), the service counts
 HTTP answers by route and status class, and a faults spec cuts Postgres and follows the failed
 request to its log line in Loki, its 5xx in the metric and its error span in Jaeger.
-
-> > > > > > > origin/main
 
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 
