@@ -38,6 +38,13 @@ spec:
             # The pgvector store contract runs against the chart's rag-db.
             - { name: RAG_TEST_DATABASE_URL, value: 'postgres://aiqa:aiqa@rag-db:5432/rag' }
             {{- include "aiqa.tokenEnv" . | nindent 12 }}
+            {{- if .Values.keycloak.enabled }}
+            # Keycloak's public address in the cluster (KC_HOSTNAME, as the order service is told). The OAuth
+            # specs follow the links on Keycloak's pages, written with that address, at the in-cluster one
+            # (oauth.ts onStack); without it they took the Docker stack's localhost:8180 as public and
+            # posted the sign-in form to localhost:30180, which is nothing inside the Job's pod.
+            - { name: AUTH_ISSUER, value: 'http://localhost:{{ .Values.nodePorts.keycloak }}/realms/aiqa' }
+            {{- end }}
             {{- include "aiqa.testEnv" . | nindent 12 }}
           resources:
             requests: { cpu: 250m, memory: 512Mi } # a quarter CPU reserved, no limit: see values.yaml
