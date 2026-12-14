@@ -49,6 +49,9 @@ overrides:
   'readdir-glob>minimatch': ^11.0.1 # GHSA-g3hv-75wg-m249, through Appium's fake driver (archiver)
   '@stryker-mutator/core>minimatch': ^11.0.1 # the same, in mutation testing (pnpm test:mutation)
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
+  # exceljs 4.4's unzipper 0.10 pulls in binary -> buffers, which has no licence at all. exceljs only uses
+  # unzipper for its streaming reader (not used here); 0.12 has the same API and drops binary.
+  'exceljs>unzipper': ^0.12.3
   # Three css-what advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), through
   # cheerio (webdriverio) and svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
   'css-what': ^8.1.0
@@ -78,6 +81,19 @@ catalog:
   # JWT checks in the order service (signature, expiry, issuer, audience)
   'jose': 6.2.19
   'fast-xml-parser': 5.12.1
+  # @aiqa/doc-compare: reading PDFs (Apache-2.0), rendering their pages (MIT), Excel (MIT), Word (BSD-2),
+  # pixel comparison (ISC, MIT); pdf-lib (MIT) builds the PDFs its unit tests compare.
+  'pdfjs-dist': 6.5.438
+  '@napi-rs/canvas': 1.2.1
+  'exceljs': 4.4.0
+  'mammoth': 1.13.1
+  'pixelmatch': 8.0.0
+  'pngjs': 7.0.0
+  '@types/pngjs': 6.0.5
+  'pdf-lib': 1.17.1
+  'jszip': 3.10.2
+  # The web app e-mails an export to the signed-in user (MIT-0); Mailpit catches it in the stack.
+  'nodemailer': 10.6.7
   # Payments: ISO 20022 XML checked against the official XSDs (libxml2 as WebAssembly, no native build).
   'xmllint-wasm': 5.3.0
   '@faker-js/faker': 10.6.0

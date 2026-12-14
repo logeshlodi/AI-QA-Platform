@@ -50,6 +50,10 @@ export async function renderPdfReport(
     await page.emulateMedia({ media: 'print' });
     return await page.pdf({
       format: 'A4',
+      // Tags give the PDF its structure (headings, tables, lists) for screen readers and reflow, and
+      // the outline gives a reader the headings as bookmarks.
+      tagged: true,
+      outline: true,
       printBackground: true,
       margin: { top: '14mm', bottom: '16mm', left: '12mm', right: '12mm' },
       displayHeaderFooter: true,

@@ -24,14 +24,17 @@
     "@aiqa/shared": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
     "ai": "catalog:",
+    "exceljs": "catalog:",
     "jose": "catalog:",
     "next": "catalog:",
+    "nodemailer": "catalog:",
     "openid-client": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@aiqa/doc-compare": "workspace:*",
     "@aiqa/ux": "workspace:*",
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
