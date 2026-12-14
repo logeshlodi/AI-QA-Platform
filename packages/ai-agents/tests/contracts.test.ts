@@ -101,6 +101,14 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
     valid: { markdown: '**Verdict: green.** 208 tests passed in 9 minutes.' },
     invalid: [{ markdown: 'ok' }, { markdown: text(2001) }],
   },
+  requirement: {
+    valid: { questions: [{ gap: 0, question: 'In AC4, how many seconds is "fast"?' }] },
+    invalid: [
+      { questions: [] },
+      { questions: [{ gap: -1, question: 'In AC4, how many seconds is "fast"?' }] },
+      { questions: [{ gap: 0, question: 'fast?' }] },
+    ],
+  },
   review: {
     valid: {
       findings: [

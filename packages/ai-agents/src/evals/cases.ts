@@ -1,5 +1,6 @@
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
 import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
+import type { GapKind } from '../handoffs';
 import type { RunFacts } from '../reporter/agent';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 
@@ -452,5 +453,72 @@ export const REVIEW_CASES: {
       "  await expect(loginPage.error).toContainText('this user has been locked out');",
       '});',
     ].join('\n'),
+  },
+];
+
+/**
+ * Stories for the requirement agent, each with the gaps a QA engineer would raise before testing it,
+ * in the order the story parser lists them: kind, then the condition when the gap is about one.
+ */
+export const REQUIREMENT_CASES: { id: string; story: string; gaps: [GapKind, string?][] }[] = [
+  {
+    id: 'checkout-details',
+    gaps: [['over-limit', 'AC2'], ['vague', 'AC3'], ['no-negative-path']],
+    story: `# Checkout information
+As a shopper I want to enter my details at checkout so that my order reaches me.
+
+## Acceptance criteria
+- First name, last name and postal code are required before Continue works
+- The postal code accepts between 3 and 10 characters
+- The Continue button should respond quickly
+- Cancel returns the shopper to the cart`,
+  },
+  {
+    id: 'booking-dates',
+    gaps: [['no-outcome', 'AC2'], ['over-limit', 'AC3'], ['no-negative-path']],
+    story: `Feature: Booking dates
+  As a guest, I want to book a room for my dates, so that I have somewhere to stay.
+
+  Scenario: A valid booking
+    Given I am on the booking form
+    When I pick a check-in date and a check-out date 3 days later
+    Then the booking is created with those dates
+
+  Scenario: Check-out before check-in
+    Given I am on the booking form
+    When I pick a check-out date before the check-in date
+
+  Scenario: Long stays
+    When I book at most 30 nights
+    Then the price is shown per night`,
+  },
+  {
+    id: 'order-limits',
+    gaps: [['over-limit', 'AC1'], ['ambiguous', 'AC2'], ['no-negative-path']],
+    story: `Place an order. As a customer I want to place an order so that the items are sent to me.
+An order must contain at least 1 item. The order service should accept the order and/or reserve the stock.
+A payment step is TBD.`,
+  },
+  {
+    id: 'locked-out',
+    gaps: [['no-value'], ['vague', 'AC2']],
+    story: `# Locked-out users
+As a support lead I want locked-out users to see why they cannot sign in.
+
+## Acceptance criteria
+- A locked-out user who signs in sees an error that names the lock-out
+- The error message should be clear
+- The username field stays filled`,
+  },
+  {
+    id: 'inventory-sort',
+    gaps: [['vague', 'AC3'], ['no-negative-path']],
+    story: `# Sort the inventory
+As a shopper I want to sort products so that I find the cheapest first.
+
+## Acceptance criteria
+- Sorting by price, low to high, puts the cheapest product first
+- Sorting by name, Z to A
+- Sorting should be easy to use`,
   },
 ];
