@@ -85,6 +85,7 @@
     "rag:eval": "tsx packages/cli/src/bin.ts rag eval",
     "web": "pnpm --filter @aiqa/web dev",
     "test:web": "pnpm --filter @aiqa/web test",
+    "test:rotation": "node scripts/rotation-check.mjs",
     "test:components": "pnpm --filter @aiqa/dashboard test",
     "gallery": "pnpm --filter @aiqa/dashboard gallery",
     "docs": "pnpm --filter @aiqa/documentation dev",
