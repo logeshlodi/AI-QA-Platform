@@ -2,11 +2,13 @@
 // Chaos in the Kubernetes stack: faults injected while orders are arriving, and a steady state that
 // must hold before, during and after each one. The steady state is what the business needs:
 //
-//   - every order the service accepted is decided, and confirmed exactly once: each experiment's
+//   - every order the service took is decided, and confirmed exactly once: each experiment's
 //     product has exactly as much stock as there are orders, so a lost order stays pending and a
 //     doubled reservation leaves a later order rejected for want of stock;
-//   - stock adds up: what is left equals what was put in less what was confirmed, so an order that
-//     got in although its client was told it failed shows up too;
+//   - stock adds up: what is left equals what was put in less what was confirmed. Every order sent is
+//     asked about afterwards, including those whose client gave up: during an outage a request can
+//     time out and still be taken (its message reaches Kafka later), so a timeout is not a refusal.
+//     The report counts those (takenAfterRefusal) so the ambiguity stays visible;
 //   - the service answers /health again within the recovery budget once the fault ends.
 //
 // The faults (EXPERIMENTS below): an order-service pod killed, the Kafka broker killed, and network
@@ -128,7 +130,7 @@ export function unsupported(message) {
 export function steadyState(result, { recoveryBudgetMs = DEFAULTS.recoveryBudgetMs } = {}) {
   const problems = [];
   const name = result.name;
-  if (result.pending > 0) problems.push(`${name}: ${result.pending} accepted order(s) never decided (lost)`);
+  if (result.pending > 0) problems.push(`${name}: ${result.pending} order(s) taken but never decided (lost)`);
   if (result.rejected > 0)
     problems.push(
       `${name}: ${result.rejected} order(s) rejected for stock that was exactly enough (an order reserved twice)`,
@@ -287,10 +289,11 @@ async function place(o, order) {
 }
 
 /** Polls GET /orders/{id} until every order is decided or the time is up. */
-async function decide(o, ids) {
+async function decide(o, ids, refusedIds = new Set()) {
   const status = new Map(ids.map((id) => [id, 'pending']));
   const until = Date.now() + o.settleTimeoutMs;
   for (;;) {
+    // A refused order the service does not know (404) was not taken: nothing to wait for.
     const open = ids.filter((id) => status.get(id) === 'pending');
     if (open.length === 0 || Date.now() > until) break;
     await pool(open, o.concurrency, async (id) => {
@@ -298,12 +301,21 @@ async function decide(o, ids) {
       if (response?.ok) {
         const body = await response.json();
         if (body.status !== 'pending') status.set(id, body.status);
-      }
+      } else if (response?.status === 404 && refusedIds.has(id)) status.set(id, 'never taken');
     });
     await sleep(1_000);
   }
   const count = (s) => [...status.values()].filter((v) => v === s).length;
-  return { confirmed: count('confirmed'), rejected: count('rejected'), pending: count('pending') };
+  const takenAfterRefusal = [...refusedIds].filter((id) =>
+    ['confirmed', 'rejected'].includes(status.get(id)),
+  ).length;
+  return {
+    confirmed: count('confirmed'),
+    rejected: count('rejected'),
+    pending: count('pending'),
+    neverTaken: count('never taken'),
+    takenAfterRefusal,
+  };
 }
 
 /** Milliseconds until /health answers 200, polled every half second; undefined past the budget. */
@@ -356,9 +368,13 @@ async function experiment(o, cluster, token, e) {
     faultEnd = Date.now();
   }
   const recoveredMs = await recovery(o, faultEnd);
+  // Every order sent is followed up, not only the accepted ones: a request that timed out may still
+  // have been taken (its message reached Kafka after the client stopped waiting), and a careful client
+  // finds out by asking. An order the service never took answers 404 and stays "pending" here.
   const decided = await decide(
     o,
-    orders.filter((_, i) => accepted[i]).map((x) => x.id),
+    orders.map((x) => x.id),
+    new Set(orders.filter((_, i) => !accepted[i]).map((x) => x.id)),
   );
   const result = {
     name: e.name,

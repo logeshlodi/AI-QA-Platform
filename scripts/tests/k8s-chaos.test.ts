@@ -56,15 +56,19 @@ describe('k8s:chaos: faults in the Kubernetes stack, and the steady state throug
 
   it('passes a run where every order was confirmed once, stock adds up and the service recovered in time', () => {
     expect(steadyState(held)).toEqual([]);
-    // A refused order is not a breach when it never got in: stock still adds up.
-    expect(steadyState({ ...held, refused: 2, confirmed: 298, stockLeft: 2 })).toEqual([]);
+    // A refused order is not a breach when it never got in, nor when it did and was decided once
+    // (its client timed out; asking about it finds it): stock still adds up either way.
+    expect(steadyState({ ...held, refused: 2, confirmed: 298, neverTaken: 2, stockLeft: 2 })).toEqual([]);
+    expect(steadyState({ ...held, refused: 2, confirmed: 300, takenAfterRefusal: 2, stockLeft: 0 })).toEqual(
+      [],
+    );
   });
 
   it('names a lost order, a doubled reservation, stock that does not add up and a slow recovery', () => {
     expect(
       steadyState({ ...held, confirmed: 297, pending: 2, rejected: 1, stockLeft: 2, recoveredMs: 200_000 }),
     ).toEqual([
-      'service-pod-killed: 2 accepted order(s) never decided (lost)',
+      'service-pod-killed: 2 order(s) taken but never decided (lost)',
       'service-pod-killed: 1 order(s) rejected for stock that was exactly enough (an order reserved twice)',
       'service-pod-killed: stock left 2, expected 3 (300 less 297 confirmed): an order got in that its client was told failed, or stock moved twice',
       'service-pod-killed: the service took 200 s to recover, over the 120 s budget',
