@@ -3,6 +3,32 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
+
+The token matrix's OAuth and OIDC rows, as specs in `packages/data-framework/tests/oauth` against the
+stack's Keycloak, each negative case asserting Keycloak's or the service's exact status and body:
+
+- Authorization code with PKCE at the API level (`cli-pkce`, a public client with a loopback
+  redirect): sign-in through Keycloak's forms without a browser, then the token changes a product.
+  Refused: the wrong verifier, no verifier, a code used twice, a request without a challenge or with
+  `plain`. The password grant is refused for every client, and the spec says why it is not used.
+- The device authorization grant: polling while pending, the token once approved, `access_denied`
+  when the person says no.
+- Token exchange (Keycloak's standard V2): a person's token traded for one for the order service;
+  refused for an audience the exchanger may not ask for, a token not given to the exchanger, and a
+  client without exchange.
+- Introspection and revocation; and, pinned as a known choice, the order service accepting a revoked
+  access token until it expires (it checks signatures, not introspection).
+- OIDC: the ID token checked (signature, issuer, audience, nonce, at_hash), userinfo, logout ending
+  the session, and RP-initiated logout refusing an unregistered redirect.
+- Bearer JWTs signed the wrong way: HS256, ES256, an unpublished key id, and the realm's key id on
+  another key's signature, each refused with its own reason.
+
+Found on the way: Keycloak 26 calls client-credentials tokens inactive on introspection (no session);
+and two first-time consents at once for the same person and client leave duplicate rows, after which
+every approval fails with a 500. The editor's device consent is therefore imported with the realm.
+Laptop: `tests/oauth` 31 of 31, twice.
+
 ## What was run, and the result
 
 | Check                                                                    | Where                                     | Result                                                                                                                                                                                         |
