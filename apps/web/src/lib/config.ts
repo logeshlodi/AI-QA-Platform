@@ -75,7 +75,7 @@ export const config = {
   },
   /** Outgoing mail. The default is the stack's Mailpit, which keeps every message and sends none on. */
   mail: {
-    smtpUrl: env('SMTP_URL', 'smtp://localhost:1025'),
+    smtpUrl: env('SMTP_URL', 'smtp://localhost:1025'), // NOSONAR the local stack's Mailpit, plain SMTP by design
     from: env('MAIL_FROM', 'AI-QA Platform <no-reply@aiqa.test>'),
   },
 };

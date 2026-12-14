@@ -56,7 +56,9 @@ export function exportMail(input: {
 
 /** Sends one message through the configured SMTP server. */
 export async function sendMail(mail: Mail): Promise<void> {
-  const transport = nodemailer.createTransport(config.mail.smtpUrl);
+  // TLS follows the URL: smtps:// (or a server that offers STARTTLS) encrypts; the stack's Mailpit
+  // default is plain SMTP on localhost and never sends mail onward.
+  const transport = nodemailer.createTransport(config.mail.smtpUrl); // NOSONAR set by SMTP_URL, see above
   try {
     await transport.sendMail({ from: config.mail.from, ...mail });
   } finally {
