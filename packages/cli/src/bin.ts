@@ -65,6 +65,7 @@ import { formatFlaky, formatHistory, formatPerf, loadRuns } from './commands/his
 import { formatFiles, renderPage, writeFiles } from './commands/new-page';
 import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
+import { playwrightRunner } from './commands/execute';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -110,6 +111,11 @@ import {
   reviewSpec,
   runCommands,
   selectTests,
+  planExecution,
+  executePlan,
+  defaultTriage,
+  renderExecutionPlan,
+  renderExecution,
   specHistory,
   planApiTests,
   TRIAGE_LABELS,
@@ -1032,6 +1038,51 @@ agents
     if (report.reason) console.error(`\n(rule-written questions: ${report.reason})`);
     if (env.RAG_ENABLED && !found?.retriever) console.error(`(no search: ${found?.reason ?? 'no index'})`);
   });
+
+agents
+  .command('execute')
+  .description(
+    'what to run for a change, riskiest first with a reason each; --run runs it and hands each failure to Triage',
+  )
+  .option('--base <ref>', 'compare with this branch or commit', 'origin/main')
+  .option('--files <paths...>', 'these changed files instead of asking git (repository-relative)')
+  .option('--budget <minutes>', 'stop adding specs past this estimated time', Number)
+  .option('--run', 'run the plan now, high risk first, and triage the failures')
+  .option('--stop-on-failure', 'with --run: stop after the first risk level that has a failure')
+  .action(
+    async (opts: {
+      base: string;
+      files?: string[];
+      budget?: number;
+      run?: boolean;
+      stopOnFailure?: boolean;
+    }) => {
+      const env = loadEnv();
+      const root = path.resolve(FRAMEWORK, '..', '..');
+      const change = opts.files ? { files: opts.files, diff: '' } : changedFiles(root, opts.base);
+      const call = { model: chooseModel(env), log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS };
+      const selection = await selectTests(change.files, {
+        root,
+        graph: buildImportGraph(root),
+        impact: readImpactMap(root),
+        history: specHistory(loadRuns(undefined, 200)),
+        budgetMs: opts.budget !== undefined ? opts.budget * 60_000 : undefined,
+        diff: change.diff,
+        ...call,
+      });
+      const plan = await planExecution(selection, { diff: change.diff, ...call });
+      console.log(renderExecutionPlan(plan));
+      if (plan.reason) console.error(`\n(risk from the rules: ${plan.reason})`);
+      if (!opts.run || plan.everything || !plan.targets.length) return;
+      const result = await executePlan(plan, {
+        runner: playwrightRunner(root, () => loadRuns(undefined, 50)),
+        triageFailure: defaultTriage(call),
+        stopOnFailure: opts.stopOnFailure,
+      });
+      console.log(`\n${renderExecution(result)}`);
+      if (result.totals.failed) process.exitCode = 1;
+    },
+  );
 
 agents
   .command('api-tests')

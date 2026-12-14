@@ -1,7 +1,15 @@
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
+import type { Risk } from '../execution/agent';
 import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
 import type { GapKind } from '../handoffs';
 import type { RunFacts } from '../reporter/agent';
+import {
+  scoreOf,
+  type Reason,
+  type Selection,
+  type SelectedSpec,
+  type SpecHistory,
+} from '../selection/impact';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 
 /**
@@ -520,5 +528,186 @@ As a shopper I want to sort products so that I find the cheapest first.
 - Sorting by price, low to high, puts the cheapest product first
 - Sorting by name, Z to A
 - Sorting should be easy to use`,
+  },
+];
+
+const WEB = 'apps/web/tests/e2e';
+const PW = 'packages/playwright-framework/tests';
+const API = 'packages/api-framework/tests';
+
+function picked(spec: string, reasons: Reason[], history?: SpecHistory): SelectedSpec {
+  return { spec, reasons, score: scoreOf(reasons, history), ...(history ? { history } : {}) };
+}
+
+function selectionOf(changed: string[], selected: SelectedSpec[]): Selection {
+  return {
+    changed,
+    uncovered: [],
+    unitTested: [],
+    ignored: [],
+    everything: false,
+    selected,
+    overBudget: [],
+    reachableOnly: [],
+    estimatedMs: selected.length * 20_000,
+  };
+}
+
+const clean = (runs: number): SpecHistory => ({ runs, failedRuns: 0, flakyRuns: 0, lastOutcome: 'passed' });
+
+/**
+ * Selections for the execution agent, each spec labelled with the risk a QA engineer would give it:
+ * high when it tests the changed code directly or failed lately, low when it only loads the change
+ * through shared code with a clean history, medium otherwise.
+ */
+export const EXECUTION_CASES: { id: string; selection: Selection; expected: Record<string, Risk> }[] = [
+  {
+    id: 'cart-page-change',
+    selection: selectionOf(
+      ['apps/web/src/pages/cart.page.ts'],
+      [
+        picked(
+          `${WEB}/cart.spec.ts`,
+          [{ kind: 'uses', file: 'apps/web/src/pages/cart.page.ts', distance: 1, via: [] }],
+          clean(20),
+        ),
+        picked(
+          `${WEB}/checkout.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'apps/web/src/pages/cart.page.ts',
+              distance: 2,
+              via: ['apps/web/src/flows/checkout.flow.ts'],
+            },
+          ],
+          clean(20),
+        ),
+        picked(
+          `${WEB}/login.spec.ts`,
+          [
+            {
+              kind: 'shared',
+              file: 'apps/web/src/pages/cart.page.ts',
+              via: ['apps/web/src/fixtures/index.ts'],
+            },
+          ],
+          clean(20),
+        ),
+      ],
+    ),
+    expected: {
+      [`${WEB}/cart.spec.ts`]: 'high',
+      [`${WEB}/checkout.spec.ts`]: 'medium',
+      [`${WEB}/login.spec.ts`]: 'low',
+    },
+  },
+  {
+    id: 'booking-client-history',
+    selection: selectionOf(
+      ['packages/api-framework/src/clients/booking.client.ts'],
+      [
+        picked(
+          `${API}/restful-booker/booking-crud.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              distance: 1,
+              via: [],
+            },
+          ],
+          clean(15),
+        ),
+        picked(
+          `${API}/restful-booker/booking-search.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              distance: 2,
+              via: ['packages/api-framework/src/flows/booking.flow.ts'],
+            },
+          ],
+          { runs: 10, failedRuns: 0, flakyRuns: 3, lastOutcome: 'flaky' },
+        ),
+        picked(
+          `${API}/restful-booker/auth.spec.ts`,
+          [
+            {
+              kind: 'covers',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              why: 'the token is sent by every booking call',
+            },
+          ],
+          { runs: 12, failedRuns: 2, flakyRuns: 0, lastOutcome: 'failed' },
+        ),
+      ],
+    ),
+    expected: {
+      [`${API}/restful-booker/booking-crud.spec.ts`]: 'high',
+      [`${API}/restful-booker/booking-search.spec.ts`]: 'medium',
+      [`${API}/restful-booker/auth.spec.ts`]: 'high',
+    },
+  },
+  {
+    id: 'spec-edited',
+    selection: selectionOf(
+      [`${PW}/saucedemo/sort.spec.ts`],
+      [
+        picked(
+          `${PW}/saucedemo/sort.spec.ts`,
+          [{ kind: 'changed', file: `${PW}/saucedemo/sort.spec.ts` }],
+          clean(30),
+        ),
+        picked(
+          `${PW}/saucedemo/inventory.spec.ts`,
+          [{ kind: 'covers', file: `${PW}/saucedemo/sort.spec.ts`, why: 'both check the inventory order' }],
+          clean(30),
+        ),
+      ],
+    ),
+    expected: { [`${PW}/saucedemo/sort.spec.ts`]: 'high', [`${PW}/saucedemo/inventory.spec.ts`]: 'medium' },
+  },
+  {
+    id: 'shared-money-format',
+    selection: selectionOf(
+      ['packages/shared/src/money.ts'],
+      [
+        picked(
+          `${WEB}/checkout-total.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/shared/src/money.ts',
+              distance: 3,
+              via: ['apps/web/src/components/total.ts', 'apps/web/src/pages/checkout.page.ts'],
+            },
+          ],
+          clean(25),
+        ),
+        picked(
+          `${API}/order-service/orders.spec.ts`,
+          [
+            {
+              kind: 'covers',
+              file: 'packages/shared/src/money.ts',
+              why: 'order totals are formatted by money.ts',
+            },
+          ],
+          clean(25),
+        ),
+        picked(
+          `${WEB}/profile.spec.ts`,
+          [{ kind: 'shared', file: 'packages/shared/src/money.ts', via: ['packages/shared/src/index.ts'] }],
+          clean(25),
+        ),
+      ],
+    ),
+    expected: {
+      [`${WEB}/checkout-total.spec.ts`]: 'medium',
+      [`${API}/order-service/orders.spec.ts`]: 'medium',
+      [`${WEB}/profile.spec.ts`]: 'low',
+    },
   },
 ];

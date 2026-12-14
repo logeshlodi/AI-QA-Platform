@@ -47,6 +47,20 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
     valid: { records: [{ name: 'A', price: 0.01 }] },
     invalid: [{ records: [] }, { records: Array.from({ length: 11 }, () => ({})) }],
   },
+  execution: {
+    valid: {
+      ratings: [{ spec: 'tests/e2e/cart.spec.ts', risk: 'high', why: 'It imports the changed cart page.' }],
+    },
+    invalid: [
+      { ratings: [] },
+      {
+        ratings: [
+          { spec: 'tests/e2e/cart.spec.ts', risk: 'urgent', why: 'It imports the changed cart page.' },
+        ],
+      },
+      { ratings: [{ spec: 'tests/e2e/cart.spec.ts', risk: 'high', why: 'short' }] },
+    ],
+  },
   explore: {
     valid: { actionId: 'link-2', reason: 'The flaky page has not been seen yet.' },
     invalid: [{ actionId: '', reason: 'empty id' }, { actionId: 'link-2' }, { reason: 'no id' }],

@@ -20,6 +20,7 @@ export * from './data/agent';
 export * from './a11y/agent';
 export * from './reporter/agent';
 export * from './requirement/agent';
+export * from './execution/agent';
 export * from './api/agent';
 export * from './evals/cases';
 export * from './evals/index';

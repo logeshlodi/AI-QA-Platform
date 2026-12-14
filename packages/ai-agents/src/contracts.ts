@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { a11yOutputSchema } from './a11y/agent';
 import { opCasesSchema } from './api/agent';
 import { dataOutputSchema } from './data/agent';
+import { executionOutputSchema } from './execution/agent';
 import { exploreOutputSchema } from './explore/agent';
 import { flakyOutputSchema } from './flaky/agent';
 import { generatorOutputSchema } from './generator/agent';
@@ -32,6 +33,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
     secured: true,
   }),
   data: dataOutputSchema,
+  execution: executionOutputSchema,
   explore: exploreOutputSchema,
   flaky: flakyOutputSchema,
   generator: generatorOutputSchema,

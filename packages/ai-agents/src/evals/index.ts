@@ -1,6 +1,7 @@
 import { rankA11yFindings } from '../a11y/agent';
 import { planApiTests } from '../api/agent';
 import { edgeCaseData, type DataEntity } from '../data/agent';
+import { planExecution } from '../execution/agent';
 import { runEval, type EvalReport } from '../eval';
 import { diagnoseFlaky } from '../flaky/agent';
 import { reviewHeals } from '../healing/agent';
@@ -13,6 +14,7 @@ import { analyseStory } from '../requirement/agent';
 import { runTriageEval } from '../triage/eval';
 import {
   A11Y_CASES,
+  EXECUTION_CASES,
   FLAKY_CASES,
   HEAL_CASES,
   PLANNER_SNAPSHOTS,
@@ -272,5 +274,24 @@ export const AGENT_EVALS: AgentEval[] = [
           return { label: pass(gapsRight && report.source === 'model'), source: report.source };
         },
       ),
+  },
+  {
+    agent: 'execution',
+    gate: 0.75,
+    measures: 'the risk of 11 selected specs in 4 changes: high, medium or low, by reach and run history',
+    modelCalls: 4,
+    run: async (ctx) => {
+      const outcomes: { id: string; input: { label: string; source: string }; expected: string }[] = [];
+      for (const c of EXECUTION_CASES) {
+        const plan = await planExecution(c.selection, ctx);
+        for (const t of plan.targets)
+          outcomes.push({
+            id: `${c.id}: ${t.spec.split('/').at(-1)}`,
+            input: { label: t.risk, source: t.source },
+            expected: c.expected[t.spec]!,
+          });
+      }
+      return runEval(outcomes, async (answer) => answer);
+    },
   },
 ];

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';
 import { DATA_SYSTEM } from './data/agent';
+import { EXECUTION_SYSTEM } from './execution/agent';
 import { EXPLORE_SYSTEM } from './explore/agent';
 import { FLAKY_SYSTEM } from './flaky/agent';
 import { GENERATOR_SYSTEM } from './generator/agent';
@@ -29,6 +30,7 @@ const TEXTS: Record<PromptId, string> = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
   data: DATA_SYSTEM,
+  execution: EXECUTION_SYSTEM,
   explore: EXPLORE_SYSTEM,
   flaky: FLAKY_SYSTEM,
   generator: GENERATOR_SYSTEM,
