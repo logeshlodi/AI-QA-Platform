@@ -43,6 +43,17 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Database depth: migrations up and down, test data subsetting and reset, component tests on Postgres (Phase 9, 14 Dec)
+
+The order service's schema is now two numbered migrations with downs (orders, lines and products;
+then the outbox), applied in one transaction under an advisory lock and recorded in
+`schema_migrations`; a spec runs them up and down against the stack's Postgres in scratch schemas
+(round trips to the same shape, data kept when a later step goes down, a failing step leaving nothing
+behind). `src/subset.ts` copies chosen or seed-picked customers with all their orders, lines and
+products into a schema of their own, checks its integrity, freezes a baseline and resets to it
+between tests. The order flow also runs as a component on a real Postgres in a Testcontainers
+container, where two orders racing for the last item show the real row locks at work.
+
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 
 The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
