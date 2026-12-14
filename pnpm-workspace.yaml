@@ -56,12 +56,12 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.65.2
+  '@playwright/test': 1.66.0
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
   'electron': 45.7.0
-  'allure-playwright': 3.15.0
-  'allure-vitest': 3.15.0
-  'allure': 3.33.0
+  'allure-playwright': 3.16.0
+  'allure-vitest': 3.16.0
+  'allure': 3.34.1
   '@axe-core/playwright': 4.14.1
   'lighthouse': 13.8.0
   # Google's Core Web Vitals library, injected into pages by the performance specs.
@@ -88,7 +88,7 @@ catalog:
   '@ai-sdk/openai-compatible': 3.0.104
   '@modelcontextprotocol/server': 2.5.0
   '@modelcontextprotocol/client': 2.5.0
-  '@playwright/mcp': 0.0.86
+  '@playwright/mcp': 0.0.87
 
   # Web app (apps/web) and its shared components (packages/dashboard)
   'next': 16.5.1
