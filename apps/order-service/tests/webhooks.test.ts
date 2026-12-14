@@ -105,4 +105,14 @@ describe('order service: webhooks', () => {
     await hooks.deliver('order.confirmed', {});
     expect(calls).toHaveLength(1);
   });
+
+  it('only the client that registered a webhook can remove it; to anyone else it does not exist', () => {
+    const hooks = new Webhooks(['receiver'], quiet);
+    const registered = hooks.register({ url: 'http://receiver/h' }, 'client-a');
+    const id = registered.ok ? registered.subscription.id : '';
+    expect(hooks.remove(id, 'client-b')).toBe(false);
+    expect(hooks.remove(id, undefined)).toBe(false);
+    expect(hooks.remove(id, 'client-a')).toBe(true);
+    expect(hooks.remove(id, 'client-a')).toBe(false);
+  });
 });

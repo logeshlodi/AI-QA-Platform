@@ -43,6 +43,16 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## OWASP authorisation matrix, injection, CORS; an error traced to its log, metric and trace (Phase 9, 14 Dec)
+
+Webhooks now belong to the client that registered them (object-level authorisation): another catalog
+admin cannot remove one and cannot tell it exists. New specs: the authorisation matrix (every
+operation as four kinds of caller, compared at once), injection payloads in path, query, body and
+headers, and CORS preflights. Orders stay readable by anyone holding the id, as a recorded decision.
+Loki and Grafana Alloy join the stack (container logs, queryable by request id), the service counts
+HTTP answers by route and status class, and a faults spec cuts Postgres and follows the failed
+request to its log line in Loki, its 5xx in the metric and its error span in Jaeger.
+
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 
 The data suites now check every answer `service` and `catalogAdmin` get, without the test asking:
