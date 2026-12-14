@@ -73,6 +73,17 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
 
+## Refresh-token rotation, on for a few tests only (Phase 9, 14 Dec)
+
+Keycloak switches rotation ("Revoke Refresh Token") for the whole realm, so it stays off for every
+suite, and `pnpm test:rotation` turns it on for one run: the data suites' `rotation` project, then the
+web app's sign-in suite, then the realm's settings back as they were, whatever happened. Each refresh
+hands out a new refresh token; a token used twice is refused ("Maximum allowed refresh token reuse
+exceeded") and Keycloak ends the session, so the newer token dies too; an access token already handed
+out keeps working at the order service until it expires, because the service checks JWTs itself.
+Laptop: 3 of 3 rotation specs and 10 of 10 web sign-in tests with rotation on, settings restored; the
+rotation specs skip when it is off.
+
 ## Time in the browser, under Playwright's clock (Phase 9, 14 Dec)
 
 The web app now warns in a session's last 10 minutes and says when it has ended, with a link to sign
