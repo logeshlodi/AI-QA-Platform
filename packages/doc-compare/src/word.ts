@@ -10,13 +10,23 @@ import { compareLines, type TextOptions } from './text';
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
+/**
+ * Drops tags until none is left. One pass can join the pieces around a removed tag into a new one
+ * ("<scr<b>ipt>"), so the pass repeats until the text stops changing. Mammoth writes a literal < or
+ * > as an entity, so any left after that are pieces of a broken tag and go too.
+ */
+const stripTags = (html: string) => {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text.replace(/[<>]/g, '');
+};
+
 const plain = (html: string) =>
-  html
-    .replace(/<br\s*\/?>/g, ' ')
-    .replace(/<[^>]+>/g, '')
-    // Mammoth writes a literal < or > as an entity, so any left after the tags are gone are pieces
-    // of a broken tag; dropping them means no tag can survive into the compared text.
-    .replace(/[<>]/g, '')
+  stripTags(html.replace(/<br\s*\/?>/g, ' '))
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name]!)
     .replace(/\s+/g, ' ')
     .trim();

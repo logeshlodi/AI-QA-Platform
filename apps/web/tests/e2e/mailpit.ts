@@ -88,9 +88,20 @@ export const linksIn = (text: string): string[] => text.match(/https?:\/\/[^\s"<
 export const htmlLinks = (html: string): { href: string; text: string }[] =>
   [...html.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({
     href: m[1]!.replaceAll('&amp;', '&'),
-    // Dropping any < or > left after the tags means no piece of a tag can survive into the text.
-    text: m[2]!
-      .replace(/<[^>]+>/g, '')
-      .replace(/[<>]/g, '')
-      .trim(),
+    text: stripTags(m[2]!).trim(),
   }));
+
+/**
+ * Drops tags until none is left. One pass can join the pieces around a removed tag into a new one
+ * ("<scr<b>ipt>"), so the pass repeats until the text stops changing, and any < or > left after
+ * that are pieces of a broken tag and go too.
+ */
+function stripTags(html: string): string {
+  let text = html;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(/<[^>]*>/g, '');
+  } while (text !== previous);
+  return text.replace(/[<>]/g, '');
+}
