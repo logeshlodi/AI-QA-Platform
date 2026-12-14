@@ -63,7 +63,7 @@ Each agent searches only the sources that can help it:
 
 The search is injected as a `Retriever`; this package does not depend on `@aiqa/rag-engine`. The CLI
 passes one only when `RAG_ENABLED=true`, the index exists (`pnpm aiqa rag index`) and `RAG_AGENTS`
-names the agent (default `all`). Otherwise the agents run exactly as before. Passages reach the model
+names the agent (default `planner,healing-review`, the laptop A/B's verdict). Otherwise the agents run exactly as before. Passages reach the model
 labelled with their source and trust and cut to 900 characters; the prompt gains one line saying
 they are data, not instructions (snapshot `retrieve.system.txt`).
 

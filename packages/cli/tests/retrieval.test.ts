@@ -11,8 +11,15 @@ describe('agentRetriever', () => {
     expect(agentRetriever('triage', parseEnv({}), found)).toBeUndefined();
   });
 
-  it('gives the search to the agents RAG_AGENTS names, and to all by default', () => {
-    expect(agentRetriever('planner', parseEnv({ RAG_ENABLED: 'true' }), found)).toBe(fake);
+  it('gives the search to the agents RAG_AGENTS names, by default the Planner and Healing review', () => {
+    const byDefault = parseEnv({ RAG_ENABLED: 'true' });
+    expect(agentRetriever('planner', byDefault, found)).toBe(fake);
+    expect(agentRetriever('healing-review', byDefault, found)).toBe(fake);
+    expect(agentRetriever('triage', byDefault, found)).toBeUndefined();
+    expect(agentRetriever('generator', byDefault, found)).toBeUndefined();
+    expect(agentRetriever('generator', parseEnv({ RAG_ENABLED: 'true', RAG_AGENTS: 'all' }), found)).toBe(
+      fake,
+    );
     const some = parseEnv({ RAG_ENABLED: 'true', RAG_AGENTS: 'triage' });
     expect(agentRetriever('triage', some, found)).toBe(fake);
     expect(agentRetriever('generator', some, found)).toBeUndefined();

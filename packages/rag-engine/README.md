@@ -59,7 +59,7 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   caller never holds the file while `rag index` rebuilds it. `storeRetriever()` does the same over a
   store that stays open.
 - **Agents**: ai-agents' `retrieve` tool uses it in Triage, the Generator, the Planner and Healing
-  review, within each agent's tool budget. `RAG_AGENTS` (default `all`, or a comma list, or `none`)
+  review, within each agent's tool budget. `RAG_AGENTS` (default `planner,healing-review`; or `all`, `none` or a comma list)
   says which agents get it. See the ai-agents README.
 - **A/B**: `aiqa agents eval all --ab` runs those agents with and without it and records both
   halves; the Jenkins nightly does this after `rag index` (parameter `RUN_RAG_AB`).

@@ -241,17 +241,17 @@ one real bug while it was written: Node's `ascii` decoder drops a byte's top bit
 
 Sprints R0 to R4 of the plan are built and green in GitHub's CI: the index, hybrid search, cited
 answers, the evals, the agents' retrieve tool, pgvector and "Ask the docs" in the web app. ADR 0020 is
-accepted. What closes the phase is measured only where the model runs, on the laptop, so these gates
-stay open until those rows below are filled in:
+accepted. What closes the phase is measured only where the model runs, on the laptop. R0 to R3 were
+measured there on 13 and 14 Dec; R4's stack run and the Jenkins and Azure runs are still open:
 
-| Gate                                                                     | State                                                                         |
-| ------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| R0: the laptop's spike table and a pick of embedding model               | Done (13 Dec): `all-minilm` at 800 characters, tables in the R0 section below |
-| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Open: `AI_ENABLED=true pnpm aiqa rag index`, twice                            |
-| R2: recall@5 of at least 80 % with the model                             | Open: `pnpm rag:eval` after the index (keywords alone: 85 % in CI)            |
-| R3: no agent worse with retrieval; Triage and the Generator better       | Open: `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`              |
-| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open    |
-| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                               |
+| Gate                                                                     | State                                                                                                                                                        |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R0: the laptop's spike table and a pick of embedding model               | Done (13 Dec): `all-minilm` at 800 characters, tables in the R0 section below                                                                                |
+| R1: full index under 5 minutes, re-index after one edit under 30 seconds | Passed (14 Dec): 178 s full, 0.49 s after one edit                                                                                                           |
+| R2: recall@5 of at least 80 % with the model                             | Passed (14 Dec): 97.5 % (39 of 40), MRR 0.749                                                                                                                |
+| R3: no agent worse with retrieval; Triage and the Generator better       | Closed by its own rule (14 Dec): no agent worse, but Triage and the Generator gained nothing, so `RAG_AGENTS` now defaults to the Planner and Healing review |
+| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open                                                                                   |
+| R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                                                                                                              |
 
 ## RAG pipeline, Sprint R4: pgvector and Ask the docs (Phase 10, 13 Dec)
 
@@ -279,20 +279,34 @@ untrusted sources out. Phase 10 adds learning guide 14 ("RAG for testers"), `doc
 
 Triage, the Generator, the Planner and Healing review gain a `retrieve` tool over the knowledge index,
 within their tool budgets, each searching only the sources that help it. It is off unless
-`RAG_ENABLED=true` and the index exists; `RAG_AGENTS` (default `all`) picks the agents. The MCP
+`RAG_ENABLED=true` and the index exists; `RAG_AGENTS` picks the agents (default `planner,healing-review`
+since the laptop A/B, below). The MCP
 server's `knowledge_search` follows the same switch. `aiqa agents eval all --ab` runs the four agents
 with and without the tool, records both halves side by side, and suggests `RAG_AGENTS`. The Jenkins
 nightly does this after `rag index` (parameter `RUN_RAG_AB`). The A/B leaves the run history and
 decisions out of the search, since they hold the evals' own results and people's labels.
 
-| Check                                | Where                           | Result                                                                                                                   |
-| ------------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Unit tests                           | CI                              | 10 in `ai-agents/tests/retrieve.test.ts`, 6 in `rag-engine/tests/retriever.test.ts`, 12 in `cli/tests/retrieval.test.ts` |
-| Prompt snapshot of the retrieve hint | CI                              | `retrieve.system.txt`                                                                                                    |
-| A/B, with and without (`--ab`)       | Windows laptop, Jenkins nightly | Not run yet: `pnpm aiqa rag index`, then `RAG_ENABLED=true pnpm aiqa agents eval all --ab --record`                      |
+| Check                                | Where                         | Result                                                                                                                   |
+| ------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Unit tests                           | CI                            | 10 in `ai-agents/tests/retrieve.test.ts`, 6 in `rag-engine/tests/retriever.test.ts`, 12 in `cli/tests/retrieval.test.ts` |
+| Prompt snapshot of the retrieve hint | CI                            | `retrieve.system.txt`                                                                                                    |
+| A/B, with and without (`--ab`)       | Windows laptop, Ollama on CPU | Run cdfcd97f, 14 Dec, table below; Jenkins nightly not run yet                                                           |
 
 Gate to close R3: no agent scores lower with the tool, and Triage and the Generator each gain on at
 least one measure, or the tool stays off for that agent (`RAG_AGENTS` lists only the agents that pass).
+
+| Agent          | Without the tool      | With it               | Verdict      |
+| -------------- | --------------------- | --------------------- | ------------ |
+| Triage         | 31 of 33 (94 %)       | 31 of 33              | off: no gain |
+| Generator      | 1 of 1, in 2 attempts | 1 of 1, in 2 attempts | off: no gain |
+| Planner        | 2 of 2                | 2 of 2                | keep         |
+| Healing review | 3 of 3                | 3 of 3                | keep         |
+
+No agent scored lower, and neither Triage nor the Generator gained, so by the gate's own rule the tool
+is off for those two: `RAG_AGENTS` now defaults to `planner,healing-review`, the run's suggestion. The
+index helps no agent measurably yet; Triage's two misses (`target-closed`, `html-instead-of-json`) are
+answered by the model with or without it. The same run's exit code 1 came from the API tester
+(31 of 39, 79 %, goal 80 %), which does not use the index; its prompt fix is PR #89.
 
 ## RAG pipeline, Sprint R2: search, ask and the retrieval eval (Phase 10, 13 Dec)
 
@@ -304,16 +318,19 @@ cites nothing or a source it was not given is replaced by the sources. The MCP s
 A best match under `RAG_MIN_SIMILARITY` (0.3) gives "not in the docs" without asking the model, and
 `rag eval --answers --judge` scores the answers too, nightly in Jenkins (stage "RAG evals").
 
-| Check                                              | Where                           | Result                                                                                                                                |
-| -------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit tests, incl. prompt-injection ones            | CI                              | 18 in `retrieval.test.ts`, 9 in `answer-eval.test.ts`, 7 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts` |
-| Retrieval eval, keywords alone                     | CI and Linux workspace          | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 %                          |
-| Retrieval eval, `nomic-embed-text`                 | Windows laptop, Ollama on CPU   | Not run yet: `pnpm aiqa rag index`, then `pnpm rag:eval`                                                                              |
-| `rag ask` answers with valid citations             | Windows laptop, Ollama on CPU   | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                                                  |
-| Answer eval, judged (`rag eval --answers --judge`) | Windows laptop, Jenkins nightly | Not run yet: the "RAG evals" stage records it as suite "rag"                                                                          |
+| Check                                              | Where                           | Result                                                                                                                                         |
+| -------------------------------------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit tests, incl. prompt-injection ones            | CI                              | 18 in `retrieval.test.ts`, 9 in `answer-eval.test.ts`, 7 more in `cli/tests/rag.test.ts`, 2 more in `mcp-server/tests/server.test.ts`          |
+| Retrieval eval, keywords alone                     | CI and Linux workspace          | recall@5 85 % (34 of 40), MRR 0.615; exact names 100 %, meaning 76 %, code 67 %, records 33 %; CI floor 75 %                                   |
+| Retrieval eval, `all-minilm` at 800 characters     | Windows laptop, Ollama on CPU   | recall@5 97.5 % (39 of 40), MRR 0.749 (`rag eval --record`, run bafebb63); exact names 17 of 17, meaning 17 of 17, code 3 of 3, records 2 of 3 |
+| `rag ask` answers with valid citations             | Windows laptop, Ollama on CPU   | Not run yet: `AI_ENABLED=true`, then try the questions in the README                                                                           |
+| Answer eval, judged (`rag eval --answers --judge`) | Windows laptop, Jenkins nightly | Not run yet: the "RAG evals" stage records it as suite "rag"                                                                                   |
 
 The six keyword misses are all questions asked by meaning ("Which job runs only once a week?"); they are
 what the vectors are for. Gate to close R2: recall@5 of at least 80 % with the model on the laptop.
+Passed on 14 Dec: the vectors found five of the six, and the one question still missed is "Which job
+runs only once a week?" (`weekly-job`), whose top three were STATUS.md, a domain summary record and
+the scheduled-job extractor skill.
 
 ## RAG pipeline, Sprint R1: ingest and index (Phase 10, 12 Dec)
 
@@ -322,12 +339,12 @@ decision records), Markdown, TypeScript and JSONL chunkers, Ollama, fake and key
 one `VectorStore` interface on SQLite (FTS5 and vectors in one file, `.aiqa/rag/index.db`) and memory.
 `pnpm aiqa rag index` builds or refreshes the index and `pnpm aiqa rag status` lists what is out of date.
 
-| Check                                       | Where                         | Result                                                                                           |
-| ------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------ |
-| Unit and store contract tests               | CI                            | 54 tests in `packages/rag-engine/tests`, 7 in `packages/cli/tests/rag.test.ts`                   |
-| Full index, fake embedder                   | Linux workspace, Node 22.23   | 459 documents, 1,542 chunks in about 1 s of indexing (3 s with start-up)                         |
-| Re-index after editing one doc              | Linux workspace, Node 22.23   | 1 document changed, 458 skipped, 0.01 s                                                          |
-| Full index and re-index, `nomic-embed-text` | Windows laptop, Ollama on CPU | Not run yet: `AI_ENABLED=true`, `ollama pull nomic-embed-text`, then `pnpm aiqa rag index` twice |
+| Check                                                   | Where                         | Result                                                                                                                |
+| ------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Unit and store contract tests                           | CI                            | 54 tests in `packages/rag-engine/tests`, 7 in `packages/cli/tests/rag.test.ts`                                        |
+| Full index, fake embedder                               | Linux workspace, Node 22.23   | 459 documents, 1,542 chunks in about 1 s of indexing (3 s with start-up)                                              |
+| Re-index after editing one doc                          | Linux workspace, Node 22.23   | 1 document changed, 458 skipped, 0.01 s                                                                               |
+| Full index and re-index, `all-minilm` at 800 characters | Windows laptop, Ollama on CPU | 560 documents, 2,113 chunks in 178.1 s (`rag index --rebuild`); after one edit, 2 chunks embedded, 172 reused, 0.49 s |
 
 Gate to close R1: the tests green in CI, a full index on the laptop under 5 minutes and a re-index after
 one edit under 30 seconds.

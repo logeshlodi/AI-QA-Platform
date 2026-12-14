@@ -89,16 +89,16 @@ pgvector` stay away from a real index.
 
 ## Settings
 
-| Variable             | Default      | Meaning                                                                         |
-| -------------------- | ------------ | ------------------------------------------------------------------------------- |
-| `RAG_ENABLED`        | `false`      | Agents, MCP and the web panel use the index only when true (ADR 0004)           |
-| `RAG_EMBED_MODEL`    | `all-minilm` | The Ollama embedding model; changing it needs `rag index --rebuild`             |
-| `RAG_STORE`          | `sqlite`     | `sqlite`, `memory` or `pgvector`                                                |
-| `RAG_DATABASE_URL`   | none         | Postgres for `RAG_STORE=pgvector`                                               |
-| `RAG_TOP_K`          | `6`          | Sources given to the model                                                      |
-| `RAG_CHUNK_SIZE`     | `800`        | Characters per chunk                                                            |
-| `RAG_MIN_SIMILARITY` | `0.3`        | Below this best match (hybrid mode), "not in the docs" without asking the model |
-| `RAG_AGENTS`         | `all`        | Agents that get the retrieve tool: `all`, `none` or a comma list                |
+| Variable             | Default                  | Meaning                                                                                                   |
+| -------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `RAG_ENABLED`        | `false`                  | Agents, MCP and the web panel use the index only when true (ADR 0004)                                     |
+| `RAG_EMBED_MODEL`    | `all-minilm`             | The Ollama embedding model; changing it needs `rag index --rebuild`                                       |
+| `RAG_STORE`          | `sqlite`                 | `sqlite`, `memory` or `pgvector`                                                                          |
+| `RAG_DATABASE_URL`   | none                     | Postgres for `RAG_STORE=pgvector`                                                                         |
+| `RAG_TOP_K`          | `6`                      | Sources given to the model                                                                                |
+| `RAG_CHUNK_SIZE`     | `800`                    | Characters per chunk                                                                                      |
+| `RAG_MIN_SIMILARITY` | `0.3`                    | Below this best match (hybrid mode), "not in the docs" without asking the model                           |
+| `RAG_AGENTS`         | `planner,healing-review` | Agents that get the retrieve tool: `all`, `none` or a comma list; the default is the laptop A/B's verdict |
 
 ## How it is tested
 
