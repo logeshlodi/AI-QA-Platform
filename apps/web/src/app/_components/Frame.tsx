@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { requireAdmin, requireViewer } from '@/lib/auth';
 import { config } from '@/lib/config';
 import type { Session } from '@/lib/session';
+import { SessionTimer } from './SessionTimer';
 
 export const NAV: NavItem[] = [
   { href: '/', label: 'Overview' },
@@ -34,6 +35,11 @@ export async function Frame({
   const nav = session.roles.includes(config.auth.adminRole) ? [...NAV, ADMIN] : NAV;
   return (
     <AppShell nav={nav} current={current} user={{ name: session.name, signOutHref: '/auth/logout' }}>
+      {/* The sealed session carries its expiry (exp, in seconds) beside what Session names. */}
+      <SessionTimer
+        expiresAt={((session as Session & { exp?: number }).exp ?? 0) * 1000}
+        returnTo={current}
+      />
       {typeof children === 'function' ? children(session) : children}
     </AppShell>
   );

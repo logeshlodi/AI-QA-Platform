@@ -5,6 +5,7 @@ import {
   parseProductCsv,
   PendingOrders,
   PRODUCT_CSV_HEADER,
+  routeOf,
 } from '../src/http-behaviour';
 
 // The pure parts of the HTTP features added for Phase 9: optimistic locking (If-Match), filtering
@@ -122,5 +123,18 @@ describe('PendingOrders', () => {
       true,
       2,
     ]);
+  });
+});
+
+describe('routeOf', () => {
+  it('names the route, never the id, so a metric has one series per route', () => {
+    const id = '0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11';
+    expect(routeOf(`/orders/${id}`)).toBe('/orders/:id');
+    expect(routeOf(`/orders/${id}/status`)).toBe('/orders/:id/status');
+    expect(routeOf(`/customers/${id}/orders?limit=5`)).toBe('/customers/:id/orders');
+    expect(routeOf('/products/MUG-01')).toBe('/products/:sku');
+    expect(routeOf('/products/import')).toBe('/products/import');
+    expect(routeOf('/readyz')).toBe('/readyz');
+    expect(routeOf("/customers/' OR 1=1/orders")).toBe('other');
   });
 });
