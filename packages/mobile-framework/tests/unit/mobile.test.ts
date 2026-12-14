@@ -21,7 +21,13 @@ import {
 } from '../../src/chromedriver';
 import { mobileConfig, PACKAGE_DIR } from '../../src/config';
 import { emulatorArgs, focusedWindow, isErrorDialog } from '../../src/emulator';
-import { formatChecks, installedDrivers, memoryCheck } from '../../src/doctor';
+import {
+  apkPathCheck,
+  formatChecks,
+  installedDrivers,
+  memoryCheck,
+  uiautomator2ServerApk,
+} from '../../src/doctor';
 import { parseAmStart, parseMeminfoPssKb, parseTopCpu } from '../../src/performance';
 import { shellQuote, xpathLiteral } from '../../src/screens/apidemos';
 import { isCardTitle, pickNearestToCentre } from '../../src/screens/demo-app';
@@ -66,6 +72,39 @@ describe('mobileConfig', () => {
       AIQA_MOBILE_VIDEO: 'on',
     });
     expect(config).toMatchObject({ udid: 'emulator-5556', avd: 'pixel', video: 'on' });
+  });
+});
+
+describe('apkPathCheck', () => {
+  const jenkins =
+    'C:\\Users\\Administrator\\AppData\\Local\\Jenkins\\.jenkins\\workspace\\AI-QA-Platform\\node_modules\\.pnpm\\appium-uiautomator2-driver@10.8.0_appium@4.1.0\\node_modules\\appium-uiautomator2-driver\\node_modules\\appium-uiautomator2-server\\apks\\appium-uiautomator2-server-v11.7.6.apk';
+
+  it('fails on Windows past what adb.exe can read, and says how to fix it', () => {
+    expect(jenkins.length).toBe(268);
+    expect(apkPathCheck(jenkins, 'win32')).toMatchObject({
+      ok: false,
+      detail: '268 characters, adb.exe reads at most 259',
+    });
+    expect(apkPathCheck(jenkins, 'win32').fix).toMatch(/customWorkspace/);
+  });
+
+  it('passes a short path on Windows, and any path elsewhere', () => {
+    expect(
+      apkPathCheck(
+        jenkins.replace(
+          'C:\\Users\\Administrator\\AppData\\Local\\Jenkins\\.jenkins\\workspace\\AI-QA-Platform',
+          'C:\\jenkins\\aiqa',
+        ),
+        'win32',
+      ).ok,
+    ).toBe(true);
+    expect(apkPathCheck(jenkins, 'linux').ok).toBe(true);
+  });
+
+  it('finds the server APK the installed driver will hand to adb', () => {
+    expect(uiautomator2ServerApk()).toMatch(
+      /appium-uiautomator2-server[\\/]apks[\\/]appium-uiautomator2-server-v[\d.]+\.apk$/,
+    );
   });
 });
 
