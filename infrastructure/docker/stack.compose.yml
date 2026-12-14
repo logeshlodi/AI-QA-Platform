@@ -246,7 +246,9 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
       - --web.enable-otlp-receiver
-    volumes: ['../kubernetes/aiqa-stack/files/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro']
+    volumes:
+      - '../kubernetes/aiqa-stack/files/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro'
+      - '../kubernetes/aiqa-stack/files/prometheus/synthetic.rules.yml:/etc/prometheus/synthetic.rules.yml:ro'
     ports: ['9090:9090']
     depends_on: [order-service]
 
@@ -264,6 +266,21 @@ services:
   pushgateway:
     image: prom/pushgateway:v1.11.4
     ports: ['9091:9091']
+
+  # Central logs: Alloy reads every container's log from the Docker daemon (read-only socket) and
+  # sends it to Loki, so a line can be found by its request id (tests/faults/error-signals.spec.ts):
+  # http://localhost:3100/loki/api/v1/query_range?query={service="order-service"} |= "<request id>".
+  loki:
+    image: grafana/loki:3.7.4
+    command: ['-config.file=/etc/loki/local-config.yaml']
+    ports: ['3100:3100']
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command: ['run', '/etc/alloy/config.alloy', '--storage.path=/var/lib/alloy/data']
+    volumes:
+      - ./loki/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on: [loki]
 
   grafana:
     image: grafana/grafana:13.2.6
@@ -381,6 +398,7 @@ services:
       TOXIPROXY_URL: http://toxiproxy:8474
       JAEGER_URL: http://jaeger:16686
       PROMETHEUS_URL: http://prometheus:9090
+      LOKI_URL: http://loki:3100
       # Set only to run the demo failure (CI's demo_failure input); empty skips it.
       AIQA_DEMO_FAILURE: ${AIQA_DEMO_FAILURE:-}
     volumes:

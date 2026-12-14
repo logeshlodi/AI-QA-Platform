@@ -31,6 +31,13 @@ export const handlingRetries = meter.createCounter('order_handling_retries', {
   description: 'Retries of an order message while a dependency (Postgres, MongoDB, Kafka) was unreachable',
 });
 
+/**
+ * Every HTTP answer, by method, route (routeOf) and status class: an error shows here as a 4xx or 5xx
+ * step, beside its log line and its trace (tests/faults/error-signals.spec.ts).
+ */
+export const httpResponses = meter.createCounter('http_server_responses', {
+  description: 'HTTP answers, by method, route and status class (2xx, 4xx, 5xx)',
+});
 export const outboxSent = meter.createCounter('outbox_sent', {
   description: 'Outbox rows sent, by kind: kafka, rabbit, payment-void',
 });

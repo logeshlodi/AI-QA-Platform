@@ -70,6 +70,13 @@ the fault is removed after 20 seconds, and again at the end whatever happened. `
 experiments (`--only network-delay,network-loss`), `--orders` the burst size. Each run writes
 `.aiqa/k8s/chaos-<time>.json`.
 
+## Synthetic monitoring
+
+A CronJob (`templates/synthetic.yaml`, every 15 minutes) walks a customer's path through the running
+stack with `scripts/synthetic-stack.mjs` and pushes each step's timing to the Pushgateway; Prometheus's
+rules (`files/prometheus/synthetic.rules.yml`) fire `SyntheticProbeFailing` and `SyntheticProbeSilent`.
+By hand: `AIQA_PUSHGATEWAY=http://localhost:9091 pnpm synthetic:stack`.
+
 ## In GitHub Actions
 
 `.github/workflows/kubernetes.yml` does the same on a GitHub runner every night (and from the Actions
