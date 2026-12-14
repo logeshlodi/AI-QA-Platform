@@ -143,6 +143,10 @@ jobs:
         run: pnpm stack:backup-check
       # Keycloak rotates refresh tokens realm-wide, so it is on only for this step, after the suites:
       # the rotation specs, then the web app's sign-in suite, then the realm's settings put back.
+      # The suites above ran as root in the test container; the rotation specs run on the runner and
+      # write to the same report folders, so those are handed back first.
+      - name: Give the suites' output back to the runner user
+        run: sudo chown -R "$(id -u):$(id -g)" .aiqa packages/data-framework
       - name: Refresh-token rotation (on for these tests only)
         run: pnpm test:rotation
       - name: Order service logs
