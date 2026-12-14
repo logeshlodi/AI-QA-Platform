@@ -151,8 +151,32 @@ pipeline {
       // wrong with the device.
       options { timeout(time: 75, unit: 'MINUTES') }
       steps {
-        bat 'node_modules\\.bin\\pnpm.cmd mobile doctor'
+        // Apps first: doctor checks every app it will install, and the previous release (for the
+        // upgrade test) was missing from this workspace, so doctor failed on what the next step fetches.
         bat 'node_modules\\.bin\\pnpm.cmd mobile apps'
+        // The emulator needs 5 GB free. After the data stage Docker's VM still holds its file cache,
+        // and Ollama may still hold a model from the agents' nightly: build #120 found 4.2 GB free on
+        // a 32 GB machine. Unload the models, have the VM drop its cache (autoMemoryReclaim in
+        // .wslconfig then gives it back to Windows), and wait up to three minutes for the memory.
+        powershell '''
+          try {
+            (Invoke-RestMethod http://127.0.0.1:11434/api/ps -TimeoutSec 5).models | ForEach-Object {
+              $body = @{ model = $_.name; keep_alive = 0 } | ConvertTo-Json
+              Invoke-RestMethod http://127.0.0.1:11434/api/generate -Method Post -Body $body -ContentType 'application/json' | Out-Null
+              Write-Host "Unloaded $($_.name) from Ollama"
+            }
+          } catch { Write-Host 'Ollama is not running: nothing to unload' }
+          wsl -d docker-desktop -u root sh -c 'sync; echo 3 > /proc/sys/vm/drop_caches' 2>$null
+          $deadline = (Get-Date).AddMinutes(3)
+          do {
+            $free = (Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB
+            if ($free -ge 5) { break }
+            Start-Sleep -Seconds 10
+          } while ((Get-Date) -lt $deadline)
+          Write-Host ('Free memory for the emulator: {0:N1} GB' -f $free)
+          exit 0
+        '''
+        bat 'node_modules\\.bin\\pnpm.cmd mobile doctor'
         // Headless on the software renderer: Jenkins runs as a service with no desktop, where a
         // windowed emulator renders so slowly that Android's System UI stops responding.
         bat 'node_modules\\.bin\\pnpm.cmd mobile emulator --wait --no-window'

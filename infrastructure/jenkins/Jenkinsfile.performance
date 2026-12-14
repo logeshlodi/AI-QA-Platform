@@ -143,12 +143,16 @@ pipeline {
       steps {
         withEnv(["PATH+DOCKER=${env.DOCKER_BIN}"]) {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            try {
-              bat 'node_modules\\.bin\\pnpm.cmd k8s:up'
-              bat 'node_modules\\.bin\\pnpm.cmd k8s:test load browser'
-            } finally {
-              // Stopped, not deleted: images and data stay, and the next k8s:up takes a minute.
-              bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd k8s:stop')
+            // try/finally is Groovy, not a declarative step: it has to sit inside script {}, or
+            // Jenkins refuses the whole Jenkinsfile before the build starts ("Expected a step").
+            script {
+              try {
+                bat 'node_modules\\.bin\\pnpm.cmd k8s:up'
+                bat 'node_modules\\.bin\\pnpm.cmd k8s:test load browser'
+              } finally {
+                // Stopped, not deleted: images and data stay, and the next k8s:up takes a minute.
+                bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd k8s:stop')
+              }
             }
           }
         }

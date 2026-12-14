@@ -11,7 +11,8 @@
 //     that stays, and their uncommitted messages are handled there;
 //   - three replicas are not slower than one. On the one-node kind cluster they share one machine and
 //     one Postgres, so the gate is "no slowdown" (ratio >= 0.8 by default), not a linear speed-up; the
-//     ratio is recorded so a bigger cluster can raise the bar.
+//     ratio is recorded so a bigger cluster can raise the bar. Each phase is warmed up first
+//     (DEFAULTS.warmupOrders), so the ratio compares replicas at work, not replicas starting up.
 //
 //   pnpm k8s:scale                    against the kind cluster (pnpm k8s:up first)
 //   node scripts/k8s-scale.mjs --orders 1200 --concurrency 24 --min-ratio 0.8
@@ -35,6 +36,20 @@ export const DEFAULTS = {
   minRatio: 0.8,
   /** Each replica's least share of the orders when there are three: a third would be perfect. */
   minShare: 0.15,
+  /**
+   * Orders sent, untimed, before each timed burst. A replica that has just started pays its first
+   * Kafka send (about a second, measured) and its first database connections; without a warm-up the
+   * three-replica phase timed two cold replicas against one warm one, and the ratio swung between
+   * 0.65 and 0.84 on GitHub's runners. The gate compares replicas at work, not starting up.
+   */
+  warmupOrders: 120,
+  /**
+   * Products a burst is spread over. With one product every reservation locks the same stock row,
+   * so three replicas queued on that one lock and ran at 0.65x to 0.79x of one replica: that measured
+   * a hot row, not scaling. Real traffic spreads over products. Each still gets exactly as much
+   * stock as it has orders, so a lost or doubled order still shows.
+   */
+  products: 12,
   phaseTimeoutMs: 300_000,
 };
 
@@ -277,10 +292,23 @@ async function decided(o, ids, started) {
 async function phase(o, cluster, token, name, { replicas, scaleTo }) {
   console.log(`> ${name}`);
   await cluster.scale(replicas);
-  const sku = `SCALE-${Date.now()}`;
-  await addProduct(o, token, sku, o.orders);
+  if (o.warmupOrders > 0) {
+    const warmSku = `SCALE-WARM-${Date.now()}`;
+    await addProduct(o, token, warmSku, o.warmupOrders);
+    const warm = Array.from({ length: o.warmupOrders }, () => newOrder(warmSku));
+    const ok = await pool(warm, o.concurrency, (order) => place(o, order));
+    await decided(
+      o,
+      warm.filter((_, i) => ok[i]).map((x) => x.id),
+      Date.now(),
+    );
+  }
+  const stamp = Date.now();
+  const skus = Array.from({ length: o.products }, (_, i) => `SCALE-${stamp}-${i}`);
+  const orders = Array.from({ length: o.orders }, (_, i) => newOrder(skus[i % skus.length]));
+  for (const sku of skus)
+    await addProduct(o, token, sku, orders.filter((x) => x.lines[0].sku === sku).length);
   const before = cluster.confirmedByPod();
-  const orders = Array.from({ length: o.orders }, () => newOrder(sku));
   const started = Date.now();
   let scaled = false;
   const accepted = await pool(orders, o.concurrency, async (order, i) => {
