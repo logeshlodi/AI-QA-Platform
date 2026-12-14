@@ -131,6 +131,7 @@ describe('quality evals', () => {
       'planner',
       'requirement',
       'execution',
+      'bug',
     ]);
     for (const q of QUALITY_EVALS) {
       expect(q.rubric.length).toBeGreaterThanOrEqual(3);

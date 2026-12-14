@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   A11Y_SYSTEM,
   API_SYSTEM,
+  BUG_SYSTEM,
   DATA_SYSTEM,
   EXECUTION_SYSTEM,
   EXPLORE_SYSTEM,
@@ -27,6 +28,7 @@ import {
 const SYSTEM_PROMPTS = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
+  bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
   execution: EXECUTION_SYSTEM,
   explore: EXPLORE_SYSTEM,

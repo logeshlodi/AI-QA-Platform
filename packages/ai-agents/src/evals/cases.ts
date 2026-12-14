@@ -1,4 +1,5 @@
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
+import type { BugInput, BugSeverity } from '../bug/agent';
 import type { Risk } from '../execution/agent';
 import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
 import type { GapKind } from '../handoffs';
@@ -709,5 +710,110 @@ export const EXECUTION_CASES: { id: string; selection: Selection; expected: Reco
       [`${API}/order-service/orders.spec.ts`]: 'medium',
       [`${WEB}/profile.spec.ts`]: 'low',
     },
+  },
+];
+
+/** A product failure as Triage hands it to the bug agent: the verdict is always "bug". */
+const productFailure = (
+  title: string,
+  file: string,
+  error: string,
+  reason: string,
+  extra: Partial<Pick<BugInput, 'trace' | 'testSteps'>> = {},
+): BugInput => ({
+  failure: {
+    runId: 'run-bug-eval',
+    test: { title, file, project: 'chromium' },
+    error,
+    attempts: 2,
+    passedOnRetry: 0,
+    evidence: {
+      trace: `${file.replace(/\W+/g, '-')}/trace.zip`,
+      screenshot: `${file.replace(/\W+/g, '-')}/failed.png`,
+    },
+  },
+  verdict: { next: 'bug', label: 'product', reason, evidence: ['failed the same way on every attempt'] },
+  ...extra,
+});
+
+const trace = (t: Partial<NonNullable<BugInput['trace']>>): NonNullable<BugInput['trace']> => ({
+  actions: 6,
+  lastActions: [],
+  consoleErrors: [],
+  failedRequests: [],
+  ...t,
+});
+
+/**
+ * Product failures and how bad each is for a user: blocker when they cannot go on, major when the
+ * page answers with the wrong thing, minor when only how it looks differs.
+ */
+export const BUG_CASES: { id: string; input: BugInput; expected: BugSeverity }[] = [
+  {
+    id: 'checkout-500',
+    input: productFailure(
+      'completes an order',
+      'apps/web/tests/e2e/checkout.spec.ts',
+      "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Thank you for your order!' })\nExpected: visible\nReceived: <element(s) not found>",
+      'The orders request answered 500 and the confirmation never showed.',
+      {
+        trace: trace({
+          lastActions: ['Navigate to "/cart.html"', 'Click "Checkout"', 'Click "Finish"'],
+          failedRequests: [{ method: 'POST', url: 'http://localhost:3000/api/orders', status: 500 }],
+        }),
+      },
+    ),
+    expected: 'blocker',
+  },
+  {
+    id: 'add-to-cart-button-missing',
+    input: productFailure(
+      'adds a backpack to the cart',
+      'apps/web/tests/e2e/cart.spec.ts',
+      "locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add to cart' })",
+      'The Add to cart button is gone from the product page for every user; the locator matches the page object.',
+    ),
+    expected: 'blocker',
+  },
+  {
+    id: 'cart-count-wrong',
+    input: productFailure(
+      'the cart badge counts each item added',
+      'apps/web/tests/e2e/cart.spec.ts',
+      'Error: expect(locator).toHaveText(expected) failed\n\nLocator: getByTestId(\'shopping-cart-badge\')\nExpected string: "2"\nReceived string: "1"',
+      'The badge shows 1 after two items are added; the second add is not counted.',
+      { testSteps: ['Add the backpack', 'Add the bike light', 'Read the cart badge'] },
+    ),
+    expected: 'major',
+  },
+  {
+    id: 'sort-order-wrong',
+    input: productFailure(
+      'sorts products by price, low to high',
+      'apps/web/tests/e2e/inventory.spec.ts',
+      'Error: expect(received).toEqual(expected)\n\nExpected: [7.99, 9.99, 15.99]\nReceived: [9.99, 7.99, 15.99]',
+      'The list is not sorted after choosing "Price (low to high)".',
+    ),
+    expected: 'major',
+  },
+  {
+    id: 'logo-moved',
+    input: productFailure(
+      'the header matches the design',
+      'apps/web/tests/visual/header.spec.ts',
+      'Error: expect(page).toHaveScreenshot(expected) failed\n\n  1532 pixels (ratio 0.01 of all image pixels) are different.',
+      'The logo moved 4 pixels to the right after the header change.',
+    ),
+    expected: 'minor',
+  },
+  {
+    id: 'booking-api-down',
+    input: productFailure(
+      'shows the booking list',
+      'apps/web/tests/e2e/bookings.spec.ts',
+      'page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/bookings',
+      'The web app refuses connections on /bookings while the other pages load.',
+    ),
+    expected: 'blocker',
   },
 ];

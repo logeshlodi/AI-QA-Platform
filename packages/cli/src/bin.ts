@@ -90,6 +90,9 @@ import {
 } from './commands/agents';
 import {
   buildTriageContexts,
+  bugInputOf,
+  reportBug,
+  writeBugReport,
   readTraceSummary,
   chooseJudge,
   chooseModel,
@@ -507,6 +510,59 @@ agents
       });
     }
     console.log(formatTriage(items, model.label));
+  });
+
+agents
+  .command('bug')
+  .description(
+    'a Markdown bug report, with its evidence, for each failure of a run that Triage calls product',
+  )
+  .option('--run <id>', 'a recorded run id (default: the latest run of the suite)')
+  .option('--suite <suite>', 'the suite whose latest run to read', 'ui')
+  .option('--limit <n>', 'at most this many failures to triage', positiveInt, 10)
+  .option('--out <dir>', 'the folder the reports go to, inside the repository', '.aiqa/bugs')
+  .action(async (opts: { run?: string; suite: string; limit: number; out: string }) => {
+    const outDir = insideDir(REPO_ROOT, opts.out);
+    const runs = loadRuns();
+    const latest = runs
+      .filter((r) => r.run.suite === opts.suite)
+      .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt))
+      .at(-1);
+    const runId = opts.run ?? latest?.run.id;
+    if (!runId) return console.log(`No recorded "${opts.suite}" run. Run "pnpm test:${opts.suite}" first.`);
+    const env = loadEnv();
+    const model = chooseModel(env);
+    const log = new JsonlRunLog();
+    const written: string[] = [];
+    for (const ctx of buildTriageContexts(runs, runId).slice(0, opts.limit)) {
+      if (ctx.tracePath && fs.existsSync(ctx.tracePath)) ctx.trace = readTraceSummary(ctx.tracePath);
+      const verdict = await triage(ctx, {
+        model,
+        log,
+        memory: new JsonlDecisionStore(),
+        retriever: agentRetriever('triage', env),
+        maxToolCalls: env.AGENT_MAX_TOOL_CALLS,
+        timeoutMs: env.AGENT_TIMEOUT_MS,
+      });
+      // Playwright saves the failure screenshot beside the trace, when the suite keeps one.
+      const screenshot = ctx.tracePath && path.join(path.dirname(ctx.tracePath), 'test-failed-1.png');
+      const input = bugInputOf(ctx, verdict, screenshot && fs.existsSync(screenshot) ? { screenshot } : {});
+      if (!input) {
+        console.log(`skip  ${ctx.title}: Triage says ${verdict.label}, not product`);
+        continue;
+      }
+      const report = await reportBug(input, { model, log, timeoutMs: env.AGENT_TIMEOUT_MS });
+      const file = writeBugReport(outDir, report);
+      written.push(file);
+      console.log(
+        `bug   ${report.severity.padEnd(7)} ${report.title}\n      ${path.relative(REPO_ROOT, file)} (${report.source})`,
+      );
+    }
+    console.log(
+      written.length
+        ? `\n${written.length} bug report(s) in ${path.relative(REPO_ROOT, outDir) || '.'}. Filing them in a tracker is yours.`
+        : `\nNo product failures in run ${runId}, so no bug reports.`,
+    );
   });
 
 agents

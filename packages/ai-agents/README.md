@@ -17,6 +17,7 @@ set of tools, a plain-code answer when no model is configured, and an eval with 
 | Run reporter   | A run summary whose every number is checked against the history       | A template                        | `src/reporter`    |
 | Test selection | The specs a change can affect, riskiest first, each with its reason   | Import graph, impact map, history | `src/selection`   |
 | Spec review    | Changed specs against CONTRIBUTING's standards, by line               | The rules, with line numbers      | `src/review`      |
+| Bug            | A product failure as a Markdown bug report with its evidence          | The report from the run's facts   | `src/bug`         |
 | Requirement    | A story's conditions, gaps and questions, and what covers each one    | The parser's questions            | `src/requirement` |
 | Execution      | The selected specs run riskiest first, failures handed to Triage      | Risk from reasons and history     | `src/execution`   |
 

@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { a11yOutputSchema } from './a11y/agent';
 import { opCasesSchema } from './api/agent';
+import { bugOutputSchema } from './bug/agent';
 import { dataOutputSchema } from './data/agent';
 import { executionOutputSchema } from './execution/agent';
 import { exploreOutputSchema } from './explore/agent';
@@ -32,6 +33,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
     statuses: [202, 400],
     secured: true,
   }),
+  bug: bugOutputSchema,
   data: dataOutputSchema,
   execution: executionOutputSchema,
   explore: exploreOutputSchema,
