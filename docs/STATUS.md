@@ -197,10 +197,18 @@ Sprint A1 (agent runtime patterns) is built. On `main`: workflow runs (plans of 
 checkpoint after every step, resume, re-planning, approval per risky step with its evidence), the
 critic with one retry, the supervisor with sub-agents in a shared budget, `gen_ai.*` tracing to
 `.aiqa/agents/spans.jsonl` and an OTLP endpoint, and the read-only agents (`diagnose_flaky`,
-`parse_story`) as MCP tools. In review: `aiqa agents workflow` with `--resume` and `--list` on the
-command line, and a trace per workflow run with a span per step. The first half of A1's gate (a run
-stopped after step two resumes with the same result) passes in the unit tests. The second half, the
-run's trace in Tempo through `pnpm stack:test`, needs the laptop.
+`parse_story`) as MCP tools, `aiqa agents workflow` with `--resume` and `--list` on the command
+line, and a trace per workflow run with a span per step. The first half of A1's gate (a run stopped
+after step two resumes with the same result) passes in the unit tests. The second half, the run's
+trace in Tempo through `pnpm stack:test`, needs the laptop.
+
+Sprint A2 (four new agents) is in review, one pull request each: the Requirement agent (#91), the
+Execution agent (#92, `aiqa agents execute` runs only the tests a change touches), the Bug agent (#93,
+`aiqa agents bug` writes a Markdown bug report for each failure triage calls a product bug) and the
+Release agent (#94, `aiqa agents release` turns the gate results into a go or no-go note; shipping
+stays a person's decision). Each has a rules-only path, a versioned prompt, an output contract and an
+eval set. The gate's model half (`pnpm aiqa agents eval <agent>` and `pnpm aiqa agents judge <agent>`
+with Ollama) needs the laptop.
 
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 
