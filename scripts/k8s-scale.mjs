@@ -43,6 +43,13 @@ export const DEFAULTS = {
    * 0.65 and 0.84 on GitHub's runners. The gate compares replicas at work, not starting up.
    */
   warmupOrders: 120,
+  /**
+   * Products a burst is spread over. With one product every reservation locks the same stock row,
+   * so three replicas queued on that one lock and ran at 0.65x to 0.79x of one replica: that measured
+   * a hot row, not scaling. Real traffic spreads over products. Each still gets exactly as much
+   * stock as it has orders, so a lost or doubled order still shows.
+   */
+  products: 12,
   phaseTimeoutMs: 300_000,
 };
 
@@ -296,10 +303,12 @@ async function phase(o, cluster, token, name, { replicas, scaleTo }) {
       Date.now(),
     );
   }
-  const sku = `SCALE-${Date.now()}`;
-  await addProduct(o, token, sku, o.orders);
+  const stamp = Date.now();
+  const skus = Array.from({ length: o.products }, (_, i) => `SCALE-${stamp}-${i}`);
+  const orders = Array.from({ length: o.orders }, (_, i) => newOrder(skus[i % skus.length]));
+  for (const sku of skus)
+    await addProduct(o, token, sku, orders.filter((x) => x.lines[0].sku === sku).length);
   const before = cluster.confirmedByPod();
-  const orders = Array.from({ length: o.orders }, () => newOrder(sku));
   const started = Date.now();
   let scaled = false;
   const accepted = await pool(orders, o.concurrency, async (order, i) => {
