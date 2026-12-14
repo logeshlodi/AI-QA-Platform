@@ -175,3 +175,5 @@ catalog:
   '@commitlint/config-conventional': 21.3.0
   # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
   '@bufbuild/buf': 1.76.0
+  # Component tests of the order service on a real Postgres in a throwaway container (MIT)
+  '@testcontainers/postgresql': 12.2.2
