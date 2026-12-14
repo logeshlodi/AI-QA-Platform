@@ -740,7 +740,7 @@ importers:
         version: 2.4.3
       jose:
         specifier: 'catalog:'
-        version: 6.2.19
+        version: 6.3.1
       mongodb:
         specifier: 'catalog:'
         version: 7.10.0
