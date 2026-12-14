@@ -125,6 +125,16 @@ describe('ApiChecks', () => {
     expect(violation).toMatch(/^GET \/orders\/slow → 404 — \d+ ms breaks "within 4 × its 200 ms objective"/);
   });
 
+  it('leaves slow calls out, but keeps schema problems, when asked for the contract only', async () => {
+    const c = checks();
+    await c.wrap(fakeRequest(response(404, {}), 850)).get('/orders/slow');
+    await c.wrap(fakeRequest(response(200, { id: 'a', status: 'pending' }))).get('/orders/a');
+    expect(await c.violations()).toHaveLength(2);
+    const contractOnly = await c.violations({ latency: false });
+    expect(contractOnly).toHaveLength(1);
+    expect(contractOnly[0]).toMatch(/^GET \/orders\/a → 200 — 200 body \/status/);
+  });
+
   it('does not check a path the service does not document, or members that are not calls', async () => {
     const c = checks();
     const api = c.wrap(fakeRequest(response(404, 'nope', 'text/plain')));

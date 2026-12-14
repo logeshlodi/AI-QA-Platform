@@ -37,6 +37,7 @@
   },
   "devDependencies": {
     "@seriousme/openapi-schema-validator": "catalog:",
+    "@testcontainers/postgresql": "catalog:",
     "@types/pg": "catalog:",
     "@types/ws": "catalog:",
     "ajv": "catalog:",

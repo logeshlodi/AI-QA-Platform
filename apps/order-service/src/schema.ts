@@ -1,11 +1,23 @@
 /**
- * The order service's Postgres schema. The service applies it at start-up (db.ts, migrate()), so
- * every statement must be safe to run again on a database that already has it; the data suite
- * (packages/data-framework/tests/postgres/migrations.spec.ts) applies it a second time, and to an
- * empty schema, to prove that. It lives in its own module, with no imports, so tests can read it
- * without opening any connection.
+ * The order service's Postgres schema, as numbered migrations, each with an up and a down
+ * (migrations.ts applies them and records each in schema_migrations). Every up is safe to run again
+ * on a database that already has it, so a database made before migrations were numbered is brought
+ * under them by simply running them. POSTGRES_SCHEMA is every up in order: the data suite applies it
+ * to the live database and to an empty schema (migrations.spec.ts). This module has no imports, so
+ * tests can read it without opening any connection.
  */
-export const POSTGRES_SCHEMA = `
+export interface Migration {
+  id: number;
+  name: string;
+  up: string;
+  down: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    id: 1,
+    name: 'orders, order lines and products',
+    up: `
   CREATE TABLE IF NOT EXISTS products (
     sku         TEXT PRIMARY KEY,
     name        TEXT NOT NULL,
@@ -32,6 +44,18 @@ export const POSTGRES_SCHEMA = `
   -- A customer's orders, newest first (GET /customers/{id}/orders): an index scan, never a sort,
   -- however many orders there are (the volume profile seeds a million).
   CREATE INDEX IF NOT EXISTS orders_customer_recent ON orders (customer_id, created_at DESC, id DESC);
+`,
+    // Lines first: they reference orders.
+    down: `
+  DROP TABLE IF EXISTS order_lines;
+  DROP TABLE IF EXISTS orders;
+  DROP TABLE IF EXISTS products;
+`,
+  },
+  {
+    id: 2,
+    name: 'transactional outbox',
+    up: `
   -- The transactional outbox (outbox.ts): every announcement of a decided order is a row written in
   -- the order's own transaction, sent afterwards by the relay.
   CREATE TABLE IF NOT EXISTS outbox (
@@ -50,7 +74,14 @@ export const POSTGRES_SCHEMA = `
   );
   -- The relay reads only what is still to send: a small partial index, however long the table grows.
   CREATE INDEX IF NOT EXISTS outbox_pending ON outbox (id) WHERE sent_at IS NULL AND failed_at IS NULL;
-`;
+`,
+    down: `
+  DROP TABLE IF EXISTS outbox;
+`,
+  },
+];
+
+export const POSTGRES_SCHEMA = MIGRATIONS.map((m) => m.up).join('\n');
 
 /**
  * One page of a customer's orders, newest first, starting after a cursor ($2, $3) when there is
