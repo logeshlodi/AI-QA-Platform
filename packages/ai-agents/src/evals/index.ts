@@ -9,6 +9,7 @@ import type { ModelChoice } from '../model';
 import type { Retriever } from '../retrieve';
 import { planPage } from '../planner/agent';
 import { reportRun } from '../reporter/agent';
+import { analyseStory } from '../requirement/agent';
 import { runTriageEval } from '../triage/eval';
 import {
   A11Y_CASES,
@@ -16,6 +17,7 @@ import {
   HEAL_CASES,
   PLANNER_SNAPSHOTS,
   REPORTER_CASES,
+  REQUIREMENT_CASES,
   REVIEW_CASES,
 } from './cases';
 import { reviewSpec } from '../review/agent';
@@ -250,6 +252,24 @@ export const AGENT_EVALS: AgentEval[] = [
                     Math.abs(f.line - (c.expected as { line: number }).line) <= 1,
                 );
           return { label: pass(ok), source: 'model' };
+        },
+      ),
+  },
+  {
+    agent: 'requirement',
+    gate: 0.8,
+    measures:
+      "5 stories whose gaps match a QA engineer's labels and whose questions the model wording keeps (condition named, no new numbers)",
+    modelCalls: 5,
+    run: (ctx) =>
+      runEval(
+        cases(REQUIREMENT_CASES, (c) => c.id),
+        async (c) => {
+          const report = await analyseStory(c.story, ctx);
+          const found = report.conditions.gaps.map((g) => [g.kind, g.conditionId].filter(Boolean).join(' '));
+          const expected = c.gaps.map((g) => g.filter(Boolean).join(' '));
+          const gapsRight = JSON.stringify(found) === JSON.stringify(expected);
+          return { label: pass(gapsRight && report.source === 'model'), source: report.source };
         },
       ),
   },

@@ -119,6 +119,8 @@ import {
   renderApiSpec,
   reportRun,
   runFacts,
+  analyseStory,
+  renderRequirement,
   parsePlan,
   planPage,
   reviewHeals,
@@ -1007,6 +1009,28 @@ agents
     });
     console.log(report.markdown);
     if (report.reason) console.error(`\n(template used: ${report.reason})`);
+  });
+
+agents
+  .command('requirement')
+  .description(
+    "a story's testable conditions, its gaps with one question each, and what in the repository covers each condition",
+  )
+  .requiredOption('--story <file>', 'the story: Gherkin, Markdown or plain text, inside the repository')
+  .action(async (opts: { story: string }) => {
+    const env = loadEnv();
+    const story = fs.readFileSync(insideDir(REPO_ROOT, opts.story), 'utf8');
+    // The search runs only with RAG on and an index built; without it coverage is reported as unknown.
+    const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
+    const report = await analyseStory(story, {
+      model: chooseModel(env),
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+      ...(found?.retriever ? { retriever: found.retriever } : {}),
+    });
+    console.log(renderRequirement(report));
+    if (report.reason) console.error(`\n(rule-written questions: ${report.reason})`);
+    if (env.RAG_ENABLED && !found?.retriever) console.error(`(no search: ${found?.reason ?? 'no index'})`);
   });
 
 agents

@@ -3,7 +3,8 @@ import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
 import { planPage } from '../planner/agent';
 import { reportRun, type RunFacts } from '../reporter/agent';
-import { PLANNER_SNAPSHOTS, REPORTER_CASES } from './cases';
+import { analyseStory } from '../requirement/agent';
+import { PLANNER_SNAPSHOTS, REPORTER_CASES, REQUIREMENT_CASES } from './cases';
 
 /**
  * Quality evals: an agent's prose scored by a judge model against a rubric (see `judge.ts`). They
@@ -65,8 +66,14 @@ const reporterTask = (facts: RunFacts) =>
 const plannerTask = (s: (typeof PLANNER_SNAPSHOTS)[number]) =>
   `Write a test plan for the page at ${s.url}, from its accessibility tree: scenarios with numbered steps and expected results.\n<accessibility-tree>\n${s.snapshot}\n</accessibility-tree>`;
 
+const requirementTask = (story: string) =>
+  `Write the questions a QA engineer would ask the product owner about this story before testing it: one per gap, each answerable in a few words.\n<story>\n${story}\n</story>`;
+
+const numbered = (questions: string[]) => questions.map((q, i) => `${i + 1}. ${q}`).join('\n');
+
 const PRODUCT_BUG = REPORTER_CASES.find((c) => c.id === 'one-product-bug')!.facts;
 const LOGIN = PLANNER_SNAPSHOTS.find((s) => s.id === 'login')!;
+const CHECKOUT_STORY = REQUIREMENT_CASES.find((c) => c.id === 'checkout-details')!.story;
 
 export const QUALITY_EVALS: QualityEval[] = [
   {
@@ -164,6 +171,55 @@ Expected: login works.
 ### 3. Test the page again
 1. Open the page and check it.
 Expected: the page works correctly.`,
+    },
+  },
+  {
+    agent: 'requirement',
+    measures: "questions a product owner can answer quickly, each about one gap in the story's own words",
+    gate: 3.5,
+    rubric: [
+      {
+        id: 'specific',
+        question:
+          'Is each question about this story, in its own words (its users, pages, fields), not a generic one?',
+      },
+      { id: 'one-thing', question: 'Does each question ask one thing that a short answer settles?' },
+      {
+        id: 'traceable',
+        question:
+          'Does each question say which acceptance criterion it is about (AC1, AC2 ...) when it is about one?',
+      },
+      {
+        id: 'neutral',
+        question: 'Does it ask without answering for the product owner or proposing a design?',
+      },
+    ],
+    cases: REQUIREMENT_CASES.map((c) => ({
+      id: c.id,
+      task: requirementTask(c.story),
+      produce: async (ctx) => {
+        const report = await analyseStory(c.story, {
+          model: ctx.model,
+          log: ctx.log,
+          timeoutMs: ctx.timeoutMs,
+        });
+        return report.source === 'model'
+          ? { text: numbered(report.conditions.questions) }
+          : { reason: report.reason ?? 'the model gave no questions' };
+      },
+    })),
+    calibration: {
+      task: requirementTask(CHECKOUT_STORY),
+      good: numbered([
+        'In AC2, what should the shopper see when the postal code has fewer than 3 or more than 10 characters?',
+        'In AC3, how soon after the shopper clicks Continue counts as "quickly"?',
+        'What should the shopper see when a required field (first name, last name or postal code) is left empty?',
+      ]),
+      poor: numbered([
+        'Have all the requirements been fully defined and agreed by all stakeholders?',
+        'Should we also consider performance, security, accessibility and localisation, and if so which standards apply and who will sign them off?',
+        'Is the story ready for development?',
+      ]),
     },
   },
 ];
