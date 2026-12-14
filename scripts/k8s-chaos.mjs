@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { newOrder } from './k8s-scale.mjs';
+import { adminToken, newOrder, pool } from './k8s-scale.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -157,21 +157,6 @@ function run(command, args, { allowFail = false } = {}) {
   return result.stdout ?? '';
 }
 
-/** Runs `work` over `items` with at most `limit` at a time; returns the results in order. */
-async function pool(items, limit, work) {
-  const results = new Array(items.length);
-  let next = 0;
-  await Promise.all(
-    Array.from({ length: Math.min(limit, items.length) }, async () => {
-      while (next < items.length) {
-        const i = next++;
-        results[i] = await work(items[i], i);
-      }
-    }),
-  );
-  return results;
-}
-
 class Cluster {
   constructor(o) {
     this.o = o;
@@ -227,20 +212,6 @@ class Cluster {
     }
     throw new Error(`${command.join(' ')} in ${pod} did not finish in 120 s`);
   }
-}
-
-async function adminToken(tokenUrl) {
-  const response = await fetch(tokenUrl, {
-    method: 'POST',
-    body: new URLSearchParams({
-      grant_type: 'client_credentials',
-      client_id: 'catalog-admin-cli',
-      // The local test realm's published, dev-only secret (infrastructure/docker/keycloak).
-      client_secret: 'dev-only-catalog-admin-cli-secret',
-    }),
-  });
-  if (!response.ok) throw new Error(`Keycloak refused a catalog-admin token: HTTP ${response.status}`);
-  return (await response.json()).access_token;
 }
 
 /**
