@@ -5,3 +5,4 @@ export * from './commands/quiz';
 export * from './commands/agents';
 export * from './commands/rag';
 export * from './commands/workflow';
+export * from './commands/execute';

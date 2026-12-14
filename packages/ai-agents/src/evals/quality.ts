@@ -1,9 +1,11 @@
+import { planExecution, renderExecutionPlan } from '../execution/agent';
 import { judge, judgeIsDiscriminating, type Criterion, type Judgement } from '../judge';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
 import { planPage } from '../planner/agent';
 import { reportRun, type RunFacts } from '../reporter/agent';
-import { PLANNER_SNAPSHOTS, REPORTER_CASES } from './cases';
+import { EXECUTION_CASES, PLANNER_SNAPSHOTS, REPORTER_CASES } from './cases';
+import type { Selection } from '../selection/impact';
 
 /**
  * Quality evals: an agent's prose scored by a judge model against a rubric (see `judge.ts`). They
@@ -65,8 +67,16 @@ const reporterTask = (facts: RunFacts) =>
 const plannerTask = (s: (typeof PLANNER_SNAPSHOTS)[number]) =>
   `Write a test plan for the page at ${s.url}, from its accessibility tree: scenarios with numbered steps and expected results.\n<accessibility-tree>\n${s.snapshot}\n</accessibility-tree>`;
 
+const executionTask = (s: Selection) =>
+  `Rate the risk of each spec picked for this change (high, medium or low) with one reason each, riskiest first, so the run finds a broken change early.\n<changed-files>\n${s.changed.join('\n')}\n</changed-files>\n<selected>\n${JSON.stringify(
+    s.selected.map((x) => ({ spec: x.spec, reasons: x.reasons, history: x.history })),
+    null,
+    2,
+  )}\n</selected>`;
+
 const PRODUCT_BUG = REPORTER_CASES.find((c) => c.id === 'one-product-bug')!.facts;
 const LOGIN = PLANNER_SNAPSHOTS.find((s) => s.id === 'login')!;
+const CART_CHANGE = EXECUTION_CASES.find((c) => c.id === 'cart-page-change')!.selection;
 
 export const QUALITY_EVALS: QualityEval[] = [
   {
@@ -164,6 +174,65 @@ Expected: login works.
 ### 3. Test the page again
 1. Open the page and check it.
 Expected: the page works correctly.`,
+    },
+  },
+  {
+    agent: 'execution',
+    measures:
+      'run plans whose order and reasons a reviewer would accept: riskiest first, each reason tied to the change',
+    gate: 3.5,
+    rubric: [
+      {
+        id: 'linked',
+        question:
+          'Does each reason name the link between the spec and the change (a file, a feature or the run history)?',
+      },
+      {
+        id: 'risk-justified',
+        question:
+          'Is each risk level justified by that link: direct use or recent failures high, shared code only low?',
+      },
+      {
+        id: 'order',
+        question: 'Would running the specs in this order find a broken change as early as possible?',
+      },
+      { id: 'concise', question: 'Is it short, one sentence per spec, with nothing a reviewer would skip?' },
+    ],
+    cases: EXECUTION_CASES.map((c) => ({
+      id: c.id,
+      task: executionTask(c.selection),
+      produce: async (ctx) => {
+        const plan = await planExecution(c.selection, {
+          model: ctx.model,
+          log: ctx.log,
+          timeoutMs: ctx.timeoutMs,
+        });
+        return plan.source === 'model'
+          ? { text: renderExecutionPlan(plan) }
+          : { reason: plan.reason ?? 'the model gave no ratings' };
+      },
+    })),
+    calibration: {
+      task: executionTask(CART_CHANGE),
+      good: `## High risk, run first
+
+- \`apps/web/tests/e2e/cart.spec.ts\`: it imports the changed cart page directly.
+
+## Medium risk, run next
+
+- \`apps/web/tests/e2e/checkout.spec.ts\`: it reaches the cart page through the checkout flow.
+
+## Low risk, run last
+
+- \`apps/web/tests/e2e/login.spec.ts\`: it loads the cart page only through the shared fixtures, and its 20 runs are clean.`,
+      poor: `## High risk, run first
+
+- \`apps/web/tests/e2e/login.spec.ts\`: login is important.
+- \`apps/web/tests/e2e/checkout.spec.ts\`: checkout is important too and should always be tested carefully because it matters to users and the business.
+
+## Low risk, run last
+
+- \`apps/web/tests/e2e/cart.spec.ts\`: probably fine.`,
     },
   },
 ];
