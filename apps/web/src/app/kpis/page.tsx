@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { EmptyState, formatDuration, formatTime, StatTile, TrendChart } from '@aiqa/dashboard';
 import { computeKpis, readUxScorecard } from '@aiqa/reporting-engine';
 import { Frame, PageHead } from '../_components/Frame';
+import { NextNightly } from '../_components/NextNightly';
 import { config } from '@/lib/config';
 import { loadRuns } from '@/lib/data';
 
@@ -37,6 +38,7 @@ export default async function Kpis() {
         title="KPIs"
         lede={`Pass rate by pipeline, run time by suite, why tests fail, and flaky tests, over the ${WINDOW_DAYS} days up to the newest run.`}
       />
+      <NextNightly />
       {k.runs === 0 ? (
         <EmptyState title="No runs recorded yet" />
       ) : (

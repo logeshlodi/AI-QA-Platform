@@ -31,14 +31,43 @@ export function apdexOf(ms: number, p95: number): Apdex {
   return ms <= 4 * p95 ? 'tolerated' : 'frustrated';
 }
 
+interface PathParameter {
+  name: string;
+  in: string;
+  schema?: { format?: string; pattern?: string };
+}
+
+/**
+ * What one `{name}` segment of a template may be: a UUID for `format: uuid`, the declared pattern, or
+ * any segment. A path whose segment breaks the declared format is not that operation (the service
+ * answers it as an unknown route), so it is left unchecked like any undocumented path.
+ */
+function segmentPattern(document: OpenApiDocument, template: string, name: string): string {
+  const operations = Object.values(document.paths[template] ?? {}) as { parameters?: PathParameter[] }[];
+  const parameter = operations
+    .flatMap((o) => o.parameters ?? [])
+    .find((p) => p.in === 'path' && p.name === name);
+  if (parameter?.schema?.format === 'uuid') return '[0-9a-fA-F-]{36}';
+  if (parameter?.schema?.pattern) return parameter.schema.pattern.replace(/^\^/, '').replace(/\$$/, '');
+  return '[^/]+';
+}
+
 /** The document's path template a concrete path matches ("/orders/abc" → "/orders/{id}"), if any. */
 export function templateOf(document: OpenApiDocument, path: string): string | undefined {
   const bare = path.split('?')[0]!;
   const templates = Object.keys(document.paths);
   if (templates.includes(bare)) return bare;
-  return templates.find((t) =>
-    new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{[^}]+\}/g, '[^/]+')}$`).test(bare),
-  );
+  return templates.find((t) => {
+    const pattern = t
+      .split(/(\{[^}]+\})/)
+      .map((part) =>
+        part.startsWith('{')
+          ? `(?:${segmentPattern(document, t, part.slice(1, -1))})`
+          : part.replace(/[.*+?^$()|[\]\\]/g, '\\$&'),
+      )
+      .join('');
+    return new RegExp(`^${pattern}$`).test(bare);
+  });
 }
 
 /** "GET /orders/{id}" → "GET /orders/:id", the key the SLO table uses. */

@@ -50,6 +50,19 @@ describe("Jaeger's OTLP answer as spans and references", () => {
     expect(descendsFrom(trace, consumer!, server!)).toBe(true);
   });
 
+  it("keeps a span's error status as the otel.status_code tag, and leaves unset out", () => {
+    const withStatus = structuredClone(answer);
+    const [first, second] = withStatus.result.resourceSpans[0]!.scopeSpans[0]!.spans as Record<
+      string,
+      unknown
+    >[];
+    first!.status = { code: 2 };
+    second!.status = { code: 'STATUS_CODE_UNSET' };
+    const [server, consumer] = fromOtlp(withStatus)!.spans;
+    expect(tag(server!, 'otel.status_code')).toBe('ERROR');
+    expect(tag(consumer!, 'otel.status_code')).toBeUndefined();
+  });
+
   it('reads the bare document too, and gives nothing for a trace with no spans', () => {
     expect(fromOtlp(answer.result)?.spans).toHaveLength(2);
     expect(fromOtlp({ result: { resourceSpans: [] } })).toBeUndefined();

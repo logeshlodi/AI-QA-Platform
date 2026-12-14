@@ -3,6 +3,18 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Synthetic monitoring of our own stack (Phase 9, 14 Dec)
+
+`scripts/synthetic-stack.mjs` walks a customer's path through the running stack (the service ready, a
+token, the probe product stocked, an order accepted and confirmed within 30 seconds, the web app up),
+times each step and pushes the result to the Pushgateway. In the Kubernetes stack a CronJob runs it
+every 15 minutes. Prometheus's rules, shared by both stacks, fire `SyntheticProbeFailing` on a failed
+run and `SyntheticProbeSilent` when nothing has reported for 40 minutes. The existing storefront
+probe (`synthetic.yml`, against SauceDemo) stays as it is.
+
+Laptop, Docker stack: the probe passed every step, the rules loaded healthy, a run against an
+unreachable service set `SyntheticProbeFailing` firing, and the next good run cleared it.
+
 ## What was run, and the result
 
 | Check                                                                    | Where                                     | Result                                                                                                                                                                                         |
@@ -53,6 +65,27 @@ exceeded") and Keycloak ends the session, so the newer token dies too; an access
 out keeps working at the order service until it expires, because the service checks JWTs itself.
 Laptop: 3 of 3 rotation specs and 10 of 10 web sign-in tests with rotation on, settings restored; the
 rotation specs skip when it is off.
+
+## Time in the browser, under Playwright's clock (Phase 9, 14 Dec)
+
+The web app now warns in a session's last 10 minutes and says when it has ended, with a link to sign
+in again and come back, and the KPIs page shows the next nightly CI run in the viewer's own time zone
+with a countdown. Both read the browser's clock, so `apps/web/tests/e2e/clock.spec.ts` drives them
+with `page.clock`: eight hours in milliseconds, the countdown moving and rolling to the next day, the
+run at 07:00 in Kolkata, and the same 01:30 UTC run at 01:30 GMT before the change to British Summer
+Time and 02:30 BST after it. Nothing shows for most of a session, so the page screenshots are
+unchanged. Laptop: the web suite's sign-in, dashboard (with the clock spec) and auth projects, 42 of
+42, twice.
+
+## OWASP authorisation matrix, injection, CORS; an error traced to its log, metric and trace (Phase 9, 14 Dec)
+
+Webhooks now belong to the client that registered them (object-level authorisation): another catalog
+admin cannot remove one and cannot tell it exists. New specs: the authorisation matrix (every
+operation as four kinds of caller, compared at once), injection payloads in path, query, body and
+headers, and CORS preflights. Orders stay readable by anyone holding the id, as a recorded decision.
+Loki and Grafana Alloy join the stack (container logs, queryable by request id), the service counts
+HTTP answers by route and status class, and a faults spec cuts Postgres and follows the failed
+request to its log line in Loki, its 5xx in the metric and its error span in Jaeger.
 
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 

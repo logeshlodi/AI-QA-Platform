@@ -39,18 +39,21 @@ test.describe(
     }) => {
       const path = `/hooks/${randomUUID()}`;
       const scenario = `retry-${path}`;
+      const order = anOrder(seed)
+        .from(await stockProducts(freshProducts(seed, 1, { stock: 5 })))
+        .build();
+      // Every delivery goes to every subscription, so other tests' orders reach this path too. The
+      // 503 matches only this test's order: before, another order could take it, and this one got
+      // 204 at once and was never retried.
       const stubs = [
+        await wiremock!.stub({ method: 'POST', urlPath: path, response: { status: 204 }, priority: 10 }),
         await wiremock!.stub({
           method: 'POST',
           urlPath: path,
+          bodyContains: order.id,
           response: { status: 503 },
+          priority: 1,
           scenario: { name: scenario, state: 'Started', next: 'recovered' },
-        }),
-        await wiremock!.stub({
-          method: 'POST',
-          urlPath: path,
-          response: { status: 204 },
-          scenario: { name: scenario, state: 'recovered' },
         }),
       ];
       const registered = await catalogAdmin.post('/webhooks', {
@@ -60,9 +63,6 @@ test.describe(
       const { id } = (await registered.json()) as { id: string };
 
       try {
-        const order = anOrder(seed)
-          .from(await stockProducts(freshProducts(seed, 1, { stock: 5 })))
-          .build();
         expect((await service.post('/orders', { data: body(order) })).status()).toBe(202);
 
         // The service waits 1 s before the second try (webhooks.ts).

@@ -54,6 +54,27 @@ const fakeRequest = (answer: ReturnType<typeof response>, delayMs = 0) => ({
 });
 
 describe('templateOf and sloKey', () => {
+  it('matches a segment only when it fits the declared format (uuid, pattern)', () => {
+    const typed = {
+      openapi: '3.1.0',
+      paths: {
+        '/orders/{id}': {
+          get: { parameters: [{ name: 'id', in: 'path', schema: { format: 'uuid' } }], responses: {} },
+        },
+        '/products/{sku}': {
+          get: {
+            parameters: [{ name: 'sku', in: 'path', schema: { pattern: '^[A-Z0-9-]{1,8}$' } }],
+            responses: {},
+          },
+        },
+      },
+    } as unknown as OpenApiDocument;
+    expect(templateOf(typed, '/orders/0b6f4a50-6a39-4a8e-9a39-3a8b5f1f3c11')).toBe('/orders/{id}');
+    expect(templateOf(typed, "/orders/'%20OR%201=1")).toBeUndefined();
+    expect(templateOf(typed, '/products/MUG-1')).toBe('/products/{sku}');
+    expect(templateOf(typed, '/products/..%2Fetc')).toBeUndefined();
+  });
+
   it('matches a concrete path to its template, and leaves undocumented paths out', () => {
     expect(templateOf(document, '/orders/abc-123')).toBe('/orders/{id}');
     expect(templateOf(document, '/orders?x=1')).toBe('/orders');
