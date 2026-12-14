@@ -4,6 +4,7 @@ import { customerSchema, productSchema } from '@aiqa/test-data-engine';
 import {
   A11Y_CASES,
   AGENT_EVALS,
+  apiCasePrompt,
   caseProblem,
   diagnoseFlaky,
   edgeCaseData,
@@ -325,6 +326,15 @@ describe('API tester', () => {
         validate,
       ),
     ).toMatch(/not a documented answer/);
+  });
+
+  it('tells the model which refusals an operation allows, and to write only the success case when none', () => {
+    const ops = operationsOf(OPENAPI);
+    const byId = (id: string) => ops.find((o) => o.operationId === id)!;
+    expect(apiCasePrompt(byId('getOrder'))).toMatch(/Refused cases may expect only 404\./);
+    expect(apiCasePrompt(byId('placeOrder'))).toMatch(/Refused cases may expect only 400\./);
+    // /health lists 200 and 503: a 5xx is no refusal the model can provoke.
+    expect(apiCasePrompt(byId('health'))).toMatch(/lists no 4xx answer: write the success case only/);
   });
 
   it('adds a case for every operation the model missed, and renders a spec with the right client', async () => {
