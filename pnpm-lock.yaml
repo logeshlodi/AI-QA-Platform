@@ -91,11 +91,11 @@ catalogs:
       specifier: 2.21.0
       version: 2.21.0
     '@playwright/mcp':
-      specifier: 0.0.86
-      version: 0.0.86
+      specifier: 0.0.87
+      version: 0.0.87
     '@playwright/test':
-      specifier: 1.65.2
-      version: 1.65.2
+      specifier: 1.66.0
+      version: 1.66.0
     '@seriousme/openapi-schema-validator':
       specifier: 2.12.0
       version: 2.12.0
@@ -142,14 +142,14 @@ catalogs:
       specifier: 3.0.1
       version: 3.0.1
     allure:
-      specifier: 3.33.0
-      version: 3.33.0
+      specifier: 3.34.1
+      version: 3.34.1
     allure-playwright:
-      specifier: 3.15.0
-      version: 3.15.0
+      specifier: 3.16.0
+      version: 3.16.0
     allure-vitest:
-      specifier: 3.15.0
-      version: 3.15.0
+      specifier: 3.16.0
+      version: 3.16.0
     amqplib:
       specifier: 2.4.3
       version: 2.4.3
@@ -263,8 +263,8 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  '@playwright/mcp>playwright': 1.65.2
-  '@playwright/mcp>playwright-core': 1.65.2
+  '@playwright/mcp>playwright': 1.66.0
+  '@playwright/mcp>playwright-core': 1.66.0
   allure>glob: ^14.0.2
   '@allurereport/ci>glob': ^14.0.2
   '@allurereport/core>glob': ^14.0.2
@@ -301,7 +301,7 @@ importers:
         version: 5.1.2(vitest@5.1.2)
       allure:
         specifier: 'catalog:'
-        version: 3.33.0(preact@11.2.0)
+        version: 3.34.1(preact@11.2.0)
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)
@@ -422,7 +422,7 @@ importers:
         version: 17.1.0
       graphql-ws:
         specifier: 'catalog:'
-        version: 6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.1)
+        version: 6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.2)
       jose:
         specifier: 'catalog:'
         version: 6.3.1
@@ -495,7 +495,7 @@ importers:
         version: 6.3.1
       next:
         specifier: 'catalog:'
-        version: 16.5.1(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        version: 16.5.1(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.66.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       openid-client:
         specifier: 'catalog:'
         version: 6.9.1
@@ -514,10 +514,10 @@ importers:
         version: link:../../packages/ux
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.8
@@ -529,7 +529,7 @@ importers:
         version: 19.3.0(@types/react@19.3.3)
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.2)
+        version: 3.16.0(@playwright/test@1.66.0)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -613,10 +613,10 @@ importers:
         version: 10.6.0
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.2)
+        version: 3.16.0(@playwright/test@1.66.0)
       fast-xml-parser:
         specifier: 'catalog:'
         version: 5.12.1
@@ -656,10 +656,10 @@ importers:
         version: link:../test-data-engine
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       commander:
         specifier: 'catalog:'
         version: 15.1.0
@@ -690,7 +690,7 @@ importers:
         version: 1.76.0
       allure-vitest:
         specifier: 'catalog:'
-        version: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))(vitest@5.1.2)
+        version: 3.16.0(allure-playwright@3.16.0(@playwright/test@1.66.0))(vitest@5.1.2)
       tsx:
         specifier: 'catalog:'
         version: 4.23.15
@@ -702,10 +702,10 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       '@types/react':
         specifier: 'catalog:'
         version: 19.3.3
@@ -747,7 +747,7 @@ importers:
         version: 2.21.0
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       ajv:
         specifier: 'catalog:'
         version: 8.20.0
@@ -759,7 +759,7 @@ importers:
         version: 2.4.3
       graphql-ws:
         specifier: 'catalog:'
-        version: 6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.1)
+        version: 6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.2)
       mongodb:
         specifier: 'catalog:'
         version: 7.10.0
@@ -775,7 +775,7 @@ importers:
         version: 8.23.1
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.2)
+        version: 3.16.0(@playwright/test@1.66.0)
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
@@ -784,7 +784,7 @@ importers:
     dependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       jose:
         specifier: 'catalog:'
         version: 6.3.1
@@ -793,14 +793,14 @@ importers:
     dependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
 
   packages/interview-learning: {}
 
@@ -845,7 +845,7 @@ importers:
         version: 2.5.0
       '@playwright/mcp':
         specifier: 'catalog:'
-        version: 0.0.86
+        version: 0.0.87
 
   packages/mobile-framework:
     dependencies:
@@ -860,7 +860,7 @@ importers:
         version: link:../shared
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       appium:
         specifier: 'catalog:'
         version: 4.1.0
@@ -882,7 +882,7 @@ importers:
         version: 7.1.0(@appium/logger@3.0.0)(appium@4.1.0)
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.2)
+        version: 3.16.0(@playwright/test@1.66.0)
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
@@ -931,13 +931,13 @@ importers:
         version: link:../ux
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       allure-playwright:
         specifier: 'catalog:'
-        version: 3.15.0(@playwright/test@1.65.2)
+        version: 3.16.0(@playwright/test@1.66.0)
       lighthouse:
         specifier: 'catalog:'
         version: 13.8.0(yauzl@3.4.0)
@@ -950,7 +950,7 @@ importers:
     devDependencies:
       allure:
         specifier: 'catalog:'
-        version: 3.33.0(preact@11.2.0)
+        version: 3.34.1(preact@11.2.0)
       cross-env:
         specifier: 'catalog:'
         version: 10.1.0
@@ -993,7 +993,7 @@ importers:
         version: link:../ai-engine
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
 
   packages/self-healing-engine:
     dependencies:
@@ -1017,7 +1017,7 @@ importers:
     dependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -1044,11 +1044,11 @@ importers:
     dependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
-        version: 1.65.2
+        version: 1.66.0
 
 packages:
 
@@ -1074,96 +1074,93 @@ packages:
     resolution: {integrity: sha512-NtOF+ZFG6L1LIADoPAWy3yKMJgUOMlnB26eF/Qo9G5rMT6QkorqjJ03jX+i0t0Qm8fpC6ZkL7cInn92r6cmngA==}
     engines: {node: '>=22'}
 
-  '@allurereport/aql@3.33.0':
-    resolution: {integrity: sha512-eDrE1BCeq8KcYmLLLIHXGmFRjvI9rjwk3lP8wvdobb7gS5/IQ5MTUoAO2qmkaR9T73uxdbSKKIc4CfTAXZ/yLQ==}
+  '@allurereport/aql@3.34.1':
+    resolution: {integrity: sha512-exphBhETIHmO2+azN3PMj4jfKBuv64onwYk7bgsY0hIZbSvpuD/ff0mTZ3u9DmdS/i50Uav+QM/peiRHKcPlBg==}
 
-  '@allurereport/charts-api@3.33.0':
-    resolution: {integrity: sha512-DoPqsCikxxW9yvZnYgbSCFtrqjgYxy9Onp7KrL+eEuauj/feJCU/YCuByJCPXmhwQT5jND1jBrvj726tOBYMDQ==}
+  '@allurereport/charts-api@3.34.1':
+    resolution: {integrity: sha512-nzLjOM4kzUhRh6EAX9il+Mdqa/JAlCDKEpdLEqMAsqEQUANn+kDwpxCy3HcmSIfwxszZ1bFLYXXTVPlBsCefNw==}
 
-  '@allurereport/ci@3.33.0':
-    resolution: {integrity: sha512-h7PgxKsjaCLHOOnN3FC6ACViAmfZgdz/D7wFBAucoe8bxaI0UMyY7ygEsis5Umsf8jJyKCAW7kZu/q5mtYILgA==}
+  '@allurereport/ci@3.34.1':
+    resolution: {integrity: sha512-CC/qiN427PCYKUQ/R2pjH4T8K3QO6ZuY7LfF/8RvRtn5c9s93xQwhjqvmEHOBzNtO4LxXmAN55jx4U0OneLycw==}
 
-  '@allurereport/cli-commons@3.33.0':
-    resolution: {integrity: sha512-CXeH9GxrbuEZWh3Xs58DBExifVFehqMIyDhW0maVgaVzt9BkZAzljxHLavdwKD/AowtuMKIF4UygdJGDOl9ZuA==}
+  '@allurereport/cli-commons@3.34.1':
+    resolution: {integrity: sha512-vwVjjppZEDbdLjFsN/MejvQdnMVi/Sl5oYyE4bVPMXcIsosteskqtoZToVoC81a5yZWVZ3WNAwgY/uDp5cSFeg==}
 
-  '@allurereport/core-api@3.33.0':
-    resolution: {integrity: sha512-+xqhcEIrH5Z/tgCQNwF5lfmavASKBve2lewS6RD0IHbbb31ptVKTuqEk4josHWJIQCqoU821f8PMDiKAXqMSWw==}
+  '@allurereport/core-api@3.34.1':
+    resolution: {integrity: sha512-0GMNH1KFSjZigcuTJektQsG0RP/LNU2oCBhekiVsDtkzpP5zQ+9b06nsY7YEXmcT517Ojigd6UA1fDUqc4Y2rg==}
 
-  '@allurereport/core@3.33.0':
-    resolution: {integrity: sha512-n/yHlGqAb0lYUCdIetetW+eAulF/HoySuF7P8SLdjKYwdCKCPCmfnKw8f1W7itDSyW3O68pUttqGIKg7hphFXg==}
+  '@allurereport/core@3.34.1':
+    resolution: {integrity: sha512-Q4ZTISrPI/3Sp4E4pM5Ix02DSmHxs2IXb42uGVOYHX0WTG8hbZcjWzfaJEI1RKSX830wE0bbyte8s3FujFQsIA==}
     engines: {node: '>=22.18.0'}
 
-  '@allurereport/directory-watcher@3.33.0':
-    resolution: {integrity: sha512-xWz9FGUZ7cZtmUFbsu6s7uGrhY4CS8nmc7b+nxOcOSuYIgzUVPtMQ/YjQrmVm0/mGTues5a4IUD8GotQuBac1g==}
+  '@allurereport/directory-watcher@3.34.1':
+    resolution: {integrity: sha512-YMZtDt1NYoRjDeuNwVEhtRM9RQ27+1utvVG/N6a5fFRlfG8FDZulzVFp7xThao+OSwfyvIZbyKxAyLDzuA6Rlw==}
 
-  '@allurereport/git@3.33.0':
-    resolution: {integrity: sha512-AIqiJX2zbXyEoXgZRE3n2SN43468tXrVxGtiyNpAHbGDN3SC7M0k5Oc/HYw8Lq2AhU1yR6tJm3BvtNdahY8ubw==}
+  '@allurereport/git@3.34.1':
+    resolution: {integrity: sha512-mCNyOmavI9TZJkhvC0NnfDtaRbY64xI0+Yp0eOpnrgKNTiwfA/0XC2Un7YUizjt3GwaMBJ02MQ6ge6/3ChS6fw==}
 
-  '@allurereport/plugin-agent@3.33.0':
-    resolution: {integrity: sha512-3uFRNnusatqztbZzlkRfUeOvLBEitBrb8pXlVsOuZyZvX1XyLvEn3Sr98XhIqtHCemj5Ygyq3LWFyVnTATSMPw==}
+  '@allurereport/plugin-agent@3.34.1':
+    resolution: {integrity: sha512-PdMTQxBMMgkXGghEskGwFMIvNqy5LkIFp6Ph+ebK8UcsI97zO6gUyPCZ0jsBf5Qt5elegUrDNj0zyDkoOqpdhg==}
 
-  '@allurereport/plugin-allure2@3.33.0':
-    resolution: {integrity: sha512-PZRnJUA/+pPWKAq2raD0pWm0PKIykLe8bkHATvF3y+irWDaMQtaJUVe6znVl43XQhz4cDD7zQKpYa/Vy3EOOrg==}
+  '@allurereport/plugin-allure2@3.34.1':
+    resolution: {integrity: sha512-ZrhZj9GoHsnLDtWywzo0CUStxmw4oaFXpOBugWMnGy1DdKsEQLungkHGtxSDZVHy7ZqO2rO2UOmiMnZxjzqj0Q==}
 
-  '@allurereport/plugin-api@3.33.0':
-    resolution: {integrity: sha512-tmuJMmnfk+TAcY2ZGTv/e9WUOeFxdPB3WSB4aaJkQkZhOBhozbBcjwfyMz5x2RHbGkqX73Ec1qcRiZ9AYm+swg==}
+  '@allurereport/plugin-api@3.34.1':
+    resolution: {integrity: sha512-A240O9JNOgpKHad32bvjss238qmOrBhQXC97s2vpPt4z/Kuh0kDqi0BDcKFsiFg7e1E9++lqKSEQKpeyDa00cg==}
 
-  '@allurereport/plugin-awesome@3.33.0':
-    resolution: {integrity: sha512-2NdFbkTyBH5m+5J5PGglUpSREu0AiSuZsM1BxrfYTAtUeLI67uEigLEpmDwA0fS3HpmJo09n8i/gAG2QMrb6Sg==}
+  '@allurereport/plugin-awesome@3.34.1':
+    resolution: {integrity: sha512-PjLKyZkLdQDzkZikATcnFRfdUoUCeTXlilMHSqwWnNkvGBleiGPyz1z7EcFlbdNu2uxmgxpzf/xpz89urFZEMw==}
 
-  '@allurereport/plugin-classic@3.33.0':
-    resolution: {integrity: sha512-E6RIUcIhJ320UfOvJYfNrHnhRdDzxQh4qIMcgMgecyKGGvphGZsLE2/zhp2BIRNBS2/o0zPb63AD2MiJ4TMU6w==}
+  '@allurereport/plugin-classic@3.34.1':
+    resolution: {integrity: sha512-W7FDRf+kdGJRvWukkW9SJHQ/BvewvVUSjPup80c4YzOg81JokGsIto1fGOh379u6O9KDc5B3FBdD6HXHHtX+Zg==}
 
-  '@allurereport/plugin-csv@3.33.0':
-    resolution: {integrity: sha512-NVL1HSCpxL7FqpQWinnBxmujy2dmRM6FRa+z96UV3/87GmnqfeyGJe9fx9zZgsGjzS1e67S4pmq2JfrcM2vl0A==}
+  '@allurereport/plugin-csv@3.34.1':
+    resolution: {integrity: sha512-WeQ32/wfRBG7vqIttWdOYnCgecnjHWhR8zIHH4VknRJxvgzMf1ddxsLbKmtildiRYF0wBPvC3vlBw0CV+vHnaA==}
 
-  '@allurereport/plugin-dashboard@3.33.0':
-    resolution: {integrity: sha512-7gyUFvoJEXtTUq/YlWi4r6gGF4WDfqUpUoaSybJmf1uI+pXjUVDFdQxvKIl7xfTqrKEtOo+5ezT9nsP7Rb0Zwg==}
+  '@allurereport/plugin-dashboard@3.34.1':
+    resolution: {integrity: sha512-LpsUUkxJkIgk1JUUd0JSejMMxVsFj4t0F+reNwzSnsF1gB2UgzZ194bP1WplijjFYU2VqsixmDSoXb8e3YO4Dg==}
 
-  '@allurereport/plugin-jira@3.33.0':
-    resolution: {integrity: sha512-LDrLGvbg6tHwbB2DFqOX/aNvYyxQiZOHATM4v1GYDVrOcA8ozHecr8YNLrTzTs0Tgxh0FaaQP7V1N4oKFR4AYw==}
+  '@allurereport/plugin-jira@3.34.1':
+    resolution: {integrity: sha512-2KMROYxwyrOuI3lyIhz5Cf6J7eOiczILHvaqBdxz13PsEJdsD3I7CSt4xEot7z55209HWmUWKWRhVp9QGiHWpw==}
 
-  '@allurereport/plugin-log@3.33.0':
-    resolution: {integrity: sha512-njCzQT3uwapBh616//VK/NV1CNqylmQEMNMPlHWA4XQ9YPEvTVvxAbOJxqAoj+nP2yLgTQZ5AmCS3Zp+SkAoTw==}
+  '@allurereport/plugin-log@3.34.1':
+    resolution: {integrity: sha512-2HwlTwpH1lzVYZ4GP1UeylhSgQ3E/AvgHle2qIJv/8vV2JkK6X+cQtnUdK08/H0IAdoGa2OmazuGmnLVOAnUHw==}
 
-  '@allurereport/plugin-metrics@3.33.0':
-    resolution: {integrity: sha512-ng/Kxo0mUFikwrgDcpa8W1Muj9OXPq4eeUikPv/REpxR1+XfkUkEubeMvSQ0QmlN+cul+9t/YQJ2KkhYL9uc/w==}
+  '@allurereport/plugin-metrics@3.34.1':
+    resolution: {integrity: sha512-E6sqtl9SWZmPE31jdKJbq76Q1PvvOEVTqSARN0cdcm+bq7mjfYQxsODMUCrbDM79iVrIYyeYZ7KJ05ui2j1e6w==}
 
-  '@allurereport/plugin-progress@3.33.0':
-    resolution: {integrity: sha512-nnbgKcpC/w66ns6GIzxuSGAdk97cvc2ljj8lYa1jikpa8sXN3ZBR6GIz/vXnnkOsDWKKBwpv4MAxqgu9/SwNsw==}
+  '@allurereport/plugin-progress@3.34.1':
+    resolution: {integrity: sha512-jTUX5HkX5TMWrbBC4SefigZ0UgZdMlcjrJIyAi8QykiN0jHGNeR9oiaKzxyv/n/zNTjB84pU1Vh6pk2zqk63iA==}
 
-  '@allurereport/plugin-server-reload@3.33.0':
-    resolution: {integrity: sha512-B21BYiVVPaeuwo0yEnyEqxm3myxjWDIL25T8tZb4PJ4ruXz/yXnZI3JWNHHncVmbB3IsBoXZT4lEOr37Q4Cueg==}
+  '@allurereport/plugin-server-reload@3.34.1':
+    resolution: {integrity: sha512-vB/wjdbdf7vYHNfEwD3OVPR8o+fE6mtug9ibL+1IeCEmHuu3ZhoOr4R//aHCFFwwQ6/wzHnTUt4zfobHeGjGww==}
 
-  '@allurereport/plugin-slack@3.33.0':
-    resolution: {integrity: sha512-M1BsJJuVvizcH9qy8EKREpqLeNtAqCSj24IVvwLAy6djZFMZWMsHntlKj7HDcy0Y0gmG/V2sw/krZ4KzQIDy8Q==}
+  '@allurereport/plugin-slack@3.34.1':
+    resolution: {integrity: sha512-2H+mP4j1WCJL7X3wBvNqPDONtmtesowVjwZvm1/5bfU62C8j5cwfEtLEpMeWMo5XBmQP6ae5eOggVjyhLJvZxg==}
 
-  '@allurereport/plugin-testops@3.33.0':
-    resolution: {integrity: sha512-Om21DvsYqPqnBbNEqulUHSIvPV/739PisOfHMxuUa0Ig4oSK9XrFsmYBzZSMmX0eu1CHi17kI0tD/8rbscMUMQ==}
+  '@allurereport/plugin-testplan@3.34.1':
+    resolution: {integrity: sha512-KS2D5kcgnYtM+3cdoOxav2GCgI3Wc7cG8y7J9yLqziWIxcd7cN2TsZ+Zw4JSe8G8eypiNG3onSNkv9DTjXk7BQ==}
 
-  '@allurereport/plugin-testplan@3.33.0':
-    resolution: {integrity: sha512-v+mhRbYWNjVVLyzt80peXfBr4xFU/5rASudiy4f80/EvYJXaKtIZeOr8MlROhDhF04QDiZs8LT73hSmMKl32Og==}
+  '@allurereport/plugin-xray@3.34.1':
+    resolution: {integrity: sha512-XwuE6OrTWT3k4TuzxhM0Y/Thn1wHpJDTuiHdwpeEUDdBdl98QEwg42UWt2PC9qDjzSUeyUTEpiSxE79irqQJAg==}
 
-  '@allurereport/plugin-xray@3.33.0':
-    resolution: {integrity: sha512-XKqGrH51d9+cCz4A9PHIZcPJS3uNUnCtwrW9qDhcHZCthFRlfJeRbN10YnUFG13PNk6e4+TGhKSDFY49yXZ13g==}
+  '@allurereport/reader-api@3.34.1':
+    resolution: {integrity: sha512-7Sr9Q66mZc5NPfesAHJKW5loGAuMjieDez04TPgjxLrXESZkC91NUc5y1pRXbnDl/XtEDD9T3h5h4Uh70tLTEg==}
 
-  '@allurereport/reader-api@3.33.0':
-    resolution: {integrity: sha512-P1YvB6YoUMQOEJOysuqHJoPq0GozqZ/7bYcSvT/Jk1u+3F/AbD4D3ANx/+rZaiSXzzMl6/LG1NMD5WXMS2ze9Q==}
+  '@allurereport/reader@3.34.1':
+    resolution: {integrity: sha512-7mwCopHXw+2HkwK8YoQvDpFqo7eUL9ijePyTdZVyQitrqsBsow8p9yQHQ0bOp88NRnC0Ra1uw4beYUGOZDihnw==}
 
-  '@allurereport/reader@3.33.0':
-    resolution: {integrity: sha512-Er/9DmThGTTC2jcXHvmPpmGU0bOTE1BY9EazKq58cHx6+Uqyg4O46LoRu9Av+vHq8Fsa73JEnG634TTdXTWAZw==}
+  '@allurereport/service@3.34.1':
+    resolution: {integrity: sha512-uq2CyM/5KjDibhJyYckPjiXMp5OM3/z3QxWB7AXKNKwCLEaolMystsDd977plthZ/ZquGn1sJN6bPAOQQJYXlA==}
 
-  '@allurereport/service@3.33.0':
-    resolution: {integrity: sha512-i1OmXwX2QaGOU9l9x0gqZ6k3BWdWLr2mG9j88xTw0TnD92kCNDt2NKgG7REEuIErc2CamtXPL+semvujxY0Acw==}
+  '@allurereport/static-server@3.34.1':
+    resolution: {integrity: sha512-FkZcwaoOWCgYRq0RfSRNhLorAuNsZXLatgykelaFpQaM8N9Q8EniB5hnylvebMPsDipin0izsQaV2GL2Y6AGNg==}
 
-  '@allurereport/static-server@3.33.0':
-    resolution: {integrity: sha512-Z+YtZ/dihmloUdY8RBgknncz/U/85c1edI5Ix1wnoSG8qtutUEuZ73naLFp8p/7zR4CyjX/uLaMneG5/cwMMqg==}
+  '@allurereport/summary@3.34.1':
+    resolution: {integrity: sha512-ACM859xaa/0SW1DiXb1ld8sWUGIsOZ40YKtt0drjX2NxqEP75/8mnChXBnJz4v4MwqPpN0qQhDQYftjVlQb7hw==}
 
-  '@allurereport/summary@3.33.0':
-    resolution: {integrity: sha512-xUFW1XhYx4CfzeWAtmkIzFBpYLRbkDNpZES00PpWyGw8FVAC/1xEgR/L2MTGYYIID6eC2M63J+sUdL6dg3rRHw==}
-
-  '@allurereport/web-commons@3.33.0':
-    resolution: {integrity: sha512-bB5bvsS5w+xgAniZgoXDvBW5EvvA+IlEnFNr5EiM1v16UL2t5akM0DyEUcvSnPiOHQYe0KXrAX6qt6C6W8RKPg==}
+  '@allurereport/web-commons@3.34.1':
+    resolution: {integrity: sha512-+uCsqEgIPr/vqDZLL0XN+33RttUMRk+hr4dsQ5743TSlBv3ciVfbC3UtK+8SosxZsADTLwCPl3l7urcMCwACNw==}
 
   '@appium/base-driver@11.0.3':
     resolution: {integrity: sha512-HkhlyWuaGNcrIiEp+z6gHxYDhcb25Zmm/N8EfI2TNy+Pe0WtFg15C2z1BYbXZGm40gjsT8VM/+digC0oRicIMA==}
@@ -2830,13 +2827,13 @@ packages:
     resolution: {integrity: sha512-u3AYabIiZDvkxeP0IJw/bDqwH32+mFzDc7rwWYmywGakKM2Pez0MLTd+Eq1RHAQKc4sixZxmlSh0TDj80nnCsA==}
     engines: {node: '>= 22.19.0'}
 
-  '@playwright/mcp@0.0.86':
-    resolution: {integrity: sha512-4SL9OSINmik3+EObCYJIxH8BkhcqqGU6CM8XIgztW015iBVR9WR6Q0xF180Ery+xuEVyyK5r6nC2bOg3zjgCoA==}
+  '@playwright/mcp@0.0.87':
+    resolution: {integrity: sha512-ivU11P0el3ZO0LcZtOT/4H0bhJ6fKqQvDZqz1GvMDbUeFxHlW4f2Y6ufJuxXWqcHfNfo6ihYHhiXyjL0ZbcO+Q==}
     engines: {node: '>=20'}
     hasBin: true
 
-  '@playwright/test@1.65.2':
-    resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
+  '@playwright/test@1.66.0':
+    resolution: {integrity: sha512-P+EWb/ZNUIcVi5ohPAEZaNk1udV7Q+aW+AuQ4P2QKKOrU90AGjBL4TV0zZKNTON7KkEX6i7OQJisgwIqfozbAw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -3454,21 +3451,21 @@ packages:
   ajv@8.20.0:
     resolution: {integrity: sha512-Thbli+OlOj+iMPYFBVBfJ3OmCAnaSyNn4M1vz9T6Gka5Jt9ba/HIR56joy65tY6kx/FCF5VXNB819Y7/GUrBGA==}
 
-  allure-js-commons@3.15.0:
-    resolution: {integrity: sha512-UpRChK/WIqb/xJcXa8qOXx2k/AkNPDhqDCseNrvqpk6ZqmbMQIVoERA/kuCwhtssyR++74BY9zivcJZhAYxfrA==}
+  allure-js-commons@3.16.0:
+    resolution: {integrity: sha512-lnH+PBoz8CadNrgkQWGnz4h758kLbSg2q/rqtb1tx79BblScKiTXSXji7jr0aJzDg1sMwYM4QKfskba8Q2g7iQ==}
     peerDependencies:
-      allure-playwright: 3.15.0
+      allure-playwright: 3.16.0
     peerDependenciesMeta:
       allure-playwright:
         optional: true
 
-  allure-playwright@3.15.0:
-    resolution: {integrity: sha512-PVPvd4lsQ0ruqylk/LmNTfoeSYjCREKIjqUUx56R2zgGQpSeek1ibqlKuG5BPCLnA4pBW5U9r3EKFtMeEQ74XQ==}
+  allure-playwright@3.16.0:
+    resolution: {integrity: sha512-a7NOcWdqMTmJhX3HzsQhNca5eZMlYMMlvzA7P96UbJxtFAgvifSq4S8UXQdmMACBSuVXu/0NgemcpG8AjU5KXQ==}
     peerDependencies:
       '@playwright/test': '>=1.62.0'
 
-  allure-vitest@3.15.0:
-    resolution: {integrity: sha512-p55iofKXFS6XZnK17rUSmGTqk1vSt6qxNY9tnd1R2nBlDe+MugZQKq5JeHoVENz5MMKsOo12Pw+e2kpMxDjMyg==}
+  allure-vitest@3.16.0:
+    resolution: {integrity: sha512-tO09eM991Id1NCaIj7fTYzzcdB5GQfLOqxTHBsiRNGcJ2W5tihdNmRhw/mjKRQ4GiTsgeY1GkNM9eb5Bvfx2Tg==}
     peerDependencies:
       '@vitest/runner': '>=1.3.0'
       vitest: '>=1.3.0'
@@ -3476,8 +3473,8 @@ packages:
       '@vitest/runner':
         optional: true
 
-  allure@3.33.0:
-    resolution: {integrity: sha512-0OQFrL6T/mu+IWh/qUAqSjILz6MfNI6V77zlVJKlIwbYjg4WKFUtYaw4119vZwONyzq44B6W/2r0sUs0dg7tEg==}
+  allure@3.34.1:
+    resolution: {integrity: sha512-DwCF1P3nNYiRk/PK0cUS06fc92MnSb7jFmbfb4Yxu/LNJazEIn4+yVMYxjOHeJjLZ/ZmSHo68MZO2jGaWFWk1A==}
     engines: {node: '>=22.18.0'}
     hasBin: true
 
@@ -5277,10 +5274,6 @@ packages:
   longest-streak@3.1.0:
     resolution: {integrity: sha512-9Ri+o0JYgehTaVBBDoMqIl8GXtbWg711O3srftcHhZ0dqnETqLaoIK0x17fUw9rFSlK/0NlsKe0Ahhyl5pXE2g==}
 
-  lru-cache@11.5.3:
-    resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
-    engines: {node: 20 || >=22}
-
   lru-cache@11.5.4:
     resolution: {integrity: sha512-B8nJCTi8JuSaDBg0tBdnImV6j5O2CXaqKfdj24ZTCFbyivN8KZ2Z+RL3aHjwJAfLutD9cNnObG4SIgW4gMufiw==}
     engines: {node: 20 || >=22}
@@ -5845,13 +5838,13 @@ packages:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
+  playwright-core@1.66.0:
+    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.2:
-    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
+  playwright@1.66.0:
+    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7123,22 +7116,22 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@allurereport/aql@3.33.0': {}
+  '@allurereport/aql@3.34.1': {}
 
-  '@allurereport/charts-api@3.33.0':
+  '@allurereport/charts-api@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       d3-shape: 3.2.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/ci@3.33.0':
+  '@allurereport/ci@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      axios: 1.21.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      axios: 1.22.0
       glob: 14.0.6
     transitivePeerDependencies:
       - bare-abort-controller
@@ -7146,42 +7139,44 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@allurereport/cli-commons@3.33.0':
+  '@allurereport/cli-commons@3.34.1':
     dependencies:
+      '@allurereport/core-api': 3.34.1
       lodash.debounce: 4.0.8
       yoctocolors: 2.2.0
 
-  '@allurereport/core-api@3.33.0':
+  '@allurereport/core-api@3.34.1':
     dependencies:
       '@marcbachmann/cel-js': 8.0.0
       d3-shape: 3.2.1
 
-  '@allurereport/core@3.33.0(preact@11.2.0)':
+  '@allurereport/core@3.34.1(preact@11.2.0)':
     dependencies:
-      '@allurereport/ci': 3.33.0
-      '@allurereport/cli-commons': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-agent': 3.33.0
-      '@allurereport/plugin-allure2': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/plugin-awesome': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-classic': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-csv': 3.33.0
-      '@allurereport/plugin-dashboard': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-jira': 3.33.0
-      '@allurereport/plugin-log': 3.33.0
-      '@allurereport/plugin-metrics': 3.33.0
-      '@allurereport/plugin-progress': 3.33.0
-      '@allurereport/plugin-slack': 3.33.0
-      '@allurereport/plugin-testops': 3.33.0
-      '@allurereport/plugin-testplan': 3.33.0
-      '@allurereport/plugin-xray': 3.33.0
-      '@allurereport/reader': 3.33.0
-      '@allurereport/reader-api': 3.33.0
-      '@allurereport/service': 3.33.0
-      '@allurereport/summary': 3.33.0
+      '@allurereport/ci': 3.34.1
+      '@allurereport/cli-commons': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/git': 3.34.1
+      '@allurereport/plugin-agent': 3.34.1
+      '@allurereport/plugin-allure2': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/plugin-awesome': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-classic': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-csv': 3.34.1
+      '@allurereport/plugin-dashboard': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-jira': 3.34.1
+      '@allurereport/plugin-log': 3.34.1
+      '@allurereport/plugin-metrics': 3.34.1
+      '@allurereport/plugin-progress': 3.34.1
+      '@allurereport/plugin-slack': 3.34.1
+      '@allurereport/plugin-testplan': 3.34.1
+      '@allurereport/plugin-xray': 3.34.1
+      '@allurereport/reader': 3.34.1
+      '@allurereport/reader-api': 3.34.1
+      '@allurereport/service': 3.34.1
+      '@allurereport/summary': 3.34.1
       glob: 14.0.6
       handlebars: 4.7.10
+      lodash-es: 4.18.1
       node-stream-zip: 1.16.0
       p-limit: 7.3.3
       yaml: 2.9.1
@@ -7194,47 +7189,47 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@allurereport/directory-watcher@3.33.0':
+  '@allurereport/directory-watcher@3.34.1':
     dependencies:
       chokidar: 5.0.0
 
-  '@allurereport/git@3.33.0':
+  '@allurereport/git@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
 
-  '@allurereport/plugin-agent@3.33.0':
+  '@allurereport/plugin-agent@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       yaml: 2.9.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-allure2@3.33.0':
+  '@allurereport/plugin-allure2@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       handlebars: 4.7.10
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-api@3.33.0':
+  '@allurereport/plugin-api@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
       tar-stream: 3.1.7
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-awesome@3.33.0(preact@11.2.0)':
+  '@allurereport/plugin-awesome@3.34.1(preact@11.2.0)':
     dependencies:
-      '@allurereport/charts-api': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/git': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/web-commons': 3.33.0(preact@11.2.0)
+      '@allurereport/charts-api': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/git': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/web-commons': 3.34.1(preact@11.2.0)
       d3-shape: 3.2.1
       handlebars: 4.7.10
       markdown-it: 15.0.3
@@ -7243,12 +7238,14 @@ snapshots:
       - preact
       - react-native-b4a
 
-  '@allurereport/plugin-classic@3.33.0(preact@11.2.0)':
+  '@allurereport/plugin-classic@3.34.1(preact@11.2.0)':
     dependencies:
-      '@allurereport/charts-api': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/web-commons': 3.33.0(preact@11.2.0)
+      '@allurereport/charts-api': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/git': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/plugin-csv': 3.34.1
+      '@allurereport/web-commons': 3.34.1(preact@11.2.0)
       d3-shape: 3.2.1
       handlebars: 4.7.10
       markdown-it: 15.0.3
@@ -7257,21 +7254,21 @@ snapshots:
       - preact
       - react-native-b4a
 
-  '@allurereport/plugin-csv@3.33.0':
+  '@allurereport/plugin-csv@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       '@marcbachmann/cel-js': 8.0.0
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-dashboard@3.33.0(preact@11.2.0)':
+  '@allurereport/plugin-dashboard@3.34.1(preact@11.2.0)':
     dependencies:
-      '@allurereport/charts-api': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/web-commons': 3.33.0(preact@11.2.0)
+      '@allurereport/charts-api': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/web-commons': 3.34.1(preact@11.2.0)
       d3-shape: 3.2.1
       handlebars: 4.7.10
     transitivePeerDependencies:
@@ -7279,71 +7276,107 @@ snapshots:
       - preact
       - react-native-b4a
 
-  '@allurereport/plugin-jira@3.33.0':
+  '@allurereport/plugin-jira@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      axios: 1.21.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      axios: 1.22.0
     transitivePeerDependencies:
       - bare-abort-controller
       - debug
       - react-native-b4a
       - supports-color
 
-  '@allurereport/plugin-log@3.33.0':
+  '@allurereport/plugin-log@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       yoctocolors: 2.2.0
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-metrics@3.33.0':
+  '@allurereport/plugin-metrics@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-progress@3.33.0':
+  '@allurereport/plugin-progress@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       yoctocolors: 2.2.0
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-server-reload@3.33.0':
+  '@allurereport/plugin-server-reload@3.34.1':
     dependencies:
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/static-server': 3.33.0
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/static-server': 3.34.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-slack@3.33.0':
+  '@allurereport/plugin-slack@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/plugin-testops@3.33.0':
+  '@allurereport/plugin-testplan@3.34.1':
     dependencies:
-      '@allurereport/ci': 3.33.0
-      '@allurereport/cli-commons': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/git': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/reader-api': 3.33.0
-      '@allurereport/service': 3.33.0
-      axios: 1.21.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - react-native-b4a
+
+  '@allurereport/plugin-xray@3.34.1':
+    dependencies:
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      axios: 1.22.0
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - debug
+      - react-native-b4a
+      - supports-color
+
+  '@allurereport/reader-api@3.34.1':
+    dependencies:
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      mime-types: 3.0.2
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - react-native-b4a
+
+  '@allurereport/reader@3.34.1':
+    dependencies:
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/reader-api': 3.34.1
+      fast-xml-parser: 5.12.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - react-native-b4a
+
+  '@allurereport/service@3.34.1':
+    dependencies:
+      '@allurereport/ci': 3.34.1
+      '@allurereport/cli-commons': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      axios: 1.22.0
       form-data: 4.0.6
       lodash-es: 4.18.1
+      open: 11.0.4
       p-limit: 7.3.3
       yoctocolors: 2.2.0
     transitivePeerDependencies:
@@ -7352,76 +7385,26 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@allurereport/plugin-testplan@3.33.0':
+  '@allurereport/static-server@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
-
-  '@allurereport/plugin-xray@3.33.0':
-    dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      axios: 1.21.1
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - debug
-      - react-native-b4a
-      - supports-color
-
-  '@allurereport/reader-api@3.33.0':
-    dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      mime-types: 3.0.2
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
-
-  '@allurereport/reader@3.33.0':
-    dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/reader-api': 3.33.0
-      fast-xml-parser: 5.12.1
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - react-native-b4a
-
-  '@allurereport/service@3.33.0':
-    dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      axios: 1.21.1
-      open: 11.0.4
-    transitivePeerDependencies:
-      - bare-abort-controller
-      - debug
-      - react-native-b4a
-      - supports-color
-
-  '@allurereport/static-server@3.33.0':
-    dependencies:
-      '@allurereport/directory-watcher': 3.33.0
+      '@allurereport/directory-watcher': 3.34.1
       open: 11.0.4
 
-  '@allurereport/summary@3.33.0':
+  '@allurereport/summary@3.34.1':
     dependencies:
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       handlebars: 4.7.10
     transitivePeerDependencies:
       - bare-abort-controller
       - react-native-b4a
 
-  '@allurereport/web-commons@3.33.0(preact@11.2.0)':
+  '@allurereport/web-commons@3.34.1(preact@11.2.0)':
     dependencies:
-      '@allurereport/aql': 3.33.0
-      '@allurereport/charts-api': 3.33.0
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
+      '@allurereport/aql': 3.34.1
+      '@allurereport/charts-api': 3.34.1
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
       '@preact/signals': 2.11.4(preact@11.2.0)
       '@preact/signals-core': 1.14.5
       ansi-to-html: 0.7.2
@@ -7707,10 +7690,10 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.2)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.65.2
+      playwright-core: 1.66.0
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -9238,14 +9221,14 @@ snapshots:
     dependencies:
       '@platformatic/dynamic-buffer': 0.6.0
 
-  '@playwright/mcp@0.0.86':
+  '@playwright/mcp@0.0.87':
     dependencies:
-      playwright: 1.65.2
-      playwright-core: 1.65.2
+      playwright: 1.66.0
+      playwright-core: 1.66.0
 
-  '@playwright/test@1.65.2':
+  '@playwright/test@1.66.0':
     dependencies:
-      playwright: 1.65.2
+      playwright: 1.66.0
 
   '@pnpm/deps.graph-sequencer@1100.0.1': {}
 
@@ -9924,49 +9907,49 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  allure-js-commons@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2)):
+  allure-js-commons@3.16.0(allure-playwright@3.16.0(@playwright/test@1.66.0)):
     dependencies:
       md5: 2.3.0
     optionalDependencies:
-      allure-playwright: 3.15.0(@playwright/test@1.65.2)
+      allure-playwright: 3.16.0(@playwright/test@1.66.0)
 
-  allure-playwright@3.15.0(@playwright/test@1.65.2):
+  allure-playwright@3.16.0(@playwright/test@1.66.0):
     dependencies:
-      '@playwright/test': 1.65.2
-      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))
+      '@playwright/test': 1.66.0
+      allure-js-commons: 3.16.0(allure-playwright@3.16.0(@playwright/test@1.66.0))
 
-  allure-vitest@3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))(vitest@5.1.2):
+  allure-vitest@3.16.0(allure-playwright@3.16.0(@playwright/test@1.66.0))(vitest@5.1.2):
     dependencies:
-      allure-js-commons: 3.15.0(allure-playwright@3.15.0(@playwright/test@1.65.2))
+      allure-js-commons: 3.16.0(allure-playwright@3.16.0(@playwright/test@1.66.0))
       vitest: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.4)(@vitest/coverage-v8@5.1.2)(vite@8.4.2(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - allure-playwright
 
-  allure@3.33.0(preact@11.2.0):
+  allure@3.34.1(preact@11.2.0):
     dependencies:
-      '@allurereport/charts-api': 3.33.0
-      '@allurereport/ci': 3.33.0
-      '@allurereport/cli-commons': 3.33.0
-      '@allurereport/core': 3.33.0(preact@11.2.0)
-      '@allurereport/core-api': 3.33.0
-      '@allurereport/directory-watcher': 3.33.0
-      '@allurereport/plugin-agent': 3.33.0
-      '@allurereport/plugin-allure2': 3.33.0
-      '@allurereport/plugin-api': 3.33.0
-      '@allurereport/plugin-awesome': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-classic': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-csv': 3.33.0
-      '@allurereport/plugin-dashboard': 3.33.0(preact@11.2.0)
-      '@allurereport/plugin-jira': 3.33.0
-      '@allurereport/plugin-log': 3.33.0
-      '@allurereport/plugin-metrics': 3.33.0
-      '@allurereport/plugin-progress': 3.33.0
-      '@allurereport/plugin-server-reload': 3.33.0
-      '@allurereport/plugin-slack': 3.33.0
-      '@allurereport/plugin-xray': 3.33.0
-      '@allurereport/reader-api': 3.33.0
-      '@allurereport/service': 3.33.0
-      '@allurereport/static-server': 3.33.0
+      '@allurereport/charts-api': 3.34.1
+      '@allurereport/ci': 3.34.1
+      '@allurereport/cli-commons': 3.34.1
+      '@allurereport/core': 3.34.1(preact@11.2.0)
+      '@allurereport/core-api': 3.34.1
+      '@allurereport/directory-watcher': 3.34.1
+      '@allurereport/plugin-agent': 3.34.1
+      '@allurereport/plugin-allure2': 3.34.1
+      '@allurereport/plugin-api': 3.34.1
+      '@allurereport/plugin-awesome': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-classic': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-csv': 3.34.1
+      '@allurereport/plugin-dashboard': 3.34.1(preact@11.2.0)
+      '@allurereport/plugin-jira': 3.34.1
+      '@allurereport/plugin-log': 3.34.1
+      '@allurereport/plugin-metrics': 3.34.1
+      '@allurereport/plugin-progress': 3.34.1
+      '@allurereport/plugin-server-reload': 3.34.1
+      '@allurereport/plugin-slack': 3.34.1
+      '@allurereport/plugin-xray': 3.34.1
+      '@allurereport/reader-api': 3.34.1
+      '@allurereport/service': 3.34.1
+      '@allurereport/static-server': 3.34.1
       adm-zip: 0.6.1
       clipanion: 4.0.0-rc.4(typanion@3.14.0)
       glob: 14.0.6
@@ -11314,12 +11297,12 @@ snapshots:
       graphql: 16.15.0
       tslib: 2.9.1
 
-  graphql-ws@6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.1):
+  graphql-ws@6.5.0(crossws@0.3.5)(graphql@17.1.0)(ws@8.23.2):
     dependencies:
       graphql: 17.1.0
     optionalDependencies:
       crossws: 0.3.5
-      ws: 8.23.1
+      ws: 8.23.2
 
   graphql@16.15.0: {}
 
@@ -11882,8 +11865,6 @@ snapshots:
 
   longest-streak@3.1.0: {}
 
-  lru-cache@11.5.3: {}
-
   lru-cache@11.5.4: {}
 
   lru-cache@5.1.1:
@@ -12259,7 +12240,7 @@ snapshots:
 
   neotraverse@1.0.2: {}
 
-  next@16.5.1(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.65.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
+  next@16.5.1(@babel/core@7.29.13)(@opentelemetry/api@1.10.0)(@playwright/test@1.66.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@next/env': 16.5.1
       '@next/safe-image-optimization': 0.0.5
@@ -12280,7 +12261,7 @@ snapshots:
       '@next/swc-win32-arm64-msvc': 16.5.1
       '@next/swc-win32-x64-msvc': 16.5.1
       '@opentelemetry/api': 1.10.0
-      '@playwright/test': 1.65.2
+      '@playwright/test': 1.66.0
     transitivePeerDependencies:
       - '@babel/core'
       - '@next/safe-image-optimization-wasm32'
@@ -12462,7 +12443,7 @@ snapshots:
 
   path-scurry@3.0.0:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.5.4
       minipass: 7.1.3
 
   path-to-regexp@8.4.2: {}
@@ -12552,11 +12533,11 @@ snapshots:
 
   pkce-challenge@5.0.1: {}
 
-  playwright-core@1.65.2: {}
+  playwright-core@1.66.0: {}
 
-  playwright@1.65.2:
+  playwright@1.66.0:
     dependencies:
-      playwright-core: 1.65.2
+      playwright-core: 1.66.0
 
   plist@5.1.2:
     dependencies:
@@ -13043,7 +13024,7 @@ snapshots:
 
   sitemap@10.0.0:
     dependencies:
-      '@types/node': 24.19.4
+      '@types/node': 22.20.8
       '@types/sax': 1.2.7
       sax: 1.6.1
 

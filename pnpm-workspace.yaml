@@ -36,10 +36,10 @@ allowBuilds:
 
 # Playwright MCP pins an alpha build of Playwright in every release. The MCP server code is also in
 # stable Playwright (playwright-core's tools bundle), so it runs on ours: one Playwright, one set of
-# browsers. 0.0.84 is the release built on 1.65.
+# browsers. 0.0.87 is the release built on 1.66.
 overrides:
-  '@playwright/mcp>playwright': 1.65.2
-  '@playwright/mcp>playwright-core': 1.65.2
+  '@playwright/mcp>playwright': 1.66.0
+  '@playwright/mcp>playwright-core': 1.66.0
   # Two moderate advisories in build-time tools, fixed one major ahead of what those tools ask for.
   # Both newer majors keep the same named exports (CommonJS and ESM), so the tools run unchanged.
   # Drop each line once its tool's own range reaches the fixed version.
@@ -57,12 +57,12 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.65.2
+  '@playwright/test': 1.66.0
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
   'electron': 45.7.0
-  'allure-playwright': 3.15.0
-  'allure-vitest': 3.15.0
-  'allure': 3.33.0
+  'allure-playwright': 3.16.0
+  'allure-vitest': 3.16.0
+  'allure': 3.34.1
   '@axe-core/playwright': 4.14.1
   'lighthouse': 13.8.0
   # Google's Core Web Vitals library, injected into pages by the performance specs.
@@ -92,7 +92,7 @@ catalog:
   '@ai-sdk/openai-compatible': 3.0.104
   '@modelcontextprotocol/server': 2.5.0
   '@modelcontextprotocol/client': 2.5.0
-  '@playwright/mcp': 0.0.86
+  '@playwright/mcp': 0.0.87
 
   # Web app (apps/web) and its shared components (packages/dashboard)
   'next': 16.5.1
