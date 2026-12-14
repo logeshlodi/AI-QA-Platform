@@ -10,8 +10,8 @@ on:
   workflow_dispatch:
     inputs:
       suites:
-        description: 'Suites to run, space-separated (data ui load browser scale weekly)'
-        default: 'data ui load browser scale'
+        description: 'Suites to run, space-separated (data ui load browser scale chaos weekly)'
+        default: 'data ui load browser scale chaos'
 
 concurrency: { group: kubernetes, cancel-in-progress: false }
 permissions: { contents: read }
@@ -20,7 +20,7 @@ env:
   # Kept in step with the versions the laptop runs (infrastructure/kubernetes/README.md).
   KIND_VERSION: v0.33.0
   HELM_VERSION: v4.3.2
-  SUITES: ${{ inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || 'data ui load browser scale' }}
+  SUITES: ${{ inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || 'data ui load browser scale chaos' }}
 
 jobs:
   cluster:
@@ -73,6 +73,12 @@ jobs:
       - name: Scalability - one, three and three-to-one replicas
         if: (success() || failure()) && contains(env.SUITES, 'scale')
         run: pnpm k8s:scale
+      # Faults while orders arrive: an order-service pod and the Kafka broker killed, network delay
+      # and loss on the service's pod. No order lost or doubled, stock adds up, recovery within budget
+      # (scripts/k8s-chaos.mjs). Last of the order-service steps: it restarts pods.
+      - name: Chaos - pods killed, network faults, steady state checked
+        if: (success() || failure()) && contains(env.SUITES, 'chaos')
+        run: pnpm k8s:chaos
       - name: Browser load on the web app (k6 browser, Web Vitals)
         if: (success() || failure()) && contains(env.SUITES, 'browser')
         run: pnpm k8s:test load browser

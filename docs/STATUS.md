@@ -29,6 +29,24 @@ and two first-time consents at once for the same person and client leave duplica
 every approval fails with a 500. The editor's device consent is therefore imported with the realm.
 Laptop: `tests/oauth` 31 of 31, twice.
 
+## Chaos in kind: pods killed and network faults, the steady state checked (Phase 9, 14 Dec)
+
+`pnpm k8s:chaos` breaks the Kubernetes stack while 300 orders arrive, then checks that every order
+taken was confirmed exactly once, that stock adds up, and that the service answers again within two
+minutes. Network faults are `tc netem` from an ephemeral debug container, so no chaos operator is
+installed. The nightly Kubernetes workflow runs it.
+
+The first run found a real loss: with the Kafka broker's pod killed, 7 of 300 orders were never
+decided, because the broker kept its log inside the pod. Kafka now keeps it on a volume, and the
+same experiment loses nothing. It also showed that a request which times out while Kafka is down
+can still be taken once Kafka returns, so the check now asks about every order sent, not only the
+ones whose client heard back.
+
+Laptop (kind on Docker Desktop): two runs after the fix, the order-service pod killed (300 of 300
+confirmed, stock 0) and Kafka killed (300 of 300 confirmed, stock 0, in the second run; in the first,
+5 clients gave up after Kafka was down for 85 seconds, and 3 of their orders had been taken). The
+network delay and loss experiments are skipped there: WSL2's kernel has no netem. They run on Linux.
+
 ## Synthetic monitoring of our own stack (Phase 9, 14 Dec)
 
 `scripts/synthetic-stack.mjs` walks a customer's path through the running stack (the service ready, a
