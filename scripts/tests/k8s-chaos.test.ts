@@ -4,6 +4,7 @@ import {
   netemCommands,
   selectExperiments,
   steadyState,
+  unsupported,
   // @ts-expect-error -- a plain ESM script with no type declarations
 } from '../k8s-chaos.mjs';
 
@@ -46,6 +47,11 @@ describe('k8s:chaos: faults in the Kubernetes stack, and the steady state throug
     });
     expect(netemCommands('loss 10%').add.slice(-2)).toEqual(['loss', '10%']);
     expect(() => netemCommands('delay 200ms; rm -rf /')).toThrow(/not a netem fault/);
+  });
+
+  it('tells a kernel without netem from a real failure', () => {
+    expect(unsupported('tc … exited 2: Error: Specified qdisc kind is unknown.')).toMatch(/has no netem/);
+    expect(unsupported('tc … exited 1: RTNETLINK answers: Operation not permitted')).toBeUndefined();
   });
 
   it('passes a run where every order was confirmed once, stock adds up and the service recovered in time', () => {

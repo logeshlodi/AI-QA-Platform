@@ -110,6 +110,17 @@ export function netemCommands(netem) {
 }
 
 /**
+ * Why a fault cannot run on this cluster's kernel, or undefined. WSL2's kernel (Docker Desktop on
+ * Windows) has no netem, so tc refuses the qdisc; such an experiment is reported as skipped, not as a
+ * failure of the system under test. GitHub's Ubuntu runners have it.
+ */
+export function unsupported(message) {
+  return /Specified qdisc kind is unknown/.test(message)
+    ? "this cluster node's kernel has no netem (sch_netem), e.g. WSL2; it runs on Linux hosts such as CI"
+    : undefined;
+}
+
+/**
  * The steady state, checked after an experiment: every accepted order decided and confirmed, none
  * rejected (stock was exactly enough), the product's stock equal to what confirmed orders left, and
  * the service healthy again within the budget. Returns the problems, as sentences; none is a pass.
@@ -203,11 +214,12 @@ class Cluster {
         JSON.parse(this.kubectl(['get', 'pod', pod, '-o', 'json'])).status.ephemeralContainerStatuses ?? [];
       const done = status.find((s) => s.name === name)?.state?.terminated;
       if (done) {
-        if (done.exitCode !== 0)
-          throw new Error(
-            `${command.join(' ')} in ${pod} exited ${done.exitCode}: ${done.message ?? done.reason ?? ''}`,
-          );
-        return;
+        if (done.exitCode === 0) return;
+        // The container's own output says why (tc writes its error there, not to the status).
+        const said = this.kubectl(['logs', pod, '-c', name], { allowFail: true }).trim();
+        throw new Error(
+          `${command.join(' ')} in ${pod} exited ${done.exitCode}: ${said || done.reason || ''}`,
+        );
       }
       await sleep(1_000);
     }
@@ -328,11 +340,17 @@ async function experiment(o, cluster, token, e) {
     for (const pod of pods) await cluster.inPodNetwork(pod, e.fault.app, commands.remove);
     faultEnd = Date.now();
   };
+  let injectError;
   const accepted = await pool(orders, o.concurrency, async (order, i) => {
-    if (!faulted && i >= Math.floor(o.orders * e.at)) faulted = inject();
+    // Caught here so a fault that cannot be injected ends this experiment, not the whole run.
+    if (!faulted && i >= Math.floor(o.orders * e.at))
+      faulted = inject().catch((error) => {
+        injectError = error;
+      });
     return place(o, order);
   });
   await faulted;
+  if (injectError) throw injectError;
   if (e.fault.kind === 'kill') {
     cluster.rollout(e.fault.app);
     faultEnd = Date.now();
@@ -365,8 +383,14 @@ export async function chaosCheck(options = {}) {
     try {
       results.push(await experiment(o, cluster, token, e));
     } catch (error) {
-      results.push({ name: e.name, hypothesis: e.hypothesis, error: error.message });
-      console.error(`  ${e.name} could not run: ${error.message}`);
+      const why = unsupported(error.message);
+      if (why) {
+        results.push({ name: e.name, hypothesis: e.hypothesis, skipped: why });
+        console.log(`  ${e.name} skipped: ${why}`);
+      } else {
+        results.push({ name: e.name, hypothesis: e.hypothesis, error: error.message });
+        console.error(`  ${e.name} could not run: ${error.message}`);
+      }
     } finally {
       // Whatever happened, the next experiment (and the next step of the workflow) starts from a
       // stack as the chart made it: no netem left on a pod, every Deployment rolled out.
@@ -379,7 +403,7 @@ export async function chaosCheck(options = {}) {
     }
   }
   const problems = results.flatMap((r) =>
-    r.error ? [`${r.name}: could not run: ${r.error}`] : steadyState(r, o),
+    r.skipped ? [] : r.error ? [`${r.name}: could not run: ${r.error}`] : steadyState(r, o),
   );
   const file = path.join(
     ROOT,
