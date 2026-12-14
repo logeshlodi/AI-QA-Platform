@@ -403,6 +403,7 @@ describe('agent evals', () => {
       'flaky',
       'healing-review',
       'planner',
+      'requirement',
       'review',
       'run-reporter',
       'test-data',

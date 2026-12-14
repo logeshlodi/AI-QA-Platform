@@ -11,6 +11,7 @@ import { JUDGE_SYSTEM } from './judge';
 import { PLANNER_SYSTEM } from './planner/agent';
 import { type PromptId, PROMPT_VERSIONS } from './prompt-versions';
 import { REPORTER_SYSTEM } from './reporter/agent';
+import { REQUIREMENT_SYSTEM } from './requirement/agent';
 import { RETRIEVE_HINT } from './retrieve';
 import { REVIEW_SYSTEM } from './review/agent';
 import { SELECTION_SYSTEM } from './selection/agent';
@@ -37,6 +38,7 @@ const TEXTS: Record<PromptId, string> = {
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
   reporter: REPORTER_SYSTEM,
+  requirement: REQUIREMENT_SYSTEM,
   retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,

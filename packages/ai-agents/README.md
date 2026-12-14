@@ -4,20 +4,21 @@ Nine agents on one small runtime, built on the [AI SDK](https://ai-sdk.dev/docs)
 ([ADR 0014](../../docs/adr/0014-agents-rules-first-on-the-ai-sdk.md)). Each agent has one job, a fixed
 set of tools, a plain-code answer when no model is configured, and an eval with a pass mark.
 
-| Agent          | Job                                                                   | Without a model                   | Folder          |
-| -------------- | --------------------------------------------------------------------- | --------------------------------- | --------------- |
-| Triage         | Why a failed test failed: product, test, flaky or environment         | Rules on the error text           | `src/triage`    |
-| Healing review | A heal suggestion as a patch and a pull-request description           | The patch, no description         | `src/healing`   |
-| Planner        | A Markdown test plan from a live page                                 | None: needs a model               | `src/planner`   |
-| Generator      | A spec from one plan scenario, kept only if it passes 3 runs in a row | None: needs a model               | `src/generator` |
-| Flaky hunter   | Flaky tests from the history, rerun, with the likely cause            | The report from the history       | `src/flaky`     |
-| API tester     | API cases for the order service from its OpenAPI document             | Schema-driven cases               | `src/api`       |
-| Test data      | Valid and edge-case records for a schema                              | The seeded builders               | `src/data`      |
-| Accessibility  | axe findings ranked by what users cannot do                           | axe's own impact levels           | `src/a11y`      |
-| Run reporter   | A run summary whose every number is checked against the history       | A template                        | `src/reporter`  |
-| Test selection | The specs a change can affect, riskiest first, each with its reason   | Import graph, impact map, history | `src/selection` |
-| Spec review    | Changed specs against CONTRIBUTING's standards, by line               | The rules, with line numbers      | `src/review`    |
-| Execution      | The selected specs run riskiest first, failures handed to Triage      | Risk from reasons and history     | `src/execution` |
+| Agent          | Job                                                                   | Without a model                   | Folder            |
+| -------------- | --------------------------------------------------------------------- | --------------------------------- | ----------------- |
+| Triage         | Why a failed test failed: product, test, flaky or environment         | Rules on the error text           | `src/triage`      |
+| Healing review | A heal suggestion as a patch and a pull-request description           | The patch, no description         | `src/healing`     |
+| Planner        | A Markdown test plan from a live page                                 | None: needs a model               | `src/planner`     |
+| Generator      | A spec from one plan scenario, kept only if it passes 3 runs in a row | None: needs a model               | `src/generator`   |
+| Flaky hunter   | Flaky tests from the history, rerun, with the likely cause            | The report from the history       | `src/flaky`       |
+| API tester     | API cases for the order service from its OpenAPI document             | Schema-driven cases               | `src/api`         |
+| Test data      | Valid and edge-case records for a schema                              | The seeded builders               | `src/data`        |
+| Accessibility  | axe findings ranked by what users cannot do                           | axe's own impact levels           | `src/a11y`        |
+| Run reporter   | A run summary whose every number is checked against the history       | A template                        | `src/reporter`    |
+| Test selection | The specs a change can affect, riskiest first, each with its reason   | Import graph, impact map, history | `src/selection`   |
+| Spec review    | Changed specs against CONTRIBUTING's standards, by line               | The rules, with line numbers      | `src/review`      |
+| Requirement    | A story's conditions, gaps and questions, and what covers each one    | The parser's questions            | `src/requirement` |
+| Execution      | The selected specs run riskiest first, failures handed to Triage      | Risk from reasons and history     | `src/execution`   |
 
 ## Memory: people decide once
 
@@ -107,12 +108,13 @@ covers the page, has no single right answer, so a second model scores it against
 (`src/judge.ts`, `src/evals/quality.ts`):
 
 ```bash
-npx pnpm aiqa agents judge all --record   # run reporter and planner, scored 1 to 5 per criterion
+npx pnpm aiqa agents judge all --record   # run reporter, planner and requirement, scored 1 to 5 per criterion
 ```
 
 - **A rubric per agent**: four questions a reviewer would ask (the run reporter: verdict first,
   failures explained, actionable, concise; the planner: covers the page, concrete steps, negative
-  cases, no repetition). The mean must reach 3.5.
+  cases, no repetition; the requirement agent: specific to the story, one thing per question, names the
+  condition, asks without answering). The mean must reach 3.5.
 - **The judge is checked first.** Each rubric has a hand-written good answer and a poor one; the run
   counts only when the judge passes the good one, fails the poor one, and keeps them a point apart.
   A judge that likes everything proves nothing.

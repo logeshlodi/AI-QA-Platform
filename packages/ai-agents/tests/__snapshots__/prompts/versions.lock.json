@@ -33,6 +33,9 @@
   "reporter": {
     "1": "7f13ff53c73cab5c7f6a921c574a44972f5f01b77fd7bb2c38dbc9b60d07af6f"
   },
+  "requirement": {
+    "1": "bfa492c40274b286ac37bb8e018a7ee6a06f37fbebc2a824c5394f9d64053ffe"
+  },
   "retrieve": {
     "1": "e7604efc75f30d71a010d3444021cf09e7bb2a4f4b3fbcaf6e4a77e63ca8e808"
   },
