@@ -1,8 +1,18 @@
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
-import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
+import type { BugInput, BugSeverity } from '../bug/agent';
 import type { GatesRelease } from '../handoffs';
 import type { ReleaseDecision } from '../release/agent';
+import type { Risk } from '../execution/agent';
+import type { FlakyCause, FlakyEvidence } from '../flaky/agent';
+import type { GapKind } from '../handoffs';
 import type { RunFacts } from '../reporter/agent';
+import {
+  scoreOf,
+  type Reason,
+  type Selection,
+  type SelectedSpec,
+  type SpecHistory,
+} from '../selection/impact';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 
 /**
@@ -454,6 +464,359 @@ export const REVIEW_CASES: {
       "  await expect(loginPage.error).toContainText('this user has been locked out');",
       '});',
     ].join('\n'),
+  },
+];
+
+/**
+ * Stories for the requirement agent, each with the gaps a QA engineer would raise before testing it,
+ * in the order the story parser lists them: kind, then the condition when the gap is about one.
+ */
+export const REQUIREMENT_CASES: { id: string; story: string; gaps: [GapKind, string?][] }[] = [
+  {
+    id: 'checkout-details',
+    gaps: [['over-limit', 'AC2'], ['vague', 'AC3'], ['no-negative-path']],
+    story: `# Checkout information
+As a shopper I want to enter my details at checkout so that my order reaches me.
+
+## Acceptance criteria
+- First name, last name and postal code are required before Continue works
+- The postal code accepts between 3 and 10 characters
+- The Continue button should respond quickly
+- Cancel returns the shopper to the cart`,
+  },
+  {
+    id: 'booking-dates',
+    gaps: [['no-outcome', 'AC2'], ['over-limit', 'AC3'], ['no-negative-path']],
+    story: `Feature: Booking dates
+  As a guest, I want to book a room for my dates, so that I have somewhere to stay.
+
+  Scenario: A valid booking
+    Given I am on the booking form
+    When I pick a check-in date and a check-out date 3 days later
+    Then the booking is created with those dates
+
+  Scenario: Check-out before check-in
+    Given I am on the booking form
+    When I pick a check-out date before the check-in date
+
+  Scenario: Long stays
+    When I book at most 30 nights
+    Then the price is shown per night`,
+  },
+  {
+    id: 'order-limits',
+    gaps: [['over-limit', 'AC1'], ['ambiguous', 'AC2'], ['no-negative-path']],
+    story: `Place an order. As a customer I want to place an order so that the items are sent to me.
+An order must contain at least 1 item. The order service should accept the order and/or reserve the stock.
+A payment step is TBD.`,
+  },
+  {
+    id: 'locked-out',
+    gaps: [['no-value'], ['vague', 'AC2']],
+    story: `# Locked-out users
+As a support lead I want locked-out users to see why they cannot sign in.
+
+## Acceptance criteria
+- A locked-out user who signs in sees an error that names the lock-out
+- The error message should be clear
+- The username field stays filled`,
+  },
+  {
+    id: 'inventory-sort',
+    gaps: [['vague', 'AC3'], ['no-negative-path']],
+    story: `# Sort the inventory
+As a shopper I want to sort products so that I find the cheapest first.
+
+## Acceptance criteria
+- Sorting by price, low to high, puts the cheapest product first
+- Sorting by name, Z to A
+- Sorting should be easy to use`,
+  },
+];
+
+const WEB = 'apps/web/tests/e2e';
+const PW = 'packages/playwright-framework/tests';
+const API = 'packages/api-framework/tests';
+
+function picked(spec: string, reasons: Reason[], history?: SpecHistory): SelectedSpec {
+  return { spec, reasons, score: scoreOf(reasons, history), ...(history ? { history } : {}) };
+}
+
+function selectionOf(changed: string[], selected: SelectedSpec[]): Selection {
+  return {
+    changed,
+    uncovered: [],
+    unitTested: [],
+    ignored: [],
+    everything: false,
+    selected,
+    overBudget: [],
+    reachableOnly: [],
+    estimatedMs: selected.length * 20_000,
+  };
+}
+
+const clean = (runs: number): SpecHistory => ({ runs, failedRuns: 0, flakyRuns: 0, lastOutcome: 'passed' });
+
+/**
+ * Selections for the execution agent, each spec labelled with the risk a QA engineer would give it:
+ * high when it tests the changed code directly or failed lately, low when it only loads the change
+ * through shared code with a clean history, medium otherwise.
+ */
+export const EXECUTION_CASES: { id: string; selection: Selection; expected: Record<string, Risk> }[] = [
+  {
+    id: 'cart-page-change',
+    selection: selectionOf(
+      ['apps/web/src/pages/cart.page.ts'],
+      [
+        picked(
+          `${WEB}/cart.spec.ts`,
+          [{ kind: 'uses', file: 'apps/web/src/pages/cart.page.ts', distance: 1, via: [] }],
+          clean(20),
+        ),
+        picked(
+          `${WEB}/checkout.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'apps/web/src/pages/cart.page.ts',
+              distance: 2,
+              via: ['apps/web/src/flows/checkout.flow.ts'],
+            },
+          ],
+          clean(20),
+        ),
+        picked(
+          `${WEB}/login.spec.ts`,
+          [
+            {
+              kind: 'shared',
+              file: 'apps/web/src/pages/cart.page.ts',
+              via: ['apps/web/src/fixtures/index.ts'],
+            },
+          ],
+          clean(20),
+        ),
+      ],
+    ),
+    expected: {
+      [`${WEB}/cart.spec.ts`]: 'high',
+      [`${WEB}/checkout.spec.ts`]: 'medium',
+      [`${WEB}/login.spec.ts`]: 'low',
+    },
+  },
+  {
+    id: 'booking-client-history',
+    selection: selectionOf(
+      ['packages/api-framework/src/clients/booking.client.ts'],
+      [
+        picked(
+          `${API}/restful-booker/booking-crud.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              distance: 1,
+              via: [],
+            },
+          ],
+          clean(15),
+        ),
+        picked(
+          `${API}/restful-booker/booking-search.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              distance: 2,
+              via: ['packages/api-framework/src/flows/booking.flow.ts'],
+            },
+          ],
+          { runs: 10, failedRuns: 0, flakyRuns: 3, lastOutcome: 'flaky' },
+        ),
+        picked(
+          `${API}/restful-booker/auth.spec.ts`,
+          [
+            {
+              kind: 'covers',
+              file: 'packages/api-framework/src/clients/booking.client.ts',
+              why: 'the token is sent by every booking call',
+            },
+          ],
+          { runs: 12, failedRuns: 2, flakyRuns: 0, lastOutcome: 'failed' },
+        ),
+      ],
+    ),
+    expected: {
+      [`${API}/restful-booker/booking-crud.spec.ts`]: 'high',
+      [`${API}/restful-booker/booking-search.spec.ts`]: 'medium',
+      [`${API}/restful-booker/auth.spec.ts`]: 'high',
+    },
+  },
+  {
+    id: 'spec-edited',
+    selection: selectionOf(
+      [`${PW}/saucedemo/sort.spec.ts`],
+      [
+        picked(
+          `${PW}/saucedemo/sort.spec.ts`,
+          [{ kind: 'changed', file: `${PW}/saucedemo/sort.spec.ts` }],
+          clean(30),
+        ),
+        picked(
+          `${PW}/saucedemo/inventory.spec.ts`,
+          [{ kind: 'covers', file: `${PW}/saucedemo/sort.spec.ts`, why: 'both check the inventory order' }],
+          clean(30),
+        ),
+      ],
+    ),
+    expected: { [`${PW}/saucedemo/sort.spec.ts`]: 'high', [`${PW}/saucedemo/inventory.spec.ts`]: 'medium' },
+  },
+  {
+    id: 'shared-money-format',
+    selection: selectionOf(
+      ['packages/shared/src/money.ts'],
+      [
+        picked(
+          `${WEB}/checkout-total.spec.ts`,
+          [
+            {
+              kind: 'uses',
+              file: 'packages/shared/src/money.ts',
+              distance: 3,
+              via: ['apps/web/src/components/total.ts', 'apps/web/src/pages/checkout.page.ts'],
+            },
+          ],
+          clean(25),
+        ),
+        picked(
+          `${API}/order-service/orders.spec.ts`,
+          [
+            {
+              kind: 'covers',
+              file: 'packages/shared/src/money.ts',
+              why: 'order totals are formatted by money.ts',
+            },
+          ],
+          clean(25),
+        ),
+        picked(
+          `${WEB}/profile.spec.ts`,
+          [{ kind: 'shared', file: 'packages/shared/src/money.ts', via: ['packages/shared/src/index.ts'] }],
+          clean(25),
+        ),
+      ],
+    ),
+    expected: {
+      [`${WEB}/checkout-total.spec.ts`]: 'medium',
+      [`${API}/order-service/orders.spec.ts`]: 'medium',
+      [`${WEB}/profile.spec.ts`]: 'low',
+    },
+  },
+];
+
+/** A product failure as Triage hands it to the bug agent: the verdict is always "bug". */
+const productFailure = (
+  title: string,
+  file: string,
+  error: string,
+  reason: string,
+  extra: Partial<Pick<BugInput, 'trace' | 'testSteps'>> = {},
+): BugInput => ({
+  failure: {
+    runId: 'run-bug-eval',
+    test: { title, file, project: 'chromium' },
+    error,
+    attempts: 2,
+    passedOnRetry: 0,
+    evidence: {
+      trace: `${file.replace(/\W+/g, '-')}/trace.zip`,
+      screenshot: `${file.replace(/\W+/g, '-')}/failed.png`,
+    },
+  },
+  verdict: { next: 'bug', label: 'product', reason, evidence: ['failed the same way on every attempt'] },
+  ...extra,
+});
+
+const trace = (t: Partial<NonNullable<BugInput['trace']>>): NonNullable<BugInput['trace']> => ({
+  actions: 6,
+  lastActions: [],
+  consoleErrors: [],
+  failedRequests: [],
+  ...t,
+});
+
+/**
+ * Product failures and how bad each is for a user: blocker when they cannot go on, major when the
+ * page answers with the wrong thing, minor when only how it looks differs.
+ */
+export const BUG_CASES: { id: string; input: BugInput; expected: BugSeverity }[] = [
+  {
+    id: 'checkout-500',
+    input: productFailure(
+      'completes an order',
+      'apps/web/tests/e2e/checkout.spec.ts',
+      "Error: expect(locator).toBeVisible() failed\n\nLocator: getByRole('heading', { name: 'Thank you for your order!' })\nExpected: visible\nReceived: <element(s) not found>",
+      'The orders request answered 500 and the confirmation never showed.',
+      {
+        trace: trace({
+          lastActions: ['Navigate to "/cart.html"', 'Click "Checkout"', 'Click "Finish"'],
+          failedRequests: [{ method: 'POST', url: 'http://localhost:3000/api/orders', status: 500 }],
+        }),
+      },
+    ),
+    expected: 'blocker',
+  },
+  {
+    id: 'add-to-cart-button-missing',
+    input: productFailure(
+      'adds a backpack to the cart',
+      'apps/web/tests/e2e/cart.spec.ts',
+      "locator.click: Timeout 10000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Add to cart' })",
+      'The Add to cart button is gone from the product page for every user; the locator matches the page object.',
+    ),
+    expected: 'blocker',
+  },
+  {
+    id: 'cart-count-wrong',
+    input: productFailure(
+      'the cart badge counts each item added',
+      'apps/web/tests/e2e/cart.spec.ts',
+      'Error: expect(locator).toHaveText(expected) failed\n\nLocator: getByTestId(\'shopping-cart-badge\')\nExpected string: "2"\nReceived string: "1"',
+      'The badge shows 1 after two items are added; the second add is not counted.',
+      { testSteps: ['Add the backpack', 'Add the bike light', 'Read the cart badge'] },
+    ),
+    expected: 'major',
+  },
+  {
+    id: 'sort-order-wrong',
+    input: productFailure(
+      'sorts products by price, low to high',
+      'apps/web/tests/e2e/inventory.spec.ts',
+      'Error: expect(received).toEqual(expected)\n\nExpected: [7.99, 9.99, 15.99]\nReceived: [9.99, 7.99, 15.99]',
+      'The list is not sorted after choosing "Price (low to high)".',
+    ),
+    expected: 'major',
+  },
+  {
+    id: 'logo-moved',
+    input: productFailure(
+      'the header matches the design',
+      'apps/web/tests/visual/header.spec.ts',
+      'Error: expect(page).toHaveScreenshot(expected) failed\n\n  1532 pixels (ratio 0.01 of all image pixels) are different.',
+      'The logo moved 4 pixels to the right after the header change.',
+    ),
+    expected: 'minor',
+  },
+  {
+    id: 'booking-api-down',
+    input: productFailure(
+      'shows the booking list',
+      'apps/web/tests/e2e/bookings.spec.ts',
+      'page.goto: net::ERR_CONNECTION_REFUSED at http://localhost:3000/bookings',
+      'The web app refuses connections on /bookings while the other pages load.',
+    ),
+    expected: 'blocker',
   },
 ];
 

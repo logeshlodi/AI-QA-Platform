@@ -399,10 +399,13 @@ describe('agent evals', () => {
     expect(AGENT_EVALS.map((e) => e.agent).sort()).toEqual([
       'accessibility',
       'api-tester',
+      'bug',
+      'execution',
       'flaky',
       'healing-review',
       'planner',
       'release',
+      'requirement',
       'review',
       'run-reporter',
       'test-data',

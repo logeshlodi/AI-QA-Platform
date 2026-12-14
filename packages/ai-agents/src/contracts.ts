@@ -5,7 +5,9 @@
 import { z } from 'zod';
 import { a11yOutputSchema } from './a11y/agent';
 import { opCasesSchema } from './api/agent';
+import { bugOutputSchema } from './bug/agent';
 import { dataOutputSchema } from './data/agent';
+import { executionOutputSchema } from './execution/agent';
 import { exploreOutputSchema } from './explore/agent';
 import { flakyOutputSchema } from './flaky/agent';
 import { generatorOutputSchema } from './generator/agent';
@@ -14,6 +16,7 @@ import { judgeOutputSchema } from './judge';
 import { planSchema } from './planner/agent';
 import { releaseOutputSchema } from './release/agent';
 import { reporterOutputSchema } from './reporter/agent';
+import { requirementOutputSchema } from './requirement/agent';
 import { reviewOutputSchema } from './review/agent';
 import { selectionOutputSchema } from './selection/agent';
 import { triageOutputSchema } from './triage/agent';
@@ -31,7 +34,9 @@ export const AGENT_OUTPUT_CONTRACTS = {
     statuses: [202, 400],
     secured: true,
   }),
+  bug: bugOutputSchema,
   data: dataOutputSchema,
+  execution: executionOutputSchema,
   explore: exploreOutputSchema,
   flaky: flakyOutputSchema,
   generator: generatorOutputSchema,
@@ -40,6 +45,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
   planner: planSchema,
   release: releaseOutputSchema,
   reporter: reporterOutputSchema,
+  requirement: requirementOutputSchema,
   review: reviewOutputSchema,
   selection: selectionOutputSchema,
   triage: triageOutputSchema,

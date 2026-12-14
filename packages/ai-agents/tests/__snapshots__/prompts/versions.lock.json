@@ -6,8 +6,14 @@
     "1": "186553b0ca1b72090a705a667a503d0a7777ad24fc117e781b31628c6381e90b",
     "2": "e714627af9d9659effc0de234ed0db9c46618912294568db2e00cf63bcd792b4"
   },
+  "bug": {
+    "1": "e14af6320b6ed5f26fd0530749a8b387196f347b3b931cf40f226e7108266e13"
+  },
   "data": {
     "1": "904c67cb162b27a0e8b1b8948634a9b6538fb60325e420e92c9d48d8fa46088e"
+  },
+  "execution": {
+    "1": "24a174a4569a0cc0de01b927a7d12c40eea7032e5f477070e216978c0e67a339"
   },
   "explore": {
     "1": "54643f92bdec50daff9d623a893ff5ee385cdf8cc64162aa6e5bb39dab663eef"
@@ -32,6 +38,9 @@
   },
   "reporter": {
     "1": "7f13ff53c73cab5c7f6a921c574a44972f5f01b77fd7bb2c38dbc9b60d07af6f"
+  },
+  "requirement": {
+    "1": "bfa492c40274b286ac37bb8e018a7ee6a06f37fbebc2a824c5394f9d64053ffe"
   },
   "retrieve": {
     "1": "e7604efc75f30d71a010d3444021cf09e7bb2a4f4b3fbcaf6e4a77e63ca8e808"

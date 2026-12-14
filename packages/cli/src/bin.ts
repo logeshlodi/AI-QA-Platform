@@ -65,6 +65,7 @@ import { formatFlaky, formatHistory, formatPerf, loadRuns } from './commands/his
 import { formatFiles, renderPage, writeFiles } from './commands/new-page';
 import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
+import { playwrightRunner } from './commands/execute';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -89,6 +90,9 @@ import {
 } from './commands/agents';
 import {
   buildTriageContexts,
+  bugInputOf,
+  reportBug,
+  writeBugReport,
   readTraceSummary,
   chooseJudge,
   chooseModel,
@@ -110,6 +114,11 @@ import {
   reviewSpec,
   runCommands,
   selectTests,
+  planExecution,
+  executePlan,
+  defaultTriage,
+  renderExecutionPlan,
+  renderExecution,
   specHistory,
   planApiTests,
   TRIAGE_LABELS,
@@ -122,6 +131,8 @@ import {
   renderReleaseNote,
   checkHandoff,
   runFacts,
+  analyseStory,
+  renderRequirement,
   parsePlan,
   planPage,
   reviewHeals,
@@ -502,6 +513,59 @@ agents
       });
     }
     console.log(formatTriage(items, model.label));
+  });
+
+agents
+  .command('bug')
+  .description(
+    'a Markdown bug report, with its evidence, for each failure of a run that Triage calls product',
+  )
+  .option('--run <id>', 'a recorded run id (default: the latest run of the suite)')
+  .option('--suite <suite>', 'the suite whose latest run to read', 'ui')
+  .option('--limit <n>', 'at most this many failures to triage', positiveInt, 10)
+  .option('--out <dir>', 'the folder the reports go to, inside the repository', '.aiqa/bugs')
+  .action(async (opts: { run?: string; suite: string; limit: number; out: string }) => {
+    const outDir = insideDir(REPO_ROOT, opts.out);
+    const runs = loadRuns();
+    const latest = runs
+      .filter((r) => r.run.suite === opts.suite)
+      .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt))
+      .at(-1);
+    const runId = opts.run ?? latest?.run.id;
+    if (!runId) return console.log(`No recorded "${opts.suite}" run. Run "pnpm test:${opts.suite}" first.`);
+    const env = loadEnv();
+    const model = chooseModel(env);
+    const log = new JsonlRunLog();
+    const written: string[] = [];
+    for (const ctx of buildTriageContexts(runs, runId).slice(0, opts.limit)) {
+      if (ctx.tracePath && fs.existsSync(ctx.tracePath)) ctx.trace = readTraceSummary(ctx.tracePath);
+      const verdict = await triage(ctx, {
+        model,
+        log,
+        memory: new JsonlDecisionStore(),
+        retriever: agentRetriever('triage', env),
+        maxToolCalls: env.AGENT_MAX_TOOL_CALLS,
+        timeoutMs: env.AGENT_TIMEOUT_MS,
+      });
+      // Playwright saves the failure screenshot beside the trace, when the suite keeps one.
+      const screenshot = ctx.tracePath && path.join(path.dirname(ctx.tracePath), 'test-failed-1.png');
+      const input = bugInputOf(ctx, verdict, screenshot && fs.existsSync(screenshot) ? { screenshot } : {});
+      if (!input) {
+        console.log(`skip  ${ctx.title}: Triage says ${verdict.label}, not product`);
+        continue;
+      }
+      const report = await reportBug(input, { model, log, timeoutMs: env.AGENT_TIMEOUT_MS });
+      const file = writeBugReport(outDir, report);
+      written.push(file);
+      console.log(
+        `bug   ${report.severity.padEnd(7)} ${report.title}\n      ${path.relative(REPO_ROOT, file)} (${report.source})`,
+      );
+    }
+    console.log(
+      written.length
+        ? `\n${written.length} bug report(s) in ${path.relative(REPO_ROOT, outDir) || '.'}. Filing them in a tracker is yours.`
+        : `\nNo product failures in run ${runId}, so no bug reports.`,
+    );
   });
 
 agents
@@ -1047,6 +1111,73 @@ agents
     console.log(report.markdown);
     if (report.reason) console.error(`\n(template used: ${report.reason})`);
   });
+
+agents
+  .command('requirement')
+  .description(
+    "a story's testable conditions, its gaps with one question each, and what in the repository covers each condition",
+  )
+  .requiredOption('--story <file>', 'the story: Gherkin, Markdown or plain text, inside the repository')
+  .action(async (opts: { story: string }) => {
+    const env = loadEnv();
+    const story = fs.readFileSync(insideDir(REPO_ROOT, opts.story), 'utf8');
+    // The search runs only with RAG on and an index built; without it coverage is reported as unknown.
+    const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
+    const report = await analyseStory(story, {
+      model: chooseModel(env),
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+      ...(found?.retriever ? { retriever: found.retriever } : {}),
+    });
+    console.log(renderRequirement(report));
+    if (report.reason) console.error(`\n(rule-written questions: ${report.reason})`);
+    if (env.RAG_ENABLED && !found?.retriever) console.error(`(no search: ${found?.reason ?? 'no index'})`);
+  });
+
+agents
+  .command('execute')
+  .description(
+    'what to run for a change, riskiest first with a reason each; --run runs it and hands each failure to Triage',
+  )
+  .option('--base <ref>', 'compare with this branch or commit', 'origin/main')
+  .option('--files <paths...>', 'these changed files instead of asking git (repository-relative)')
+  .option('--budget <minutes>', 'stop adding specs past this estimated time', Number)
+  .option('--run', 'run the plan now, high risk first, and triage the failures')
+  .option('--stop-on-failure', 'with --run: stop after the first risk level that has a failure')
+  .action(
+    async (opts: {
+      base: string;
+      files?: string[];
+      budget?: number;
+      run?: boolean;
+      stopOnFailure?: boolean;
+    }) => {
+      const env = loadEnv();
+      const root = path.resolve(FRAMEWORK, '..', '..');
+      const change = opts.files ? { files: opts.files, diff: '' } : changedFiles(root, opts.base);
+      const call = { model: chooseModel(env), log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS };
+      const selection = await selectTests(change.files, {
+        root,
+        graph: buildImportGraph(root),
+        impact: readImpactMap(root),
+        history: specHistory(loadRuns(undefined, 200)),
+        budgetMs: opts.budget !== undefined ? opts.budget * 60_000 : undefined,
+        diff: change.diff,
+        ...call,
+      });
+      const plan = await planExecution(selection, { diff: change.diff, ...call });
+      console.log(renderExecutionPlan(plan));
+      if (plan.reason) console.error(`\n(risk from the rules: ${plan.reason})`);
+      if (!opts.run || plan.everything || !plan.targets.length) return;
+      const result = await executePlan(plan, {
+        runner: playwrightRunner(root, () => loadRuns(undefined, 50)),
+        triageFailure: defaultTriage(call),
+        stopOnFailure: opts.stopOnFailure,
+      });
+      console.log(`\n${renderExecution(result)}`);
+      if (result.totals.failed) process.exitCode = 1;
+    },
+  );
 
 agents
   .command('api-tests')
