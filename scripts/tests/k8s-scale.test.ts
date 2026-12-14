@@ -69,7 +69,7 @@ describe('k8s:scale: the order service at one, three and three-to-one replicas',
   it('names each way scaling can go wrong', () => {
     const problems = verdict([
       phase('one replica'),
-      phase('three replicas', { perSecond: 30, shares: { a: 0.9, b: 0.1 } }),
+      phase('three replicas', { perSecond: 20, shares: { a: 0.9, b: 0.1 } }),
       phase('three to one under load', { pending: 3, rejected: 1, refused: 2 }),
     ]);
     expect(problems).toEqual([
@@ -78,7 +78,17 @@ describe('k8s:scale: the order service at one, three and three-to-one replicas',
       'three to one under load: 2 orders refused by POST /orders',
       'three replicas: b handled 10.0% of the orders',
       'three replicas: 2 replicas reported, not 3',
-      "three replicas ran at 0.60x one replica's rate (gate 0.8x)",
+      "three replicas ran at 0.40x one replica's rate (gate 0.5x)",
     ]);
+  });
+
+  it('accepts three replicas sharing one machine at two thirds of one replica, as GitHub runners measure', () => {
+    expect(
+      verdict([
+        phase('one replica', { perSecond: 136 }),
+        phase('three replicas', { perSecond: 91 }),
+        phase('three to one under load'),
+      ]),
+    ).toEqual([]);
   });
 });

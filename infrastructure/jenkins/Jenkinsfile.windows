@@ -6,7 +6,11 @@
 // Script Path infrastructure/jenkins/Jenkinsfile.windows. Plugins: Pipeline, Git, JUnit.
 
 pipeline {
-  agent any
+  // A short workspace, not Jenkins' own (C:\Users\…\AppData\Local\Jenkins\.jenkins\workspace\…):
+  // from there the UiAutomator2 server APK that Appium installs is 268 characters deep, and adb.exe,
+  // which does not support long paths, cannot read past 260 ("failed to stat"), so every Android test
+  // failed at its first session. From C:\jenkins\aiqa the same path is about 200 characters.
+  agent { node { label ''; customWorkspace 'C:\\jenkins\\aiqa' } }
 
   parameters {
     booleanParam(name: 'RUN_UI', defaultValue: true, description: 'Full UI suite (Chromium, Firefox, WebKit, mobile)')
