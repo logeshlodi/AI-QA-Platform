@@ -335,6 +335,22 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "order-service",
+      "name": "order-service",
+      "description": "The order service as a resource server: it never signs anyone in (every flow off), but token exchange can only name an audience that is a client.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-order-service-secret",
+      "serviceAccountsEnabled": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "attributes": {}
     }
   ],
   "users": [
@@ -457,7 +473,13 @@
         }
       ],
       "requiredActions": [],
-      "realmRoles": ["catalog-admin"]
+      "realmRoles": ["catalog-admin"],
+      "clientConsents": [
+        {
+          "clientId": "device-cli",
+          "grantedClientScopes": ["profile", "email", "roles", "web-origins", "acr", "basic"]
+        }
+      ]
     }
   ]
 }

@@ -86,8 +86,11 @@ test.describe(
           subject_token_type: TOKEN_TYPE,
         },
       });
-      expect(refused.status()).toBe(401);
-      expect(oauthError.parse(await refused.json()).error).toBe('unauthorized_client');
+      expect(refused.status()).toBe(400);
+      expect(oauthError.parse(await refused.json())).toEqual({
+        error: 'invalid_request',
+        error_description: 'Standard token exchange is not enabled for the requested client',
+      });
     });
   },
 );

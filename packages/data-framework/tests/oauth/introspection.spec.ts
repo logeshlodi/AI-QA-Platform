@@ -2,13 +2,17 @@ import type { APIRequestContext } from '@playwright/test';
 import { z } from 'zod';
 import { clientTokens, CLIENTS } from '../../src/auth';
 import { expect, freshProducts, test } from '../../src/fixtures';
-import { clientBasic, oidcUrl, postForm } from '../../src/oauth';
+import { CATALOG_EDITOR, CLI, clientBasic, oidcUrl, postForm, signInWithPkce } from '../../src/oauth';
 import { clientSecret } from '../../src/token-manager';
 
 // Token introspection (RFC 7662) and revocation (RFC 7009): the authorization server's word on
 // whether a token is still good. A resource server that only checks a JWT's signature and expiry
 // (as the order service does) cannot know a token was revoked; the last test pins that down, so the
 // choice (short-lived access tokens, five minutes in this realm) stays a known, tested one.
+//
+// The tokens are a person's (the code flow), not a client's: Keycloak 26 keeps no session for the
+// client credentials grant, so introspection calls those inactive even while they are valid.
+// Any confidential client may introspect; the exchanger does it here.
 
 const introspection = z.object({
   active: z.boolean(),
@@ -32,24 +36,18 @@ test.describe(
       await db.query('DELETE FROM products WHERE sku = ANY($1)', [freshProducts(seed, 1).map((p) => p.sku)]);
     });
 
-    const introspect = async (
-      token: string,
-      auth = clientBasic(CLIENTS.catalogAdmin, clientSecret(CLIENTS.catalogAdmin)),
-    ) => {
-      return request.post(oidcUrl('token/introspect'), { headers: { authorization: auth }, form: { token } });
-    };
-    const revoke = (token: string, hint: 'access_token' | 'refresh_token') =>
-      request.post(oidcUrl('revoke'), {
-        headers: { authorization: clientBasic(CLIENTS.catalogAdmin, clientSecret(CLIENTS.catalogAdmin)) },
-        form: { token, token_type_hint: hint },
-      });
+    const introspect = (token: string, auth = clientBasic('exchanger', clientSecret('exchanger'))) =>
+      request.post(oidcUrl('token/introspect'), { headers: { authorization: auth }, form: { token } });
+    // A token is revoked by the client it was issued to; cli-pkce is public, so it names itself.
+    const revokeAccess = (token: string) =>
+      postForm(request, 'revoke', { client_id: CLI.clientId, token, token_type_hint: 'access_token' });
+    const personToken = async () => (await signInWithPkce(request, CATALOG_EDITOR)).access_token;
 
     test('a live token is active, and says whose it is and until when', async () => {
-      const { access_token } = await clientTokens(CLIENTS.catalogAdmin);
-      const response = await introspect(access_token);
+      const response = await introspect(await personToken());
       expect(response.status()).toBe(200);
       const answer = introspection.parse(await response.json());
-      expect(answer).toMatchObject({ active: true, client_id: CLIENTS.catalogAdmin, token_type: 'Bearer' });
+      expect(answer).toMatchObject({ active: true, client_id: CLI.clientId, token_type: 'Bearer' });
       expect(answer.exp! * 1000).toBeGreaterThan(Date.now());
     });
 
@@ -60,15 +58,14 @@ test.describe(
     });
 
     test('a client that does not authenticate may not introspect: 401', async () => {
-      const { access_token } = await clientTokens(CLIENTS.catalogAdmin);
-      const response = await introspect(access_token, clientBasic(CLIENTS.catalogAdmin, 'wrong-secret'));
+      const response = await introspect(await personToken(), clientBasic('exchanger', 'wrong-secret'));
       expect(response.status()).toBe(401);
       expect((await response.json()).error).toBe('invalid_client');
     });
 
     test('a revoked access token is inactive at once', async () => {
-      const { access_token } = await clientTokens(CLIENTS.catalogAdmin);
-      const revoked = await revoke(access_token, 'access_token');
+      const access_token = await personToken();
+      const revoked = await revokeAccess(access_token);
       expect(revoked.status()).toBe(200);
       expect(introspection.parse(await (await introspect(access_token)).json()).active).toBe(false);
     });
@@ -98,8 +95,9 @@ test.describe(
       service,
       seed,
     }) => {
-      const { access_token } = await clientTokens(CLIENTS.catalogAdmin);
-      await revoke(access_token, 'access_token');
+      const access_token = await personToken();
+      expect((await revokeAccess(access_token)).status()).toBe(200);
+      expect(introspection.parse(await (await introspect(access_token)).json()).active).toBe(false);
       const [p] = freshProducts(seed, 1);
       const written = await service.put(`/products/${p!.sku}`, {
         data: { name: 'Revoked-token lamp', priceCents: 700, stock: 1 },

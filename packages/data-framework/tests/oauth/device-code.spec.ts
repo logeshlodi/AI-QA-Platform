@@ -7,6 +7,16 @@ import { CATALOG_EDITOR, oauthError, postForm, signInThroughForms, tokenResponse
 // The device authorization grant (RFC 8628): a device with no browser of its own (a TV, a CI runner's
 // CLI) shows a code; the person signs in on another device and approves; the device polls for its
 // token meanwhile. The person's side runs through Keycloak's forms with its own cookie jar.
+//
+// The editor's consent for device-cli is imported with the realm: Keycloak creates a consent the
+// first time a person approves a client, and two approvals at once for the same person and client
+// leave two rows, after which every approval fails (500, "More results found"). Tests run in
+// parallel, so the consent exists before them. The person who says no is another user, who has
+// none and so is asked.
+const VIEWER = {
+  username: 'qa-viewer',
+  password: process.env.AIQA_VIEWER_PASSWORD ?? 'dev-only-qa-viewer-password',
+};
 
 const deviceAuthorization = z.object({
   device_code: z.string().min(1),
@@ -86,7 +96,7 @@ test.describe(
 
     test('a person who says no: the device is told access_denied, and gets no token', async () => {
       const started = await start();
-      await signInThroughForms(phone, started.verification_uri_complete, CATALOG_EDITOR, { consent: 'deny' });
+      await signInThroughForms(phone, started.verification_uri_complete, VIEWER, { consent: 'deny' });
       const denied = await poll(started.device_code);
       expect(denied.status()).toBe(400);
       expect(oauthError.parse(await denied.json())).toEqual({
