@@ -24,6 +24,7 @@ const appEnv = {
   AIQA_UX_SCORECARD: path.join(DATA, 'ux-scorecard.json'),
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
   AIQA_WEB_FLAGS: path.join(DATA, 'web-flags.json'),
+  AIQA_RUNS_DIR: path.join(DATA, 'runs'),
   // "Ask the docs" on the seeded keyword-only index (tests/fixtures/seed.ts).
   RAG_ENABLED: 'true',
   AIQA_RAG_INDEX: path.join(DATA, 'rag', 'index.db'),
@@ -100,7 +101,7 @@ export default defineConfig({
     },
     {
       name: 'dashboard',
-      testMatch: /(dashboard|a11y|chat|clock)\.spec\.ts/,
+      testMatch: /(dashboard|a11y|chat|clock|workflows)\.spec\.ts/,
       dependencies: ['sign-in'],
       use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
     },
