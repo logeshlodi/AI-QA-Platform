@@ -29,6 +29,18 @@ and two first-time consents at once for the same person and client leave duplica
 every approval fails with a 500. The editor's device consent is therefore imported with the realm.
 Laptop: `tests/oauth` 31 of 31, twice.
 
+## Synthetic monitoring of our own stack (Phase 9, 14 Dec)
+
+`scripts/synthetic-stack.mjs` walks a customer's path through the running stack (the service ready, a
+token, the probe product stocked, an order accepted and confirmed within 30 seconds, the web app up),
+times each step and pushes the result to the Pushgateway. In the Kubernetes stack a CronJob runs it
+every 15 minutes. Prometheus's rules, shared by both stacks, fire `SyntheticProbeFailing` on a failed
+run and `SyntheticProbeSilent` when nothing has reported for 40 minutes. The existing storefront
+probe (`synthetic.yml`, against SauceDemo) stays as it is.
+
+Laptop, Docker stack: the probe passed every step, the rules loaded healthy, a run against an
+unreachable service set `SyntheticProbeFailing` firing, and the next good run cleared it.
+
 ## What was run, and the result
 
 | Check                                                                    | Where                                     | Result                                                                                                                                                                                         |
@@ -68,6 +80,27 @@ The two skips are deliberate: the `test.fixme` demo, and the model tie-break spe
 | 1. Smoke run green in three browsers   | Passed, plus two mobile device profiles and real Chrome and Edge                                  |
 | 2. Every matrix row has a passing spec | Passed for every row in `coverage-matrix.md`; what is deferred or impossible is listed there      |
 | 3. Seeded breakages healed or refused  | Passed with rules (local pages, live dynamic-id page) and with a local model (`qwen2.5-coder:7b`) |
+
+## Time in the browser, under Playwright's clock (Phase 9, 14 Dec)
+
+The web app now warns in a session's last 10 minutes and says when it has ended, with a link to sign
+in again and come back, and the KPIs page shows the next nightly CI run in the viewer's own time zone
+with a countdown. Both read the browser's clock, so `apps/web/tests/e2e/clock.spec.ts` drives them
+with `page.clock`: eight hours in milliseconds, the countdown moving and rolling to the next day, the
+run at 07:00 in Kolkata, and the same 01:30 UTC run at 01:30 GMT before the change to British Summer
+Time and 02:30 BST after it. Nothing shows for most of a session, so the page screenshots are
+unchanged. Laptop: the web suite's sign-in, dashboard (with the clock spec) and auth projects, 42 of
+42, twice.
+
+## OWASP authorisation matrix, injection, CORS; an error traced to its log, metric and trace (Phase 9, 14 Dec)
+
+Webhooks now belong to the client that registered them (object-level authorisation): another catalog
+admin cannot remove one and cannot tell it exists. New specs: the authorisation matrix (every
+operation as four kinds of caller, compared at once), injection payloads in path, query, body and
+headers, and CORS preflights. Orders stay readable by anyone holding the id, as a recorded decision.
+Loki and Grafana Alloy join the stack (container logs, queryable by request id), the service counts
+HTTP answers by route and status class, and a faults spec cuts Postgres and follows the failed
+request to its log line in Loki, its 5xx in the metric and its error span in Jaeger.
 
 ## Every API answer checked in the functional suites, a token manager, webhook ordering (Phase 9, 13 Dec)
 

@@ -1,0 +1,20 @@
+# Alerts on the synthetic probe of the stack (scripts/synthetic-stack.mjs, which pushes job
+# "synthetic" to the Pushgateway). Shared by Docker Compose and the Helm chart, like prometheus.yml.
+# They show in Prometheus (Alerts) and Grafana; no Alertmanager is wired, so nobody is paged.
+groups:
+  - name: synthetic
+    rules:
+      - alert: SyntheticProbeFailing
+        expr: aiqa_synthetic_success{job="synthetic"} == 0
+        labels: { severity: page }
+        annotations:
+          summary: The synthetic probe of the stack failed its last run
+          description: >-
+            A customer's path (ready, token, stock, order, decided, web) broke at the step whose
+            aiqa_synthetic_step_seconds has ok="false". Run `pnpm synthetic:stack` to see the error.
+      - alert: SyntheticProbeSilent
+        expr: time() - aiqa_synthetic_last_run_seconds{job="synthetic"} > 2400
+        labels: { severity: ticket }
+        annotations:
+          summary: The synthetic probe has not reported for 40 minutes
+          description: The schedule stopped, or the probe cannot reach the Pushgateway.
