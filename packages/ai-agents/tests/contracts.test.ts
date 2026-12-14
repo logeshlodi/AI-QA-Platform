@@ -43,6 +43,35 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       },
     ],
   },
+  bug: {
+    valid: {
+      title: 'Checkout fails with a server error',
+      severity: 'blocker',
+      summary: 'Placing an order answers 500, so the order is never placed.',
+      steps: ['Add an item to the cart.', 'Press Checkout.'],
+      expected: 'The order confirmation page.',
+      actual: 'POST /api/orders answered 500.',
+    },
+    invalid: [
+      {
+        title: 'Checkout fails with a server error',
+        severity: 'critical',
+        summary: 'Placing an order answers 500, so the order is never placed.',
+        steps: ['Add an item to the cart.'],
+        expected: 'The order confirmation page.',
+        actual: 'POST /api/orders answered 500.',
+      },
+      {
+        title: 'Checkout fails with a server error',
+        severity: 'major',
+        summary: 'Placing an order answers 500, so the order is never placed.',
+        steps: [],
+        expected: 'The order confirmation page.',
+        actual: 'POST /api/orders answered 500.',
+      },
+      { title: 'Broken', severity: 'major' },
+    ],
+  },
   data: {
     valid: { records: [{ name: 'A', price: 0.01 }] },
     invalid: [{ records: [] }, { records: Array.from({ length: 11 }, () => ({})) }],

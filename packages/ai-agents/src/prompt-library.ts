@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';
+import { BUG_SYSTEM } from './bug/agent';
 import { DATA_SYSTEM } from './data/agent';
 import { EXPLORE_SYSTEM } from './explore/agent';
 import { FLAKY_SYSTEM } from './flaky/agent';
@@ -27,6 +28,7 @@ export interface LibraryPrompt {
 const TEXTS: Record<PromptId, string> = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
+  bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
   explore: EXPLORE_SYSTEM,
   flaky: FLAKY_SYSTEM,

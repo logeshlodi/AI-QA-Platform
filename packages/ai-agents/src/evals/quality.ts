@@ -1,9 +1,10 @@
+import { reportBug, renderBugReport, type BugInput } from '../bug/agent';
 import { judge, judgeIsDiscriminating, type Criterion, type Judgement } from '../judge';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';
 import { planPage } from '../planner/agent';
 import { reportRun, type RunFacts } from '../reporter/agent';
-import { PLANNER_SNAPSHOTS, REPORTER_CASES } from './cases';
+import { BUG_CASES, PLANNER_SNAPSHOTS, REPORTER_CASES } from './cases';
 
 /**
  * Quality evals: an agent's prose scored by a judge model against a rubric (see `judge.ts`). They
@@ -65,7 +66,20 @@ const reporterTask = (facts: RunFacts) =>
 const plannerTask = (s: (typeof PLANNER_SNAPSHOTS)[number]) =>
   `Write a test plan for the page at ${s.url}, from its accessibility tree: scenarios with numbered steps and expected results.\n<accessibility-tree>\n${s.snapshot}\n</accessibility-tree>`;
 
+const bugTask = (input: BugInput) =>
+  `Write a bug report for developers from this failed test, which triage judged a product bug: title, severity, summary, steps to reproduce, expected and actual results, evidence.\n<failure>\n${JSON.stringify(
+    {
+      test: input.failure.test,
+      error: input.failure.error,
+      trace: input.trace,
+      triage: input.verdict.reason,
+    },
+    null,
+    2,
+  )}\n</failure>`;
+
 const PRODUCT_BUG = REPORTER_CASES.find((c) => c.id === 'one-product-bug')!.facts;
+const CHECKOUT_500 = BUG_CASES.find((c) => c.id === 'checkout-500')!.input;
 const LOGIN = PLANNER_SNAPSHOTS.find((s) => s.id === 'login')!;
 
 export const QUALITY_EVALS: QualityEval[] = [
@@ -164,6 +178,80 @@ Expected: login works.
 ### 3. Test the page again
 1. Open the page and check it.
 Expected: the page works correctly.`,
+    },
+  },
+  {
+    agent: 'bug',
+    measures: 'bug reports a developer can act on without asking: what broke, how to see it, and the proof',
+    gate: 3.5,
+    rubric: [
+      {
+        id: 'user-view',
+        question: 'Does the title say what is broken for a user, rather than repeat the test name?',
+      },
+      {
+        id: 'reproducible',
+        question: 'Could a developer follow the steps to see the bug, with nothing the facts do not show?',
+      },
+      {
+        id: 'grounded',
+        question:
+          'Are the expected and actual results, and the severity, backed by the error, the requests and the trace?',
+      },
+      { id: 'concise', question: 'Is it short, with no guessing at causes the facts do not show?' },
+    ],
+    cases: BUG_CASES.map((c) => ({
+      id: c.id,
+      task: bugTask(c.input),
+      produce: async (ctx) => {
+        const report = await reportBug(c.input, { model: ctx.model, log: ctx.log, timeoutMs: ctx.timeoutMs });
+        return report.source === 'model'
+          ? { text: renderBugReport(report) }
+          : { reason: report.reason ?? 'the model wrote no report' };
+      },
+    })),
+    calibration: {
+      task: bugTask(CHECKOUT_500),
+      good: `# Placing an order fails with a server error
+
+**Severity:** blocker
+
+## Summary
+
+Pressing Finish at checkout sends POST /api/orders, which answers 500, so the confirmation page never shows.
+
+## Steps to reproduce
+
+1. Open the cart with an item in it.
+2. Press Checkout.
+3. Press Finish.
+
+## Expected
+
+The "Thank you for your order!" heading.
+
+## Actual
+
+POST http://localhost:3000/api/orders answered 500 and no confirmation appears.`,
+      poor: `# completes an order failed
+
+**Severity:** minor
+
+## Summary
+
+The test failed. It might be a database problem or maybe the network was slow, or the payment provider is down.
+
+## Steps to reproduce
+
+1. Run the tests.
+
+## Expected
+
+It works.
+
+## Actual
+
+It does not work.`,
     },
   },
 ];

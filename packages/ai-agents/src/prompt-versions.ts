@@ -8,6 +8,7 @@
 export const PROMPT_VERSIONS = {
   a11y: 1,
   api: 2,
+  bug: 1,
   data: 1,
   explore: 1,
   flaky: 1,

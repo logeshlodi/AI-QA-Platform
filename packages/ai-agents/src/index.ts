@@ -44,3 +44,4 @@ export * from './prompt-versions';
 export * from './prompt-library';
 export * from './guardrails';
 export * from './workflow';
+export * from './bug/agent';

@@ -1,5 +1,6 @@
 import { rankA11yFindings } from '../a11y/agent';
 import { planApiTests } from '../api/agent';
+import { reportBug } from '../bug/agent';
 import { edgeCaseData, type DataEntity } from '../data/agent';
 import { runEval, type EvalReport } from '../eval';
 import { diagnoseFlaky } from '../flaky/agent';
@@ -12,6 +13,7 @@ import { reportRun } from '../reporter/agent';
 import { runTriageEval } from '../triage/eval';
 import {
   A11Y_CASES,
+  BUG_CASES,
   FLAKY_CASES,
   HEAL_CASES,
   PLANNER_SNAPSHOTS,
@@ -252,5 +254,16 @@ export const AGENT_EVALS: AgentEval[] = [
           return { label: pass(ok), source: 'model' };
         },
       ),
+  },
+  {
+    agent: 'bug',
+    gate: 0.8,
+    measures: 'the severity of 6 product failures: blocker, major or minor, from what the run recorded',
+    modelCalls: 6,
+    run: async (ctx) =>
+      runEval(BUG_CASES, async (input) => {
+        const report = await reportBug(input, ctx);
+        return { label: report.severity, source: report.source };
+      }),
   },
 ];
