@@ -36,6 +36,7 @@ export const TAGS = {
     '@limits': 'request limits',
     '@http': 'the HTTP API',
     '@grpc': 'the gRPC API',
+    '@graphql': 'the GraphQL API (queries, mutations, subscriptions)',
     '@kafka': 'Kafka',
     '@postgres': 'Postgres',
     '@mongodb': 'MongoDB',
