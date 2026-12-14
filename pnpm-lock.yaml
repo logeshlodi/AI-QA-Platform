@@ -254,8 +254,8 @@ catalogs:
       version: 4.6.7
 
 overrides:
-  '@playwright/mcp>playwright': 1.65.2
-  '@playwright/mcp>playwright-core': 1.65.2
+  '@playwright/mcp>playwright': 1.66.0
+  '@playwright/mcp>playwright-core': 1.66.0
   allure>glob: ^14.0.2
   '@allurereport/ci>glob': ^14.0.2
   '@allurereport/core>glob': ^14.0.2
@@ -495,7 +495,7 @@ importers:
         version: link:../../packages/ux
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.66.0
@@ -637,7 +637,7 @@ importers:
         version: link:../test-data-engine
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.66.0
@@ -683,7 +683,7 @@ importers:
     devDependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.66.0
@@ -771,7 +771,7 @@ importers:
     dependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -909,7 +909,7 @@ importers:
         version: link:../ux
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.66.0
@@ -1022,7 +1022,7 @@ importers:
     dependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
-        version: 4.14.1(playwright-core@1.65.2)
+        version: 4.14.1(playwright-core@1.66.0)
     devDependencies:
       '@playwright/test':
         specifier: 'catalog:'
@@ -5700,18 +5700,8 @@ packages:
     resolution: {integrity: sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ==}
     engines: {node: '>=16.20.0'}
 
-  playwright-core@1.65.2:
-    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
-    engines: {node: '>=20'}
-    hasBin: true
-
   playwright-core@1.66.0:
     resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
-    engines: {node: '>=20'}
-    hasBin: true
-
-  playwright@1.65.2:
-    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -7507,10 +7497,10 @@ snapshots:
     transitivePeerDependencies:
       - '@typescript-eslint/types'
 
-  '@axe-core/playwright@4.14.1(playwright-core@1.65.2)':
+  '@axe-core/playwright@4.14.1(playwright-core@1.66.0)':
     dependencies:
       axe-core: 4.14.1
-      playwright-core: 1.65.2
+      playwright-core: 1.66.0
 
   '@babel/code-frame@7.29.7':
     dependencies:
@@ -9025,8 +9015,8 @@ snapshots:
 
   '@playwright/mcp@0.0.87':
     dependencies:
-      playwright: 1.65.2
-      playwright-core: 1.65.2
+      playwright: 1.66.0
+      playwright-core: 1.66.0
 
   '@playwright/test@1.66.0':
     dependencies:
@@ -12160,13 +12150,7 @@ snapshots:
 
   pkce-challenge@5.0.1: {}
 
-  playwright-core@1.65.2: {}
-
   playwright-core@1.66.0: {}
-
-  playwright@1.65.2:
-    dependencies:
-      playwright-core: 1.65.2
 
   playwright@1.66.0:
     dependencies:
