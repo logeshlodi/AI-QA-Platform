@@ -2,6 +2,21 @@
 # for your machine (localhost:{{ .Values.nodePorts.kafka }}, through the node port kind publishes).
 # A client is told to reconnect to the address its listener advertises, so each must be reachable
 # from where that client runs.
+#
+# Its log lives on a PersistentVolumeClaim, not in the container: with the log in the pod, the chaos
+# run (scripts/k8s-chaos.mjs) lost 7 of 300 orders when the broker's pod was killed, the events
+# published but not yet consumed. kind's local-path provisioner backs the claim.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: kafka-data
+  labels:
+    app: kafka
+    {{- include "aiqa.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,6 +54,7 @@ spec:
             - { name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: '1' }
             - { name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS, value: '0' }
             - { name: KAFKA_NUM_PARTITIONS, value: '3' }
+            - { name: KAFKA_LOG_DIRS, value: /var/lib/kafka/data }
           ports:
             - { name: internal, containerPort: 19092 }
             - { name: external, containerPort: 9092 }
@@ -48,9 +64,11 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 15
             failureThreshold: 30
+          volumeMounts: [{ name: data, mountPath: /var/lib/kafka/data }]
           resources:
             requests: { cpu: 200m, memory: 768Mi }
             limits: { memory: 3Gi, ephemeral-storage: 2Gi }
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: kafka-data } }]
 ---
 apiVersion: v1
 kind: Service
