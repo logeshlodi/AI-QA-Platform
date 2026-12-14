@@ -11,6 +11,13 @@ export interface TextOptions {
   collapseSpaces?: boolean;
   /** Lines left out when they match one of these (a running footer, a page number). */
   drop?: RegExp[];
+  /**
+   * Each match is cut out of the text before it is split into lines, so a match may cross line
+   * breaks. For text that repeats where the layout puts it (a table header at the top of each page)
+   * and that a PDF reader may split over lines or join to a neighbouring line, so dropping whole
+   * lines would miss it or take the neighbour's words with it.
+   */
+  remove?: RegExp[];
   /** Leave out empty lines (default false). */
   ignoreEmptyLines?: boolean;
   /**
@@ -23,7 +30,13 @@ export interface TextOptions {
 /** The lines of a text as they are compared: masked, trimmed and filtered as the options say. */
 export function normaliseLines(text: string, options: TextOptions = {}): string[] {
   const collapse = options.collapseSpaces ?? true;
-  const lines = text
+  // Cut before the text is split, so a match may run across line breaks.
+  const cut = (options.remove ?? []).reduce(
+    (t, part) =>
+      t.replace(new RegExp(part.source, part.flags.includes('g') ? part.flags : `${part.flags}g`), ''),
+    text,
+  );
+  const lines = cut
     .replaceAll('\r\n', '\n')
     .replace(/\n$/, '') // a final line break ends the last line; it does not start another
     .split('\n')

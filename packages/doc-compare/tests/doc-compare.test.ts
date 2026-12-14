@@ -48,6 +48,16 @@ describe('text', () => {
       'word 2: expected "two", got "too"',
     ]);
   });
+
+  it('cuts out a repeated header wherever it lands, even joined to a row', () => {
+    const header = /Name\s*Qty/;
+    expect(
+      compareLines('Name Qty\napple 1\npear 2', 'Name Qty\napple 1 Name Qty\npear 2', {
+        words: true,
+        remove: [header],
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe('tables', () => {

@@ -47,10 +47,10 @@ test.describe('PDF report', () => {
   // document, because the line and page breaks move with the fonts of the machine that prints it;
   // Creator (the browser's user agent) and Producer (Skia's version) name the printer, not the report.
   const baseline = path.join(__dirname, 'baselines', 'run-report.pdf');
-  // A line made only of the run table's column names, whether the PDF keeps the row on one line or
-  // gives each cell a line of its own.
+  // The run table's column names in order. pdf.js may give a repeated header a line of its own, a line
+  // per cell, or join it to the row before, so the names are cut out wherever they sit.
   const TABLE_HEADER =
-    /^(?:(?:Started \(UTC\)|Suite|Where|Commit|Tests|Passed|Failed|Flaky|Skipped|Pass rate|Duration)\s*)+$/;
+    /Started\s*\(UTC\)\s*Suite\s*Where\s*Commit\s*Tests\s*Passed\s*Failed\s*Flaky\s*Skipped\s*Pass\s*rate(?:\s*Duration)?/;
   const generatedAt = new Date(Date.UTC(2026, 11, 1, 9));
 
   test('matches its baseline: words, title, language and the structure its tags give', async ({
@@ -65,7 +65,8 @@ test.describe('PDF report', () => {
       // left out of the structure.
       text: {
         words: true,
-        drop: [/page \d+ of \d+$/, /^AI-QA-Platform test report: ui suite$/, TABLE_HEADER],
+        drop: [/page \d+ of \d+$/, /^AI-QA-Platform test report: ui suite$/],
+        remove: [TABLE_HEADER],
       },
       ignoreRoles: ['NonStruct'],
       textByPage: false,
