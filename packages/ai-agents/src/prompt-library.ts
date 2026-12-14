@@ -3,6 +3,7 @@ import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';
 import { BUG_SYSTEM } from './bug/agent';
 import { DATA_SYSTEM } from './data/agent';
+import { EXECUTION_SYSTEM } from './execution/agent';
 import { EXPLORE_SYSTEM } from './explore/agent';
 import { FLAKY_SYSTEM } from './flaky/agent';
 import { GENERATOR_SYSTEM } from './generator/agent';
@@ -11,6 +12,7 @@ import { JUDGE_SYSTEM } from './judge';
 import { PLANNER_SYSTEM } from './planner/agent';
 import { type PromptId, PROMPT_VERSIONS } from './prompt-versions';
 import { REPORTER_SYSTEM } from './reporter/agent';
+import { REQUIREMENT_SYSTEM } from './requirement/agent';
 import { RETRIEVE_HINT } from './retrieve';
 import { REVIEW_SYSTEM } from './review/agent';
 import { SELECTION_SYSTEM } from './selection/agent';
@@ -30,6 +32,7 @@ const TEXTS: Record<PromptId, string> = {
   api: API_SYSTEM,
   bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
+  execution: EXECUTION_SYSTEM,
   explore: EXPLORE_SYSTEM,
   flaky: FLAKY_SYSTEM,
   generator: GENERATOR_SYSTEM,
@@ -37,6 +40,7 @@ const TEXTS: Record<PromptId, string> = {
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
   reporter: REPORTER_SYSTEM,
+  requirement: REQUIREMENT_SYSTEM,
   retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,

@@ -10,6 +10,7 @@ export const PROMPT_VERSIONS = {
   api: 2,
   bug: 1,
   data: 1,
+  execution: 1,
   explore: 1,
   flaky: 1,
   generator: 1,
@@ -17,6 +18,7 @@ export const PROMPT_VERSIONS = {
   judge: 1,
   planner: 1,
   reporter: 1,
+  requirement: 1,
   /** The hint appended to the triage, generator, planner and healing prompts when retrieval is on. */
   retrieve: 1,
   review: 1,
