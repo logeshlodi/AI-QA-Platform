@@ -20,9 +20,16 @@ test.describe(
   'Observability: an error leaves a log line, a metric and a trace',
   { tag: ['@observability', '@resilience'] },
   () => {
+    // Hooks share the test's time: the Loki wait below can take up to 90 s on a fresh stack.
+    test.describe.configure({ timeout: 150_000 });
+
     test.beforeEach(async () => {
       test.skip(!toxiproxy || !loki || !jaeger, 'Toxiproxy, Loki or Jaeger is not part of this stack');
-      await expect.poll(() => loki!.isUp(), { message: 'Loki is ready' }).toBe(true);
+      // Loki answers 503 on /ready until its ingester has settled, some seconds after it starts;
+      // its image has no shell for a compose healthcheck, so the wait is here.
+      await expect
+        .poll(() => loki!.isUp(), { message: 'Loki is ready', timeout: 90_000, intervals: [1_000] })
+        .toBe(true);
     });
 
     test.afterEach(async () => {
@@ -33,7 +40,6 @@ test.describe(
     test('a read that fails because Postgres is gone can be followed by its request id', async ({
       service,
     }) => {
-      test.setTimeout(90_000);
       const fivexx = async () =>
         metricValue(await (await service.get(stack.metricsUrl)).text(), 'http_server_responses_total', {
           route: '/orders/:id',
