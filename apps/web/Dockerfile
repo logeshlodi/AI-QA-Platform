@@ -15,12 +15,14 @@ COPY packages/cli/package.json packages/cli/
 COPY packages/contract-tests/package.json packages/contract-tests/
 COPY packages/dashboard/package.json packages/dashboard/
 COPY packages/data-framework/package.json packages/data-framework/
+COPY packages/doc-compare/package.json packages/doc-compare/
 COPY packages/examples/package.json packages/examples/
 COPY packages/expect/package.json packages/expect/
 COPY packages/interview-learning/package.json packages/interview-learning/
 COPY packages/load-tests/package.json packages/load-tests/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/mobile-framework/package.json packages/mobile-framework/
+COPY packages/payments/package.json packages/payments/
 COPY packages/playwright-framework/package.json packages/playwright-framework/
 COPY packages/rag-engine/package.json packages/rag-engine/
 COPY packages/reporting-engine/package.json packages/reporting-engine/

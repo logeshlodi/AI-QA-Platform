@@ -30,6 +30,10 @@ spec:
             {{- include "aiqa.stackEnv" . | nindent 12 }}
             - name: PARALLEL_PARTITIONS
               value: {{ .Values.orderService.parallelPartitions | quote }}
+            # Webhooks on, as in the Docker stack, so the authorisation matrix (owasp-authorisation.spec.ts)
+            # gets the same answers here: with them off, a catalog admin's bad registration was a 404, not
+            # a 400. No WireMock runs in the cluster, so nothing is ever delivered to that host.
+            - { name: WEBHOOK_ALLOWED_HOSTS, value: wiremock }
             {{- if .Values.keycloak.enabled }}
             # Product writes need a catalog-admin token, as in the Docker stack. Tokens name the issuer
             # the browser sees (KC_HOSTNAME); the signing keys are fetched inside the cluster.
