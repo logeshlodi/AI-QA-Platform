@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   startTrafficRecorder,
+  splitPhoneTraffic,
   summarizeTraffic,
   unexpectedHosts,
   type TrafficRecorder,
@@ -76,5 +77,36 @@ describe('which hosts are expected', () => {
       unexpectedHosts(['webdriver.io', 'cdn.webdriver.io', 'evil-webdriver.io', 'x.com'], ['.webdriver.io']),
     ).toEqual(['evil-webdriver.io', 'x.com']);
     expect(unexpectedHosts(['api.example.com'], ['api.example.com'])).toEqual([]);
+  });
+});
+
+describe("telling the phone's own traffic from the app's", () => {
+  const record = (host: string, path?: string) => ({
+    kind: path === undefined ? ('tls' as const) : ('cleartext' as const),
+    host,
+    port: path === undefined ? 443 : 80,
+    ...(path === undefined ? {} : { method: 'GET', path }),
+    bytesSent: 0,
+    bytesReceived: 0,
+  });
+
+  it("sets aside Android's network check and Play services, and keeps everything else", () => {
+    const { app, phone } = splitPhoneTraffic([
+      record('connectivitycheck.gstatic.com', '/generate_204'),
+      record('android.googleapis.com'),
+      record('www.google.com', '/gen_204'),
+      record('webdriver.io'),
+    ]);
+    expect(phone.map((r) => r.host)).toEqual([
+      'connectivitycheck.gstatic.com',
+      'android.googleapis.com',
+      'www.google.com',
+    ]);
+    expect(app.map((r) => r.host)).toEqual(['webdriver.io']);
+  });
+
+  it("keeps a request to a shared host on any other path as the app's", () => {
+    const { app } = splitPhoneTraffic([record('www.google.com', '/search'), record('www.google.com')]);
+    expect(app).toHaveLength(2);
   });
 });

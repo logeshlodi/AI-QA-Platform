@@ -1,6 +1,7 @@
 import { expect, onGrid, test } from '../../src/fixtures';
 import {
   routeDeviceThrough,
+  splitPhoneTraffic,
   startTrafficRecorder,
   summarizeTraffic,
   unexpectedHosts,
@@ -55,9 +56,16 @@ test.describe(
         await unroute();
         await recorder.close();
       }
-      const summary = summarizeTraffic(recorder.records);
+      // The proxy covers the whole phone, so Android's own background requests are set aside and
+      // attached on their own: the checks below are about what the app sends.
+      const { app: appRecords, phone } = splitPhoneTraffic(recorder.records);
+      const summary = summarizeTraffic(appRecords);
       await testInfo.attach('traffic.json', {
         body: JSON.stringify(summary, null, 2),
+        contentType: 'application/json',
+      });
+      await testInfo.attach('phone-own-traffic.json', {
+        body: JSON.stringify(summarizeTraffic(phone), null, 2),
         contentType: 'application/json',
       });
       testInfo.annotations.push(

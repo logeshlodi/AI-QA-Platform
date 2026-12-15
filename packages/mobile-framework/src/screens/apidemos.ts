@@ -397,8 +397,23 @@ export class NotificationShade extends Screen {
     await this.driver.openNotifications();
   }
 
+  /**
+   * Closes the shade and waits until it has gone. Collapsing is animated, and a tap made while the
+   * shade still holds the screen lands on it, not on the app (15 Dec: the SMS test's tap on the
+   * Forms tab was lost this way). While the shade is open, it is the window that has the focus.
+   */
   async close(): Promise<void> {
     await this.driver.execute('mobile: statusBar', { command: 'collapse' });
+    await this.driver.waitUntil(
+      async () => {
+        const windows = String(
+          await this.driver.execute('mobile: shell', { command: 'dumpsys', args: ['window', 'windows'] }),
+        );
+        const focus = windows.split('\n').find((line) => line.includes('mCurrentFocus')) ?? '';
+        return !focus.includes('NotificationShade');
+      },
+      { timeout: 10_000, interval: 500, timeoutMsg: 'The notification shade did not close' },
+    );
   }
 
   /** The text of the first notification that contains `words`, once it shows. */

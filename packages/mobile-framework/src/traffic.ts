@@ -123,6 +123,44 @@ export function summarizeTraffic(records: TrafficRecord[]): TrafficSummary {
   };
 }
 
+/**
+ * Android's own background traffic, which reaches the recorder because the global proxy covers the
+ * whole phone, not one app. Setting the proxy makes Android check the network again, and that check
+ * is a plain-HTTP request by design (seen on the emulator, 15 Dec: GET
+ * connectivitycheck.gstatic.com/generate_204). Google Play services also checks in with
+ * android.googleapis.com whenever it likes. Neither comes from the app, so neither should fail it.
+ * Each entry is a host, or a host and path for hosts that apps also use (www.google.com).
+ */
+const PHONE_OWN_TRAFFIC: { host: string; paths?: string[] }[] = [
+  { host: 'connectivitycheck.gstatic.com' },
+  { host: 'www.google.com', paths: ['/gen_204', '/generate_204'] },
+  { host: 'play.googleapis.com', paths: ['/generate_204'] },
+  { host: 'android.googleapis.com' },
+];
+
+function isPhoneOwnTraffic(record: TrafficRecord): boolean {
+  return PHONE_OWN_TRAFFIC.some(
+    (rule) =>
+      rule.host === record.host &&
+      // A path is only known for plain HTTP; a TLS tunnel to a host with listed paths stays the app's.
+      (!rule.paths || (record.path !== undefined && rule.paths.includes(record.path))),
+  );
+}
+
+/**
+ * Splits what the recorder saw into the app's traffic and Android's own background traffic, so a
+ * test judges the app alone and can still attach what the phone sent beside it.
+ */
+export function splitPhoneTraffic(records: TrafficRecord[]): {
+  app: TrafficRecord[];
+  phone: TrafficRecord[];
+} {
+  return {
+    app: records.filter((r) => !isPhoneOwnTraffic(r)),
+    phone: records.filter(isPhoneOwnTraffic),
+  };
+}
+
 /** Hosts outside the expected ones: an exact name, or a suffix starting with a dot (".webdriver.io"). */
 export function unexpectedHosts(hosts: string[], expected: string[]): string[] {
   return hosts.filter(
