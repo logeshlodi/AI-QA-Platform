@@ -109,6 +109,17 @@ export class BiometricPrompt extends Screen {
     return this.byResourceId('com.android.systemui:id/title').getText();
   }
 
+  /**
+   * Whether the prompt shows that it refused a finger ("Fingerprint not recognized"). The message
+   * is matched by its words, case-insensitively, so the check does not depend on which System UI
+   * view holds it.
+   */
+  async saysNotRecognized(): Promise<boolean> {
+    return this.driver
+      .$('android=new UiSelector().packageName("com.android.systemui").textMatches("(?i).*not recognized.*")')
+      .isDisplayed();
+  }
+
   async cancel(): Promise<void> {
     await this.byResourceId('com.android.systemui:id/button_negative').click();
   }

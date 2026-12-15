@@ -43,13 +43,34 @@ test.describe(
           await system.biometricPrompt.waitUntilShown();
           expect(await system.biometricPrompt.title()).toBe('Login with Fingerprint');
 
-          await test.step('a finger that was never enrolled is refused: the prompt stays', async () => {
+          await test.step('a finger that was never enrolled does not sign in', async () => {
             await touchSensor(driver, STRANGER);
-            await expect.poll(() => system.biometricPrompt.isShown(), { timeout: 5_000 }).toBe(true);
+            // Wait until the sensor has actually read the stranger's finger. The old check looked
+            // at the prompt a few milliseconds after the touch, before the sensor had reacted, and
+            // the enrolled finger followed a tenth of a second later. On the runs that failed with
+            // "No alert appeared", the screen at the moment of failure had neither the prompt nor
+            // an alert: the prompt had closed without a success, which the app (it only reacts to
+            // a success) answers with nothing. The refused stranger is the likely cause, and on
+            // the runs that passed the sensor probably read only the second touch, so the stranger
+            // was never tested at all.
+            await expect
+              .poll(
+                async () =>
+                  !(await system.biometricPrompt.isShown()) ||
+                  (await system.biometricPrompt.saysNotRecognized()),
+                { message: 'the prompt to refuse the stranger’s finger', timeout: 10_000 },
+              )
+              .toBe(true);
             expect(await screens.alert.isShown()).toBe(false);
           });
 
           await test.step('the enrolled finger signs in', async () => {
+            // Whether the prompt stays open after a refused finger is Android's choice, not the
+            // app's, so a closed prompt is opened again rather than treated as a failure.
+            if (!(await system.biometricPrompt.isShown())) {
+              await screens.login.signInWithFingerprint();
+              await system.biometricPrompt.waitUntilShown();
+            }
             await touchSensor(driver, ENROLLED);
             await screens.alert.waitUntilShown(15_000);
             expect(await screens.alert.message()).toBe('You are logged in through Fingerprint!');
@@ -67,6 +88,19 @@ test.describe(
           await testInfo.attach('page-source-before-cleanup.xml', {
             body: await driver.getPageSource(),
             contentType: 'application/xml',
+          });
+          // The fixture keeps only the last 400 logcat lines, and Appium's own lines push the
+          // fingerprint service's out. These are the lines that say why a prompt closed.
+          const logcat = (await driver.getLogs('logcat')) as { level: string; message: string }[];
+          await testInfo.attach('logcat-fingerprint.txt', {
+            body: logcat
+              .filter((e) =>
+                /biometric|fingerprint|AuthSession|AuthController|ReactNativeJS/i.test(e.message),
+              )
+              .slice(-300)
+              .map((e) => `${e.level} ${e.message}`)
+              .join('\n'),
+            contentType: 'text/plain',
           });
           throw error;
         } finally {
