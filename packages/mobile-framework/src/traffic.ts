@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import type { Browser } from 'webdriverio';
@@ -145,6 +146,32 @@ function isPhoneOwnTraffic(record: TrafficRecord): boolean {
       // A path is only known for plain HTTP; a TLS tunnel to a host with listed paths stays the app's.
       (!rule.paths || (record.path !== undefined && rule.paths.includes(record.path))),
   );
+}
+
+/**
+ * Waits until the phone has gone quiet on the recorder: no new connection for `quiet` ms, after at
+ * least `atLeast` ms. Pointing the phone at a new proxy makes Android check the network again at
+ * once, over plain HTTP and over HTTPS to www.google.com (seen on the emulator, 15 Dec), and the
+ * HTTPS check cannot be told apart from an app's request by its host alone. A test that waits here
+ * before it starts measuring leaves that check out. It gives up waiting after `atMost` ms, so a
+ * phone that never goes quiet only makes the measurement noisier, never hangs the test.
+ */
+export async function waitForQuiet(
+  recorder: TrafficRecorder,
+  { quiet = 3_000, atLeast = 5_000, atMost = 20_000 } = {},
+): Promise<void> {
+  const start = Date.now();
+  let count = recorder.records.length;
+  let lastChange = start;
+  for (;;) {
+    const now = Date.now();
+    if (recorder.records.length !== count) {
+      count = recorder.records.length;
+      lastChange = now;
+    }
+    if ((now - start >= atLeast && now - lastChange >= quiet) || now - start >= atMost) return;
+    await delay(250);
+  }
 }
 
 /**

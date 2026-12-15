@@ -399,8 +399,8 @@ export class NotificationShade extends Screen {
 
   /**
    * Closes the shade and waits until it has gone. Collapsing is animated, and a tap made while the
-   * shade still holds the screen lands on it, not on the app (15 Dec: the SMS test's tap on the
-   * Forms tab was lost this way). While the shade is open, it is the window that has the focus.
+   * shade still holds the screen lands on it, not on the app. While the shade is open, it is the
+   * window that has the focus.
    */
   async close(): Promise<void> {
     await this.driver.execute('mobile: statusBar', { command: 'collapse' });
