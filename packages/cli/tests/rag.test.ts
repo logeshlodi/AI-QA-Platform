@@ -156,6 +156,7 @@ describe('aiqa rag eval --answers', () => {
     declined: 0.75,
     faithfulness: 4.2,
     similarity: { answerable: 0.71, unanswerable: 0.24 },
+    skipped: 0,
     scores: [
       {
         id: 'weekly-job',
@@ -187,6 +188,13 @@ describe('aiqa rag eval --answers', () => {
     expect(text).not.toContain('Faithfulness');
     expect(text).toContain('answerable n/a, not covered n/a');
     expect(text).not.toContain('Wrong:');
+    expect(text).not.toContain('time ran out');
+  });
+
+  it('says how many questions were left unasked when the time ran out', () => {
+    expect(formatAnswerEval({ ...answers, skipped: 5 })).toContain(
+      'The time ran out (--budget) with 5 questions still to ask; the figures cover the ones it asked.',
+    );
   });
 });
 

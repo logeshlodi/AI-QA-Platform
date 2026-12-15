@@ -121,6 +121,8 @@ npx pnpm aiqa agents judge all --record   # run reporter, planner and requiremen
   counts only when the judge passes the good one, fails the poor one, and keeps them a point apart.
   A judge that likes everything proves nothing.
 - **Another model judges** when `AGENT_JUDGE_MODEL` is set (the nightly job uses `qwen3:8b` to judge
-  `qwen2.5-coder:7b`), so no model grades its own writing.
+  `qwen2.5-coder:7b`), so no model grades its own writing. `AGENT_JUDGE_THINK=false` turns the judge's
+  thinking off on its own (default: as `AGENT_THINK`); the nightly does, since a thinking qwen3 takes
+  minutes a score on a CPU, and the check above still shows whether its scores can be trusted.
 - `--record` saves the scores as suite `agents-quality`; `aiqa perf` shows each agent's trend.
   Jenkins runs both kinds of eval nightly on the laptop (`infrastructure/jenkins/Jenkinsfile.agents-nightly`).

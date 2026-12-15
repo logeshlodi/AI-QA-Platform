@@ -86,6 +86,22 @@ describe('the judge', () => {
       'ollama:qwen3:8b',
     );
   });
+
+  it('thinks as AGENT_JUDGE_THINK says, and as AGENT_THINK when that is unset', () => {
+    const base = {
+      AI_ENABLED: true,
+      OLLAMA_URL: 'http://127.0.0.1:11434',
+      OLLAMA_MODEL: 'qwen2.5-coder:7b',
+      AGENT_PROVIDER: 'auto',
+      AGENT_JUDGE_MODEL: 'qwen3:8b',
+    } as const;
+    expect(chooseJudge(base).label).toBe('ollama:qwen3:8b');
+    expect(chooseJudge({ ...base, AGENT_JUDGE_THINK: false }).label).toBe('ollama:qwen3:8b (no thinking)');
+    expect(chooseJudge({ ...base, AGENT_THINK: false }).label).toBe('ollama:qwen3:8b (no thinking)');
+    expect(chooseJudge({ ...base, AGENT_THINK: false, AGENT_JUDGE_THINK: true }).label).toBe(
+      'ollama:qwen3:8b',
+    );
+  });
 });
 
 describe('quality evals', () => {

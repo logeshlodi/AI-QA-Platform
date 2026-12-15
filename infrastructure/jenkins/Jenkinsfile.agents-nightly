@@ -8,14 +8,24 @@
 //   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
 // - `aiqa agents eval kit --record`: every ai-kit skill and prompt answers its fixture with planted
 //   issues; recall per skill and prompt, recorded with its version (suite "kit-evals").
-// - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then every
-//   golden question asked of the model (answered with valid citations, cited the right file,
-//   faithfulness by the judge) and the not-in-the-docs questions (declined), suite "rag".
-// - With RUN_RAG_AB, the labelled evals run as `agents eval all --ab`: triage, generator, planner and
-//   healing-review each run a second time with the retrieve tool over the knowledge index (built in
-//   the stage before), and both halves are recorded side by side ("<agent>:gate" and
-//   "<agent>:gate [rag]", plus "<agent>:retrieval-ab" with the verdict). The log ends with the
-//   suggested RAG_AGENTS. It adds one more run of those four agents to the night.
+// - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then golden
+//   questions asked of the model (answered with valid citations, cited the right file, faithfulness
+//   by the judge) and the not-in-the-docs questions (declined), suite "rag". Nightly it asks 12 of
+//   the 48, spread over both sets; the full run asks all of them.
+// - On the full run (Sundays, or FULL_RUN), the labelled evals run as `agents eval all --ab`: triage,
+//   generator, planner and healing-review each run a second time with the retrieve tool over the
+//   knowledge index (built in the stage before), and both halves are recorded side by side
+//   ("<agent>:gate" and "<agent>:gate [rag]", plus "<agent>:retrieval-ab" with the verdict). The log
+//   ends with the suggested RAG_AGENTS. Its verdict has not changed night to night, so once a week is
+//   enough, and the other six nights skip the index and the second run.
+//
+// Why the nights were aborted before 15 Dec (builds 14 to 21): the qwen3 judge thought before every
+// score, minutes a call on this CPU, so the judged stage and the judged RAG answers ran past their
+// limits; one model call could take 15 minutes before it gave up; and the RAG eval asked all 48
+// questions, which cannot fit in 45 minutes. Now the judge answers without thinking (its calibration
+// on a good and a poor sample still decides whether its scores count), a call gives up after 5
+// minutes, and the RAG eval asks fewer questions with a budget that stops it before its stage limit,
+// so it records what it measured instead of being killed.
 //
 // Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
 // app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
@@ -36,17 +46,15 @@ pipeline {
     booleanParam(name: 'RUN_KIT', defaultValue: true, description: 'The ai-kit skill and prompt evals (aiqa agents eval kit)')
     booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
     booleanParam(name: 'RUN_RAG', defaultValue: true, description: 'The RAG retrieval and answer evals (aiqa rag eval --answers --judge)')
-    booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'Run the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
+    booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
+    booleanParam(name: 'FULL_RUN', defaultValue: false, description: 'Run what the weekly run does (every Sunday anyway): the --ab comparison and every RAG question')
   }
 
   options {
-    // A 7B model on this CPU needs about 40 s a call; the labelled evals make about 40 calls plus the
-    // generator's spec, the judge about 11 (a thinking model takes longer). Waiting for the machine counts.
-    // Each model stage has its own limit too (below), so one slow stage cannot hold the machine, and
-    // the per-push job (which waits for this one on the CI lock) is never kept waiting past 3 hours.
-    // At least the stages' own limits added up (30 + 70 + 60 + 60 + 45 = 265 minutes) plus the reports:
-    // at 180 minutes, the night the judged RAG eval ran long, the job was aborted while archiving and
-    // its results were lost, though no stage had overrun its own limit.
+    // Each model stage has its own limit (below), so one slow stage cannot hold the machine. The
+    // nightly's limits add up to 40 + 60 + 45 + 45 = 190 minutes; the full run's to 30 + 70 + 60 +
+    // 45 + 75 = 280, plus 15 for the reports. Waiting for the machine counts too. At 180 minutes, the
+    // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
     timeout(time: 300, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
@@ -60,13 +68,26 @@ pipeline {
     AGENT_PROVIDER = 'ollama'
     AGENT_MODEL = "${params.AGENT_MODEL ?: 'qwen2.5-coder:7b'}"
     AGENT_JUDGE_MODEL = "${params.AGENT_JUDGE_MODEL ?: 'qwen3:8b'}"
+    // The judge scores without thinking first: seconds a score instead of minutes on this CPU.
+    AGENT_JUDGE_THINK = 'false'
+    // A call that has not answered in 5 minutes is stuck, not slow: the longest answers (a plan, a spec)
+    // take 2 to 3 minutes here. The default of 15 let one stuck call use a third of a stage's time.
+    AGENT_TIMEOUT_MS = '300000'
   }
 
   stages {
     // Its own owner name: `jenkins-agents-N` is a different system to ci-lock than the main job's
     // `jenkins-N`, so neither ever takes the other's lock as "an earlier build of the same system".
     stage('Wait for the machine') {
-      steps { bat "node scripts\\ci-lock.mjs acquire jenkins-agents-${env.BUILD_NUMBER}" }
+      steps {
+        bat "node scripts\\ci-lock.mjs acquire jenkins-agents-${env.BUILD_NUMBER}"
+        script {
+          // The day comes from PowerShell, which needs no script approval in the Jenkins sandbox.
+          def day = powershell(returnStdout: true, script: '(Get-Date).DayOfWeek.ToString()').trim()
+          env.FULL = (params.FULL_RUN == true || day == 'Sunday') ? 'true' : 'false'
+          echo(env.FULL == 'true' ? "Full run (${day}): --ab and every RAG question." : "Nightly run (${day}): no --ab, 12 RAG questions.")
+        }
+      }
     }
 
     // An idle kind cluster still takes 4+ CPUs and 6 GB (8 Dec): with it running, the local model
@@ -86,6 +107,9 @@ pipeline {
         bat 'node_modules\\.bin\\pnpm.cmd browsers'
         // Only this run's agent results in its Allure report; the history is kept.
         bat 'node_modules\\.bin\\pnpm.cmd report:clean'
+        // The model stages are aborted at their limits. Through pnpm.cmd, cmd then asks "Terminate batch
+        // job (Y/N)?" and the tsx child can outlive it, still calling Ollama during the next stage. One
+        // node process with tsx loaded (aiqa() below) stops cleanly when Jenkins stops it.
       }
     }
 
@@ -102,12 +126,12 @@ pipeline {
     }
 
     stage('Knowledge index') {
-      when { expression { params.RUN_LABELLED != false && params.RUN_RAG_AB != false } }
+      when { expression { params.RUN_LABELLED != false && params.RUN_RAG_AB != false && env.FULL == 'true' } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
           timeout(time: 30, unit: 'MINUTES') {
             // Only changed files are embedded again, so after the first night this takes a few minutes.
-            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa rag index'
+            aiqa 'rag index'
           }
         }
       }
@@ -119,10 +143,10 @@ pipeline {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
           script {
             // --ab needs the index; without it (the stage above failed or was skipped) the plain run goes on.
-            def ab = params.RUN_RAG_AB != false && fileExists('.aiqa/rag/index.db') ? ' --ab' : ''
+            def ab = env.FULL == 'true' && params.RUN_RAG_AB != false && fileExists('.aiqa/rag/index.db') ? ' --ab' : ''
             // A stage over its time is stopped and marked failed; the next stage still runs.
             timeout(time: ab ? 70 : 40, unit: 'MINUTES') {
-              bat "node_modules\\.bin\\pnpm.cmd -s aiqa agents eval all --record${ab}"
+              aiqa "agents eval all --record${ab}"
             }
           }
         }
@@ -137,7 +161,7 @@ pipeline {
           timeout(time: 60, unit: 'MINUTES') {
             // Each eval has its own gate and a 7B model misses some: that is what this measures, per skill
             // and version, in the history. The stage fails only when under 40 % pass (the first run: 47 %).
-            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents eval kit --record --min-pass 40'
+            aiqa 'agents eval kit --record --min-pass 40'
           }
         }
       }
@@ -147,9 +171,10 @@ pipeline {
       when { expression { params.RUN_JUDGE != false } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-          // A stage over its time is stopped and marked failed; the next stage still runs.
-          timeout(time: 60, unit: 'MINUTES') {
-            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa agents judge all --record'
+          // A stage over its time is stopped and marked failed; the next stage still runs. Without
+          // thinking the judge needs about 15 calls of under a minute; 45 leaves room for a slow night.
+          timeout(time: 45, unit: 'MINUTES') {
+            aiqa 'agents judge all --record'
           }
         }
       }
@@ -167,9 +192,16 @@ pipeline {
               throw "Ollama has no $m (ollama pull $m)"
             }
           '''
-          timeout(time: 45, unit: 'MINUTES') {
-            // GitHub's CI gates keyword-only recall at 75 %; with embeddings the floor is higher.
-            bat 'node_modules\\.bin\\pnpm.cmd -s aiqa rag eval --answers --judge --record --min-recall 0.8 --out .aiqa/agents/rag-eval.json'
+          script {
+            // The budget stops new questions 10 minutes before the stage limit, so the eval records
+            // what it measured; a question already asked can take a few minutes to finish.
+            def full = env.FULL == 'true'
+            def limit = full ? 75 : 45
+            def questions = full ? '' : ' --max-questions 12'
+            timeout(time: limit, unit: 'MINUTES') {
+              // GitHub's CI gates keyword-only recall at 75 %; with embeddings the floor is higher.
+              aiqa "rag eval --answers --judge --record --min-recall 0.8 --budget ${limit - 10}${questions} --out .aiqa/agents/rag-eval.json"
+            }
           }
         }
       }
@@ -179,15 +211,35 @@ pipeline {
   post {
     always {
       bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-agents-${env.BUILD_NUMBER}")
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents --limit 7')
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite agents-quality --limit 7')
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite kit-evals --limit 7')
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa history --suite rag --limit 7')
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd -s aiqa perf')
-      // The agent evals and their judged quality as an Allure report (they need a model, so they run
-      // here and not in GitHub's CI), with its history kept in this job's workspace.
-      bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
+      // After an abort these steps once hung until the job's own limit and the archive was lost, so
+      // they get 15 minutes together, and the archive runs after them whatever happens.
+      script {
+        try {
+          timeout(time: 15, unit: 'MINUTES') {
+            for (suite in ['agents', 'agents-quality', 'kit-evals', 'rag']) {
+              aiqa("history --suite ${suite} --limit 7", true)
+            }
+            aiqa('perf', true)
+            // The agent evals and their judged quality as an Allure report (they need a model, so they
+            // run here and not in GitHub's CI), with its history kept in this job's workspace.
+            bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
+          }
+        } catch (err) {
+          echo "The reports did not finish (${err}); the results are archived as they are."
+        }
+      }
       archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, reports/allure/report/**, reports/allure/summary.md'
     }
+  }
+}
+
+// `pnpm aiqa …` without pnpm.cmd: one node process with tsx loaded (see the Install stage for why).
+// With report set, a failure only prints, for the post steps.
+def aiqa(String args, boolean report = false) {
+  def command = "node --import tsx packages\\cli\\src\\bin.ts ${args}"
+  if (report) {
+    bat(returnStatus: true, script: command)
+  } else {
+    bat command
   }
 }

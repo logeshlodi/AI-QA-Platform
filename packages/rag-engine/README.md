@@ -47,8 +47,11 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   with valid citations, the share of those that cite an expected file, the share of unanswerable
   questions declined, and with `--judge` a faithfulness score from the ai-agents judge (1 to 5). It
   also prints the median best-match similarity of each group, to set `RAG_MIN_SIMILARITY` by data.
-  `--record` saves the scores to the run history as suite "rag". It needs the model, so it runs in
-  the Jenkins nightly (`Jenkinsfile.agents-nightly`, stage "RAG evals"), not in GitHub's CI.
+  `--record` saves the scores to the run history as suite "rag". `--max-questions N` asks at most N,
+  spread evenly over both sets (at least one the docs do not cover), and `--budget M` stops asking
+  new questions after M minutes, records what was measured and says how many were left. It needs
+  the model, so it runs in the Jenkins nightly (`Jenkinsfile.agents-nightly`, stage "RAG evals": 12
+  questions on weeknights, all of them on the Sunday full run), not in GitHub's CI.
 - **MCP**: the platform's MCP server has a `knowledge_search` tool over the same index.
 
 ## Sprint R3: the agents search the index
@@ -62,7 +65,8 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   review, within each agent's tool budget. `RAG_AGENTS` (default `planner,healing-review`; or `all`, `none` or a comma list)
   says which agents get it. See the ai-agents README.
 - **A/B**: `aiqa agents eval all --ab` runs those agents with and without it and records both
-  halves; the Jenkins nightly does this after `rag index` (parameter `RUN_RAG_AB`).
+  halves; the Jenkins job does this after `rag index` on its Sunday full run (parameters `RUN_RAG_AB`
+  and `FULL_RUN`).
 - **MCP**: `knowledge_search` now follows the same switch: off unless `RAG_ENABLED=true`.
 
 ## Sprint R4: pgvector
