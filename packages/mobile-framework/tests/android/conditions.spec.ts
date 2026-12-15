@@ -120,9 +120,21 @@ test.describe(
             Swipe: screens.swipe,
             Drag: screens.drag,
           };
+          // A new screen size makes React Native rebuild the app's view (logcat shows its root
+          // view torn down and "Running main" again), and the rebuilt app starts on Home. The
+          // Home check above can pass on the old view, so a tap made before the rebuild is lost
+          // and the tab never opens. The tab is tapped again until its screen shows: a tab that
+          // cannot be reached still fails after 30 seconds.
           for (const [tab, screen] of Object.entries(tabs)) {
-            await screens.nav.open(tab as keyof typeof tabs);
-            await expect.poll(() => screen.isShown(), { message: `the ${tab} screen` }).toBe(true);
+            await expect
+              .poll(
+                async () => {
+                  await screens.nav.open(tab as keyof typeof tabs).catch(() => undefined);
+                  return screen.isShown();
+                },
+                { message: `the ${tab} screen`, intervals: [1_000, 2_000, 5_000], timeout: 30_000 },
+              )
+              .toBe(true);
           }
         } finally {
           await restore();
