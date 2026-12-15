@@ -209,6 +209,42 @@ describe('repairSpec', () => {
     ]);
   });
 
+  it('drops a page object the spec imports but never uses (the nightly generator failure)', async () => {
+    const { repairSpec } = await import('../src');
+    const attempt = [
+      "import { expect, test } from '../src/fixtures';",
+      "import { InventoryPage } from '../../src/pages/saucedemo/inventory.page';",
+      "import { CartPage, type CheckoutPage as Checkout } from '../../src/pages/saucedemo';",
+      '',
+      "test('sorts by price', async ({ inventoryPage }) => {",
+      '  const cart: CartPage | undefined = undefined;',
+      '  await expect(inventoryPage.items).toHaveCount(6);',
+      '  expect(cart).toBeUndefined();',
+      '});',
+    ].join('\n');
+    const fixed = repairSpec(attempt, 'tests/generated/eval-generator.spec.ts').split('\n');
+    expect(fixed.slice(0, 3)).toEqual([
+      "import { expect, test } from '../../src/fixtures';",
+      "import { CartPage } from '../../src/pages/saucedemo';",
+      '',
+    ]);
+    expect(fixed.join('\n')).not.toContain('InventoryPage');
+  });
+
+  it('keeps an import that is used, and the fixtures import even when nothing below uses it', async () => {
+    const { dropUnusedImports } = await import('../src');
+    const used = "import { InventoryPage } from './inventory.page';\nlet p: InventoryPage;";
+    expect(dropUnusedImports(used)).toBe(used);
+    const fixturesOnly = "import { expect, test } from '../../src/fixtures';\n";
+    expect(dropUnusedImports(fixturesOnly)).toBe(fixturesOnly);
+  });
+
+  it('matches a name with $ in it as itself, not as a pattern', async () => {
+    const { dropUnusedImports } = await import('../src');
+    const used = "import { $page, $ } from './helpers';\n$page.reload();";
+    expect(dropUnusedImports(used)).toBe("import { $page } from './helpers';\n$page.reload();");
+  });
+
   it('turns the rejected attempt from the laptop into a file that parses', async () => {
     const { repairSpec } = await import('../src');
     const attempt =

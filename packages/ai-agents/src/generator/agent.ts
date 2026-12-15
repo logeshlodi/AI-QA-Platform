@@ -24,6 +24,10 @@ export interface GenerateInput {
  *    '../../src/fixtures'), whatever depth the model copied from an example;
  *  - a title in single quotes that itself contains a single quote (test.step('click 'Add'', ...)),
  *    re-quoted with double quotes or backticks.
+ *  - a named import the spec never uses (`import { InventoryPage } from ...` with no InventoryPage
+ *    below), dropped, which the lint step would otherwise reject as no-unused-vars. The model copies
+ *    imports from the examples whole; builds 20 and 21 of the agents nightly failed the generator
+ *    gate on this one line after both attempts.
  * Nothing about what the test does is changed.
  */
 export function repairSpec(code: string, file: string): string {
@@ -39,7 +43,42 @@ export function repairSpec(code: string, file: string): string {
       const quoted = title.includes('"') ? `\`${title.replace(/`/g, "'")}\`` : `"${title}"`;
       return `${m[1]}${quoted}${m[3]}`;
     });
-  return lines.join('\n').replace(/\n{3,}/g, '\n\n');
+  return dropUnusedImports(lines.join('\n')).replace(/\n{3,}/g, '\n\n');
+}
+
+/** Every character a regular expression treats as syntax, escaped, so a name matches only itself. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+}
+
+/**
+ * Removes the names of `import { a, b as c } from '...'` that the rest of the file never mentions,
+ * and the whole import when none is left. The fixtures import is left alone. Only names are counted (a word match outside the import),
+ * so a name used in a type, a fixture argument or a string-free expression all count as used.
+ */
+export function dropUnusedImports(code: string): string {
+  return code.replace(
+    /^import\s+(type\s+)?\{([^}]*)\}\s*from\s*(['"][^'"]+['"]);?[ \t]*\n?/gm,
+    (whole: string, typeOnly: string | undefined, names: string, from: string) => {
+      // The fixtures import is the spec's own (test, expect); it is fixed above, never pruned here.
+      if (/src\/fixtures(?:\/index)?['"]$/.test(from)) return whole;
+      const rest = code.replace(whole, '');
+      const all = names
+        .split(',')
+        .map((n) => n.trim())
+        .filter(Boolean);
+      const kept = all.filter((n) => {
+        const local = n
+          .split(/\s+as\s+/)
+          .at(-1)!
+          .replace(/^type\s+/, '');
+        return new RegExp(`(?<![\\w$.])${escapeRegExp(local)}(?![\\w$])`).test(rest);
+      });
+      if (kept.length === all.length) return whole;
+      if (kept.length === 0) return '';
+      return `import ${typeOnly ?? ''}{ ${kept.join(', ')} } from ${from};\n`;
+    },
+  );
 }
 
 /** Checks a candidate spec: writes it, lints it, runs it. Returns the errors to show the model, or none. */

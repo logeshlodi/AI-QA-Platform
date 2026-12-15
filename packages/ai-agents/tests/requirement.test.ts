@@ -55,19 +55,49 @@ describe('analyseStory', () => {
     expect(log.records[0]).toMatchObject({ agent: 'requirement', source: 'model', prompt: 'requirement@1' });
   });
 
-  it('falls back to the rules questions when the model drops a condition id or invents a number', async () => {
+  it('puts back a condition id the model dropped, and keeps its wording', async () => {
+    const noIds = {
+      questions: [
+        {
+          gap: 0,
+          question: 'What should the shopper see when the postal code is below 3 or above 10 characters?',
+        },
+        { gap: 1, question: 'How soon after clicking Continue counts as "quickly"?' },
+        GOOD.questions[2]!,
+      ],
+    };
+    const report = await analyseStory(CHECKOUT, { model: model([{ answer: noIds }]) });
+    expect(report.source).toBe('model');
+    expect(report.conditions.questions).toEqual([
+      'AC2: What should the shopper see when the postal code is below 3 or above 10 characters?',
+      'AC3: How soon after clicking Continue counts as "quickly"?',
+      GOOD.questions[2]!.question,
+    ]);
+  });
+
+  it('falls back to the rules questions when the model drops a quoted word or invents a number', async () => {
     const bad = {
       questions: [
-        { gap: 0, question: 'What should happen when the postal code is too long or too short?' },
-        { gap: 1, question: 'In AC3, does "quickly" mean within 2 seconds?' },
+        GOOD.questions[0]!,
+        { gap: 1, question: 'In AC3, does Continue need to respond within 2 seconds?' },
         GOOD.questions[2]!,
       ],
     };
     const report = await analyseStory(CHECKOUT, { model: model([{ answer: bad }]) });
     expect(report.source).toBe('rules');
-    expect(report.reason).toContain('gap 0: does not name AC2');
+    expect(report.reason).toContain('gap 1: drops "quickly"');
     expect(report.reason).toContain('gap 1: numbers not in the story (2)');
     expect(report.conditions).toEqual(parseStory(CHECKOUT));
+  });
+
+  it('tells the model, next to each gap, the id and quoted words its question must keep', async () => {
+    const scripted = scriptedModel([{ answer: GOOD }]);
+    await analyseStory(CHECKOUT, { model: { label: 'scripted', model: scripted.model } });
+    const sent = JSON.stringify(scripted.prompts[0]);
+    const gapsJson = /<gaps>\\n([\s\S]*?)\\n<\/gaps>/.exec(sent)?.[1];
+    expect(gapsJson).toBeDefined();
+    const gaps = JSON.parse(JSON.parse(`"${gapsJson}"`)) as { keep: string[] }[];
+    expect(gaps.map((g) => g.keep)).toEqual([['AC2'], ['AC3', 'quickly'], []]);
   });
 
   it('works with no model, and does not ask one when the story has no gaps', async () => {
