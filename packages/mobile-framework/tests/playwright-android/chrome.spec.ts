@@ -1,6 +1,6 @@
 import { _android as android, expect, test } from '@playwright/test';
 import { mobileConfig } from '../../src/config';
-import { prepareChrome, reversePort, startTestSite } from '../../src/web';
+import { CHROME_GRAPHICS_ARGS, prepareChrome, reversePort, startTestSite } from '../../src/web';
 
 // The same page and checks as tests/web/chrome.spec.ts, through Playwright's own (experimental)
 // Android support instead of Appium: Playwright talks to Chrome on the device directly, so the
@@ -21,7 +21,7 @@ test.describe(
       const undo = reversePort(site.port, mobileConfig().udid);
       try {
         prepareChrome(mobileConfig().udid);
-        const context = await device!.launchBrowser();
+        const context = await device!.launchBrowser({ args: [...CHROME_GRAPHICS_ARGS] });
         const page = await context.newPage();
         await page.goto(site.url);
 
