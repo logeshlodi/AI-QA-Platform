@@ -1,5 +1,5 @@
 import { expect, onGrid, test } from '../../src/fixtures';
-import { enrollFingerprint, touchSensor } from '../../src/conditions';
+import { enrollFingerprint, fingerprintLog, touchSensor } from '../../src/conditions';
 
 // Phone features the app meets through Android: a fingerprint instead of a password, a one-time
 // code arriving by SMS, and web links. Each uses the emulator's own controls (its virtual
@@ -28,6 +28,13 @@ test.describe(
         system,
         driver,
       }, testInfo) => {
+        // What the test saw, in order, so a failure says which path it took.
+        const seen: string[] = [];
+        const note = async (what: string) => {
+          const prompt = (await system.biometricPrompt.isShown()) ? 'prompt open' : 'no prompt';
+          const alert = (await screens.alert.isShown()) ? 'alert' : 'no alert';
+          seen.push(`${new Date().toISOString().slice(11, 23)} ${what}: ${prompt}, ${alert}`);
+        };
         const removeFingerprint = await enrollFingerprint(driver, system.fingerprintSetup, ENROLLED);
         try {
           // The app looks for a fingerprint when the sign-in screen is drawn: start it afresh.
@@ -45,14 +52,8 @@ test.describe(
 
           await test.step('a finger that was never enrolled does not sign in', async () => {
             await touchSensor(driver, STRANGER);
-            // Wait until the sensor has actually read the stranger's finger. The old check looked
-            // at the prompt a few milliseconds after the touch, before the sensor had reacted, and
-            // the enrolled finger followed a tenth of a second later. On the runs that failed with
-            // "No alert appeared", the screen at the moment of failure had neither the prompt nor
-            // an alert: the prompt had closed without a success, which the app (it only reacts to
-            // a success) answers with nothing. The refused stranger is the likely cause, and on
-            // the runs that passed the sensor probably read only the second touch, so the stranger
-            // was never tested at all.
+            // Wait until the sensor has actually read the stranger's finger: the prompt says so, or
+            // closes. Checked a few milliseconds after the touch, it had not reacted yet.
             await expect
               .poll(
                 async () =>
@@ -61,16 +62,26 @@ test.describe(
                 { message: 'the prompt to refuse the stranger’s finger', timeout: 10_000 },
               )
               .toBe(true);
+            await note('stranger refused');
             expect(await screens.alert.isShown()).toBe(false);
           });
 
           await test.step('the enrolled finger signs in', async () => {
-            // Whether the prompt stays open after a refused finger is Android's choice, not the
-            // app's, so a closed prompt is opened again rather than treated as a failure.
-            if (!(await system.biometricPrompt.isShown())) {
-              await screens.login.signInWithFingerprint();
-              await system.biometricPrompt.waitUntilShown();
+            // A prompt that has refused a finger is not reused. Whether Android keeps it open after
+            // a refusal is its own choice, and on 15 Dec the enrolled finger got no alert after a
+            // refusal on two tries in a row. Cancelling it (the app answers a cancel with nothing)
+            // and asking for a fresh one gives the enrolled finger the same start every time.
+            if (await system.biometricPrompt.isShown()) {
+              await system.biometricPrompt.cancel();
+              await driver.waitUntil(async () => !(await system.biometricPrompt.isShown()), {
+                timeout: 10_000,
+                timeoutMsg: 'The cancelled fingerprint prompt did not close',
+              });
             }
+            expect(await screens.alert.isShown()).toBe(false);
+            await screens.login.signInWithFingerprint();
+            await system.biometricPrompt.waitUntilShown();
+            await note('fresh prompt');
             await touchSensor(driver, ENROLLED);
             await screens.alert.waitUntilShown(15_000);
             expect(await screens.alert.message()).toBe('You are logged in through Fingerprint!');
@@ -78,9 +89,7 @@ test.describe(
           });
         } catch (error) {
           // The fixture's screenshot is taken after the finally below has removed the fingerprint,
-          // which closes any fingerprint prompt still open. On some runs the enrolled finger gets no
-          // alert, and that later picture (the sign-in form, nothing else) cannot say whether the
-          // prompt was still waiting, showed an error, or had gone. These are taken before cleanup.
+          // which closes any fingerprint prompt still open, so these are taken before cleanup.
           await testInfo.attach('screen-before-cleanup.png', {
             body: Buffer.from(await driver.takeScreenshot(), 'base64'),
             contentType: 'image/png',
@@ -89,20 +98,23 @@ test.describe(
             body: await driver.getPageSource(),
             contentType: 'application/xml',
           });
-          // The fixture keeps only the last 400 logcat lines, and Appium's own lines push the
-          // fingerprint service's out. These are the lines that say why a prompt closed.
-          const logcat = (await driver.getLogs('logcat')) as { level: string; message: string }[];
-          await testInfo.attach('logcat-fingerprint.txt', {
-            body: logcat
-              .filter((e) =>
-                /biometric|fingerprint|AuthSession|AuthController|ReactNativeJS/i.test(e.message),
-              )
-              .slice(-300)
-              .map((e) => `${e.level} ${e.message}`)
-              .join('\n'),
+          // The report's attachments are not always within reach, but the run's log is, so the
+          // error itself carries what the screen showed and what the fingerprint service logged.
+          const onScreen = await driver
+            .$$('android=new UiSelector().packageName("com.android.systemui")')
+            .map((view) => view.getText().catch(() => ''));
+          const details = [
+            `What the test saw: ${seen.join(' | ') || 'nothing before the failure'}`,
+            `System UI text now: ${onScreen.filter(Boolean).join(' | ') || 'none'}`,
+            'Fingerprint log:',
+            ...(await fingerprintLog(driver)),
+          ].join('\n');
+          await testInfo.attach('fingerprint-diagnosis.txt', {
+            body: details,
             contentType: 'text/plain',
           });
-          throw error;
+          const message = error instanceof Error ? error.message : String(error);
+          throw new Error(`${message}\n${details}`, { cause: error });
         } finally {
           await removeFingerprint();
         }
