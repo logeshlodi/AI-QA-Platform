@@ -46,6 +46,11 @@ export function repairSpec(code: string, file: string): string {
   return dropUnusedImports(lines.join('\n')).replace(/\n{3,}/g, '\n\n');
 }
 
+/** Every character a regular expression treats as syntax, escaped, so a name matches only itself. */
+function escapeRegExp(text: string): string {
+  return text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+}
+
 /**
  * Removes the names of `import { a, b as c } from '...'` that the rest of the file never mentions,
  * and the whole import when none is left. The fixtures import is left alone. Only names are counted (a word match outside the import),
@@ -67,7 +72,7 @@ export function dropUnusedImports(code: string): string {
           .split(/\s+as\s+/)
           .at(-1)!
           .replace(/^type\s+/, '');
-        return new RegExp(`(?<![\\w$.])${local.replace(/\$/g, '\\$')}(?![\\w$])`).test(rest);
+        return new RegExp(`(?<![\\w$.])${escapeRegExp(local)}(?![\\w$])`).test(rest);
       });
       if (kept.length === all.length) return whole;
       if (kept.length === 0) return '';

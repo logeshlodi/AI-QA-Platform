@@ -239,6 +239,12 @@ describe('repairSpec', () => {
     expect(dropUnusedImports(fixturesOnly)).toBe(fixturesOnly);
   });
 
+  it('matches a name with $ in it as itself, not as a pattern', async () => {
+    const { dropUnusedImports } = await import('../src');
+    const used = "import { $page, $ } from './helpers';\n$page.reload();";
+    expect(dropUnusedImports(used)).toBe("import { $page } from './helpers';\n$page.reload();");
+  });
+
   it('turns the rejected attempt from the laptop into a file that parses', async () => {
     const { repairSpec } = await import('../src');
     const attempt =
