@@ -27,7 +27,7 @@ test.describe(
         screens,
         system,
         driver,
-      }) => {
+      }, testInfo) => {
         const removeFingerprint = await enrollFingerprint(driver, system.fingerprintSetup, ENROLLED);
         try {
           // The app looks for a fingerprint when the sign-in screen is drawn: start it afresh.
@@ -55,6 +55,20 @@ test.describe(
             expect(await screens.alert.message()).toBe('You are logged in through Fingerprint!');
             await screens.alert.tap('OK');
           });
+        } catch (error) {
+          // The fixture's screenshot is taken after the finally below has removed the fingerprint,
+          // which closes any fingerprint prompt still open. On some runs the enrolled finger gets no
+          // alert, and that later picture (the sign-in form, nothing else) cannot say whether the
+          // prompt was still waiting, showed an error, or had gone. These are taken before cleanup.
+          await testInfo.attach('screen-before-cleanup.png', {
+            body: Buffer.from(await driver.takeScreenshot(), 'base64'),
+            contentType: 'image/png',
+          });
+          await testInfo.attach('page-source-before-cleanup.xml', {
+            body: await driver.getPageSource(),
+            contentType: 'application/xml',
+          });
+          throw error;
         } finally {
           await removeFingerprint();
         }
