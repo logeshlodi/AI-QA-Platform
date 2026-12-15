@@ -278,16 +278,9 @@ export async function enrollFingerprint(
   }
 }
 
-/**
- * A fingerprint touch on the emulator's sensor: an enrolled finger passes, any other is refused.
- * The finger is lifted again afterwards (`finger remove` on the emulator console). Appium's
- * `mobile: fingerprint` is the console's `finger touch`, which leaves the finger on the sensor, and
- * a refused finger left there kept the next, enrolled touch from being read: the sign-in test failed
- * on some runs with no alert, even when the enrolled finger was touched again every 2 s.
- */
+/** A fingerprint touch on the emulator's sensor: an enrolled finger passes, any other is refused. */
 export async function touchSensor(driver: Browser, finger: number): Promise<void> {
   await driver.execute('mobile: fingerprint', { fingerprintId: finger });
-  await driver.execute('mobile: execEmuConsoleCommand', { command: 'finger remove' });
 }
 
 /**

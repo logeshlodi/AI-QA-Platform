@@ -96,10 +96,8 @@ export const test = base.extend<TestFixtures, WorkerOptions & WorkerFixtures>({
         logFile: path.join(workerInfo.project.outputDir, `appium-worker-${workerInfo.workerIndex}.log`),
         // `mobile: shell` (adb shell) is off by default because it runs any command on the device.
         // Enabled for this server only: it listens on 127.0.0.1, is started and stopped by the tests,
-        // and the specs use it to post a notification (the shade tests). The emulator console
-        // (`mobile: execEmuConsoleCommand`) is on for the same server so a test can lift a finger off
-        // the virtual fingerprint sensor, which Appium's `mobile: fingerprint` only ever presses.
-        allowInsecure: ['uiautomator2:adb_shell', 'uiautomator2:emulator_console'],
+        // and the specs use it to post a notification (the shade tests).
+        allowInsecure: ['uiautomator2:adb_shell'],
       });
       await use(server);
       await server.stop();
