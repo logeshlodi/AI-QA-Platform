@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { Browser } from 'webdriverio';
 import { isOnline as hasDefaultNetwork } from './device';
 import type { FingerprintSetup } from './screens/system';
@@ -24,6 +25,27 @@ export async function setNetworkProfile(
 ): Promise<() => Promise<void>> {
   await driver.execute('mobile: networkSpeed', { speed: profile });
   return async () => void (await driver.execute('mobile: networkSpeed', { speed: 'full' }));
+}
+
+/** A page that a webview on the device reports through its DevTools socket. */
+const WebviewPage = z.object({
+  url: z.string().default(''),
+  title: z.string().default(''),
+  type: z.string().default(''),
+});
+export type WebviewPage = z.infer<typeof WebviewPage>;
+const WebviewsMapping = z.array(z.object({ pages: z.array(WebviewPage).optional() }).passthrough());
+
+/**
+ * The pages every webview on the device has open, with each page's address and title, as the
+ * webview's own DevTools socket reports them (UiAutomator2's `mobile: getContexts`). Unlike a
+ * command sent through Chromedriver, this answers while a page is still loading: on a slow network
+ * Chromedriver held every command until the page finished, which on EDGE and 3G could take longer
+ * than Appium waits for it (15 Dec: four minutes, then a timeout, on every try of a run).
+ */
+export async function webviewPages(driver: Browser): Promise<WebviewPage[]> {
+  const mapping = WebviewsMapping.parse(await driver.execute('mobile: getContexts'));
+  return mapping.flatMap((webview) => webview.pages ?? []).filter((page) => page.type === 'page');
 }
 
 /** A screen as Android's window manager sets it: pixels and density (dpi). */
