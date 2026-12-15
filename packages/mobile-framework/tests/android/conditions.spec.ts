@@ -42,6 +42,11 @@ test.describe(
             })
             .toBe(true);
           await expect(async () => {
+            // Appium treats a switch to the context it is already in as done, so a retry after a
+            // failed attempt kept talking to the same broken Chromedriver session ("Session ID is
+            // not set", 15 Dec, for the whole two minutes). Going through NATIVE_APP first makes
+            // Appium check the webview again and restart Chromedriver when it no longer works.
+            await driver.switchContext('NATIVE_APP');
             const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
             await driver.switchContext(webview!);
             expect(await driver.getUrl()).toContain('webdriver.io');

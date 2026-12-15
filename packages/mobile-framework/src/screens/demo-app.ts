@@ -314,7 +314,16 @@ export class SwipeScreen extends Screen {
    * carousel in, and a title read then is not the card a swipe starts from.
    */
   async settledCardTitle(): Promise<string> {
-    let last = await this.currentCardTitle();
+    // Right after the screen opens the carousel can still be empty (15 Dec: "No carousel item on
+    // screen"), so the first read waits until a card is there.
+    let last = '';
+    await this.driver.waitUntil(
+      async () => {
+        last = await this.currentCardTitle().catch(() => '');
+        return last !== '';
+      },
+      { timeout: 15_000, interval: 500, timeoutMsg: 'No carousel card appeared' },
+    );
     for (let i = 0; i < 10; i++) {
       await this.driver.pause(1_000); // review-ok: the carousel has no "done moving" signal to wait for
       const now = await this.currentCardTitle();

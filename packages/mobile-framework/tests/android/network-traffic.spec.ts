@@ -1,9 +1,12 @@
 import { expect, onGrid, test } from '../../src/fixtures';
 import {
   routeDeviceThrough,
+  splitPhoneTraffic,
+  type TrafficRecord,
   startTrafficRecorder,
   summarizeTraffic,
   unexpectedHosts,
+  waitForQuiet,
 } from '../../src/traffic';
 
 // The app's own network traffic, seen from outside the app (MASVS-NETWORK-1): everything it sends
@@ -37,9 +40,17 @@ test.describe(
     }, testInfo) => {
       const recorder = await startTrafficRecorder();
       const unroute = await routeDeviceThrough(driver, recorder.port);
+      // The new proxy makes Android check the network at once; that check is the phone's, not the
+      // web page's, so measuring starts once it is over. What came before is attached below.
+      let beforeOpening: TrafficRecord[] = [];
       try {
+        await waitForQuiet(recorder);
+        beforeOpening = recorder.records.splice(0);
         await screens.nav.open('Webview');
         await expect(async () => {
+          // A switch to the context Appium is already in does nothing, so each try starts from
+          // NATIVE_APP: Appium then checks the webview again and restarts a Chromedriver that broke.
+          await driver.switchContext('NATIVE_APP');
           const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
           expect(webview, 'a WEBVIEW context').toBeDefined();
           await driver.switchContext(webview!);
@@ -52,9 +63,16 @@ test.describe(
         await unroute();
         await recorder.close();
       }
-      const summary = summarizeTraffic(recorder.records);
+      // The proxy covers the whole phone, so Android's own background requests are set aside and
+      // attached on their own: the checks below are about what the app sends.
+      const { app: appRecords, phone } = splitPhoneTraffic(recorder.records);
+      const summary = summarizeTraffic(appRecords);
       await testInfo.attach('traffic.json', {
         body: JSON.stringify(summary, null, 2),
+        contentType: 'application/json',
+      });
+      await testInfo.attach('phone-own-traffic.json', {
+        body: JSON.stringify(summarizeTraffic([...beforeOpening, ...phone]), null, 2),
         contentType: 'application/json',
       });
       testInfo.annotations.push(

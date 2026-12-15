@@ -150,8 +150,20 @@ test.describe(
       const read = /\b(\d{6})\b/.exec(shown)?.[1];
       expect(read, 'the code in the notification').toBe(code);
 
-      await screens.nav.open('Forms');
-      await screens.forms.waitUntilShown();
+      // Coming back from the shade, the app resumes (logcat: React Native's onHostResume), and a tap
+      // on the tab bar made while it resumes can be lost: twice on 15 Dec the Forms tab was tapped
+      // and its screen never showed, with the shade already closed. The tab is tapped again until
+      // its screen shows, the same way the small-screen test does; a tab that cannot be reached
+      // still fails after 30 seconds.
+      await expect
+        .poll(
+          async () => {
+            await screens.nav.open('Forms').catch(() => undefined);
+            return screens.forms.isShown();
+          },
+          { message: 'the Forms screen', intervals: [1_000, 2_000, 5_000], timeout: 30_000 },
+        )
+        .toBe(true);
       await screens.forms.type(read!);
       expect(await screens.forms.echoedText()).toBe(code);
     });

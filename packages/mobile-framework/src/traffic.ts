@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { setTimeout as delay } from 'node:timers/promises';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import type { Browser } from 'webdriverio';
@@ -120,6 +121,70 @@ export function summarizeTraffic(records: TrafficRecord[]): TrafficSummary {
       .map((r) => `${r.method ?? '?'} ${r.host}${r.path ?? ''}`),
     bytesReceived: records.reduce((sum, r) => sum + r.bytesReceived, 0),
     bytesSent: records.reduce((sum, r) => sum + r.bytesSent, 0),
+  };
+}
+
+/**
+ * Android's own background traffic, which reaches the recorder because the global proxy covers the
+ * whole phone, not one app. Setting the proxy makes Android check the network again, and that check
+ * is a plain-HTTP request by design (seen on the emulator, 15 Dec: GET
+ * connectivitycheck.gstatic.com/generate_204). Google Play services also checks in with
+ * android.googleapis.com whenever it likes. Neither comes from the app, so neither should fail it.
+ * Each entry is a host, or a host and path for hosts that apps also use (www.google.com).
+ */
+const PHONE_OWN_TRAFFIC: { host: string; paths?: string[] }[] = [
+  { host: 'connectivitycheck.gstatic.com' },
+  { host: 'www.google.com', paths: ['/gen_204', '/generate_204'] },
+  { host: 'play.googleapis.com', paths: ['/generate_204'] },
+  { host: 'android.googleapis.com' },
+];
+
+function isPhoneOwnTraffic(record: TrafficRecord): boolean {
+  return PHONE_OWN_TRAFFIC.some(
+    (rule) =>
+      rule.host === record.host &&
+      // A path is only known for plain HTTP; a TLS tunnel to a host with listed paths stays the app's.
+      (!rule.paths || (record.path !== undefined && rule.paths.includes(record.path))),
+  );
+}
+
+/**
+ * Waits until the phone has gone quiet on the recorder: no new connection for `quiet` ms, after at
+ * least `atLeast` ms. Pointing the phone at a new proxy makes Android check the network again at
+ * once, over plain HTTP and over HTTPS to www.google.com (seen on the emulator, 15 Dec), and the
+ * HTTPS check cannot be told apart from an app's request by its host alone. A test that waits here
+ * before it starts measuring leaves that check out. It gives up waiting after `atMost` ms, so a
+ * phone that never goes quiet only makes the measurement noisier, never hangs the test.
+ */
+export async function waitForQuiet(
+  recorder: TrafficRecorder,
+  { quiet = 3_000, atLeast = 5_000, atMost = 20_000 } = {},
+): Promise<void> {
+  const start = Date.now();
+  let count = recorder.records.length;
+  let lastChange = start;
+  for (;;) {
+    const now = Date.now();
+    if (recorder.records.length !== count) {
+      count = recorder.records.length;
+      lastChange = now;
+    }
+    if ((now - start >= atLeast && now - lastChange >= quiet) || now - start >= atMost) return;
+    await delay(250);
+  }
+}
+
+/**
+ * Splits what the recorder saw into the app's traffic and Android's own background traffic, so a
+ * test judges the app alone and can still attach what the phone sent beside it.
+ */
+export function splitPhoneTraffic(records: TrafficRecord[]): {
+  app: TrafficRecord[];
+  phone: TrafficRecord[];
+} {
+  return {
+    app: records.filter((r) => !isPhoneOwnTraffic(r)),
+    phone: records.filter(isPhoneOwnTraffic),
   };
 }
 

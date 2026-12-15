@@ -56,6 +56,10 @@ test.describe('Runtime permissions', { tag: ['@mobile', '@android', '@regression
       action: 'grant',
     });
     await app.background(1);
+    // The switches are read only once the screen is back: on 15 Dec the app had not drawn them yet
+    // a few seconds after it returned, and a read of a missing switch fails at once rather than
+    // being polled again.
+    await screens.permissions.waitUntilShown(30_000);
     await expect.poll(() => screens.permissions.isOn('camera')).toBe(true);
   });
 });
