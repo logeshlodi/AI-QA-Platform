@@ -48,15 +48,25 @@ export const test = base.extend<{ evidence: void }, WorkerFixtures>({
 
   chrome: [
     async ({ appium }, use) => {
-      prepareChrome(config.udid);
-      const browser = await remote({
-        hostname: '127.0.0.1',
-        port: appium.port,
-        path: '/',
-        logLevel: 'warn',
-        connectionRetryTimeout: config.bootTimeoutMs + 120_000,
-        connectionRetryCount: 0,
-        capabilities: chromeCapabilities(config) as WebdriverIO.Capabilities,
+      const start = () => {
+        prepareChrome(config.udid);
+        return remote({
+          hostname: '127.0.0.1',
+          port: appium.port,
+          path: '/',
+          logLevel: 'warn',
+          connectionRetryTimeout: config.bootTimeoutMs + 120_000,
+          connectionRetryCount: 0,
+          capabilities: chromeCapabilities(config) as WebdriverIO.Capabilities,
+        });
+      };
+      // On a busy emulator Chrome can take longer to open its debugging connection than
+      // Chromedriver waits, and the session then fails with "chrome not reachable" before any
+      // test has run (15 Dec). That is the browser starting, not the page under test, so the
+      // start is tried once more from a stopped Chrome; any other error is passed on as it is.
+      const browser = await start().catch((error: unknown) => {
+        if (!/chrome not reachable/i.test(String(error))) throw error;
+        return start();
       });
       await use(browser);
       await browser.deleteSession();

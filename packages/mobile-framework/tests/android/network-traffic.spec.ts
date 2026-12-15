@@ -40,6 +40,9 @@ test.describe(
       try {
         await screens.nav.open('Webview');
         await expect(async () => {
+          // A switch to the context Appium is already in does nothing, so each try starts from
+          // NATIVE_APP: Appium then checks the webview again and restarts a Chromedriver that broke.
+          await driver.switchContext('NATIVE_APP');
           const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
           expect(webview, 'a WEBVIEW context').toBeDefined();
           await driver.switchContext(webview!);
