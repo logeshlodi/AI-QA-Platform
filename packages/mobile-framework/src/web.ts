@@ -128,6 +128,14 @@ export function chromeCapabilities(config: MobileConfig): Record<string, unknown
     // navigation timed out ("no request payload was received"). Classic WebDriver here.
     'wdio:enforceWebDriverClassic': true,
     // Chrome's welcome screens would sit over the page on a fresh device.
-    'appium:chromeOptions': { args: ['--disable-fre', '--no-first-run', '--no-default-browser-check'] },
+    //
+    // Chrome also draws with Vulkan when the device offers it, and the emulator's Vulkan is software
+    // (SwiftShader). On the GitHub runner Chrome's graphics process sometimes stopped a few seconds
+    // after it set Vulkan up; when that happened mid-test, Chromedriver lost the page ("Unable to
+    // receive message from renderer"), and at the start of a session Chrome was "not reachable".
+    // With Vulkan off Chrome draws with OpenGL, as the rest of the phone already does.
+    'appium:chromeOptions': {
+      args: ['--disable-fre', '--no-first-run', '--no-default-browser-check', '--disable-features=Vulkan'],
+    },
   };
 }
