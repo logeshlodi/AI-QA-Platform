@@ -127,6 +127,25 @@ function quoted(text: string): string[] {
 }
 
 /**
+ * The one mechanical repair the model's questions get before they are checked: a question that does
+ * not name its gap's condition gets the id in front ("AC2: ..."). A 7B model on the laptop drops the
+ * id from most questions even when told to keep it (builds 20 and 21 of the agents nightly: 5 of 5
+ * stories fell back to the rules for this alone), and the id is a fact the rules already know, so
+ * adding it changes no wording the model chose. Everything else (a lost quoted word, a new number,
+ * a missing question) is still a reason to keep the rules' questions.
+ */
+export function repairQuestions(gaps: Gap[], output: RequirementOutput): RequirementOutput {
+  return {
+    questions: output.questions.map((q) => {
+      const id = gaps[q.gap]?.conditionId;
+      const text = q.question.trim();
+      if (!id || new RegExp(`\\b${id}\\b`).test(text)) return q;
+      return { ...q, question: `${id}: ${text}` };
+    }),
+  };
+}
+
+/**
  * The problems with the model's questions, one line each; none means they can be used. Each gap must
  * have exactly one question that ends with a question mark, names the gap's condition, keeps the quoted
  * words of the rules' question, and has no number the story and the gap do not have.
@@ -168,6 +187,9 @@ function gapsPrompt(story: string, parsed: StoryConditions): string {
       : {}),
     detail: g.detail,
     question: g.question,
+    // Spelled out per gap, because a small model follows a list next to the gap more often than a
+    // rule in the system prompt: the condition id and the quoted words its question must keep.
+    keep: [...(g.conditionId ? [g.conditionId] : []), ...quoted(g.question)],
   }));
   return `<story>\n${story}\n</story>\n<gaps>\n${JSON.stringify(gaps, null, 2)}\n</gaps>`;
 }
@@ -193,7 +215,7 @@ export async function analyseStory(
   if (parsed.gaps.length === 0)
     return { ...base, conditions: parsed, source: 'rules', reason: 'no gaps, so no questions to word' };
 
-  const { output, reason } = await askModel(
+  const { output: answer, reason } = await askModel(
     'requirement',
     {
       system: REQUIREMENT_SYSTEM,
@@ -205,7 +227,8 @@ export async function analyseStory(
     },
     options,
   );
-  if (!output) return { ...base, conditions: parsed, source: 'rules', reason };
+  if (!answer) return { ...base, conditions: parsed, source: 'rules', reason };
+  const output = repairQuestions(parsed.gaps, answer);
   const problems = questionProblems(parsed.gaps, output, story);
   if (problems.length)
     return {
