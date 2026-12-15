@@ -114,7 +114,7 @@ export class BiometricPrompt extends Screen {
    * is matched by its words, case-insensitively, so the check does not depend on which System UI
    * view holds it.
    */
-  async saysNotRecognized(): Promise<boolean> {
+  saysNotRecognized(): Promise<boolean> {
     return this.driver
       .$('android=new UiSelector().packageName("com.android.systemui").textMatches("(?i).*not recognized.*")')
       .isDisplayed();
