@@ -50,6 +50,7 @@ import {
   readNegatives,
   runAnswerEval,
   runRetrievalEval,
+  sampleEvalQuestions,
   search as ragSearch,
   type EmbedderChoice,
   type FaithfulnessJudge,
@@ -1941,6 +1942,16 @@ rag
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
   )
   .option('--judge', 'with --answers: score faithfulness with the judge model, 1 to 5')
+  .option(
+    '--max-questions <n>',
+    'with --answers: ask at most this many, spread over both question sets (the nightly; the weekly run asks all)',
+    (v) => Number.parseInt(v, 10),
+  )
+  .option(
+    '--budget <minutes>',
+    'with --answers: stop asking new questions after this many minutes and record what was measured',
+    (v) => Number.parseFloat(v),
+  )
   .option('--record', 'save the scores to the run history as suite "rag"')
   .option('--out <file>', 'also write the full report as JSON')
   .action(
@@ -1950,12 +1961,22 @@ rag
       minRecall?: number;
       answers?: boolean;
       judge?: boolean;
+      maxQuestions?: number;
+      budget?: number;
       record?: boolean;
       out?: string;
       store: 'memory' | 'pgvector';
     }) => {
       const env = loadEnv();
+      // The budget counts from the start, so building the index uses it too: the stage's own timeout
+      // in Jenkins covers the whole command, and the answers must stop before that kills it.
+      const stopAt = opts.budget === undefined ? undefined : Date.now() + opts.budget * 60_000;
       if (opts.judge && !opts.answers) throw new Error('--judge scores answers: add --answers.');
+      if ((opts.maxQuestions !== undefined || opts.budget !== undefined) && !opts.answers)
+        throw new Error('--max-questions and --budget limit the answers: add --answers.');
+      if (opts.maxQuestions !== undefined && !(opts.maxQuestions > 0))
+        throw new Error('--max-questions needs a whole number above 0.');
+      if (opts.budget !== undefined && !(opts.budget > 0)) throw new Error('--budget needs minutes above 0.');
       const llm = createProvider(env);
       if (opts.answers && !(await llm.isAvailable()))
         throw new Error(
@@ -2003,9 +2024,19 @@ rag
               ).mean
           : undefined;
         console.log('');
-        answers = await runAnswerEval({
+        const picked = sampleEvalQuestions(
           golden,
-          negatives: readNegatives(),
+          readNegatives(),
+          opts.maxQuestions ?? Number.POSITIVE_INFINITY,
+        );
+        if (opts.maxQuestions !== undefined)
+          console.log(
+            `Asking ${picked.golden.length + picked.negatives.length} of the questions (--max-questions ${opts.maxQuestions}).`,
+          );
+        answers = await runAnswerEval({
+          golden: picked.golden,
+          negatives: picked.negatives,
+          ...(stopAt === undefined ? {} : { stopAt }),
           ask: (question) =>
             ask({
               store,
@@ -2072,6 +2103,7 @@ rag
                       cited_expected: answers.citedExpected,
                       declined: answers.declined,
                       ...(answers.faithfulness === undefined ? {} : { faithfulness: answers.faithfulness }),
+                      ...(answers.skipped ? { skipped: answers.skipped } : {}),
                     },
                   },
                 ]

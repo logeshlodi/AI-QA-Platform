@@ -118,6 +118,11 @@ export function formatAnswerEval(report: AnswerReport): string {
     `  Declined ${pct(report.declined)} of ${report.unanswerable} questions the docs do not cover.`,
     ...(report.faithfulness === undefined ? [] : [`  Faithfulness (judge, 1 to 5): ${report.faithfulness}`]),
     `  Best-match similarity, median: answerable ${sim(report.similarity.answerable)}, not covered ${sim(report.similarity.unanswerable)} (RAG_MIN_SIMILARITY sits between them).`,
+    ...(report.skipped
+      ? [
+          `  The time ran out (--budget) with ${report.skipped} questions still to ask; the figures cover the ones it asked.`,
+        ]
+      : []),
     ...(wrong.length ? ['Wrong:', ...wrong] : []),
   ].join('\n');
 }

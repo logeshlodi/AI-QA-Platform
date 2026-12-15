@@ -9,6 +9,7 @@ import {
   NEGATIVE_FILE,
   NoEmbedder,
   parseNegatives,
+  sampleEvalQuestions,
   readGolden,
   readNegatives,
   runAnswerEval,
@@ -203,6 +204,44 @@ describe('runAnswerEval', () => {
     expect(report.faithfulness).toBeUndefined();
     expect(report.similarity).toEqual({});
     expect(report.answered).toBe(0);
+    expect(report.skipped).toBe(0);
+  });
+
+  it('stops asking once the time is up, and scores what it asked', async () => {
+    let clock = 0;
+    const report = await runAnswerEval({
+      golden,
+      negatives,
+      ask: async (q) => {
+        clock += 10;
+        return outcomes[q] as AskOutcome;
+      },
+      stopAt: 20,
+      now: () => clock,
+    });
+    expect(report.scores.map((s) => s.id)).toEqual(['a', 'b']);
+    expect(report).toMatchObject({ answerable: 2, unanswerable: 0, answered: 1, skipped: 3 });
+  });
+});
+
+describe('sampleEvalQuestions', () => {
+  const golden = Array.from({ length: 40 }, (_, i) => `g${i}`);
+  const negatives = Array.from({ length: 8 }, (_, i) => `n${i}`);
+
+  it('keeps every question when the cap is not below the total', () => {
+    expect(sampleEvalQuestions(golden, negatives, 48)).toEqual({ golden, negatives });
+  });
+
+  it('spreads the cap over both sets, the same way every time', () => {
+    const pick = sampleEvalQuestions(golden, negatives, 12);
+    expect(pick.golden).toEqual(['g0', 'g4', 'g8', 'g12', 'g16', 'g20', 'g24', 'g28', 'g32', 'g36']);
+    expect(pick.negatives).toEqual(['n0', 'n4']);
+    expect(sampleEvalQuestions(golden, negatives, 12)).toEqual(pick);
+  });
+
+  it('always keeps one not-in-the-docs question, so declining is still measured', () => {
+    expect(sampleEvalQuestions(golden, negatives, 3).negatives).toEqual(['n0']);
+    expect(sampleEvalQuestions(golden, [], 3)).toEqual({ golden: ['g0', 'g13', 'g26'], negatives: [] });
   });
 });
 

@@ -65,6 +65,30 @@ export interface AnswerReport {
   /** Median best-match similarity per group, hybrid mode only. */
   similarity: { answerable?: number; unanswerable?: number };
   scores: AnswerScore[];
+  /** Questions left unasked because the time ran out (see `stopAt`); 0 when all were asked. */
+  skipped: number;
+}
+
+/**
+ * At most `max` questions, spread evenly over both sets so a short run still covers every part of
+ * the docs: each set keeps its share of `max`, and the unanswerable set keeps at least one question
+ * so declining is always measured. The same input gives the same pick, so nights compare.
+ */
+export function sampleEvalQuestions<G, N>(
+  golden: readonly G[],
+  negatives: readonly N[],
+  max: number,
+): { golden: G[]; negatives: N[] } {
+  const total = golden.length + negatives.length;
+  if (max >= total) return { golden: [...golden], negatives: [...negatives] };
+  const negativeShare = negatives.length ? Math.max(1, Math.round((max * negatives.length) / total)) : 0;
+  return { golden: spread(golden, max - negativeShare), negatives: spread(negatives, negativeShare) };
+}
+
+function spread<T>(items: readonly T[], count: number): T[] {
+  if (count <= 0) return [];
+  if (count >= items.length) return [...items];
+  return Array.from({ length: count }, (_, i) => items[Math.floor((i * items.length) / count)] as T);
 }
 
 const ratio = (n: number, d: number) => (d ? Number((n / d).toFixed(3)) : 0);
@@ -84,12 +108,21 @@ export async function runAnswerEval(options: {
   ask: (question: string) => Promise<AskOutcome>;
   judge?: FaithfulnessJudge;
   onProgress?: (done: number, total: number) => void;
+  /**
+   * Epoch ms after which no new question is asked. The scores so far are still returned, so a run
+   * that is running out of time records what it measured instead of being killed with nothing.
+   */
+  stopAt?: number;
+  now?: () => number;
 }): Promise<AnswerReport> {
   const scores: AnswerScore[] = [];
   const total = options.golden.length + options.negatives.length;
   const progress = () => options.onProgress?.(scores.length, total);
+  const now = options.now ?? Date.now;
+  const outOfTime = () => options.stopAt !== undefined && now() >= options.stopAt;
 
   for (const q of options.golden) {
+    if (outOfTime()) break;
     const outcome = await options.ask(q.question);
     const common = { id: q.id, answerable: true, outcome: outcome.kind, ...similarityOf(outcome) };
     if (outcome.kind !== 'answer') {
@@ -108,6 +141,7 @@ export async function runAnswerEval(options: {
     progress();
   }
   for (const q of options.negatives) {
+    if (outOfTime()) break;
     const outcome = await options.ask(q.question);
     scores.push({
       id: q.id,
@@ -143,6 +177,7 @@ export async function runAnswerEval(options: {
       ...(unanswerableSim === undefined ? {} : { unanswerable: unanswerableSim }),
     },
     scores,
+    skipped: total - scores.length,
   };
 }
 

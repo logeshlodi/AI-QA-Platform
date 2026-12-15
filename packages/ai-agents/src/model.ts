@@ -14,6 +14,7 @@ export type AgentModelEnv = Pick<
   | 'AGENT_API_KEY'
   | 'AGENT_THINK'
   | 'AGENT_JUDGE_MODEL'
+  | 'AGENT_JUDGE_THINK'
 >;
 
 /** The model an agent runs on, with a name for the run log. `undefined` model = rules only. */
@@ -55,9 +56,11 @@ export function chooseModel(env: AgentModelEnv): ModelChoice {
 
 /**
  * The judge for `aiqa agents judge`: the same provider as the agents, with AGENT_JUDGE_MODEL when it
- * is set. Thinking stays as configured, so a qwen3 judge can reason before it scores.
+ * is set. Thinking follows AGENT_JUDGE_THINK when it is set and AGENT_THINK otherwise, so a qwen3 judge
+ * can reason before it scores, or answer straight away where a CPU makes every thought take minutes.
  */
 export function chooseJudge(env: AgentModelEnv): ModelChoice {
-  if (!env.AGENT_JUDGE_MODEL) return chooseModel(env);
-  return chooseModel({ ...env, AGENT_MODEL: env.AGENT_JUDGE_MODEL });
+  const think = env.AGENT_JUDGE_THINK ?? env.AGENT_THINK;
+  if (!env.AGENT_JUDGE_MODEL) return chooseModel({ ...env, AGENT_THINK: think });
+  return chooseModel({ ...env, AGENT_MODEL: env.AGENT_JUDGE_MODEL, AGENT_THINK: think });
 }
