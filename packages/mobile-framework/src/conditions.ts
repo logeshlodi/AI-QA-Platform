@@ -284,6 +284,21 @@ export async function touchSensor(driver: Browser, finger: number): Promise<void
 }
 
 /**
+ * What the phone's fingerprint service logged most recently, read from the device itself. Appium's
+ * own logcat copy is crowded out by its UiAutomator lines: on 15 Dec a failed run's copy held no
+ * fingerprint line at all after the enrolment started, so it could not say why a prompt closed.
+ */
+export async function fingerprintLog(driver: Browser, lines = 40): Promise<string[]> {
+  const log = await shell(driver, 'logcat', ['-d', '-v', 'time', '-t', '4000']).catch(
+    (error: unknown) => `could not read logcat: ${String(error)}`,
+  );
+  return log
+    .split('\n')
+    .filter((line) => /biometric|fingerprint|AuthSession|AuthController|ReactNativeJS/i.test(line))
+    .slice(-lines);
+}
+
+/**
  * Puts back every device setting these helpers change: font size, dark theme, battery saver and the
  * battery state, screen size and density, the connection, rotation, and the proxy. Each helper already undoes its own change,
  * but an undo cannot run on a device that has stopped answering, and the setting then outlives the
