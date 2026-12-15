@@ -112,6 +112,16 @@ export function prepareChrome(udid?: string): void {
   adb(['shell', 'am', 'force-stop', 'com.android.chrome'], udid);
 }
 
+/**
+ * Chrome draws with Vulkan when the device offers it, and the emulator's Vulkan is software
+ * (SwiftShader). On the GitHub runner Chrome's graphics process sometimes stopped a few seconds after
+ * it set Vulkan up (15 Dec): when that happened mid-test, Chromedriver lost the page ("Unable to
+ * receive message from renderer"), and at the start of a session Chrome was "not reachable". With
+ * Vulkan off Chrome draws with OpenGL, as the rest of the phone already does. Every way the tests
+ * open Chrome passes these.
+ */
+export const CHROME_GRAPHICS_ARGS: readonly string[] = ['--disable-features=Vulkan'];
+
 /** A Chrome session on the device: no app, the browser itself, driven through Chromedriver. */
 export function chromeCapabilities(config: MobileConfig): Record<string, unknown> {
   return {
@@ -128,6 +138,8 @@ export function chromeCapabilities(config: MobileConfig): Record<string, unknown
     // navigation timed out ("no request payload was received"). Classic WebDriver here.
     'wdio:enforceWebDriverClassic': true,
     // Chrome's welcome screens would sit over the page on a fresh device.
-    'appium:chromeOptions': { args: ['--disable-fre', '--no-first-run', '--no-default-browser-check'] },
+    'appium:chromeOptions': {
+      args: ['--disable-fre', '--no-first-run', '--no-default-browser-check', ...CHROME_GRAPHICS_ARGS],
+    },
   };
 }
