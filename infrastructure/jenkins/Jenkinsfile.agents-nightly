@@ -44,7 +44,10 @@ pipeline {
     // generator's spec, the judge about 11 (a thinking model takes longer). Waiting for the machine counts.
     // Each model stage has its own limit too (below), so one slow stage cannot hold the machine, and
     // the per-push job (which waits for this one on the CI lock) is never kept waiting past 3 hours.
-    timeout(time: 180, unit: 'MINUTES')
+    // At least the stages' own limits added up (30 + 70 + 60 + 60 + 45 = 265 minutes) plus the reports:
+    // at 180 minutes, the night the judged RAG eval ran long, the job was aborted while archiving and
+    // its results were lost, though no stage had overrun its own limit.
+    timeout(time: 300, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }

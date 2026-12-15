@@ -160,13 +160,21 @@ export async function probe(options = {}) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  probe().then((result) => {
-    for (const s of result.steps)
-      console.log(`${s.ok ? 'ok  ' : 'FAIL'} ${s.name.padEnd(8)} ${s.ms} ms${s.error ? `  ${s.error}` : ''}`);
-    if (!result.ok) {
-      console.error(`synthetic: failed at "${result.failed}": ${result.error}`);
+  probe()
+    .then((result) => {
+      for (const s of result.steps)
+        console.log(
+          `${s.ok ? 'ok  ' : 'FAIL'} ${s.name.padEnd(8)} ${s.ms} ms${s.error ? `  ${s.error}` : ''}`,
+        );
+      if (!result.ok) {
+        console.error(`synthetic: failed at "${result.failed}": ${result.error}`);
+        process.exit(1);
+      }
+      console.log('synthetic: every step passed.');
+    })
+    // An error outside the steps (the push, a bug here) still ends the run as a failure, with its reason.
+    .catch((error) => {
+      console.error(`synthetic: ${error.message}`);
       process.exit(1);
-    }
-    console.log('synthetic: every step passed.');
-  });
+    });
 }

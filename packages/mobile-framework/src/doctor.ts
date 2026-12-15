@@ -55,6 +55,8 @@ export async function checkReadiness(
     detail: drivers.length ? drivers.join(', ') : 'none',
     fix: 'Run pnpm install: the driver is a dependency of packages/mobile-framework.',
   });
+  const serverApk = uiautomator2ServerApk();
+  if (serverApk) checks.push(apkPathCheck(serverApk));
 
   for (const app of Object.values(APPS)) {
     const state = await appState(app, config.appsDir);
@@ -164,6 +166,39 @@ export function memoryCheck(availableBytes: number, env: NodeJS.ProcessEnv = pro
     ok: haveGb >= needGb,
     detail: `${haveGb.toFixed(1)} GB available, the emulator needs ${needGb} GB`,
     fix: "Close what is not needed for the run: a kind cluster (docker stop aiqa-control-plane), apps, browsers. Docker's WSL VM keeps memory it no longer uses; see docs/STATUS.md for the .wslconfig limit.",
+  };
+}
+
+/**
+ * The UiAutomator2 server APK that Appium installs on the device, as the driver resolves it, or
+ * undefined when the driver is not installed.
+ */
+export function uiautomator2ServerApk(): string | undefined {
+  try {
+    const driverDir = path.dirname(
+      fs.realpathSync(path.join(PACKAGE_DIR, 'node_modules', 'appium-uiautomator2-driver', 'package.json')),
+    );
+    const apks = path.join(driverDir, 'node_modules', 'appium-uiautomator2-server', 'apks');
+    const apk = fs.readdirSync(apks).find((f) => /^appium-uiautomator2-server-v[\d.]+\.apk$/.test(f));
+    // The path Appium hands to adb goes through the driver's own node_modules, not the resolved one.
+    return apk && path.join(driverDir, 'node_modules', 'appium-uiautomator2-server', 'apks', apk);
+  } catch {
+    return undefined; // no driver: the Appium driver check above already says so
+  }
+}
+
+/**
+ * adb.exe does not support long paths: past 260 characters it cannot open the APK it is asked to
+ * install ("failed to stat"), even with Windows' long paths switched on, and every session fails.
+ * Jenkins' default workspace under AppData made the server APK 268 characters deep.
+ */
+export function apkPathCheck(apkPath: string, platform: NodeJS.Platform = process.platform): Check {
+  const limit = 259;
+  return {
+    name: 'Path adb installs from',
+    ok: platform !== 'win32' || apkPath.length <= limit,
+    detail: `${apkPath.length} characters${platform === 'win32' ? `, adb.exe reads at most ${limit}` : ''}`,
+    fix: 'Run from a shorter folder: adb.exe cannot read past 260 characters. In Jenkins, a customWorkspace such as C:\\jenkins\\aiqa (Jenkinsfile.windows does this).',
   };
 }
 
