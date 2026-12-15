@@ -174,8 +174,8 @@ event arriving after a later one, and that the body's event time puts them back 
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
-(built as Phase 10), in seven sprints, A0 to A6. It starts beside Phase 10's open laptop gates (the
-table below), which it leaves untouched; the RAG sprint (A5) waits until they close.
+(built as Phase 10), in seven sprints, A0 to A6. It started beside Phase 10's open laptop gates (the
+table below), which it left untouched; they closed on 15 Dec, so the RAG sprint (A5) no longer waits.
 
 ## HTTP behaviour: filtering and sorting, If-Match, multipart upload, the 202 pattern (Phase 9, 13 Dec)
 
@@ -258,12 +258,13 @@ validated against the official XSDs (`xmllint-wasm`, libxml2 as WebAssembly). A 
 one real bug while it was written: Node's `ascii` decoder drops a byte's top bit, so a corrupted
 `0xB0` read back as `0`; the parser now decodes as latin1 and refuses it.
 
-## Phase 10, the RAG pipeline: built, with laptop runs to close it (13 Dec)
+## Phase 10, the RAG pipeline: closed (15 Dec)
 
 Sprints R0 to R4 of the plan are built and green in GitHub's CI: the index, hybrid search, cited
 answers, the evals, the agents' retrieve tool, pgvector and "Ask the docs" in the web app. ADR 0020 is
 accepted. What closes the phase is measured only where the model runs, on the laptop. R0 to R3 were
-measured there on 13 and 14 Dec; R4's stack run and the Jenkins and Azure runs are still open:
+measured there on 13 and 14 Dec, and R4's stack run and the Jenkins and Azure DevOps runs on 15 Dec, so
+every gate is closed:
 
 | Gate                                                                     | State                                                                                                                                                        |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -271,7 +272,7 @@ measured there on 13 and 14 Dec; R4's stack run and the Jenkins and Azure runs a
 | R1: full index under 5 minutes, re-index after one edit under 30 seconds | Passed (14 Dec): 178 s full, 0.49 s after one edit                                                                                                           |
 | R2: recall@5 of at least 80 % with the model                             | Passed (14 Dec): 97.5 % (39 of 40), MRR 0.749                                                                                                                |
 | R3: no agent worse with retrieval; Triage and the Generator better       | Closed by its own rule (14 Dec): no agent worse, but Triage and the Generator gained nothing, so `RAG_AGENTS` now defaults to the Planner and Healing review |
-| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | GitHub's CI covers the contract; the stack run, Jenkins and Azure are open                                                                                   |
+| R4: pgvector contract in `pnpm stack:test`, all three CI systems green   | Passed (15 Dec): `pnpm stack:test` 195 passed and 4 skipped, the 7 pgvector checks among the passed; Jenkins and Azure DevOps green on the laptop            |
 | R4: the docs site builds                                                 | Passed (84 pages, every internal link resolves)                                                                                                              |
 
 ## RAG pipeline, Sprint R4: pgvector and Ask the docs (Phase 10, 13 Dec)
@@ -290,7 +291,7 @@ untrusted sources out. Phase 10 adds learning guide 14 ("RAG for testers"), `doc
 | Check                                  | Where                        | Result                                                                                                                        |
 | -------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Store contract on memory and SQLite    | CI                           | 7 checks each in `rag-engine/tests/store.contract.test.ts`                                                                    |
-| Store contract on pgvector             | `pnpm stack:test`, k8s data  | 7 checks in `data-framework/tests/postgres/rag-store.spec.ts`, against `rag-db`                                               |
+| Store contract on pgvector             | `pnpm stack:test`, k8s data  | 7 checks in `data-framework/tests/postgres/rag-store.spec.ts`, against `rag-db`; passed on the laptop on 15 Dec               |
 | Golden set on pgvector, keywords alone | Local Postgres with pgvector | recall@5 0.85 (34 of 40), MRR 0.615, the same as SQLite (`pnpm rag:eval --store pgvector`)                                    |
 | Ask the docs: route logic              | CI                           | 13 in `apps/web/tests/docs.test.ts`: off reasons, cited answer, unknown citation, no model, untrusted filter, not in the docs |
 | Ask the docs: end to end               | CI (`ci.yml#web`)            | 3 in `apps/web/tests/e2e/chat.spec.ts` (requirement WEB-9), on a seeded keyword index with the stub model                     |
