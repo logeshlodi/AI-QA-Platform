@@ -167,7 +167,16 @@ export async function isDarkMode(driver: Browser): Promise<boolean> {
  */
 export async function setBatterySaver(driver: Browser, on: boolean): Promise<() => Promise<void>> {
   await shell(driver, 'dumpsys', ['battery', 'unplug']);
-  await shell(driver, 'cmd', ['power', 'set-mode', on ? '1' : '0']);
+  // The power service takes the unplug in a moment after the command returns, and until then it
+  // still refuses battery saver: on 15 Dec a single set-mode came too early and the saver stayed off
+  // for the whole test. So the mode is set again until Android reports it.
+  await driver.waitUntil(
+    async () => {
+      await shell(driver, 'cmd', ['power', 'set-mode', on ? '1' : '0']);
+      return (await isBatterySaver(driver)) === on;
+    },
+    { timeout: 20_000, interval: 1_000, timeoutMsg: `Battery saver did not turn ${on ? 'on' : 'off'}` },
+  );
   return async () => {
     await shell(driver, 'cmd', ['power', 'set-mode', '0']);
     await shell(driver, 'dumpsys', ['battery', 'reset']);
