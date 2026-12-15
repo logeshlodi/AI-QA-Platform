@@ -11,13 +11,12 @@ import {
   setRotation,
   setScreen,
   trimMemory,
+  webviewPages,
 } from '../../src/conditions';
 
 // The app under the conditions of a phone in a user's hand: a slow network, a small phone and a
 // tablet screen, Android short of memory, and Android killing the app while it is in the background.
 // Each test puts the emulator back as it found it (src/conditions.ts returns the way back).
-
-const WEBVIEW = /^WEBVIEW_/;
 
 test.describe(
   'The app on a slow network, other screens, and short of memory',
@@ -35,24 +34,25 @@ test.describe(
         const restore = await setNetworkProfile(driver, profile);
         try {
           await screens.nav.open('Webview');
+          // The page is read from the webview's own DevTools socket, not through Chromedriver. On a
+          // slow link Chromedriver held each command until the whole page had loaded, and on some runs
+          // that took longer than Appium waits for it, so every try ended in a four-minute timeout
+          // (15 Dec). The page's own title shows that the page itself arrived; before it does, the
+          // webview reports the address in its place. Chromedriver in the webview is covered at full
+          // speed by webview.spec.ts.
           await expect
-            .poll(async () => (await driver.getContexts()).map(String).some((c) => WEBVIEW.test(c)), {
-              message: 'a WEBVIEW context for the page',
-              timeout: 120_000,
-            })
-            .toBe(true);
-          await expect(async () => {
-            // Appium treats a switch to the context it is already in as done, so a retry after a
-            // failed attempt kept talking to the same broken Chromedriver session ("Session ID is
-            // not set", 15 Dec, for the whole two minutes). Going through NATIVE_APP first makes
-            // Appium check the webview again and restart Chromedriver when it no longer works.
-            await driver.switchContext('NATIVE_APP');
-            const webview = (await driver.getContexts()).map(String).find((c) => WEBVIEW.test(c));
-            await driver.switchContext(webview!);
-            expect(await driver.getUrl()).toContain('webdriver.io');
-          }).toPass({ intervals: [2_000, 5_000], timeout: 120_000 });
+            .poll(
+              async () =>
+                (await webviewPages(driver)).map((page) => `${page.url} | ${page.title}`).join('\n') ||
+                'no page in the webview yet',
+              {
+                message: "the webdriver.io page, with its own title, in the app's webview",
+                intervals: [2_000, 5_000],
+                timeout: 240_000,
+              },
+            )
+            .toMatch(/webdriver\.io.* \| .*WebdriverIO/);
         } finally {
-          await driver.switchContext('NATIVE_APP');
           await restore();
         }
       });
