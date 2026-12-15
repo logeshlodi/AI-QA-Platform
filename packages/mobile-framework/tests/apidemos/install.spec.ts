@@ -1,4 +1,4 @@
-import { expect, test } from '../../src/fixtures';
+import { APP_STATE, expect, test } from '../../src/fixtures';
 import { APPS, appPath } from '../../src/apps';
 import { mobileConfig } from '../../src/config';
 
@@ -16,7 +16,16 @@ test.describe('Installing and removing the app', { tag: ['@mobile', '@android'] 
 
     await driver.installApp(await appPath(APPS.apidemos, mobileConfig().appsDir));
     expect(await driver.isAppInstalled(id)).toBe(true);
-    await app.activate();
+    // Right after a reinstall a start request can be ignored, as it can right after Clear storage
+    // (fixtures.ts): on 15 Dec the list never showed after the first start. The app is asked to
+    // start again until it is in front; an app that cannot start still fails after 30 seconds.
+    await driver.waitUntil(
+      async () => {
+        await app.activate();
+        return (await app.state()) === APP_STATE.foreground;
+      },
+      { timeout: 30_000, interval: 2_000, timeoutMsg: `${id} did not start after the reinstall` },
+    );
     await api.home.waitUntilShown(30_000);
   });
 });
