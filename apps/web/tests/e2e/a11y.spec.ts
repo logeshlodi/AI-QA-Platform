@@ -17,6 +17,7 @@ const PAGES = [
   '/chat',
   '/runs/no-such-run',
   '/workflows',
+  '/automate',
   '/workflows/story-sort-products-20261121100000',
 ];
 

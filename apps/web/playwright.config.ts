@@ -101,7 +101,7 @@ export default defineConfig({
     },
     {
       name: 'dashboard',
-      testMatch: /(dashboard|a11y|chat|clock|workflows)\.spec\.ts/,
+      testMatch: /(dashboard|a11y|chat|clock|workflows|automate)\.spec\.ts/,
       dependencies: ['sign-in'],
       use: { ...devices['Desktop Chrome'], storageState: VIEWER_STATE },
     },

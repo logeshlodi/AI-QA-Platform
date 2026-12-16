@@ -8,6 +8,10 @@ of the Phase 5 plan: one app):
 - **Orchestrated runs** (`/workflows`, Phase 11 Sprint A3): each `pnpm aiqa orchestrate` run, its nine
   steps from requirement to release note with where each stands, and the evidence the steps wrote
   (shown as text). Not in the main navigation yet; the command prints the run's link.
+- **Automate a test case** (`/automate`, Phase 11 Sprint A4): paste a test case (manual steps,
+  Gherkin, CSV, a TestRail or Xray export) and it is read back step by step, the way
+  `pnpm aiqa automate` reads it. Nothing is saved: the page offers the paste as a file and the command
+  that generates, runs and reviews the spec on your own machine. Not in the main navigation yet.
 - **Chat** (`/chat`): questions answered from the platform's MCP tools, streamed. A change the
   assistant asks for (`quarantine_test`) becomes an approval card; only a `platform-admin` can approve
   it, anyone can refuse it (ADR 0016).
@@ -52,12 +56,12 @@ role again itself (`requireViewer`), so a matcher change cannot expose a page.
 `pnpm test:web` seeds a fixed data set (`tests/fixtures/seed.ts`: 12 runs, 2 heals, 3 agent runs, 2 orchestrated runs, a
 three-document keyword-only knowledge index), builds the app and starts it on that data, then:
 
-| Project     | Specs                                                    | What                                                                                                                                             |
-| ----------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sign-in`   | `auth.setup.ts`                                          | Signs in through Keycloak's own page once; saves the session                                                                                     |
-| `auth`      | `auth.spec.ts`                                           | Return to the page asked for, wrong password, sign-out ends both sessions, no role, open redirect, a changed cookie, an expired sign-in, headers |
-| `dashboard` | `dashboard.spec.ts`, `a11y.spec.ts`, `workflows.spec.ts` | Exact numbers on every page, run to test drill-down, orchestrated runs, axe on every page, keyboard use                                          |
-| `visual`    | `visual.spec.ts`                                         | Every page against a saved screenshot (`@visual`, `PW_VISUAL=1` only), on the fixed data set                                                     |
+| Project     | Specs                                                                        | What                                                                                                                                             |
+| ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sign-in`   | `auth.setup.ts`                                                              | Signs in through Keycloak's own page once; saves the session                                                                                     |
+| `auth`      | `auth.spec.ts`                                                               | Return to the page asked for, wrong password, sign-out ends both sessions, no role, open redirect, a changed cookie, an expired sign-in, headers |
+| `dashboard` | `dashboard.spec.ts`, `a11y.spec.ts`, `workflows.spec.ts`, `automate.spec.ts` | Exact numbers on every page, run to test drill-down, orchestrated runs, the paste box, axe on every page, keyboard use                           |
+| `visual`    | `visual.spec.ts`                                                             | Every page against a saved screenshot (`@visual`, `PW_VISUAL=1` only), on the fixed data set                                                     |
 
 Unit tests for the session cookie and the return-address check are in `tests/session.test.ts`
 (`pnpm test:unit`).
