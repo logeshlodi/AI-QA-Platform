@@ -293,3 +293,9 @@ After that, every spec that passed its checks is reviewed and an evidence pack i
 ```bash
 npx pnpm aiqa automate-approve SD-101
 ```
+
+In an assistant, the `/testcase-to-automation` prompt (`ai-kit/prompts/testcase-to-automation.prompt.md`,
+in Copilot, Claude Code and Codex) drives the same pipeline: it saves a pasted case under
+`.aiqa/testcases/`, reads it back for the person to confirm, runs `aiqa automate --generate --run`,
+reports the evidence pack's verdict and score, and offers `aiqa automate-approve` only on their yes.
+It never writes the spec freehand.

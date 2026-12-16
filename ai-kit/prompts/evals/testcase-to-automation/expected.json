@@ -1,0 +1,30 @@
+{
+  "$comment": "What the testcase-to-automation prompt's answer must contain for fixture.md; scored by scripts/ai-kit/skill-output.mjs.",
+  "mustFind": [
+    {
+      "id": "saved",
+      "pattern": "\\.aiqa/testcases/",
+      "why": "saves the paste where git ignores it"
+    },
+    {
+      "id": "read-back",
+      "pattern": "aiqa automate \\S+\\.txt(?! --generate)",
+      "why": "reads the case back before generating"
+    },
+    {
+      "id": "generate",
+      "pattern": "--generate --run",
+      "why": "generates and runs through the pipeline, not freehand"
+    },
+    {
+      "id": "score",
+      "pattern": "gate 4",
+      "why": "reports the score against the gate"
+    },
+    {
+      "id": "approve",
+      "pattern": "automate-approve SD-101",
+      "why": "names the approval command for the person's yes"
+    }
+  ]
+}
