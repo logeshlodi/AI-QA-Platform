@@ -42,5 +42,6 @@ test('a paste with no steps gets a sentence saying what to add', TAGS, async ({ 
   await page.goto('/automate');
   await page.getByLabel('Test case', { exact: true }).fill('Just a sentence about a login page.');
   await page.getByRole('button', { name: 'Read it back' }).click();
-  await expect(page.getByRole('alert')).toContainText('Number the steps');
+  // Next.js keeps its own empty route announcer with role alert outside main, so look inside main.
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Number the steps');
 });
