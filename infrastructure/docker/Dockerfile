@@ -21,6 +21,7 @@ COPY packages/doc-compare/package.json packages/doc-compare/
 COPY packages/examples/package.json packages/examples/
 COPY packages/expect/package.json packages/expect/
 COPY packages/interview-learning/package.json packages/interview-learning/
+COPY packages/langgraph-compare/package.json packages/langgraph-compare/
 COPY packages/load-tests/package.json packages/load-tests/
 COPY packages/mcp-server/package.json packages/mcp-server/
 COPY packages/mobile-framework/package.json packages/mobile-framework/

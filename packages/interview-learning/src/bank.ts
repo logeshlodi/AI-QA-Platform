@@ -1524,7 +1524,11 @@ export const QUESTIONS: readonly Question[] = [
       'Decide on one real workflow scored the same way on both, not on feature lists.',
       'Record the result and when to revisit it in an ADR.',
     ],
-    files: ['docs/adr/0021-agent-runtime-patterns.md', 'docs/adr/0014-agents-rules-first-on-the-ai-sdk.md'],
+    files: [
+      'docs/adr/0021-agent-runtime-patterns.md',
+      'packages/langgraph-compare/src/graph.ts',
+      'docs/adr/0014-agents-rules-first-on-the-ai-sdk.md',
+    ],
   },
   {
     id: 'agents-22',

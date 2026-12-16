@@ -20,6 +20,7 @@
       "@aiqa/payments": ["./packages/payments/src/index.ts"],
       "@aiqa/doc-compare": ["./packages/doc-compare/src/index.ts"],
       "@aiqa/doc-compare/playwright": ["./packages/doc-compare/src/playwright.ts"],
+      "@aiqa/langgraph-compare": ["./packages/langgraph-compare/src/index.ts"],
       "@aiqa/order-service/*": ["./apps/order-service/src/*"],
       "@aiqa/data-framework/*": ["./packages/data-framework/src/*"]
     }

@@ -1,0 +1,16 @@
+{
+  "name": "@aiqa/langgraph-compare",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sprint A6's comparison: the failure-to-bug workflow on LangGraph.js, scored like our runtime",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "dependencies": {
+    "@aiqa/ai-agents": "workspace:*",
+    "@aiqa/shared": "workspace:*",
+    "@langchain/core": "catalog:",
+    "@langchain/langgraph": "catalog:",
+    "ai": "catalog:",
+    "zod": "catalog:"
+  }
+}

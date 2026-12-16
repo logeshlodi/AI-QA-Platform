@@ -1,7 +1,7 @@
 # 0021. Agent runtime patterns: workflows, checkpoints, a supervisor and a critic on our own runtime
 
-Date: 2026-12-16. Status: accepted, as built in Phase 11, Sprints A0 to A4. The LangGraph.js
-comparison planned for Sprint A6 tests this decision on one workflow; its result will be added here.
+Date: 2026-12-16. Status: accepted, as built in Phase 11, Sprints A0 to A4, and kept after the
+Sprint A6 comparison with LangGraph.js on one workflow (see [the comparison](#comparison-with-langgraphjs-sprint-a6)).
 
 ## Context
 
@@ -44,9 +44,9 @@ a rules-only path and unit tests on scripted models:
 - **LangGraph.js** (MIT): a graph of nodes with shared state, checkpointers and human-in-the-loop
   interrupts, which covers most of the list above. Not adopted for the build: the runtime already had
   the budget, approval, schema and run log that ADR 0014 requires, and a graph library would sit
-  beside it rather than replace it, with its own state model to learn and test. Sprint A6 runs the
-  same failure-to-bug workflow on both and scores them with the same whole-task eval; this ADR
-  records the result.
+  beside it rather than replace it, with its own state model to learn and test. Sprint A6 ran the
+  same failure-to-bug workflow on both and scored them with the same whole-task eval; the result is
+  below.
 - **A hosted agent platform**: ruled out by the plan's open-source and local-model rules.
 - **One long prompt with every step in it**: cannot be checkpointed, resumed, approved per step or
   scored per step, and a small local model loses track of a long plan.
@@ -57,6 +57,77 @@ a rules-only path and unit tests on scripted models:
   scripted models, so CI needs no model and no network.
 - A run can be stopped, resumed, followed step by step and audited from files in `.aiqa/`.
 - The repository owns this code: a feature LangGraph.js gains (a new checkpointer, a visual studio)
-  does not arrive for free. The A6 comparison is the check that this cost is still worth paying.
+  does not arrive for free. The A6 comparison found that cost still worth paying; the reasons to
+  look again are listed under the comparison.
 - Learning guide [15](../learning/15-agentic-ai-for-testers.md) teaches the patterns, and the
   `agents` quiz topic asks about them.
+
+## Comparison with LangGraph.js (Sprint A6)
+
+**The question:** does a graph library run the platform's most common workflow better than our own
+runtime? The workflow is a failed test in, Triage's verdict, and a bug report when (and only when)
+the failure is the product's.
+
+**How it was compared.** `packages/langgraph-compare` builds that workflow as a LangGraph.js
+`StateGraph` (`@langchain/langgraph` 1.8.1 and `@langchain/core` 1.5.5, both MIT). It has four nodes:
+
+- `start` guards the prompt.
+- `think` is one model round.
+- `tools` is one tool round.
+- `bug` is the bug report, reached only on a product verdict.
+
+The checkpointer saves the state after each node. Everything the model sees is shared with our
+version: the Triage prompt, the two read-only tools, the answer schema, the tool budget of two, the
+guardrails and the bug agent. Only the loop around the model differs. Both runtimes run the twelve
+tasks of `evals/tasks.ts` and are scored by the same `scoreTask`.
+
+`pnpm agents:compare` runs both on a scripted "oracle" model that gives the right answers, so any
+difference comes from the runtime itself. `pnpm agents:compare --model` runs both on the model in
+`.env`, on the laptop. The package's tests check that both runtimes behave the same in three cases:
+the budget stop, the fallback when the model fails, and a resume after a crash.
+
+**Results** (oracle model, 16 Dec 2026, in the build container):
+
+| Runtime      | Ended right | Tool-call accuracy | Steps per task | Tokens per task | Time per task |
+| ------------ | ----------- | ------------------ | -------------- | --------------- | ------------- |
+| Our runtime  | 12 of 12    | 100%               | 2.5            | 38              | about 5.5 ms  |
+| LangGraph.js | 12 of 12    | 100%               | 2.5            | 38              | about 11 ms   |
+
+Both runtimes ended every task the same way: the same verdicts, tool calls, steps and tokens. The
+oracle model answers at once, so the time column is the runtime's own cost. LangGraph.js adds about
+6 ms per task, which is too small to matter next to a local model's minute per task. The run with
+the laptop's model has not been recorded yet.
+
+**What else the comparison showed:**
+
+- **Dependencies.** LangGraph.js brings 17 packages and about 58 MB to `node_modules`. They include
+  `js-tiktoken` (21 MB of tokenizer tables) and `langsmith`, a client for LangChain's hosted tracing
+  service. The client stays off unless `LANGSMITH_TRACING` is set, but it is one more way for run
+  data to leave the machine. Our runtime adds nothing beyond `ai` and `zod`, which the platform
+  already uses.
+- **Two model clients.** LangGraph's ready-made agent (`createReactAgent`) expects a LangChain chat
+  model, and it has moved to the separate `langchain` package. The platform's models are AI SDK
+  models, chosen in one place (`model.ts`). So the comparison calls the AI SDK model from inside the
+  nodes. That meant writing the tool loop, the budget, the guardrail calls and the run-log line again
+  as nodes: `graph.ts` is about 300 lines, against 140 for `runtime.ts`.
+- **What LangGraph gives for free.** Resume after a crash comes from its checkpointer: a test crashes
+  the bug node and carries on without asking Triage again. The graph can also draw itself as a
+  diagram. Both are useful, but the platform already has resume (`workflow/`, with
+  `.aiqa/runs/<id>/state.json`) and a step-by-step view of each run (the run log, spans and the web
+  app's workflow page). LangGraph's built-in `MemorySaver` keeps state only in memory; a checkpoint
+  that survives a restart needs another package, such as a SQLite or Postgres checkpointer.
+
+**The winner: our runtime, for this repository.** The scores are the same, so the runtime does not
+change the outcome. LangGraph.js would add a second model client, 17 packages and a hosted-tracing
+client, to give two things the platform already has. Keeping one small runtime also keeps the code a
+beginner reads to a few hundred lines with no framework to learn first.
+
+**When to look again:**
+
+- A workflow needs parallel branches, sub-graphs or routes decided while it runs, beyond the fixed
+  plans of `workflow/` and `orchestrate/`.
+- Durable checkpoints, interrupts or a visual debugger would cost more to keep up here than to adopt.
+- `pnpm agents:compare --model` on the laptop shows the two runtimes ending tasks differently.
+
+`packages/langgraph-compare` stays as the worked example. Nothing else in the repository may depend on
+it or on LangGraph.js.
