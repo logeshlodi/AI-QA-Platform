@@ -143,13 +143,18 @@ export async function generateSpec(
     maxToolCalls?: number;
     /** The scenario is a written test case: add the step-and-assertion rules to the prompt. */
     automate?: boolean;
+    /**
+     * An earlier spec and why it failed, so the first attempt corrects it instead of starting over.
+     * Run-and-fix passes the run's error and trace here.
+     */
+    start?: { code: string; errors: string };
   } = {},
 ): Promise<GenerateResult> {
   const started = Date.now();
   const model = options.model;
   if (!model?.model) return { status: 'no-model', attempts: 0 };
   const maxAttempts = options.maxAttempts ?? 2;
-  let previous: { code: string; errors: string } | undefined;
+  let previous: { code: string; errors: string } | undefined = options.start;
   const tokens = { input: 0, output: 0 };
   const toolCalls: ToolCallRecord[] = [];
   let guardReport = emptyReport();
