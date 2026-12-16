@@ -67,8 +67,13 @@ export function idFromTitle(title: string): string {
 
 /** The first http(s) address in a piece of text, without the punctuation that ends a sentence. */
 export function firstUrl(text: string): string | undefined {
-  const found = /\bhttps?:\/\/[^\s<>"')\]]+/i.exec(text)?.[0]?.replace(/[.,;:!?]+$/, '');
+  let found = /\bhttps?:\/\/[^\s<>"')\]]+/i.exec(text)?.[0];
   if (!found) return undefined;
+  // Trailing punctuation is cut one character at a time: a /[.,!?]+$/ pattern would be tried at every
+  // run of punctuation inside the address, which is slow on text full of them (CodeQL js/polynomial-redos).
+  while (found && '.,;:!?'.includes(found.at(-1)!)) found = found.slice(0, -1);
+  // An address longer than the schema keeps is not a page to open; the case is read without one.
+  if (!found || found.length > 500) return undefined;
   try {
     return new URL(found).toString();
   } catch {

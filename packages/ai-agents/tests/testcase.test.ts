@@ -285,3 +285,20 @@ describe('renderTestCase', () => {
     expect(text).not.toContain('## Check these');
   });
 });
+
+describe('reading text full of punctuation', () => {
+  it('drops the punctuation that ends a sentence from a page address', () => {
+    const [tc] = readTestCases('Title: Home\n1. Open https://www.saucedemo.com/!!! -> it opens');
+    expect(tc!.url).toBe('https://www.saucedemo.com/');
+  });
+
+  it('reads quickly past thousands of exclamation marks, and leaves out an address too long to open', () => {
+    const started = Date.now();
+    const [tc] = readTestCases(
+      `Title: Loud\n1. Open https://www.saucedemo.com/${'!'.repeat(50_000)}a -> it opens.`,
+    );
+    expect(tc!.url).toBeUndefined();
+    expect(tc!.notes.join(' ')).toMatch(/No page address/);
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
