@@ -4,7 +4,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { formatShowBack, readTestCaseFile, saveTestCases, type WorkbookReader } from '../src';
+import {
+  automateSpecFile,
+  draftSpec,
+  formatShowBack,
+  frameworkKnowledge,
+  mapForGeneration,
+  readTestCaseFile,
+  saveGeneration,
+  saveTestCases,
+  type WorkbookReader,
+} from '../src';
 
 function tmp(): string {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'aiqa-automate-'));
@@ -71,5 +81,63 @@ describe('saveTestCases and formatShowBack', () => {
     expect(text).toMatch(/^Read 1 test case\(s\)\./);
     expect(text).toContain('2 step(s) and 1 expected result(s)');
     expect(text).toContain(`Kept in ${path.join('.aiqa', 'automate', 'add-to-cart')}.`);
+  });
+});
+
+describe('generating from a test case (aiqa automate --generate)', () => {
+  const FRAMEWORK = path.resolve(__dirname, '..', '..', 'playwright-framework');
+  const TARGETS = [
+    { name: 'saucedemo', baseUrl: 'https://www.saucedemo.com' },
+    { name: 'todomvc', baseUrl: 'https://demo.playwright.dev/todomvc' },
+  ];
+
+  async function sample() {
+    const file = path.join(__dirname, '..', '..', '..', 'docs', 'examples', 'testcases', 'add-to-cart.md');
+    return (await readTestCaseFile(file))[0]!;
+  }
+
+  it("maps the example onto SauceDemo's page objects and similar specs, generated ones left out", async () => {
+    const known = frameworkKnowledge(FRAMEWORK);
+    expect(known.specs.some((s) => s.path.startsWith('tests/generated/'))).toBe(false);
+    expect(known.pageObjects.find((p) => p.fixture === 'inventoryPage')).toMatchObject({
+      site: 'saucedemo',
+      file: 'src/pages/saucedemo/inventory.page.ts',
+    });
+    const { mapping, examples } = mapForGeneration(FRAMEWORK, await sample(), TARGETS);
+    expect(mapping.target?.name).toBe('saucedemo');
+    expect(mapping.pageObjects.map((p) => p.fixture)).toEqual(
+      expect.arrayContaining(['inventoryPage', 'cartPage', 'checkoutPage']),
+    );
+    expect(mapping.needsSnapshot).toBe(false);
+    expect(examples[0]).toBe('tests/seed.spec.ts');
+    expect(examples).toContain('src/pages/saucedemo/inventory.page.ts');
+    // The header, which holds the cart badge, comes with the inventory page that uses it.
+    expect(examples).toContain('src/components/header.component.ts');
+    for (const e of examples) expect(fs.existsSync(path.join(FRAMEWORK, e))).toBe(true);
+  });
+
+  it('writes an outline with every step and check when no model is set, and keeps the mapping', async () => {
+    const tc = await sample();
+    const { mapping } = mapForGeneration(FRAMEWORK, tc, TARGETS);
+    const draft = draftSpec(tc, mapping);
+    expect(draft).toContain("test.use({ targetName: 'saucedemo' });");
+    expect(draft).toContain("await test.step('2. Click Add to cart on Sauce Labs Backpack'");
+    expect(draft).toContain('// Check: the cart badge shows 1');
+    const folder = tmp();
+    const map = saveGeneration(folder, tc, { mapping, code: draft, specName: 'draft.spec.ts' });
+    // An outline has no assertions yet: the map says so, step by step.
+    expect(map?.complete).toBe(false);
+    expect(fs.readdirSync(folder).sort()).toEqual([
+      'assertion-map.json',
+      'assertion-map.md',
+      'draft.spec.ts',
+      'mapping.json',
+      'mapping.md',
+    ]);
+  });
+
+  it('names a spec file the checks accept, whatever the id looks like', async () => {
+    const tc = { ...(await sample()), id: 'PROJ-42.v2' };
+    expect(automateSpecFile(tc)).toBe('tests/generated/automate/proj-42-v2.spec.ts');
   });
 });

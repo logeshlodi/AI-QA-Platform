@@ -213,12 +213,39 @@ anything is generated from it (`packages/ai-agents/src/testcase`):
 - **Expected results stay with their step:** "Click Add -> the badge shows 1", an "Expected:" line
   under a step, a Then after a When, a result numbered like its step, a "Verify that ..." step. Each
   one is to become at least one assertion, so the count is shown.
-- **Kept, not generated yet:** the reading is saved in `.aiqa/automate/<id>/` as `testcase.json` and
-  `testcase.md`. Rules only, so it works with AI switched off. Gherkin is read by the reader's own few
+- **Kept:** the reading is saved in `.aiqa/automate/<id>/` as `testcase.json` and `testcase.md`. Rules only, so it works with AI switched off. Gherkin is read by the reader's own few
   dozen lines rather than `@cucumber/gherkin`, and Excel through `@aiqa/doc-compare`'s workbook reader,
   so no new package is added.
 
 ```bash
 npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md
 npx pnpm aiqa automate docs/examples/testcases/testrail-login.csv --case C102
+```
+
+With `--generate`, each case is then mapped onto this repository and turned into a spec that has
+passed every check that needs no browser:
+
+- **Mapping, rules only:** the demo site comes from the page address the case names (or its name when
+  there is no address), out of the target list in `@aiqa/shared`; a case for any other site stops
+  here with the reason. The site's page objects and flows come from the fixtures file, with the
+  members a spec may use, and the three specs that share the most words with the case are found. A
+  site with no page objects yet gets its accessibility tree read live, for the locators.
+- **Generation in the house style:** the generator agent is shown the seed spec, the two most similar
+  specs and the page objects with the components they use, and is told (prompt `automate@1`, added to
+  `generator@1`) to put each step in `test.step('<n>. <action>')` with one assertion per expected
+  result. Titles start with the number, not "Step", which the `playwright/valid-title` lint rule
+  refuses.
+- **The step-to-assertion map:** read back from the spec, it lists each step's expected results and
+  the assertions inside that step. Expected results for the whole case belong to the last step.
+- **Checks before any run:** the review rules (no fixed waits, no XPath, no secrets, no opt-out
+  markers), demo sites only (every address and `targetName`), and a complete map; then lint and
+  type-check. A spec that fails goes back to the model with the reasons, up to three tries.
+- **Nothing lands in the suite yet:** the spec is written into `tests/generated/automate/` only while
+  it is checked, then moved to `.aiqa/automate/<id>/spec.ts` (or `rejected.spec.ts`) with
+  `mapping.md` and `assertion-map.md`. Running it, review and approval come next.
+- **AI off:** with no model, the same mapping is kept and `draft.spec.ts` holds an outline, one step
+  each with what to do and what to check, for a person to finish.
+
+```bash
+npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md --generate
 ```

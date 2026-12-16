@@ -54,7 +54,8 @@ const tail = (text: string, lines: number) => text.split('\n').slice(-lines).joi
 
 /**
  * The generator's check: write the spec, lint it, then run it `runs` times in Chromium with no
- * retries. Lint and test output on failure go back to the model as its errors.
+ * retries. Lint and test output on failure go back to the model as its errors. With `runs` at 0 it
+ * stops after the type-check: `aiqa automate --generate` checks a spec before any browser opens.
  */
 export function specCheck(framework: string, file: string, runs: number): SpecCheck {
   const repoRoot = path.resolve(framework, '..', '..');
@@ -68,7 +69,11 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
     const target = insideDir(framework, file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, code);
-    console.log(`  attempt ${attempt}: wrote ${file}; linting, type-checking and running it ${runs} times…`);
+    console.log(
+      runs > 0
+        ? `  attempt ${attempt}: wrote ${file}; linting, type-checking and running it ${runs} times…`
+        : `  attempt ${attempt}: wrote ${file}; linting and type-checking it…`,
+    );
     const lint = spawnSync(process.execPath, [eslint, '--no-warn-ignored', target], {
       cwd: repoRoot,
       encoding: 'utf8',
@@ -98,6 +103,7 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
         .map((n) => `line ${n}: ${source[Number(n) - 1]?.trim() ?? ''}`);
       return { ok: false, errors: `TypeScript:\n${ours.slice(0, 20).join('\n')}\n${cited.join('\n')}` };
     }
+    if (runs === 0) return { ok: true };
     const run = spawnSync(
       process.execPath,
       [

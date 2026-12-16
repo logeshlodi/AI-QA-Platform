@@ -8,6 +8,8 @@
 export const PROMPT_VERSIONS = {
   a11y: 1,
   api: 2,
+  /** The step-and-assertion rules appended to the generator's prompt for a written test case. */
+  automate: 1,
   bug: 1,
   data: 1,
   execution: 1,
@@ -32,9 +34,11 @@ export type PromptId = keyof typeof PROMPT_VERSIONS;
 
 /**
  * The label a run record keeps for the prompt it sent: `triage@1`, or `triage@1+retrieve@1` when
- * the retrieve hint was appended.
+ * the retrieve hint was appended (and `generator@1+automate@1` for a written test case).
  */
-export function promptRef(id: PromptId, options: { retrieve?: boolean } = {}): string {
-  const base = `${id}@${PROMPT_VERSIONS[id]}`;
-  return options.retrieve ? `${base}+retrieve@${PROMPT_VERSIONS.retrieve}` : base;
+export function promptRef(id: PromptId, options: { retrieve?: boolean; automate?: boolean } = {}): string {
+  let ref = `${id}@${PROMPT_VERSIONS[id]}`;
+  if (options.automate) ref += `+automate@${PROMPT_VERSIONS.automate}`;
+  if (options.retrieve) ref += `+retrieve@${PROMPT_VERSIONS.retrieve}`;
+  return ref;
 }
