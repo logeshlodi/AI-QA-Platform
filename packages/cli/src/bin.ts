@@ -6,6 +6,7 @@ import { chromium } from '@playwright/test';
 import {
   quarantineFile,
   readQuarantine,
+  resolveTarget,
   targetNames,
   targetUrl,
   writeQuarantine,
@@ -68,7 +69,16 @@ import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
 import { playwrightRunner } from './commands/execute';
 import { formatOrchestration, healProposer, preApproved, specGenerator } from './commands/orchestrate';
-import { AUTOMATE_FORMATS, formatShowBack, readTestCaseFile, saveTestCases } from './commands/automate';
+import {
+  AUTOMATE_FORMATS,
+  automateSpecFile,
+  draftSpec,
+  formatShowBack,
+  mapForGeneration,
+  readTestCaseFile,
+  saveGeneration,
+  saveTestCases,
+} from './commands/automate';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -158,6 +168,8 @@ import {
   resumeWorkflow,
   runWorkflow,
   type StepApprover,
+  testCaseScenario,
+  withPreRunChecks,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -2126,7 +2138,7 @@ rag
 program
   .command('automate')
   .description(
-    'test case to automation: read a test case (manual steps, Gherkin, CSV, Excel, TestRail or Xray) and show it back',
+    'test case to automation: read a test case (manual steps, Gherkin, CSV, Excel, TestRail or Xray), show it back, and with --generate write a checked spec for it',
   )
   .argument('<file>', 'the test case file, inside the repository')
   .addOption(
@@ -2134,10 +2146,14 @@ program
   )
   .option('--case <id>', 'only the test case with this id')
   .option('--json', 'print the test cases as JSON instead of text')
+  .option(
+    '--generate',
+    'map each case onto the repository and write a spec that passes the review rules, lint and type-check (a model writes it; with AI off, an outline)',
+  )
   .action(
     async (
       file: string,
-      opts: { format: (typeof AUTOMATE_FORMATS)[number]; case?: string; json?: boolean },
+      opts: { format: (typeof AUTOMATE_FORMATS)[number]; case?: string; json?: boolean; generate?: boolean },
     ) => {
       const all = await readTestCaseFile(insideDir(REPO_ROOT, file), { format: opts.format });
       const cases = opts.case ? all.filter((c) => c.id === opts.case) : all;
@@ -2148,6 +2164,92 @@ program
       // The reading is kept under .aiqa/, which the agents may write without asking (ADR 0014).
       const folders = saveTestCases(cases, path.join(REPO_ROOT, '.aiqa', 'automate'));
       console.log(opts.json ? JSON.stringify(cases, null, 2) : formatShowBack(cases, folders, REPO_ROOT));
+      if (!opts.generate) return;
+
+      // Local copies (TARGET_SAUCEDEMO_URL=http://localhost:3000) count as the same demo site.
+      const targetList = targetNames.map((name) => ({ name, baseUrl: resolveTarget(name).baseUrl }));
+      const model = chooseModel(loadEnv());
+      for (const [i, tc] of cases.entries()) {
+        const folder = folders[i]!;
+        const shown = path.relative(REPO_ROOT, folder);
+        console.log(`\nGenerating ${tc.id}: ${tc.title}`);
+        const { mapping, examples } = mapForGeneration(FRAMEWORK, tc, targetList);
+        if (!mapping.target) {
+          saveGeneration(folder, tc, { mapping });
+          console.log(`  Not generated: ${mapping.reason}`);
+          process.exitCode = 1;
+          continue;
+        }
+        if (!model.model) {
+          // AI is optional (ADR 0004): with no model the person gets an outline to finish by hand.
+          saveGeneration(folder, tc, { mapping, code: draftSpec(tc, mapping), specName: 'draft.spec.ts' });
+          console.log(
+            `  No model is set (AI_ENABLED or AGENT_PROVIDER): wrote an outline to ${shown}/draft.spec.ts.`,
+          );
+          continue;
+        }
+        const url = tc.url ?? mapping.target.baseUrl;
+        const shownExamples = examples.map((p) => ({
+          path: p,
+          code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
+        }));
+        if (mapping.needsSnapshot) {
+          // No page objects cover this site yet: the page's accessibility tree gives the locators.
+          console.log(`  Reading the accessibility tree of ${url}…`);
+          shownExamples.push({ path: `accessibility tree of ${url}`, code: await ariaSnapshotOf(url) });
+        }
+        const specFile = automateSpecFile(tc);
+        const check = withPreRunChecks(
+          specFile,
+          tc,
+          { targets: targetList, target: mapping.target },
+          specCheck(FRAMEWORK, specFile, 0),
+        );
+        let result: Awaited<ReturnType<typeof generateSpec>>;
+        try {
+          result = await generateSpec(
+            { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
+            check,
+            {
+              model,
+              log: new JsonlRunLog(),
+              maxAttempts: 3,
+              timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+              retriever: agentRetriever('generator', loadEnv()),
+              automate: true,
+            },
+          );
+        } finally {
+          // The spec was in the framework only to be checked; it goes in for real when a person approves.
+          fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
+        }
+        const map = saveGeneration(folder, tc, {
+          mapping,
+          code: result.code,
+          specName: result.status === 'passed' ? 'spec.ts' : 'rejected.spec.ts',
+        });
+        if (result.status === 'passed') {
+          console.log(
+            `  PASSED the review rules, lint and type-check after ${result.attempts} attempt(s): ${shown}/spec.ts`,
+          );
+          if (map)
+            console.log(
+              `  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`,
+            );
+        } else {
+          console.log(
+            `  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`,
+          );
+          console.log(
+            (result.errors ?? '')
+              .split('\n')
+              .slice(0, 12)
+              .map((l) => `    ${l}`)
+              .join('\n'),
+          );
+          process.exitCode = 1;
+        }
+      }
     },
   );
 

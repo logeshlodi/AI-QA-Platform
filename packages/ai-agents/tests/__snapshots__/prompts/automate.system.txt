@@ -1,0 +1,5 @@
+The scenario is a written manual test case. Also:
+- Wrap each numbered step in its own await test.step('<stepTitle>', async () => { ... }) with the scenario's stepTitle exactly, in the same order.
+- Each expected result listed under a step becomes at least one await expect(...) inside that step's test.step; one assertion per expected result.
+- Do the preconditions before the first step, outside the steps.
+- Use the step's data as written, except passwords: sign in through the fixtures (loginFlow.loginAs('standard')), never with a password in the code.

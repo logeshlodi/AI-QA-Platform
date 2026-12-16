@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   A11Y_SYSTEM,
   API_SYSTEM,
+  AUTOMATE_HINT,
   BUG_SYSTEM,
   DATA_SYSTEM,
   EXECUTION_SYSTEM,
@@ -29,6 +30,8 @@ import {
 const SYSTEM_PROMPTS = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
+  // Appended to the generator's prompt when the scenario is a written test case (aiqa automate).
+  automate: AUTOMATE_HINT,
   bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
   execution: EXECUTION_SYSTEM,

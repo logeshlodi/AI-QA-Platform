@@ -6,11 +6,13 @@ import { runAgent, runRecord } from '../runtime';
 import type { TestPlan } from '../planner/agent';
 import { promptRef } from '../prompt-versions';
 import { emptyReport, failureReason, mergeReports, reportHasFindings } from '../guardrails';
+import { AUTOMATE_HINT, type TestCaseScenario } from '../testcase/assertions';
 
 export type Scenario = TestPlan['scenarios'][number];
 
 export interface GenerateInput {
-  scenario: Scenario;
+  /** A planned scenario, or a written test case with its step titles (`aiqa automate`). */
+  scenario: Scenario | TestCaseScenario;
   /** Where the spec will live, relative to the framework, e.g. tests/generated/sort-by-price.spec.ts */
   file: string;
   /** The project's conventions, shown to the model as working examples: the seed spec and one real spec. */
@@ -139,6 +141,8 @@ export async function generateSpec(
     retriever?: Retriever;
     /** Tool calls per attempt when the retriever is given. Default 2. */
     maxToolCalls?: number;
+    /** The scenario is a written test case: add the step-and-assertion rules to the prompt. */
+    automate?: boolean;
   } = {},
 ): Promise<GenerateResult> {
   const started = Date.now();
@@ -160,7 +164,11 @@ export async function generateSpec(
         agent: 'generator',
         model: model.model,
         modelLabel: model.label,
-        system: options.retriever ? `${GENERATOR_SYSTEM}\n${RETRIEVE_HINT}` : GENERATOR_SYSTEM,
+        system: [
+          GENERATOR_SYSTEM,
+          ...(options.automate ? [AUTOMATE_HINT] : []),
+          ...(options.retriever ? [RETRIEVE_HINT] : []),
+        ].join('\n'),
         prompt: promptFor(input, previous),
         tools: options.retriever ? [retrieveTool('generator', options.retriever)] : [],
         output: specSchema,
@@ -196,7 +204,7 @@ export async function generateSpec(
       durationMs: Date.now() - started,
       model: model.label,
       source: 'model',
-      prompt: promptRef('generator', { retrieve: Boolean(options.retriever) }),
+      prompt: promptRef('generator', { retrieve: Boolean(options.retriever), automate: options.automate }),
       fallbackReason: result.status === 'failed' ? errorSummary(result.errors) : undefined,
       input: { scenario: input.scenario.title, file: input.file },
       output: { status: result.status, attempts: result.attempts },

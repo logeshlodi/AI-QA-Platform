@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';
+import { AUTOMATE_HINT } from './testcase/assertions';
 import { BUG_SYSTEM } from './bug/agent';
 import { DATA_SYSTEM } from './data/agent';
 import { EXECUTION_SYSTEM } from './execution/agent';
@@ -31,6 +32,7 @@ export interface LibraryPrompt {
 const TEXTS: Record<PromptId, string> = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
+  automate: AUTOMATE_HINT,
   bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
   execution: EXECUTION_SYSTEM,

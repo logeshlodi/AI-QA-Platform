@@ -1,16 +1,30 @@
-// `aiqa automate`: test case to automation (Phase 11, Sprint A4). This first step reads a test case
-// file (manual steps, Gherkin, CSV, Excel, a TestRail or Xray export), shows each case back as it was
-// understood and keeps it under .aiqa/automate/<id>/, so the person confirms the reading before
-// anything is generated from it. bin.ts wires the command; the parts here run without a browser.
+// `aiqa automate`: test case to automation (Phase 11, Sprint A4). It reads a test case file (manual
+// steps, Gherkin, CSV, Excel, a TestRail or Xray export), shows each case back as it was understood
+// and keeps it under .aiqa/automate/<id>/, so the person confirms the reading before anything is
+// generated from it. With --generate it maps the case onto the repository and writes a spec there
+// too, never into the test folders: a person approves that step later (ADR 0014). bin.ts wires the
+// command and the browser; the parts here run without one.
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  type AssertionMap,
+  assertionMap,
+  classMembers,
   expectedCount,
+  fixtureClasses,
+  formatAssertionMap,
+  formatMapping,
+  mapTestCase,
+  type PageObjectRef,
   type ReadFormat,
   readTestCaseRows,
   readTestCases,
   renderTestCase,
+  type SourceDoc,
+  stepTitle,
+  type TargetRef,
   type TestCase,
+  type TestCaseMapping,
 } from '@aiqa/ai-agents';
 
 /** The formats `--format` takes. */
@@ -97,4 +111,130 @@ export function formatShowBack(cases: readonly TestCase[], folders: readonly str
   });
   const header = `Read ${cases.length} test case(s). Check each one below before anything is generated from it.`;
   return [header, ...parts].join('\n\n---\n\n');
+}
+
+/** Every file under `dir` whose name ends with `suffix`, as paths relative to `root`, sorted. */
+function filesUnder(root: string, dir: string, suffix: string): string[] {
+  const start = path.join(root, dir);
+  if (!fs.existsSync(start)) return [];
+  return (fs.readdirSync(start, { recursive: true, withFileTypes: true }) as fs.Dirent[])
+    .filter((e) => e.isFile() && e.name.endsWith(suffix))
+    .map((e) => path.relative(root, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * What the Playwright framework already has for a test case: the page objects and flows behind its
+ * fixtures (each with its site folder) and its specs, generated ones left out so the agent learns from
+ * reviewed code only.
+ */
+export function frameworkKnowledge(framework: string): {
+  pageObjects: (PageObjectRef & { site?: string; file: string })[];
+  specs: SourceDoc[];
+} {
+  const fixturesFile = path.join(framework, 'src', 'fixtures', 'index.ts');
+  const pageObjects = fixtureClasses(fs.readFileSync(fixturesFile, 'utf8')).flatMap((f) => {
+    const file = path.join(path.dirname(fixturesFile), `${f.importPath}.ts`);
+    if (!fs.existsSync(file)) return [];
+    const site = /\/pages\/([\w-]+)\//.exec(f.importPath)?.[1];
+    return [
+      {
+        ...f,
+        members: classMembers(fs.readFileSync(file, 'utf8')),
+        ...(site ? { site } : {}),
+        file: path.relative(framework, file).replaceAll('\\', '/'),
+      },
+    ];
+  });
+  const specs = filesUnder(framework, 'tests', '.spec.ts')
+    .filter((p) => !p.startsWith('tests/generated/'))
+    .map((p) => ({ path: p, text: fs.readFileSync(path.join(framework, p), 'utf8') }));
+  return { pageObjects, specs };
+}
+
+/** The mapping, plus the files to show the generator as working examples (seed, page objects, similar specs). */
+export function mapForGeneration(
+  framework: string,
+  tc: TestCase,
+  targets: readonly TargetRef[],
+): { mapping: TestCaseMapping; examples: string[] } {
+  const known = frameworkKnowledge(framework);
+  const mapping = mapTestCase(tc, { targets, pageObjects: known.pageObjects, specs: known.specs });
+  const pageFiles = known.pageObjects
+    .filter((p) => mapping.pageObjects.some((m) => m.fixture === p.fixture))
+    .map((p) => p.file);
+  // A page object's parts (the header with the cart badge) live in components it imports; without
+  // them the model can see `header: HeaderComponent` but not what the header holds.
+  const componentFiles = pageFiles.flatMap((f) =>
+    [
+      ...fs
+        .readFileSync(path.join(framework, f), 'utf8')
+        .matchAll(/from\s+'(?:\.\.\/)+components\/([\w.-]+)'/g),
+    ]
+      .map((m) => `src/components/${m[1]}.ts`)
+      .filter((c) => fs.existsSync(path.join(framework, c))),
+  );
+  // The seed shows the fixtures import and the sign-in; two similar specs show the house style.
+  const examples = [
+    ...new Set([
+      'tests/seed.spec.ts',
+      ...mapping.similar.slice(0, 2).map((s) => s.path),
+      ...pageFiles,
+      ...componentFiles,
+    ]),
+  ];
+  return { mapping, examples };
+}
+
+/** Where a generated spec goes while it is checked: inside the framework, removed again afterwards. */
+export const automateSpecFile = (tc: TestCase): string =>
+  `tests/generated/automate/${tc.id.toLowerCase().replace(/[^a-z0-9-]+/g, '-')}.spec.ts`;
+
+/**
+ * The rules-only path (no model): a spec outline with one test.step per step and each expected
+ * result written beside it, for a person to finish. It is kept under .aiqa/, never run.
+ */
+export function draftSpec(tc: TestCase, mapping: TestCaseMapping): string {
+  const fixtures = mapping.pageObjects.map((p) => p.fixture);
+  const last = tc.steps.length - 1;
+  const steps = tc.steps.flatMap((s, i) => {
+    const expected = i === last ? [...s.expected, ...tc.expected] : s.expected;
+    return [
+      `    await test.step('${stepTitle(s)}', async () => {`,
+      ...(s.data ? [`      // Data: ${s.data}`] : []),
+      `      // Do: ${s.action}`,
+      ...expected.map((e) => `      // Check: ${e}`),
+      '    });',
+    ];
+  });
+  const title = tc.title.replace(/['\\]/g, '');
+  return [
+    '// A draft written without a model (AI is off): finish each step, then check it with aiqa review.',
+    "import { expect, test } from '../../../src/fixtures';",
+    '',
+    ...(mapping.target ? [`test.use({ targetName: '${mapping.target.name}' });`, ''] : []),
+    `test.describe('${title}', () => {`,
+    `  test('${title}', async ({ ${fixtures.length ? fixtures.join(', ') : 'page'} }) => {`,
+    ...tc.preconditions.map((p) => `    // Before: ${p}`),
+    ...steps,
+    '  });',
+    '});',
+    '',
+  ].join('\n');
+}
+
+/** Keeps the mapping, and the spec with its step-to-assertion map, beside the test case. */
+export function saveGeneration(
+  folder: string,
+  tc: TestCase,
+  parts: { mapping: TestCaseMapping; code?: string; specName?: string },
+): AssertionMap | undefined {
+  fs.writeFileSync(path.join(folder, 'mapping.json'), `${JSON.stringify(parts.mapping, null, 2)}\n`);
+  fs.writeFileSync(path.join(folder, 'mapping.md'), `${formatMapping(parts.mapping)}\n`);
+  if (!parts.code) return undefined;
+  fs.writeFileSync(path.join(folder, parts.specName ?? 'spec.ts'), parts.code);
+  const map = assertionMap(tc, parts.code);
+  fs.writeFileSync(path.join(folder, 'assertion-map.json'), `${JSON.stringify(map, null, 2)}\n`);
+  fs.writeFileSync(path.join(folder, 'assertion-map.md'), `${formatAssertionMap(map)}\n`);
+  return map;
 }
