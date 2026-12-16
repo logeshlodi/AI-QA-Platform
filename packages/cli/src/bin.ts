@@ -79,6 +79,7 @@ import {
   saveGeneration,
   saveTestCases,
 } from './commands/automate';
+import { approveAutomation, writeEvidence } from './commands/automate-approve';
 import { chromiumRunner } from './commands/automate-run';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -108,6 +109,10 @@ import {
   reportBug,
   runAndFix,
   formatRunFix,
+  assertionMap,
+  newFileDiff,
+  reviewGeneratedSpec,
+  type RunFixResult,
   writeBugReport,
   readTraceSummary,
   chooseJudge,
@@ -2255,6 +2260,8 @@ program
             console.log(
               `  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`,
             );
+          let finalCode = result.code ?? '';
+          let run: RunFixResult | undefined;
           if (opts.run && result.code) {
             console.log('  Running it in Chromium with a trace…');
             const ran = await runAndFix(result.code, {
@@ -2280,7 +2287,33 @@ program
               console.log(`  Bug report: ${path.relative(REPO_ROOT, bugFile)}`);
             }
             if (ran.status !== 'passed') process.exitCode = 1;
+            finalCode = ran.code;
+            run = ran;
           }
+          // The review and the evidence pack: what a person reads before approving (or not).
+          const review = await reviewGeneratedSpec(tc, specFile, finalCode, {
+            model,
+            log,
+            timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+          });
+          const repoFile = path.relative(REPO_ROOT, path.join(FRAMEWORK, specFile)).replaceAll('\\', '/');
+          const record = writeEvidence(
+            folder,
+            {
+              testCase: tc,
+              file: repoFile,
+              map: assertionMap(tc, finalCode),
+              run,
+              review,
+              diff: newFileDiff(repoFile, finalCode),
+            },
+            finalCode,
+          );
+          console.log(
+            `  Review score ${record.score} of 5 (${record.scoredBy === 'judge' ? 'by the judge model' : 'by the rules'}). ${record.reason}`,
+          );
+          console.log(`  Evidence pack: ${shown}/evidence.md`);
+          if (record.ready) console.log(`  To approve it: pnpm aiqa automate-approve ${tc.id}`);
         } else {
           console.log(
             `  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`,
@@ -2297,6 +2330,26 @@ program
       }
     },
   );
+
+program
+  .command('automate-approve')
+  .description(
+    'approve a spec that aiqa automate generated, ran and reviewed: write it as a patch and commit it on a new local automate/<id> branch (you push it)',
+  )
+  .argument('<id>', 'the test case id, as aiqa automate showed it')
+  .option('--patch-only', 'write the patch and the pull-request text only, with no branch')
+  .action((id: string, opts: { patchOnly?: boolean }) => {
+    const folder = insideDir(path.join(REPO_ROOT, '.aiqa', 'automate'), id);
+    const approval = approveAutomation(REPO_ROOT, folder, { branch: !opts.patchOnly });
+    const shown = (f: string) => path.relative(REPO_ROOT, f);
+    console.log(`Patch: ${shown(approval.patchFile)}`);
+    console.log(`Pull-request text: ${shown(approval.descriptionFile)}`);
+    if (approval.branch)
+      console.log(
+        `\nCommitted on ${approval.branch}. Review it, then: git push -u origin ${approval.branch}  (and open the pull request with the text above).\nBack to where you were: git switch -`,
+      );
+    else console.log(`\nApply it when you are ready: git apply ${shown(approval.patchFile)}`);
+  });
 
 program.parseAsync().catch((error: unknown) => {
   console.error((error as Error).message);
