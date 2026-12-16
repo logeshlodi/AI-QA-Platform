@@ -1,0 +1,5 @@
+ID,Title,Section,Preconditions,Steps (Step),Steps (Expected Result)
+C101,Sign in with a valid user,Login,"Open https://www.saucedemo.com/",Enter standard_user and its password,
+,,,,Click Login,The products page opens with the title Products
+C102,A locked-out user is refused,Login,"Open https://www.saucedemo.com/",Enter locked_out_user and its password,
+,,,,Click Login,An error says the user has been locked out

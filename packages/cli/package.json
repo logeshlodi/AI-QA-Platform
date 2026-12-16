@@ -8,6 +8,7 @@
   "dependencies": {
     "@aiqa/ai-agents": "workspace:*",
     "@aiqa/ai-engine": "workspace:*",
+    "@aiqa/doc-compare": "workspace:*",
     "@aiqa/interview-learning": "workspace:*",
     "@aiqa/rag-engine": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",

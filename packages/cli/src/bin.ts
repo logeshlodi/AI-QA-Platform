@@ -68,6 +68,7 @@ import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
 import { playwrightRunner } from './commands/execute';
 import { formatOrchestration, healProposer, preApproved, specGenerator } from './commands/orchestrate';
+import { AUTOMATE_FORMATS, formatShowBack, readTestCaseFile, saveTestCases } from './commands/automate';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -2119,6 +2120,34 @@ rag
         console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
         process.exitCode = 1;
       }
+    },
+  );
+
+program
+  .command('automate')
+  .description(
+    'test case to automation: read a test case (manual steps, Gherkin, CSV, Excel, TestRail or Xray) and show it back',
+  )
+  .argument('<file>', 'the test case file, inside the repository')
+  .addOption(
+    new Option('--format <format>', 'how the file is written').choices([...AUTOMATE_FORMATS]).default('auto'),
+  )
+  .option('--case <id>', 'only the test case with this id')
+  .option('--json', 'print the test cases as JSON instead of text')
+  .action(
+    async (
+      file: string,
+      opts: { format: (typeof AUTOMATE_FORMATS)[number]; case?: string; json?: boolean },
+    ) => {
+      const all = await readTestCaseFile(insideDir(REPO_ROOT, file), { format: opts.format });
+      const cases = opts.case ? all.filter((c) => c.id === opts.case) : all;
+      if (cases.length === 0)
+        throw new Error(
+          `There is no test case with id ${opts.case}; the file has ${all.map((c) => c.id).join(', ')}.`,
+        );
+      // The reading is kept under .aiqa/, which the agents may write without asking (ADR 0014).
+      const folders = saveTestCases(cases, path.join(REPO_ROOT, '.aiqa', 'automate'));
+      console.log(opts.json ? JSON.stringify(cases, null, 2) : formatShowBack(cases, folders, REPO_ROOT));
     },
   );
 

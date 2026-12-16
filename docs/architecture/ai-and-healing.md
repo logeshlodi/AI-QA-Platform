@@ -192,3 +192,33 @@ npx pnpm aiqa orchestrate --list
 The sprint's gate is the first test in `packages/ai-agents/tests/orchestrate.test.ts`: the example
 story goes through all nine steps with a fake runner, every step is logged in `steps.jsonl`, and the
 release note is written.
+
+## Test case to automation
+
+`pnpm aiqa automate <file>` (Phase 11, Sprint A4) starts from a test case a tester already has, not a
+story. Its first step reads the case and shows it back, so the person checks the reading before
+anything is generated from it (`packages/ai-agents/src/testcase`):
+
+| Format       | How it is read                                                                          |
+| ------------ | --------------------------------------------------------------------------------------- |
+| Manual steps | Headings in any style (Title, Preconditions, Steps, Expected result); numbered steps    |
+| Gherkin      | One case per Scenario and per Examples row; Given before When are preconditions         |
+| CSV, Excel   | Columns found by name (Test Case, Step, Data, Expected Result and their usual variants) |
+| TestRail     | Its CSV export, with one step per row or all steps in one numbered cell                 |
+| Xray         | Its CSV import file and its JSON export or import (`testInfo`)                          |
+
+- **One shape:** each case becomes a checked test case: an id, a title, the page if one is named,
+  preconditions, steps (action, data and what to expect after it), expected results for the whole
+  case, tags and notes on what the reader could not place.
+- **Expected results stay with their step:** "Click Add -> the badge shows 1", an "Expected:" line
+  under a step, a Then after a When, a result numbered like its step, a "Verify that ..." step. Each
+  one is to become at least one assertion, so the count is shown.
+- **Kept, not generated yet:** the reading is saved in `.aiqa/automate/<id>/` as `testcase.json` and
+  `testcase.md`. Rules only, so it works with AI switched off. Gherkin is read by the reader's own few
+  dozen lines rather than `@cucumber/gherkin`, and Excel through `@aiqa/doc-compare`'s workbook reader,
+  so no new package is added.
+
+```bash
+npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md
+npx pnpm aiqa automate docs/examples/testcases/testrail-login.csv --case C102
+```
