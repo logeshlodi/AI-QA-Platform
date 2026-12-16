@@ -124,7 +124,7 @@ export function toolCallAccuracy(calls: readonly ToolCallRecord[]): number {
 /** Scores one task's run against its labels. Pure, so any runtime's run can be scored the same way. */
 export function scoreTask(task: FailureToBugTask, run: TaskRun): TaskScore {
   const calls = run.records.flatMap((r) => r.toolCalls ?? []);
-  const sources = [...new Set(run.records.map((r) => r.source))].sort();
+  const sources = [...new Set(run.records.map((r) => r.source))].sort((a, b) => a.localeCompare(b));
   const base = {
     id: task.id,
     toolAccuracy: round(toolCallAccuracy(calls)),
