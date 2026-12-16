@@ -102,6 +102,26 @@ npx pnpm test:unit                 # the runtime and agents against mock models
 Unit tests use the AI SDK's mock models, so they are fast and give the same answer every time. The
 evals score the real model; Sprint 11's scores are in `docs/STATUS.md`.
 
+## Whole tasks (Phase 11, Sprint A6)
+
+The labelled evals score one agent's answer. `aiqa agents eval tasks` scores a whole job instead:
+twelve labelled failures go through Triage (rules off, so the model and its tools do the work) and,
+for a product failure, the bug agent (`src/evals/tasks.ts`). Each task is scored on:
+
+- **Success:** the verdict was right, and a bug report was written exactly when the failure was the
+  product's, at the severity a person gave it.
+- **Tool-call accuracy:** the share of tool calls that ran without an error, were not refused or over
+  budget, and did not repeat an earlier call with the same input.
+- **Cost:** model steps (one per tool round plus one per answer), tokens and minutes.
+
+The gate is 80 % of the tasks ending right. `--record` saves the scores as suite `agents`, and the
+web app's agents page charts them. The scoring takes any runtime's run log, so the LangGraph.js
+comparison is scored by the same cases.
+
+```bash
+npx pnpm aiqa agents eval tasks --record
+```
+
 ## Judged quality (LLM as judge)
 
 The labelled evals check what can be checked exactly: every number in a run summary comes from the

@@ -312,3 +312,10 @@ in Copilot, Claude Code and Codex) drives the same pipeline: it saves a pasted c
 `.aiqa/testcases/`, reads it back for the person to confirm, runs `aiqa automate --generate --run`,
 reports the evidence pack's verdict and score, and offers `aiqa automate-approve` only on their yes.
 It never writes the spec freehand.
+
+**Whole-task evals.** `aiqa agents eval tasks` measures a job from start to end rather than one
+agent's label: twelve labelled failures go through Triage with its tools and, for a product failure,
+the bug agent (`packages/ai-agents/src/evals/tasks.ts`). Each task records whether it ended right
+(the right verdict, and a bug report at the right severity exactly when one is due), its tool-call
+accuracy, and its model steps, tokens and minutes. The nightly records them, and the web app's
+agents page charts the success rate, tool-call accuracy, steps and minutes per task.

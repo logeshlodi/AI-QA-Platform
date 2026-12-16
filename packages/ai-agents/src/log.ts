@@ -34,6 +34,8 @@ export interface AgentRunRecord {
   output: unknown;
   toolCalls: ToolCallRecord[];
   tokens?: { input: number; output: number };
+  /** Model round trips (each tool round plus the answer); absent when no model answered. */
+  steps?: number;
   /** What the guardrails masked or flagged on the way to the model; absent when nothing. */
   guardrails?: GuardrailReport; /** True when the answer was read from the answer cache (answer-cache.ts) instead of asked again. */
   cached?: boolean;

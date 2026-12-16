@@ -187,6 +187,12 @@ import {
   summariseAutomateEval,
   type TestCase,
   TokenCountingLog,
+  FAILURE_TO_BUG_TASKS,
+  formatTaskEval,
+  runFailureToBugTask,
+  scoreTask,
+  summariseTaskEval,
+  type TaskScore,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -645,7 +651,7 @@ agents
   .description('score agents on their labelled cases with the configured model (exit code 1 below a gate)')
   .argument(
     '<agent>',
-    `one of: all, generator, kit (the ai-kit skills and prompts), automate (test case to automation, 20 cases), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
+    `one of: all, generator, kit (the ai-kit skills and prompts), automate (test case to automation, 20 cases), tasks (a failure to a bug report, 12 whole tasks), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
   )
   .option('--model-only', 'triage only: switch the rules off and measure the model alone')
   .option(
@@ -675,6 +681,7 @@ agents
     ) => {
       if (which === 'kit') return kitEval(opts);
       if (which === 'automate') return automateEval(opts);
+      if (which === 'tasks') return taskEval(opts);
       const env = loadEnv();
       const model = chooseModel(env);
       if (!model.model)
@@ -968,6 +975,107 @@ async function automateEval(opts: { record?: boolean; budget?: string }): Promis
         ...(summary.meanScore === undefined ? {} : { review_score: summary.meanScore }),
         minutes_per_case: summary.minutesPerCase,
         tokens_per_case: summary.tokensPerCase,
+      },
+    });
+    const repo = createRunRepository(HISTORY_DIR);
+    repo.saveRun({
+      run: {
+        id: runId,
+        suite: 'agents',
+        pipeline: pipelineName(),
+        startedAt: started,
+        finishedAt: new Date().toISOString(),
+        environment: model.label,
+      },
+      results,
+    });
+    repo.close();
+    console.log(`\nRecorded as run ${runId} in the run history (suite "agents").`);
+  }
+  if (!summary.passed) process.exitCode = 1;
+}
+
+/**
+ * `aiqa agents eval tasks`: the whole task, not one agent's label (Phase 11, Sprint A6). Twelve
+ * labelled failures go through Triage (rules off, so the model and its tools do the work) and, for a
+ * product verdict, the bug agent. Each task is scored on whether it ended right, how accurate its tool
+ * calls were, and its steps, tokens and minutes. With --record the scores land in the run history as
+ * suite "agents", which the web app's agents page charts.
+ */
+async function taskEval(opts: { record?: boolean }): Promise<void> {
+  const env = loadEnv();
+  const model = chooseModel(env);
+  if (!model.model)
+    throw new Error(
+      'The task eval measures the model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
+    );
+  const log = new JsonlRunLog();
+  const started = new Date().toISOString();
+  const began = Date.now();
+  const scores: TaskScore[] = [];
+  console.log(`Task evals on ${model.label}: ${FAILURE_TO_BUG_TASKS.length} failures to bug reports…`);
+  for (const task of FAILURE_TO_BUG_TASKS) {
+    try {
+      const run = await runFailureToBugTask(task, { model, log, timeoutMs: env.AGENT_TIMEOUT_MS });
+      scores.push(scoreTask(task, run));
+    } catch (error) {
+      // One task that throws must not hide the other eleven; it counts as not done.
+      const message = (error as Error).message.split('\n')[0];
+      scores.push({
+        id: task.id,
+        success: false,
+        toolAccuracy: 0,
+        toolCalls: 0,
+        steps: 0,
+        tokens: 0,
+        minutes: 0,
+        source: 'none',
+        reason: `Stopped with an error: ${message}`,
+      });
+    }
+    const last = scores.at(-1)!;
+    console.log(`  ${last.success ? 'done' : 'MISS'}  ${task.id.padEnd(22)} ${last.reason}`);
+  }
+  const summary = summariseTaskEval(scores);
+  console.log(`\n${formatTaskEval(summary, scores)}`);
+  if (opts.record) {
+    const runId = randomUUID();
+    const project = model.label;
+    const results: ResultRecord[] = scores.map((s) => ({
+      runId,
+      testId: `task:${s.id}`,
+      retry: 0,
+      title: `task › ${s.id}`,
+      file: 'agents/tasks',
+      project,
+      status: s.success ? 'passed' : 'failed',
+      durationMs: Math.round(s.minutes * 60000),
+      errorMessage: s.success ? undefined : s.reason,
+      metrics: {
+        tool_accuracy_pct: Math.round(s.toolAccuracy * 100),
+        tool_calls: s.toolCalls,
+        steps: s.steps,
+        tokens: s.tokens,
+      },
+    }));
+    results.push({
+      runId,
+      testId: 'task:summary',
+      retry: 0,
+      title: 'task › summary',
+      file: 'agents/tasks',
+      project,
+      status: summary.passed ? 'passed' : 'failed',
+      durationMs: Date.now() - began,
+      errorMessage: summary.passed
+        ? undefined
+        : `${summary.succeeded} of ${summary.total} ended right, gate ${Math.round(summary.gate * 100)}%`,
+      metrics: {
+        success_pct: Math.round(summary.successRate * 100),
+        tool_accuracy_pct: Math.round(summary.toolAccuracy * 100),
+        steps_per_task: summary.stepsPerTask,
+        tokens_per_task: summary.tokensPerTask,
+        minutes_per_task: summary.minutesPerTask,
       },
     });
     const repo = createRunRepository(HISTORY_DIR);

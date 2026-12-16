@@ -149,6 +149,7 @@ export async function planPage(
     extra: {
       fallbackReason?: string;
       tokens?: { input: number; output: number };
+      steps?: number;
       toolCalls?: ToolCallRecord[];
       prompt?: string;
       guardrails?: GuardrailReport;
@@ -196,6 +197,7 @@ export async function planPage(
       { title: run.output.title, scenarios: run.output.scenarios.length },
       {
         tokens: run.tokens,
+        steps: run.steps,
         toolCalls: run.toolCalls,
         prompt: promptRef('planner', { retrieve: Boolean(options.retriever) }),
         guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
