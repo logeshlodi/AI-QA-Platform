@@ -128,6 +128,15 @@ describe('the evidence pack and approval', { timeout: 30_000 }, () => {
     expect(() => readForApproval(folder)).toThrow('changed after its evidence pack was written');
   });
 
+  it('leaves no spec behind when the branch cannot be made', async () => {
+    const dir = repo();
+    const { folder } = await reviewedCase(dir, passed);
+    git(dir, 'branch', 'automate/sd-101');
+    expect(() => approveAutomation(dir, folder, { branch: true })).toThrow();
+    expect(fs.existsSync(path.join(dir, FILE))).toBe(false);
+    expect(git(dir, 'branch', '--show-current')).toBe('main');
+  });
+
   it('names the command to run when there is no reviewed spec', () => {
     const folder = path.join(repo(), '.aiqa/automate/NOPE');
     expect(() => readForApproval(folder)).toThrow('There is no reviewed spec for NOPE');

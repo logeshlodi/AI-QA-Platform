@@ -121,12 +121,24 @@ export function approveAutomation(repoRoot: string, folder: string, options: { b
   if (!options.branch) return { patchFile, descriptionFile };
 
   const target = path.join(repoRoot, record.file);
-  if (fs.existsSync(target))
-    throw new Error(`${record.file} already exists: approve would overwrite it, so nothing was committed.`);
-  const branch = `automate/${slug(record.id)}`;
-  git(repoRoot, ['switch', '-c', branch]);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, code);
+  try {
+    // "wx" creates the file only if nothing is there, in one step, so a spec that appears between a
+    // check and the write is never overwritten.
+    fs.writeFileSync(target, code, { flag: 'wx' });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new Error(`${record.file} already exists: approve would overwrite it, so nothing was committed.`);
+    throw error;
+  }
+  const branch = `automate/${slug(record.id)}`;
+  try {
+    git(repoRoot, ['switch', '-c', branch]);
+  } catch (error) {
+    // No branch, so the spec written a moment ago is taken away again; the patch stays.
+    fs.rmSync(target, { force: true });
+    throw error;
+  }
   // Only the new spec is added, so nothing else in the working tree is swept into the commit.
   git(repoRoot, ['add', '--', record.file]);
   git(repoRoot, ['commit', '-m', subject, '-m', body]);
