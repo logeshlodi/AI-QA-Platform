@@ -82,6 +82,7 @@ export async function askModel<O>(
         prompt: call.promptRef,
         output: call.logOutput ? call.logOutput(run.output) : run.output,
         tokens: run.tokens,
+        steps: run.steps,
         guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
       }),
     );

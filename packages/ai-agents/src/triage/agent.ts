@@ -190,6 +190,7 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
           output: verdict,
           toolCalls: run.toolCalls,
           tokens: run.tokens,
+          steps: run.steps,
           guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
         }),
       );

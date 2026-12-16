@@ -13,6 +13,10 @@
 //   tokens per case; the gate is 15 of the 20 ready to approve with no hand edits. The spec judge is
 //   calibrated on a good and a poor spec first, as in the judged stage. A budget stops new cases before
 //   the stage limit; the rest count as not started, and the answer cache lets later nights reach them.
+// - `aiqa agents eval tasks --record`: whole tasks, not one agent's label (Phase 11, Sprint A6).
+//   Twelve labelled failures go through Triage with its tools and, for a product failure, the bug
+//   agent. Per task: did it end right, how accurate were the tool calls, and its model steps, tokens
+//   and minutes; the gate is 80 % ending right. The web app's agents page charts these numbers.
 // - `aiqa agents eval kit --record`: every ai-kit skill and prompt answers its fixture with planted
 //   issues; recall per skill and prompt, recorded with its version (suite "kit-evals").
 // - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then golden
@@ -61,6 +65,7 @@ pipeline {
     booleanParam(name: 'RUN_LABELLED', defaultValue: true, description: 'The labelled evals of every agent (aiqa agents eval all)')
     booleanParam(name: 'RUN_KIT', defaultValue: true, description: 'The ai-kit skill and prompt evals (aiqa agents eval kit)')
     booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
+    booleanParam(name: 'RUN_TASKS', defaultValue: true, description: 'The whole-task evals: a failure to a bug report (aiqa agents eval tasks)')
     booleanParam(name: 'RUN_AUTOMATE', defaultValue: true, description: 'The test case to automation evals (aiqa agents eval automate)')
     booleanParam(name: 'RUN_RAG', defaultValue: true, description: 'The RAG retrieval and answer evals (aiqa rag eval --answers --judge)')
     booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
@@ -72,7 +77,7 @@ pipeline {
     // nightly's limits add up to 40 + 60 + 60 + 60 + 45 = 265 minutes; the full run's to 30 + 70 + 60 +
     // 60 + 90 + 75 = 385, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
     // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
-    timeout(time: 420, unit: 'MINUTES')
+    timeout(time: 450, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }
@@ -180,6 +185,19 @@ pipeline {
             timeout(time: ab ? 70 : 40, unit: 'MINUTES') {
               aiqa "agents eval all --record${ab}"
             }
+          }
+        }
+      }
+    }
+
+    stage('Whole-task evals') {
+      when { expression { params.RUN_TASKS != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          // Twelve tasks of one to five model calls each; a stage over its time is stopped and marked
+          // failed, and the next stage still runs.
+          timeout(time: 30, unit: 'MINUTES') {
+            aiqa 'agents eval tasks --record'
           }
         }
       }
