@@ -37,6 +37,23 @@ export * from './contracts';
 export * from './handoffs';
 export * from './supervisor';
 export * from './story/parse';
+export {
+  detectTestCaseFormat,
+  expectedCount,
+  MAX_TESTCASE_INPUT,
+  MAX_TESTCASES,
+  readTestCaseRows,
+  readTestCases,
+  type ReadFormat,
+  type ReadOptions,
+  renderTestCase,
+  TESTCASE_FORMATS,
+  type TestCase,
+  type TestCaseFormat,
+  testCaseSchema,
+  type TestStep,
+  testStepSchema,
+} from './testcase';
 export * from './trace/summary';
 export { readZip } from './trace/zip';
 export * from './explore/agent';

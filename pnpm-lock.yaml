@@ -677,6 +677,9 @@ importers:
       '@aiqa/ai-engine':
         specifier: workspace:*
         version: link:../ai-engine
+      '@aiqa/doc-compare':
+        specifier: workspace:*
+        version: link:../doc-compare
       '@aiqa/interview-learning':
         specifier: workspace:*
         version: link:../interview-learning
