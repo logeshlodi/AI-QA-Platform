@@ -4,6 +4,11 @@ How the AI layer decides, how a lost element is healed or refused, and how the a
 other and to people. The one rule under all of it: nothing a model returns is used until something
 that is not a model has checked it.
 
+The decisions behind it are [ADR 0014](../adr/0014-agents-rules-first-on-the-ai-sdk.md) (one-job
+agents, rules first) and [ADR 0021](../adr/0021-agent-runtime-patterns.md) (workflows, checkpoints,
+hand-offs, the supervisor and the critic). Learning guide
+[15](../learning/15-agentic-ai-for-testers.md) explains how to test them.
+
 ## AI flow: rules first, the model second, a check always
 
 ```mermaid

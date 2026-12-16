@@ -25,3 +25,4 @@ decided, and what it costs. A new decision gets the next number; a reversed one 
 | [0018](0018-page-objects-app-actions-screenplay.md)          | Page objects for screens, app actions for setup, no screenplay (the three compared on one task) |
 | [0019](0019-appium-for-mobile-and-cloud-grids-on-demand.md)  | Appium for mobile rather than Espresso or XCUITest directly; cloud grids on demand only         |
 | [0020](0020-rag-local-hybrid-search.md)                      | Retrieval: a local index in Node's SQLite, hybrid search, answers that must cite (accepted)     |
+| [0021](0021-agent-runtime-patterns.md)                       | Agent runtime patterns: workflows, checkpoints, a supervisor and a critic on our own runtime    |
