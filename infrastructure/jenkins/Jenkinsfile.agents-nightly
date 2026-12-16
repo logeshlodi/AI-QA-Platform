@@ -27,6 +27,15 @@
 // minutes, and the RAG eval asks fewer questions with a budget that stops it before its stage limit,
 // so it records what it measured instead of being killed.
 //
+// Why builds 22 and 23 (16 Dec) still failed, and why they took 2.5 hours: the requirement eval
+// refused the model's questions whenever it kept the rules' own hint after the question mark, and the
+// execution judge's poor sample was short enough to score 3.75, so its scores did not count. Both are
+// fixed in the evals. The time went on asking the same questions every night: the cases, prompts and
+// models rarely change, and at temperature 0 the answers do not either (the kit evals scored 17 of 36
+// seven nights running). So the nightly keeps each answer (AGENT_ANSWER_CACHE, set in "Model is up")
+// and asks the model only what changed: a new case, a changed prompt, or a newly pulled model, which
+// starts a new cache folder. The full run deletes the cache and asks everything afresh.
+//
 // Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
 // app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
 // a model having a bad night is news, not a broken build.
@@ -52,8 +61,8 @@ pipeline {
 
   options {
     // Each model stage has its own limit (below), so one slow stage cannot hold the machine. The
-    // nightly's limits add up to 40 + 60 + 45 + 45 = 190 minutes; the full run's to 30 + 70 + 60 +
-    // 45 + 75 = 280, plus 15 for the reports. Waiting for the machine counts too. At 180 minutes, the
+    // nightly's limits add up to 40 + 60 + 60 + 45 = 205 minutes; the full run's to 30 + 70 + 60 +
+    // 60 + 75 = 295, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
     // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
     timeout(time: 300, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
@@ -122,6 +131,21 @@ pipeline {
           }
           Write-Host "Ollama has $env:AGENT_MODEL and $env:AGENT_JUDGE_MODEL"
         '''
+        script {
+          if (env.FULL == 'true') {
+            // The weekly run asks every question afresh, and clears out answers to prompts that changed.
+            powershell 'if (Test-Path .aiqa\\answer-cache) { Remove-Item -Recurse -Force .aiqa\\answer-cache }'
+          } else {
+            // One folder per pair of model versions: a newly pulled model never reads an older one's answers.
+            def ids = powershell(returnStdout: true, script: '''
+              $tags = Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 10
+              ($tags.models | Where-Object { $_.name -in @($env:AGENT_MODEL, $env:AGENT_JUDGE_MODEL) } |
+                Sort-Object name | ForEach-Object { $_.digest.Substring(0, 12) }) -join '-'
+            ''').trim()
+            env.AGENT_ANSWER_CACHE = ".aiqa\\answer-cache\\${ids}"
+            echo "Answers kept in ${env.AGENT_ANSWER_CACHE}: only new or changed requests go to the model."
+          }
+        }
       }
     }
 
@@ -171,9 +195,10 @@ pipeline {
       when { expression { params.RUN_JUDGE != false } }
       steps {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-          // A stage over its time is stopped and marked failed; the next stage still runs. Without
-          // thinking the judge needs about 15 calls of under a minute; 45 leaves room for a slow night.
-          timeout(time: 45, unit: 'MINUTES') {
+          // A stage over its time is stopped and marked failed; the next stage still runs. With nothing
+          // kept (the full run, a new model) it asks about 28 agent answers and 40 scores, which took 44 minutes
+          // on 16 Dec: 60 leaves room for a slow night.
+          timeout(time: 60, unit: 'MINUTES') {
             aiqa 'agents judge all --record'
           }
         }

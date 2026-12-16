@@ -36,6 +36,10 @@ export const envSchema = z.object({
   // Thinking for the judge alone (AGENT_JUDGE_MODEL). Unset = as AGENT_THINK. A qwen3 judge that thinks
   // spends minutes on each score on a CPU; the judge calibration still shows whether it can score.
   AGENT_JUDGE_THINK: flag.optional(),
+  // A folder that keeps each model answer, keyed by the model, the agent and the exact prompt, so the
+  // same request is not asked twice (packages/ai-agents/src/answer-cache.ts). Unset = always ask. The
+  // agents nightly sets it; nothing else should, since a kept answer hides a change in the model.
+  AGENT_ANSWER_CACHE: z.string().min(1).optional(),
   AGENT_MAX_TOOL_CALLS: z.coerce.number().int().min(0).max(30).default(6),
   // How long one model answer may take. A 7B model on CPU needs minutes for a plan or a spec.
   AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(900_000),

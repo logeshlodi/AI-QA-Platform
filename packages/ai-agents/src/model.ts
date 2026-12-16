@@ -2,6 +2,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { Env } from '@aiqa/shared';
 import type { LanguageModel } from 'ai';
 import { createOllama } from 'ai-sdk-ollama';
+import { AnswerCache } from './answer-cache';
 
 export type AgentModelEnv = Pick<
   Env,
@@ -15,6 +16,7 @@ export type AgentModelEnv = Pick<
   | 'AGENT_THINK'
   | 'AGENT_JUDGE_MODEL'
   | 'AGENT_JUDGE_THINK'
+  | 'AGENT_ANSWER_CACHE'
 >;
 
 /** The model an agent runs on, with a name for the run log. `undefined` model = rules only. */
@@ -22,6 +24,8 @@ export interface ModelChoice {
   model?: LanguageModel;
   /** e.g. "ollama:qwen3:8b", "openai-compatible:gpt-4.1-mini", "off". */
   label: string;
+  /** Kept answers for one-shot calls (askModel), when AGENT_ANSWER_CACHE is set. */
+  cache?: AnswerCache;
 }
 
 /**
@@ -29,6 +33,13 @@ export interface ModelChoice {
  * Off unless asked for: AI_ENABLED=true or an explicit AGENT_PROVIDER.
  */
 export function chooseModel(env: AgentModelEnv): ModelChoice {
+  const choice = providerModel(env);
+  return choice.model && env.AGENT_ANSWER_CACHE
+    ? { ...choice, cache: new AnswerCache(env.AGENT_ANSWER_CACHE) }
+    : choice;
+}
+
+function providerModel(env: AgentModelEnv): ModelChoice {
   const provider = env.AGENT_PROVIDER === 'auto' ? (env.AI_ENABLED ? 'ollama' : 'off') : env.AGENT_PROVIDER;
   if (provider === 'off') return { label: 'off' };
   if (provider === 'ollama') {

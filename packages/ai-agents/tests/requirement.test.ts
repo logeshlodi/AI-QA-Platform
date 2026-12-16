@@ -183,6 +183,14 @@ describe('questionProblems', () => {
     };
     expect(questionProblems(gaps, answer, CHECKOUT)).toEqual(['gap 2: not a question']);
   });
+
+  it("takes the rules' own questions as they are, a hint after the question mark included", () => {
+    // The vague-word question ends with "A number or an exact result would do.": a model that keeps
+    // the rules' wording keeps that sentence too (builds 22 and 23 refused it for this alone).
+    const answer = { questions: gaps.map((g, i) => ({ gap: i, question: g.question })) };
+    expect(gaps.some((g) => !g.question.trim().endsWith('?'))).toBe(true);
+    expect(questionProblems(gaps, answer, CHECKOUT)).toEqual([]);
+  });
 });
 
 describe('covers', () => {

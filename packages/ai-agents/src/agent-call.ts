@@ -43,6 +43,24 @@ export async function askModel<O>(
     );
     return { reason: 'no model configured' };
   }
+  // The same request to the same model is answered from the cache when one is set (answer-cache.ts).
+  // A kept answer that no longer fits the agent's schema is asked again rather than trusted.
+  const cache = options.model.cache;
+  const key = { model: options.model.label, agent, system: call.system, prompt: call.prompt };
+  const kept = cache ? call.output.safeParse(cache.get(key)) : undefined;
+  if (kept?.success) {
+    options.log?.write(
+      runRecord({
+        ...base,
+        durationMs: 0,
+        source: 'model',
+        prompt: call.promptRef,
+        output: call.logOutput ? call.logOutput(kept.data) : kept.data,
+        cached: true,
+      }),
+    );
+    return { output: kept.data };
+  }
   try {
     const run = await runAgent({
       agent,
@@ -67,6 +85,7 @@ export async function askModel<O>(
         guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
       }),
     );
+    cache?.set(key, run.output);
     return { output: run.output };
   } catch (error) {
     const reason = failureReason(error);

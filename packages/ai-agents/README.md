@@ -126,3 +126,8 @@ npx pnpm aiqa agents judge all --record   # run reporter, planner and requiremen
   minutes a score on a CPU, and the check above still shows whether its scores can be trusted.
 - `--record` saves the scores as suite `agents-quality`; `aiqa perf` shows each agent's trend.
   Jenkins runs both kinds of eval nightly on the laptop (`infrastructure/jenkins/Jenkinsfile.agents-nightly`).
+- **Answers can be kept.** With `AGENT_ANSWER_CACHE` set to a folder, every one-shot model call (the
+  agents, the judge, the kit evals) is kept there, keyed by the model, the agent and the exact prompt,
+  and the same request is answered from the folder (logged with `cached: true`). The nightly sets it,
+  in a folder named after the Ollama models' versions, so a night where nothing changed takes minutes
+  and a changed prompt or case is still asked; the weekly full run clears it and asks everything.
