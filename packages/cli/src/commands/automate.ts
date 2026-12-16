@@ -120,7 +120,7 @@ function filesUnder(root: string, dir: string, suffix: string): string[] {
   return (fs.readdirSync(start, { recursive: true, withFileTypes: true }) as fs.Dirent[])
     .filter((e) => e.isFile() && e.name.endsWith(suffix))
     .map((e) => path.relative(root, path.join(e.parentPath, e.name)).replaceAll('\\', '/'))
-    .sort();
+    .sort((a, b) => a.localeCompare(b));
 }
 
 /**

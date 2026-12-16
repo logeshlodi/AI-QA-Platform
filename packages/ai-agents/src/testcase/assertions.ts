@@ -129,9 +129,11 @@ export function assertionMapProblems(map: AssertionMap): string[] {
 
 /** The map as Markdown for the evidence pack: one row per step, each expected result with its check. */
 export function formatAssertionMap(map: AssertionMap): string {
-  const cell = (text: string) => text.replace(/\|/g, '\\|');
+  const cell = (text: string) => text.replaceAll('|', '\\|');
   const rows = map.steps.map((s) => {
-    const state = !s.found ? 'missing step' : s.covered ? 'covered' : 'not covered';
+    let state = 'not covered';
+    if (!s.found) state = 'missing step';
+    else if (s.covered) state = 'covered';
     const expected = s.expected.length ? s.expected.map(cell).join('<br>') : '(nothing to check)';
     const checks = s.assertions.length ? s.assertions.map((a) => `\`${cell(a)}\``).join('<br>') : '-';
     return `| ${s.n} | ${expected} | ${checks} | ${state} |`;

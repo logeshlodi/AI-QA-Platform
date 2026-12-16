@@ -200,7 +200,8 @@ export function mapTestCase(
 
 /** The mapping as Markdown, shown back and kept with the evidence. */
 export function formatMapping(m: TestCaseMapping): string {
-  const out = [`Target: ${m.target ? `${m.target.name} (${m.target.baseUrl})` : 'none'}. ${m.reason}`];
+  const target = m.target ? `${m.target.name} (${m.target.baseUrl})` : 'none';
+  const out = [`Target: ${target}. ${m.reason}`];
   if (m.pageObjects.length)
     out.push(
       '',
