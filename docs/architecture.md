@@ -26,7 +26,7 @@ specs            packages/playwright-framework/tests, api-framework/tests, data-
 frameworks       playwright-framework, api-framework, data-framework, mobile-framework, load-tests,
                  cli, mcp-server
   │ import
-agents           ai-agents (runtime, eleven agents, evals, memory), dashboard (React components)
+agents           ai-agents (runtime, fifteen agents, workflows, evals, memory), dashboard (React components)
   │ import
 engines          self-healing-engine, ai-engine, reporting-engine, test-data-engine
   │ import
@@ -101,13 +101,20 @@ web app dashboard ────────────────────�
 Keycloak (realm aiqa) ─► sign-in for the web app (dashboard-viewer, platform-admin)
 ```
 
-Each of the eleven agents answers from rules when no model is set, and with a model it may call only its
+Each of the fifteen agents answers from rules when no model is set, and with a model it may call only its
 own tools, a few times per run ([ADR 0014](adr/0014-agents-rules-first-on-the-ai-sdk.md)). The MCP
 server (`packages/mcp-server`) offers the same read-only tools to any MCP client, and the web app's
 chat calls them in process; the one tool that writes (quarantining a test) waits for a platform admin
 to approve it ([ADR 0016](adr/0016-chat-over-mcp-with-approval-and-a-stub-model.md)). The web app is
 one Next.js app that only reads data the engines already keep; it has no database of its own
 ([ADR 0015](adr/0015-one-nextjs-app-and-stories-for-components.md)).
+
+Longer jobs join the agents into workflow runs: a plan of typed steps with a checkpoint after each,
+checked hand-offs between agents, a person asked before every risky step, and a trace per run. One
+story goes to a release note in a single run (`aiqa orchestrate`), and a written test case to a
+reviewed spec (`aiqa automate`). [ADR 0021](adr/0021-agent-runtime-patterns.md) records why these
+patterns are built on the existing runtime, and
+[AI, agents and self-healing](architecture/ai-and-healing.md) shows them.
 
 Healing changes reach the code only as patches a person accepts: `aiqa agents heal-review` writes them
 to `.aiqa/heal-patches`, and with `--apply --branch` commits them on a local `heal/*` branch. Nothing
