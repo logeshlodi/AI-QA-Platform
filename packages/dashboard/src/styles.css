@@ -717,6 +717,55 @@ button:disabled {
   font-size: 0.85rem;
 }
 
+/* The paste box (apps/web automate page): one column, the read-back below the form. */
+.aiqa-automate,
+.aiqa-automate__form,
+.aiqa-automate__result {
+  display: grid;
+  gap: 12px;
+}
+.aiqa-automate textarea,
+.aiqa-automate select {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  min-height: 44px;
+}
+.aiqa-automate textarea {
+  resize: vertical;
+  font-family: var(--mono);
+}
+.aiqa-automate__form button {
+  justify-self: start;
+}
+.aiqa-automate__case {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+.aiqa-automate__case h4 {
+  margin: 0 0 8px;
+}
+.aiqa-automate__detail {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+.aiqa-automate__notes {
+  color: var(--text-secondary);
+}
+/* A long command wraps rather than making a 320 px screen scroll sideways (WCAG 1.4.10). */
+.aiqa-automate pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface-1);
+  border-radius: var(--radius);
+}
+
 /* Changes a viewer sent from the chat, waiting in the admin area. */
 .aiqa-requests {
   list-style: none;

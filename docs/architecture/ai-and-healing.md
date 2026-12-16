@@ -293,3 +293,9 @@ After that, every spec that passed its checks is reviewed and an evidence pack i
 ```bash
 npx pnpm aiqa automate-approve SD-101
 ```
+
+In the web app, **Automate a test case** (`/automate`) is the paste box for people who would rather not
+start from a file: the server reads the paste with the same reader and shows each case back, then the
+page offers the paste as a file for `.aiqa/testcases/` and the `aiqa automate … --generate --run`
+command to run on it. The page writes nothing, so generating, running and approving stay on the
+person's machine (`apps/web/src/lib/automate.ts`).
