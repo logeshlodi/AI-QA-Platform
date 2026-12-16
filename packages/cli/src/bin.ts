@@ -178,6 +178,15 @@ import {
   type StepApprover,
   testCaseScenario,
   withPreRunChecks,
+  AUTOMATE_EVAL_CASES,
+  type AutomateEvalOutcome,
+  calibrateSpecJudge,
+  formatAutomateEval,
+  readTestCases,
+  type RunLog,
+  summariseAutomateEval,
+  type TestCase,
+  TokenCountingLog,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -636,7 +645,7 @@ agents
   .description('score agents on their labelled cases with the configured model (exit code 1 below a gate)')
   .argument(
     '<agent>',
-    `one of: all, generator, kit (the ai-kit skills and prompts), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
+    `one of: all, generator, kit (the ai-kit skills and prompts), automate (test case to automation, 20 cases), ${AGENT_EVALS.map((e) => e.agent).join(', ')}`,
   )
   .option('--model-only', 'triage only: switch the rules off and measure the model alone')
   .option(
@@ -647,6 +656,10 @@ agents
   .option('--check', 'kit only: score the golden answers offline, no model (what CI runs)')
   .option('--skill <name>', 'kit only: one skill or prompt')
   .option('--min-pass <pct>', 'kit only: fail only when fewer than this % of evals pass (default 100)')
+  .option(
+    '--budget <minutes>',
+    'automate only: start no new case after this many minutes (the rest count as not started)',
+  )
   .action(
     async (
       which: string,
@@ -657,9 +670,11 @@ agents
         check?: boolean;
         skill?: string;
         minPass?: string;
+        budget?: string;
       },
     ) => {
       if (which === 'kit') return kitEval(opts);
+      if (which === 'automate') return automateEval(opts);
       const env = loadEnv();
       const model = chooseModel(env);
       if (!model.model)
@@ -843,6 +858,135 @@ agents
       if (below) process.exitCode = 1;
     },
   );
+
+/**
+ * `aiqa agents eval automate`: the 20 labelled test cases through the whole pipeline (map, generate
+ * and check, run and fix in Chromium, review), as `aiqa automate --generate --run` does for a person.
+ * The judge is calibrated first, so its review scores count only if it tells a good spec from a poor
+ * one. The gate is the roadmap's: 15 of the 20 ready to approve with no hand edits. Needs a model, a
+ * browser and the demo sites, so it runs on the laptop's nightly, not in CI. Its folders are under
+ * .aiqa/automate-eval/, apart from a person's own cases under .aiqa/automate/.
+ */
+async function automateEval(opts: { record?: boolean; budget?: string }): Promise<void> {
+  const env = loadEnv();
+  const model = chooseModel(env);
+  if (!model.model)
+    throw new Error(
+      'The automate eval measures the model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
+    );
+  const budget = opts.budget === undefined ? undefined : Number(opts.budget);
+  if (budget !== undefined && !(budget > 0))
+    throw new InvalidArgumentError(`--budget takes a number of minutes above 0, not "${opts.budget}".`);
+  const cases = AUTOMATE_EVAL_CASES.map((c) => readTestCases(c.text, { source: c.source })[0]!);
+  const folders = saveTestCases(cases, path.join(REPO_ROOT, '.aiqa', 'automate-eval'));
+  const log = new TokenCountingLog(new JsonlRunLog());
+  const timeoutMs = env.AGENT_TIMEOUT_MS;
+  const calibration = await calibrateSpecJudge({ model, log, timeoutMs });
+  console.log(
+    calibration.trusted
+      ? `Judge calibration: the good spec scored ${calibration.good}, the poor one ${calibration.poor}: trusted.`
+      : `Judge calibration FAILED (good ${calibration.good ?? '-'}, poor ${calibration.poor ?? '-'}${calibration.reason ? `: ${calibration.reason}` : ''}): its scores will not count.`,
+  );
+  const targetList = targetNames.map((name) => ({ name, baseUrl: resolveTarget(name).baseUrl }));
+  const started = new Date().toISOString();
+  const began = Date.now();
+  const outcomes: AutomateEvalOutcome[] = [];
+  for (const [i, tc] of cases.entries()) {
+    if (budget !== undefined && (Date.now() - began) / 60000 >= budget) {
+      outcomes.push({
+        id: tc.id,
+        stage: 'not started',
+        runs: 0,
+        minutes: 0,
+        tokens: 0,
+        reason: `The ${budget}-minute budget ran out first.`,
+      });
+      continue;
+    }
+    log.reset();
+    const caseBegan = Date.now();
+    let outcome: Omit<AutomateEvalOutcome, 'minutes' | 'tokens'>;
+    try {
+      // `failed` sets the automate command's exit code; the eval judges by the stage instead.
+      const { id, stage, runs, runStatus, score, scoredBy, reason } = await automateCase(tc, folders[i]!, {
+        targetList,
+        model,
+        run: true,
+        log,
+      });
+      outcome = { id, stage, runs, runStatus, score, scoredBy, reason };
+    } catch (error) {
+      // One case that throws (a site down, a browser missing) must not hide the other nineteen.
+      const message = (error as Error).message.split('\n')[0];
+      console.log(`  Stopped with an error: ${message}`);
+      outcome = { id: tc.id, stage: 'error', runs: 0, reason: `Stopped with an error: ${message}` };
+    }
+    outcomes.push({
+      ...outcome,
+      minutes: Math.round((Date.now() - caseBegan) / 6000) / 10,
+      tokens: log.tokens,
+    });
+  }
+  const summary = summariseAutomateEval(outcomes, { judgeTrusted: calibration.trusted });
+  console.log(`\n${formatAutomateEval(summary, outcomes)}`);
+  console.log(`Each case's evidence pack: .aiqa/automate-eval/<id>/evidence.md`);
+  if (opts.record) {
+    const runId = randomUUID();
+    const project = model.label;
+    const results: ResultRecord[] = outcomes.map((o) => ({
+      runId,
+      testId: `automate:${o.id}`,
+      retry: 0,
+      title: `automate › ${o.id}`,
+      file: 'agents/automate',
+      project,
+      status: o.stage === 'ready' ? 'passed' : o.stage === 'not started' ? 'skipped' : 'failed',
+      durationMs: Math.round(o.minutes * 60000),
+      errorMessage: o.stage === 'ready' ? undefined : `${o.stage}: ${o.reason}`,
+      metrics: {
+        runs: o.runs,
+        tokens: o.tokens,
+        ...(o.score === undefined ? {} : { review_score: o.score }),
+      },
+    }));
+    results.push({
+      runId,
+      testId: 'automate:gate',
+      retry: 0,
+      title: 'automate › gate',
+      file: 'agents/automate',
+      project,
+      status: summary.passed ? 'passed' : 'failed',
+      durationMs: Date.now() - began,
+      errorMessage: summary.passed
+        ? undefined
+        : `${summary.ready} of ${summary.total} ready, gate ${summary.gate}`,
+      metrics: {
+        ready: summary.ready,
+        first_time_pass_pct: Math.round(summary.firstTimePass * 100),
+        within_three_pct: Math.round(summary.withinThree * 100),
+        ...(summary.meanScore === undefined ? {} : { review_score: summary.meanScore }),
+        minutes_per_case: summary.minutesPerCase,
+        tokens_per_case: summary.tokensPerCase,
+      },
+    });
+    const repo = createRunRepository(HISTORY_DIR);
+    repo.saveRun({
+      run: {
+        id: runId,
+        suite: 'agents',
+        pipeline: pipelineName(),
+        startedAt: started,
+        finishedAt: new Date().toISOString(),
+        environment: model.label,
+      },
+      results,
+    });
+    repo.close();
+    console.log(`\nRecorded as run ${runId} in the run history (suite "agents").`);
+  }
+  if (!summary.passed) process.exitCode = 1;
+}
 
 /**
  * `aiqa agents eval kit`: every skill and prompt in ai-kit/ against its fixture. --check scores the
@@ -2143,6 +2287,178 @@ rag
     },
   );
 
+/** What `aiqa automate` needs for every case: the demo sites, the model, whether to run, the log. */
+interface AutomateContext {
+  targetList: { name: string; baseUrl: string }[];
+  model: ReturnType<typeof chooseModel>;
+  run: boolean;
+  log: RunLog;
+}
+
+/**
+ * One test case through the pipeline (map, generate and check, run and fix, review, evidence pack),
+ * printing as it goes. Shared by `aiqa automate` and its eval, so the eval measures exactly what a
+ * person gets. `failed` is what sets the command's exit code.
+ */
+async function automateCase(
+  tc: TestCase,
+  folder: string,
+  ctx: AutomateContext,
+): Promise<Omit<AutomateEvalOutcome, 'minutes' | 'tokens'> & { failed: boolean }> {
+  const shown = path.relative(REPO_ROOT, folder);
+  console.log(`\nGenerating ${tc.id}: ${tc.title}`);
+  const { model, log, targetList } = ctx;
+  const { mapping, examples } = mapForGeneration(FRAMEWORK, tc, targetList);
+  if (!mapping.target) {
+    saveGeneration(folder, tc, { mapping });
+    console.log(`  Not generated: ${mapping.reason}`);
+    return { id: tc.id, stage: 'map', runs: 0, reason: mapping.reason, failed: true };
+  }
+  if (!model.model) {
+    // AI is optional (ADR 0004): with no model the person gets an outline to finish by hand.
+    saveGeneration(folder, tc, { mapping, code: draftSpec(tc, mapping), specName: 'draft.spec.ts' });
+    console.log(
+      `  No model is set (AI_ENABLED or AGENT_PROVIDER): wrote an outline to ${shown}/draft.spec.ts.`,
+    );
+    if (ctx.run) console.log('  Not run: an outline has no assertions to run until it is finished by hand.');
+    return {
+      id: tc.id,
+      stage: 'generate',
+      runs: 0,
+      reason: 'No model is set, so only an outline was written.',
+      failed: false,
+    };
+  }
+  const url = tc.url ?? mapping.target.baseUrl;
+  const shownExamples = examples.map((p) => ({
+    path: p,
+    code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
+  }));
+  if (mapping.needsSnapshot) {
+    // No page objects cover this site yet: the page's accessibility tree gives the locators.
+    console.log(`  Reading the accessibility tree of ${url}…`);
+    shownExamples.push({ path: `accessibility tree of ${url}`, code: await ariaSnapshotOf(url) });
+  }
+  const specFile = automateSpecFile(tc);
+  const check = withPreRunChecks(
+    specFile,
+    tc,
+    { targets: targetList, target: mapping.target },
+    specCheck(FRAMEWORK, specFile, 0),
+  );
+  const generate = async (more: { maxAttempts: number; start?: { code: string; errors: string } }) => {
+    try {
+      return await generateSpec(
+        { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
+        check,
+        {
+          model,
+          log,
+          timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+          retriever: agentRetriever('generator', loadEnv()),
+          automate: true,
+          ...more,
+        },
+      );
+    } finally {
+      // The spec was in the framework only to be checked; it goes in for real when a person approves.
+      fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
+    }
+  };
+  const result = await generate({ maxAttempts: 3 });
+  const map = saveGeneration(folder, tc, {
+    mapping,
+    code: result.code,
+    specName: result.status === 'passed' ? 'spec.ts' : 'rejected.spec.ts',
+  });
+  if (result.status === 'passed') {
+    console.log(
+      `  PASSED the review rules, lint and type-check after ${result.attempts} attempt(s): ${shown}/spec.ts`,
+    );
+    if (map)
+      console.log(`  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`);
+    let finalCode = result.code ?? '';
+    let run: RunFixResult | undefined;
+    if (ctx.run && result.code) {
+      console.log('  Running it in Chromium with a trace…');
+      const ran = await runAndFix(result.code, {
+        file: specFile,
+        title: tc.title,
+        run: chromiumRunner(FRAMEWORK, specFile, folder, REPO_ROOT),
+        // A script problem goes back to the generator with the run's error and trace; the
+        // correction must pass the same checks before it is run.
+        fix: async (code, errors) => {
+          const fixed = await generate({ maxAttempts: 1, start: { code, errors } });
+          return fixed.status === 'passed' ? fixed.code : undefined;
+        },
+        triage: { model, log },
+      });
+      if (ran.code !== result.code) saveGeneration(folder, tc, { mapping, code: ran.code });
+      fs.writeFileSync(path.join(folder, 'run-fix.json'), `${JSON.stringify(ran, null, 2)}\n`);
+      fs.writeFileSync(path.join(folder, 'run-fix.md'), formatRunFix(ran));
+      console.log(`  ${ran.reason}`);
+      console.log(`  Tries and evidence: ${shown}/run-fix.md`);
+      if (ran.bug) {
+        const report = await reportBug(ran.bug, { model, log, timeoutMs: loadEnv().AGENT_TIMEOUT_MS });
+        const bugFile = writeBugReport(folder, report);
+        console.log(`  Bug report: ${path.relative(REPO_ROOT, bugFile)}`);
+      }
+      finalCode = ran.code;
+      run = ran;
+    }
+    // The review and the evidence pack: what a person reads before approving (or not).
+    const review = await reviewGeneratedSpec(tc, specFile, finalCode, {
+      model,
+      log,
+      timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+    });
+    const repoFile = path.relative(REPO_ROOT, path.join(FRAMEWORK, specFile)).replaceAll('\\', '/');
+    const record = writeEvidence(
+      folder,
+      {
+        testCase: tc,
+        file: repoFile,
+        map: assertionMap(tc, finalCode),
+        run,
+        review,
+        diff: newFileDiff(repoFile, finalCode),
+      },
+      finalCode,
+    );
+    console.log(
+      `  Review score ${record.score} of 5 (${record.scoredBy === 'judge' ? 'by the judge model' : 'by the rules'}). ${record.reason}`,
+    );
+    console.log(`  Evidence pack: ${shown}/evidence.md`);
+    if (record.ready) console.log(`  To approve it: pnpm aiqa automate-approve ${tc.id}`);
+    return {
+      id: tc.id,
+      stage: record.ready ? 'ready' : run && run.status !== 'passed' ? 'run' : 'review',
+      runs: run?.tries.length ?? 0,
+      runStatus: run?.status,
+      score: record.score,
+      scoredBy: record.scoredBy,
+      reason: record.reason,
+      failed: run !== undefined && run.status !== 'passed',
+    };
+  } else {
+    console.log(`  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`);
+    console.log(
+      (result.errors ?? '')
+        .split('\n')
+        .slice(0, 12)
+        .map((l) => `    ${l}`)
+        .join('\n'),
+    );
+    return {
+      id: tc.id,
+      stage: 'generate',
+      runs: 0,
+      reason: `The spec failed the review rules, lint or type-check after ${result.attempts} attempt(s).`,
+      failed: true,
+    };
+  }
+}
+
 program
   .command('automate')
   .description(
@@ -2187,146 +2503,15 @@ program
 
       // Local copies (TARGET_SAUCEDEMO_URL=http://localhost:3000) count as the same demo site.
       const targetList = targetNames.map((name) => ({ name, baseUrl: resolveTarget(name).baseUrl }));
-      const model = chooseModel(loadEnv());
+      const ctx = {
+        targetList,
+        model: chooseModel(loadEnv()),
+        run: Boolean(opts.run),
+        log: new JsonlRunLog(),
+      };
       for (const [i, tc] of cases.entries()) {
-        const folder = folders[i]!;
-        const shown = path.relative(REPO_ROOT, folder);
-        console.log(`\nGenerating ${tc.id}: ${tc.title}`);
-        const { mapping, examples } = mapForGeneration(FRAMEWORK, tc, targetList);
-        if (!mapping.target) {
-          saveGeneration(folder, tc, { mapping });
-          console.log(`  Not generated: ${mapping.reason}`);
-          process.exitCode = 1;
-          continue;
-        }
-        if (!model.model) {
-          // AI is optional (ADR 0004): with no model the person gets an outline to finish by hand.
-          saveGeneration(folder, tc, { mapping, code: draftSpec(tc, mapping), specName: 'draft.spec.ts' });
-          console.log(
-            `  No model is set (AI_ENABLED or AGENT_PROVIDER): wrote an outline to ${shown}/draft.spec.ts.`,
-          );
-          if (opts.run)
-            console.log('  Not run: an outline has no assertions to run until it is finished by hand.');
-          continue;
-        }
-        const url = tc.url ?? mapping.target.baseUrl;
-        const shownExamples = examples.map((p) => ({
-          path: p,
-          code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
-        }));
-        if (mapping.needsSnapshot) {
-          // No page objects cover this site yet: the page's accessibility tree gives the locators.
-          console.log(`  Reading the accessibility tree of ${url}…`);
-          shownExamples.push({ path: `accessibility tree of ${url}`, code: await ariaSnapshotOf(url) });
-        }
-        const specFile = automateSpecFile(tc);
-        const check = withPreRunChecks(
-          specFile,
-          tc,
-          { targets: targetList, target: mapping.target },
-          specCheck(FRAMEWORK, specFile, 0),
-        );
-        const log = new JsonlRunLog();
-        const generate = async (more: { maxAttempts: number; start?: { code: string; errors: string } }) => {
-          try {
-            return await generateSpec(
-              { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
-              check,
-              {
-                model,
-                log,
-                timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
-                retriever: agentRetriever('generator', loadEnv()),
-                automate: true,
-                ...more,
-              },
-            );
-          } finally {
-            // The spec was in the framework only to be checked; it goes in for real when a person approves.
-            fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
-          }
-        };
-        const result = await generate({ maxAttempts: 3 });
-        const map = saveGeneration(folder, tc, {
-          mapping,
-          code: result.code,
-          specName: result.status === 'passed' ? 'spec.ts' : 'rejected.spec.ts',
-        });
-        if (result.status === 'passed') {
-          console.log(
-            `  PASSED the review rules, lint and type-check after ${result.attempts} attempt(s): ${shown}/spec.ts`,
-          );
-          if (map)
-            console.log(
-              `  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`,
-            );
-          let finalCode = result.code ?? '';
-          let run: RunFixResult | undefined;
-          if (opts.run && result.code) {
-            console.log('  Running it in Chromium with a trace…');
-            const ran = await runAndFix(result.code, {
-              file: specFile,
-              title: tc.title,
-              run: chromiumRunner(FRAMEWORK, specFile, folder, REPO_ROOT),
-              // A script problem goes back to the generator with the run's error and trace; the
-              // correction must pass the same checks before it is run.
-              fix: async (code, errors) => {
-                const fixed = await generate({ maxAttempts: 1, start: { code, errors } });
-                return fixed.status === 'passed' ? fixed.code : undefined;
-              },
-              triage: { model, log },
-            });
-            if (ran.code !== result.code) saveGeneration(folder, tc, { mapping, code: ran.code });
-            fs.writeFileSync(path.join(folder, 'run-fix.json'), `${JSON.stringify(ran, null, 2)}\n`);
-            fs.writeFileSync(path.join(folder, 'run-fix.md'), formatRunFix(ran));
-            console.log(`  ${ran.reason}`);
-            console.log(`  Tries and evidence: ${shown}/run-fix.md`);
-            if (ran.bug) {
-              const report = await reportBug(ran.bug, { model, log, timeoutMs: loadEnv().AGENT_TIMEOUT_MS });
-              const bugFile = writeBugReport(folder, report);
-              console.log(`  Bug report: ${path.relative(REPO_ROOT, bugFile)}`);
-            }
-            if (ran.status !== 'passed') process.exitCode = 1;
-            finalCode = ran.code;
-            run = ran;
-          }
-          // The review and the evidence pack: what a person reads before approving (or not).
-          const review = await reviewGeneratedSpec(tc, specFile, finalCode, {
-            model,
-            log,
-            timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
-          });
-          const repoFile = path.relative(REPO_ROOT, path.join(FRAMEWORK, specFile)).replaceAll('\\', '/');
-          const record = writeEvidence(
-            folder,
-            {
-              testCase: tc,
-              file: repoFile,
-              map: assertionMap(tc, finalCode),
-              run,
-              review,
-              diff: newFileDiff(repoFile, finalCode),
-            },
-            finalCode,
-          );
-          console.log(
-            `  Review score ${record.score} of 5 (${record.scoredBy === 'judge' ? 'by the judge model' : 'by the rules'}). ${record.reason}`,
-          );
-          console.log(`  Evidence pack: ${shown}/evidence.md`);
-          if (record.ready) console.log(`  To approve it: pnpm aiqa automate-approve ${tc.id}`);
-        } else {
-          console.log(
-            `  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`,
-          );
-          console.log(
-            (result.errors ?? '')
-              .split('\n')
-              .slice(0, 12)
-              .map((l) => `    ${l}`)
-              .join('\n'),
-          );
-          process.exitCode = 1;
-        }
+        const outcome = await automateCase(tc, folders[i]!, ctx);
+        if (outcome.failed) process.exitCode = 1;
       }
     },
   );

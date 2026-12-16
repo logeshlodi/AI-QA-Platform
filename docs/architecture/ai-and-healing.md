@@ -285,6 +285,13 @@ After that, every spec that passed its checks is reviewed and an evidence pack i
   `evidence.json` is the record approval reads and `spec.patch` the spec as a new file.
 - **Ready to approve** only when the run passed, every expected result has an assertion and the
   review passes. A spec that was not run, or that found a product bug, is not offered.
+- **Measured nightly:** `aiqa agents eval automate` takes 20 labelled test cases (SauceDemo, TodoMVC
+  and Restful-Booker, in every format the reader takes; `evals/automate-cases.ts`) through this whole
+  pipeline with a run in Chromium, and records the first-time pass rate, success within three runs,
+  the review score, and minutes and tokens per case (`evals/automate.ts`). Its gate is 15 of the 20
+  ready to approve with no hand edits. The judge is first calibrated on a good and a poor spec for
+  one of the cases, and its scores count only if it passes the good one and fails the poor one. CI
+  checks offline that every case reads as its label says and maps to its labelled site.
 - **Approval is a person's command:** `aiqa automate-approve <id>` writes `approved.patch` and
   `approved.md` (the pull-request text), then commits the spec alone on a new local `automate/<id>`
   branch. It refuses a spec edited by hand after its review, and a file already at the spec's place.

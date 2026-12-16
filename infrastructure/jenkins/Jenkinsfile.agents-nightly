@@ -6,6 +6,13 @@
 // - `aiqa agents judge all --record`: the run reporter's summaries and the planner's plans scored by
 //   a judge model against a rubric (mean 1 to 5 per agent, suite "agents-quality"). The judge first
 //   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
+// - `aiqa agents eval automate --record`: test case to automation (Phase 11, Sprint A4). The 20
+//   labelled manual test cases (SauceDemo, TodoMVC, Restful-Booker; plain, Gherkin, TestRail CSV and
+//   Xray JSON) go through the whole pipeline: map, generate and check, run and fix in Chromium, review.
+//   It records the first-time pass rate, success within three runs, the review score, and minutes and
+//   tokens per case; the gate is 15 of the 20 ready to approve with no hand edits. The spec judge is
+//   calibrated on a good and a poor spec first, as in the judged stage. A budget stops new cases before
+//   the stage limit; the rest count as not started, and the answer cache lets later nights reach them.
 // - `aiqa agents eval kit --record`: every ai-kit skill and prompt answers its fixture with planted
 //   issues; recall per skill and prompt, recorded with its version (suite "kit-evals").
 // - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then golden
@@ -54,6 +61,7 @@ pipeline {
     booleanParam(name: 'RUN_LABELLED', defaultValue: true, description: 'The labelled evals of every agent (aiqa agents eval all)')
     booleanParam(name: 'RUN_KIT', defaultValue: true, description: 'The ai-kit skill and prompt evals (aiqa agents eval kit)')
     booleanParam(name: 'RUN_JUDGE', defaultValue: true, description: 'The judged quality evals (aiqa agents judge all)')
+    booleanParam(name: 'RUN_AUTOMATE', defaultValue: true, description: 'The test case to automation evals (aiqa agents eval automate)')
     booleanParam(name: 'RUN_RAG', defaultValue: true, description: 'The RAG retrieval and answer evals (aiqa rag eval --answers --judge)')
     booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
     booleanParam(name: 'FULL_RUN', defaultValue: false, description: 'Run what the weekly run does (every Sunday anyway): the --ab comparison and every RAG question')
@@ -61,10 +69,10 @@ pipeline {
 
   options {
     // Each model stage has its own limit (below), so one slow stage cannot hold the machine. The
-    // nightly's limits add up to 40 + 60 + 60 + 45 = 205 minutes; the full run's to 30 + 70 + 60 +
-    // 60 + 75 = 295, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
+    // nightly's limits add up to 40 + 60 + 60 + 60 + 45 = 265 minutes; the full run's to 30 + 70 + 60 +
+    // 60 + 90 + 75 = 385, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
     // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
-    timeout(time: 300, unit: 'MINUTES')
+    timeout(time: 420, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }
@@ -205,6 +213,23 @@ pipeline {
       }
     }
 
+    stage('Test case to automation evals') {
+      when { expression { params.RUN_AUTOMATE != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          script {
+            // Each case generates up to three times and runs up to three times in Chromium, so the first
+            // night with an empty answer cache cannot reach all 20. The budget stops new cases 10 minutes
+            // before the stage limit, so the eval records what it measured instead of being killed.
+            def limit = env.FULL == 'true' ? 90 : 60
+            timeout(time: limit, unit: 'MINUTES') {
+              aiqa "agents eval automate --record --budget ${limit - 10}"
+            }
+          }
+        }
+      }
+    }
+
     stage('RAG evals') {
       when { expression { params.RUN_RAG != false } }
       steps {
@@ -253,7 +278,7 @@ pipeline {
           echo "The reports did not finish (${err}); the results are archived as they are."
         }
       }
-      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, reports/allure/report/**, reports/allure/summary.md'
+      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, .aiqa/automate-eval/**, reports/allure/report/**, reports/allure/summary.md'
     }
   }
 }
