@@ -93,11 +93,9 @@ export function fixtureClasses(fixturesCode: string): FixtureClass[] {
   const imports = new Map<string, string>();
   for (const m of fixturesCode.matchAll(/^import\s*\{([^}]*)\}\s*from\s*'([^']+)'/gm)) {
     for (const name of m[1]!.split(',')) {
-      const local = name
-        .trim()
-        .split(/\s+as\s+/)
-        .at(-1)!
-        .replace(/^type\s+/, '');
+      // The local name is the last word: `Foo`, `type Foo` and `Foo as Bar` all end with it.
+      // Splitting on single runs of spaces keeps this linear on any input.
+      const local = name.trim().split(/\s+/).at(-1) ?? '';
       if (local) imports.set(local, m[2]!);
     }
   }
