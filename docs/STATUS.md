@@ -223,6 +223,15 @@ release note in a single run, every step logged) passes in the unit tests with s
 same run against a real browser, and the generate step with Ollama, need the laptop
 (`pnpm aiqa orchestrate --story docs/examples/sort-products.feature`).
 
+Sprint A4 (test case to automation) is built on `main` up to approval: the reader (#113: plain steps,
+Gherkin, CSV, Excel, TestRail and Xray), the mapper and generator (#114), the run and fix loop in
+Chromium (#115), and the review score, evidence pack and `aiqa automate-approve` (#116). Three more
+pieces are in their own pull requests: the paste box in the web app (`/automate`), the kit prompt
+`testcase-to-automation`, and the eval of 20 labelled test cases (`aiqa agents eval automate`, a new
+stage in the Jenkins nightly). CI checks offline that each case reads as its label says. The gate,
+15 of the 20 ready to approve with no hand edits on the laptop's model, needs the laptop
+(`pnpm aiqa agents eval automate --record`).
+
 ## Event and proto compatibility, and a snapshot lint (Phase 9, 13 Dec)
 
 The pull-request check that already compared the OpenAPI document with the base branch now does the
