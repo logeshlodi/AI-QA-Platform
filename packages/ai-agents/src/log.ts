@@ -35,7 +35,8 @@ export interface AgentRunRecord {
   toolCalls: ToolCallRecord[];
   tokens?: { input: number; output: number };
   /** What the guardrails masked or flagged on the way to the model; absent when nothing. */
-  guardrails?: GuardrailReport;
+  guardrails?: GuardrailReport; /** True when the answer was read from the answer cache (answer-cache.ts) instead of asked again. */
+  cached?: boolean;
 }
 
 export interface RunLog {

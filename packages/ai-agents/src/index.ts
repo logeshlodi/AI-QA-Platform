@@ -2,6 +2,7 @@ export * from './tools';
 export * from './log';
 export * from './memory';
 export * from './model';
+export * from './answer-cache';
 export * from './runtime';
 export * from './eval';
 export * from './triage/context';

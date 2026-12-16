@@ -147,8 +147,13 @@ export function repairQuestions(gaps: Gap[], output: RequirementOutput): Require
 
 /**
  * The problems with the model's questions, one line each; none means they can be used. Each gap must
- * have exactly one question that ends with a question mark, names the gap's condition, keeps the quoted
- * words of the rules' question, and has no number the story and the gap do not have.
+ * have exactly one question that asks something (has a question mark), names the gap's condition, keeps
+ * the quoted words of the rules' question, and has no number the story and the gap do not have.
+ *
+ * "Asks something" is not "ends with a question mark": the rules' own question for a vague word ends
+ * with a hint ("... what counts as "quickly"? A number or an exact result would do."), and a model
+ * told to keep its wording keeps that hint. Requiring the mark at the end refused those questions on
+ * every story with a vague condition (builds 22 and 23 of the agents nightly).
  */
 export function questionProblems(gaps: Gap[], output: RequirementOutput, story: string): string[] {
   const problems: string[] = [];
@@ -161,7 +166,7 @@ export function questionProblems(gaps: Gap[], output: RequirementOutput, story: 
   gaps.forEach((gap, i) => {
     const q = byGap.get(i);
     if (q === undefined) return problems.push(`no question for gap ${i}`);
-    if (!q.endsWith('?')) problems.push(`gap ${i}: not a question`);
+    if (!q.includes('?')) problems.push(`gap ${i}: not a question`);
     if (gap.conditionId && !new RegExp(`\\b${gap.conditionId}\\b`).test(q))
       problems.push(`gap ${i}: does not name ${gap.conditionId}`);
     const lost = quoted(gap.question).filter((w) => !q.toLowerCase().includes(w));

@@ -308,14 +308,21 @@ Expected: the page works correctly.`,
 ## Low risk, run last
 
 - \`apps/web/tests/e2e/login.spec.ts\`: it loads the cart page only through the shared fixtures, and its 20 runs are clean.`,
-      poor: `## High risk, run first
+      // Poor on every rubric line, not only on the links: the judge without thinking (builds 22 and 23)
+      // scored the earlier, short poor sample 3.75 because it was concise, so the check could not
+      // tell good from poor. A poor sample has to be one a reviewer would reject outright.
+      poor: `This plan was carefully prepared after a thorough review of the whole test suite.
 
-- \`apps/web/tests/e2e/login.spec.ts\`: login is important.
+## High risk, run first
+
+- \`apps/web/tests/e2e/login.spec.ts\`: login is important, so it should always run first whatever has changed.
 - \`apps/web/tests/e2e/checkout.spec.ts\`: checkout is important too and should always be tested carefully because it matters to users and the business.
 
 ## Low risk, run last
 
-- \`apps/web/tests/e2e/cart.spec.ts\`: probably fine.`,
+- \`apps/web/tests/e2e/cart.spec.ts\`: probably fine, the cart rarely breaks.
+
+In summary, all of these tests are valuable and should run on every change.`,
     },
   },
   {
