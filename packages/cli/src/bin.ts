@@ -79,6 +79,7 @@ import {
   saveGeneration,
   saveTestCases,
 } from './commands/automate';
+import { chromiumRunner } from './commands/automate-run';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -105,6 +106,8 @@ import {
   buildTriageContexts,
   bugInputOf,
   reportBug,
+  runAndFix,
+  formatRunFix,
   writeBugReport,
   readTraceSummary,
   chooseJudge,
@@ -2150,10 +2153,20 @@ program
     '--generate',
     'map each case onto the repository and write a spec that passes the review rules, lint and type-check (a model writes it; with AI off, an outline)',
   )
+  .option(
+    '--run',
+    'with --generate: run the spec in Chromium with a trace; Triage sends script problems back for a fix (three tries in all) and product failures to the bug agent',
+  )
   .action(
     async (
       file: string,
-      opts: { format: (typeof AUTOMATE_FORMATS)[number]; case?: string; json?: boolean; generate?: boolean },
+      opts: {
+        format: (typeof AUTOMATE_FORMATS)[number];
+        case?: string;
+        json?: boolean;
+        generate?: boolean;
+        run?: boolean;
+      },
     ) => {
       const all = await readTestCaseFile(insideDir(REPO_ROOT, file), { format: opts.format });
       const cases = opts.case ? all.filter((c) => c.id === opts.case) : all;
@@ -2164,6 +2177,7 @@ program
       // The reading is kept under .aiqa/, which the agents may write without asking (ADR 0014).
       const folders = saveTestCases(cases, path.join(REPO_ROOT, '.aiqa', 'automate'));
       console.log(opts.json ? JSON.stringify(cases, null, 2) : formatShowBack(cases, folders, REPO_ROOT));
+      if (opts.run && !opts.generate) throw new Error('--run needs --generate: there is no spec to run yet.');
       if (!opts.generate) return;
 
       // Local copies (TARGET_SAUCEDEMO_URL=http://localhost:3000) count as the same demo site.
@@ -2186,6 +2200,8 @@ program
           console.log(
             `  No model is set (AI_ENABLED or AGENT_PROVIDER): wrote an outline to ${shown}/draft.spec.ts.`,
           );
+          if (opts.run)
+            console.log('  Not run: an outline has no assertions to run until it is finished by hand.');
           continue;
         }
         const url = tc.url ?? mapping.target.baseUrl;
@@ -2205,24 +2221,27 @@ program
           { targets: targetList, target: mapping.target },
           specCheck(FRAMEWORK, specFile, 0),
         );
-        let result: Awaited<ReturnType<typeof generateSpec>>;
-        try {
-          result = await generateSpec(
-            { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
-            check,
-            {
-              model,
-              log: new JsonlRunLog(),
-              maxAttempts: 3,
-              timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
-              retriever: agentRetriever('generator', loadEnv()),
-              automate: true,
-            },
-          );
-        } finally {
-          // The spec was in the framework only to be checked; it goes in for real when a person approves.
-          fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
-        }
+        const log = new JsonlRunLog();
+        const generate = async (more: { maxAttempts: number; start?: { code: string; errors: string } }) => {
+          try {
+            return await generateSpec(
+              { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
+              check,
+              {
+                model,
+                log,
+                timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+                retriever: agentRetriever('generator', loadEnv()),
+                automate: true,
+                ...more,
+              },
+            );
+          } finally {
+            // The spec was in the framework only to be checked; it goes in for real when a person approves.
+            fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
+          }
+        };
+        const result = await generate({ maxAttempts: 3 });
         const map = saveGeneration(folder, tc, {
           mapping,
           code: result.code,
@@ -2236,6 +2255,32 @@ program
             console.log(
               `  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`,
             );
+          if (opts.run && result.code) {
+            console.log('  Running it in Chromium with a trace…');
+            const ran = await runAndFix(result.code, {
+              file: specFile,
+              title: tc.title,
+              run: chromiumRunner(FRAMEWORK, specFile, folder, REPO_ROOT),
+              // A script problem goes back to the generator with the run's error and trace; the
+              // correction must pass the same checks before it is run.
+              fix: async (code, errors) => {
+                const fixed = await generate({ maxAttempts: 1, start: { code, errors } });
+                return fixed.status === 'passed' ? fixed.code : undefined;
+              },
+              triage: { model, log },
+            });
+            if (ran.code !== result.code) saveGeneration(folder, tc, { mapping, code: ran.code });
+            fs.writeFileSync(path.join(folder, 'run-fix.json'), `${JSON.stringify(ran, null, 2)}\n`);
+            fs.writeFileSync(path.join(folder, 'run-fix.md'), formatRunFix(ran));
+            console.log(`  ${ran.reason}`);
+            console.log(`  Tries and evidence: ${shown}/run-fix.md`);
+            if (ran.bug) {
+              const report = await reportBug(ran.bug, { model, log, timeoutMs: loadEnv().AGENT_TIMEOUT_MS });
+              const bugFile = writeBugReport(folder, report);
+              console.log(`  Bug report: ${path.relative(REPO_ROOT, bugFile)}`);
+            }
+            if (ran.status !== 'passed') process.exitCode = 1;
+          }
         } else {
           console.log(
             `  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`,

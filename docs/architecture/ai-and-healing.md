@@ -242,10 +242,31 @@ passed every check that needs no browser:
   type-check. A spec that fails goes back to the model with the reasons, up to three tries.
 - **Nothing lands in the suite yet:** the spec is written into `tests/generated/automate/` only while
   it is checked, then moved to `.aiqa/automate/<id>/spec.ts` (or `rejected.spec.ts`) with
-  `mapping.md` and `assertion-map.md`. Running it, review and approval come next.
+  `mapping.md` and `assertion-map.md`. Review and approval come next.
 - **AI off:** with no model, the same mapping is kept and `draft.spec.ts` holds an outline, one step
   each with what to do and what to check, for a person to finish.
 
 ```bash
 npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md --generate
+```
+
+With `--run` as well, a spec that passed its checks runs in Chromium (`runAndFix` in
+`testcase/run-fix.ts`, the runner in `packages/cli/src/commands/automate-run.ts`):
+
+- **One test, a trace every try:** the spec goes into the framework only for the run, with retries off
+  and `--trace=on`; the video and screenshot are kept when it fails. The evidence stays in
+  `.aiqa/automate/<id>/runs/try-<n>/`.
+- **Triage decides each failure:** a script problem (a locator that found nothing, or no clear signal)
+  goes back to the generator with the error and what the trace says, and the correction must pass
+  the same checks before it runs. A timing problem runs once more unchanged. Three runs in all, then
+  it stops and says why.
+- **A product bug is not fixed away:** an assertion on what the application did that failed stops the
+  loop at once, the spec stays as it was, and the bug agent writes its report into the case's folder.
+- **A broken site or machine stops it:** a network error, or a setup step that failed before the
+  spec's own test (the health check, the sign-in, a missing browser), changes nothing.
+- **What is kept:** `run-fix.md` and `run-fix.json`, one row per try with the error, Triage's label,
+  what came next and the evidence; `spec.ts` and the map are rewritten when a fix passed.
+
+```bash
+npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md --generate --run
 ```

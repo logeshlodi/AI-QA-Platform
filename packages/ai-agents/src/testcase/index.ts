@@ -25,6 +25,7 @@ export { isXrayJson, readXrayJson } from './xray-json';
 export * from './assertions';
 export * from './checks';
 export * from './map';
+export * from './run-fix';
 
 /** Formats a person can name; `auto` decides from the file name and the text. */
 export type ReadFormat = 'auto' | 'plain' | 'gherkin' | 'csv' | 'testrail' | 'xray';
