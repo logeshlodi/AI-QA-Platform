@@ -242,7 +242,7 @@ passed every check that needs no browser:
   type-check. A spec that fails goes back to the model with the reasons, up to three tries.
 - **Nothing lands in the suite yet:** the spec is written into `tests/generated/automate/` only while
   it is checked, then moved to `.aiqa/automate/<id>/spec.ts` (or `rejected.spec.ts`) with
-  `mapping.md` and `assertion-map.md`. Review and approval come next.
+  `mapping.md` and `assertion-map.md`. A person approves it later (below).
 - **AI off:** with no model, the same mapping is kept and `draft.spec.ts` holds an outline, one step
   each with what to do and what to check, for a person to finish.
 
@@ -269,4 +269,27 @@ With `--run` as well, a spec that passed its checks runs in Chromium (`runAndFix
 
 ```bash
 npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md --generate --run
+```
+
+After that, every spec that passed its checks is reviewed and an evidence pack is written
+(`testcase/evidence.ts`, the writing and approval in `packages/cli/src/commands/automate-approve.ts`):
+
+- **Review:** the review agent checks the spec against CONTRIBUTING's standards, the rules the
+  `playwright-spec-review` skill starts from, then the model's judgement calls when a model is set.
+- **Score:** four criteria, each 1 to 5: coverage of the expected results, locator quality,
+  readability and independence. The rules score them from exact facts (the step-to-assertion map and
+  the review findings), so there is a score with AI off; with a model, the judge scores the same
+  criteria and its mean is the one shown. A spec needs 4 or more and no must-fix finding.
+- **Evidence pack:** `evidence.md` holds the verdict, the test case, the step-to-assertion map, each
+  run with its trace and video, the scores with their reasons, the findings and the diff;
+  `evidence.json` is the record approval reads and `spec.patch` the spec as a new file.
+- **Ready to approve** only when the run passed, every expected result has an assertion and the
+  review passes. A spec that was not run, or that found a product bug, is not offered.
+- **Approval is a person's command:** `aiqa automate-approve <id>` writes `approved.patch` and
+  `approved.md` (the pull-request text), then commits the spec alone on a new local `automate/<id>`
+  branch. It refuses a spec edited by hand after its review, and a file already at the spec's place.
+  Pushing and the pull request stay with the person; `--patch-only` writes no branch.
+
+```bash
+npx pnpm aiqa automate-approve SD-101
 ```
