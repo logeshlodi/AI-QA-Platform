@@ -108,3 +108,36 @@ describe('SqliteVectorStore on disk', () => {
     await second.close();
   });
 });
+
+describe('SqliteVectorStore on an index built before Phase 11', () => {
+  it('adds the kind and date columns, keeps the old rows, and filters them out of dated searches', async () => {
+    const file = path.join(dir, 'old.db');
+    // The chunks table as Phase 10 created it: no kind and no date columns.
+    const { DatabaseSync } = (await import('node:sqlite')) as typeof import('node:sqlite');
+    const old = new DatabaseSync(file);
+    old.exec(`
+      CREATE TABLE chunks (
+        rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, path TEXT NOT NULL, source TEXT NOT NULL,
+        heading TEXT NOT NULL, text TEXT NOT NULL, hash TEXT NOT NULL, trust TEXT NOT NULL, line INTEGER,
+        vector BLOB
+      );
+      INSERT INTO chunks (id, path, source, heading, text, hash, trust)
+        VALUES ('docs/o.md#0', 'docs/o.md', 'docs', 'Old', 'an old chunk', 'h', 'trusted');
+    `);
+    old.close();
+
+    const store = new SqliteVectorStore(file);
+    const [kept] = await store.getChunks(['docs/o.md#0']);
+    expect(kept).toMatchObject({ id: 'docs/o.md#0', text: 'an old chunk' });
+    expect(kept).not.toHaveProperty('kind');
+    expect(await store.vectorSearch(vec(1, 0), 5, { since: '2000-01-01' })).toEqual([]);
+    await store.replaceDocument({ path: 'docs/n.md', source: 'docs', hash: 'n', chunks: 1 }, [
+      chunk('docs/n.md', 0, 'New', 'a new chunk', { kind: 'markdown', date: '2026-12-17' }),
+    ]);
+    expect((await store.getChunks(['docs/n.md#0']))[0]).toMatchObject({
+      kind: 'markdown',
+      date: '2026-12-17',
+    });
+    await store.close();
+  });
+});

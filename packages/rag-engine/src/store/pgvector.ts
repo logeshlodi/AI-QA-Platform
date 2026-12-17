@@ -10,7 +10,7 @@
 // a few thousand chunks a sequential scan answers in milliseconds, so no HNSW index is created: that
 // needs a fixed size and is worth adding only for a much larger corpus (ADR 0020).
 import pg from 'pg';
-import type { Chunk, Hit, IndexMeta, SearchFilter, StoredChunk } from '../types';
+import type { Chunk, DocumentKind, Hit, IndexMeta, SearchFilter, StoredChunk } from '../types';
 import { tokenize } from '../embed/fake';
 import { queryTerms, type DocumentRecord, type StoreCounts, type VectorStore } from './store';
 
@@ -23,6 +23,8 @@ interface ChunkRow {
   hash: string;
   trust: 'trusted' | 'untrusted';
   line: number | null;
+  kind: DocumentKind | null;
+  date: string | null;
   score?: number;
 }
 
@@ -50,6 +52,9 @@ CREATE TABLE IF NOT EXISTS rag_chunks (
   -- The words BM25 counts: the heading twice (as SQLite weights it 2 to 1), then the text.
   terms     text[] NOT NULL
 );
+-- Added in Phase 11 for metadata filters; an older table gains them here, NULL until re-indexed.
+ALTER TABLE rag_chunks ADD COLUMN IF NOT EXISTS kind text;
+ALTER TABLE rag_chunks ADD COLUMN IF NOT EXISTS date text;
 CREATE INDEX IF NOT EXISTS rag_chunks_path ON rag_chunks (path);
 CREATE INDEX IF NOT EXISTS rag_chunks_hash ON rag_chunks (hash);
 CREATE INDEX IF NOT EXISTS rag_chunks_terms ON rag_chunks USING gin (terms);
@@ -72,6 +77,19 @@ function filterSql(filter: SearchFilter = {}, used: number): { sql: string; para
     parts.push(`source = ANY($${used + params.length})`);
   }
   if (filter.trustedOnly) parts.push(`trust = 'trusted'`);
+  if (filter.kinds?.length) {
+    params.push(filter.kinds);
+    parts.push(`kind = ANY($${used + params.length})`);
+  }
+  // YYYY-MM-DD text compares as dates do; a NULL date fails the comparison, as in matchesFilter.
+  if (filter.since) {
+    params.push(filter.since);
+    parts.push(`date >= $${used + params.length}`);
+  }
+  if (filter.until) {
+    params.push(filter.until);
+    parts.push(`date <= $${used + params.length}`);
+  }
   return { sql: parts.map((p) => ` AND ${p}`).join(''), params };
 }
 
@@ -85,10 +103,12 @@ function toChunk(row: ChunkRow): Chunk {
     hash: row.hash,
     trust: row.trust,
     ...(row.line ? { line: row.line } : {}),
+    ...(row.kind ? { kind: row.kind } : {}),
+    ...(row.date ? { date: row.date } : {}),
   };
 }
 
-const CHUNK_COLUMNS = 'id, path, source, heading, text, hash, trust, line';
+const CHUNK_COLUMNS = 'id, path, source, heading, text, hash, trust, line, kind, date';
 
 /** BM25's usual constants, the same as the memory store's. */
 const K1 = 1.2;
@@ -186,8 +206,8 @@ export class PgVectorStore implements VectorStore {
       );
       for (const c of chunks)
         await client.query(
-          `INSERT INTO rag_chunks (id, path, source, heading, text, hash, trust, line, embedding, terms)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10)`,
+          `INSERT INTO rag_chunks (id, path, source, heading, text, hash, trust, line, embedding, terms, kind, date)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::vector, $10, $11, $12)`,
           [
             c.id,
             doc.path,
@@ -199,6 +219,8 @@ export class PgVectorStore implements VectorStore {
             c.line ?? null,
             c.vector && c.vector.length > 0 ? toVectorLiteral(c.vector) : null,
             [...tokenize(c.heading), ...tokenize(c.heading), ...tokenize(c.text)],
+            c.kind ?? null,
+            c.date ?? null,
           ],
         );
       await client.query('COMMIT');

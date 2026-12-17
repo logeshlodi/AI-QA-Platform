@@ -1,5 +1,6 @@
 // @aiqa/rag-engine: retrieval over the repository's own knowledge (Phase 10, ADR 0020).
 export * from './types';
+export * from './filter';
 export { contentHash } from './hash';
 export * from './chunk';
 export * from './embed/provider';
@@ -11,10 +12,13 @@ export { SqliteVectorStore, RAG_SCHEMA } from './store/sqlite';
 export { PgVectorStore, toVectorLiteral, fromVectorLiteral } from './store/pgvector';
 export { storeContract, type StoreCheck } from './store/contract';
 export * from './sources/files';
+export * from './sources/loaders';
 export * from './sources/records';
 export * from './config';
 export * from './indexer';
 export * from './search';
+export * from './lookup';
+export * from './rewrite';
 export * from './context';
 export * from './ask';
 export * from './eval';

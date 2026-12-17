@@ -41,23 +41,31 @@ import {
   buildContext,
   chooseEmbedder,
   collectDocuments,
+  DOCUMENT_KINDS,
   indexDocuments,
   indexStatus,
   knowledgeRetriever,
   MemoryVectorStore,
   openStore,
+  parseFilterFlags,
   PgVectorStore,
   readGolden,
   readNegatives,
   runAnswerEval,
   runRetrievalEval,
   sampleEvalQuestions,
-  search as ragSearch,
+  lookupThenSearch,
+  readDomainRecords,
+  multiQuerySearch,
+  chooseRewriter,
+  REWRITE_MODES,
+  type RewriteMode,
   compareRagRuns,
   formatGate,
   type EmbedderChoice,
   type GateRun,
   type FaithfulnessJudge,
+  type FilterFlags,
   type SearchFilter,
   type VectorStore,
 } from '@aiqa/rag-engine';
@@ -2028,6 +2036,10 @@ program
     },
   );
 
+/** `--lookup` on search and eval: the domain records a question names, before the search's hits. */
+const LOOKUP_HELP =
+  'look the question up in memories/repo/domain first (service, endpoints, events, rules, jobs), then search';
+
 const rag = program
   .command('rag')
   .description("search the repository's docs, code and history: build and check the index");
@@ -2044,13 +2056,28 @@ function throttle(print: (message: string) => void): (message: string) => void {
   };
 }
 
-/** The search filter from --source and --trusted-only. */
-function ragFilter(opts: { source?: string; trustedOnly?: boolean }): SearchFilter {
-  const sources = opts.source
-    ?.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return { ...(sources?.length ? { sources } : {}), ...(opts.trustedOnly ? { trustedOnly: true } : {}) };
+/** The search filter from --source, --kind, --since, --until and --trusted-only. */
+function ragFilter(opts: FilterFlags): SearchFilter {
+  try {
+    return parseFilterFlags(opts);
+  } catch (error) {
+    // A wrong flag is the person's typo, not a crash: say which flag and what it takes.
+    console.error((error as Error).message);
+    process.exit(2);
+  }
+}
+
+/** The filter flags `rag search` and `rag ask` share. */
+function withFilterFlags(command: Command): Command {
+  return command
+    .option(
+      '--source <names>',
+      'only these sources, comma-separated: library,adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
+    )
+    .option('--kind <kinds>', `only these kinds, comma-separated: ${DOCUMENT_KINDS.join(',')}`)
+    .option('--since <day>', 'only documents dated on or after this day (YYYY-MM-DD); undated ones drop out')
+    .option('--until <day>', 'only documents dated on or before this day (YYYY-MM-DD)')
+    .option('--trusted-only', "leave out run errors and people's notes");
 }
 
 interface RagSourceOptions {
@@ -2080,7 +2107,11 @@ rag
     const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
     const store = openStore(env.RAG_STORE);
     try {
-      const documents = collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions });
+      const documents = await collectDocuments({
+        runHistory: opts.runHistory,
+        decisions: opts.decisions,
+        onSkip: ({ path: file, reason }) => console.log(`  skipped ${file}: ${reason}`),
+      });
       const report = await indexDocuments({
         store,
         embedder,
@@ -2108,7 +2139,7 @@ rag
     try {
       const status = await indexStatus(
         store,
-        collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
+        await collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
       );
       console.log(formatIndexStatus(status));
       if (opts.strict && !status.upToDate) process.exitCode = 1;
@@ -2117,33 +2148,36 @@ rag
     }
   });
 
-rag
+const ragSearchCommand = rag
   .command('search')
   .description('the chunks that best match a question: keyword and vector search merged')
   .argument('<query...>', 'what to look for')
-  .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10))
-  .option(
-    '--source <names>',
-    'only these sources, comma-separated: adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
-  )
-  .option('--trusted-only', "leave out run errors and people's notes")
+  .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10));
+withFilterFlags(ragSearchCommand)
+  .addOption(rewriteOption())
+  .option('--lookup', LOOKUP_HELP)
   .option('--json', 'print the hits as JSON')
   .action(
     async (
       words: string[],
-      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean },
+      opts: FilterFlags & { top?: number; json?: boolean; rewrite: RewriteMode; lookup?: boolean },
     ) => {
+      const filter = ragFilter(opts);
       const env = loadEnv();
       const { embedder } = await chooseEmbedder('auto', env);
       const store = openStore(env.RAG_STORE);
       try {
-        const result = await ragSearch({
+        const query = {
           store,
           embedder,
           query: words.join(' '),
           topK: opts.top ?? env.RAG_TOP_K,
-          filter: ragFilter(opts),
-        });
+          filter,
+          rewriter: chooseRewriter(opts.rewrite, createProvider(env), { timeoutMs: env.OLLAMA_TIMEOUT_MS }),
+        };
+        const result = opts.lookup ? await lookupThenSearch(query) : await multiQuerySearch(query);
+        if (!opts.json && result.queries.length > 1)
+          console.log(`Also searched: ${result.queries.slice(1).join(' | ')}\n`);
         console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
       } finally {
         await store.close();
@@ -2151,7 +2185,7 @@ rag
     },
   );
 
-rag
+const ragAskCommand = rag
   .command('ask')
   .description(
     'an answer from the docs by the local model, every claim cited and checked; the sources alone when AI is off',
@@ -2159,28 +2193,42 @@ rag
   .argument('<question...>', 'the question')
   .option('-k, --top <n>', 'how many sources the model reads (default RAG_TOP_K)', (v) =>
     Number.parseInt(v, 10),
+  );
+withFilterFlags(ragAskCommand).action(async (words: string[], opts: FilterFlags & { top?: number }) => {
+  // Checked before the index is opened, so a wrong flag exits without leaving it open.
+  const filter = ragFilter(opts);
+  const env = loadEnv();
+  const { embedder } = await chooseEmbedder('auto', env);
+  const store = openStore(env.RAG_STORE);
+  try {
+    const outcome = await ask({
+      store,
+      embedder,
+      llm: createProvider(env),
+      query: words.join(' '),
+      topK: opts.top ?? env.RAG_TOP_K,
+      filter,
+      timeoutMs: env.OLLAMA_TIMEOUT_MS,
+      minSimilarity: env.RAG_MIN_SIMILARITY,
+    });
+    console.log(formatAsk(outcome));
+  } finally {
+    await store.close();
+  }
+});
+
+/**
+ * `--rewrite` for search and eval: none (the default Phase 10 measured), rules (code names split
+ * and testing synonyms, no model) or model (the local model's wordings, rules when it is off).
+ */
+function rewriteOption(): Option {
+  return new Option(
+    '--rewrite <mode>',
+    'also search other wordings and merge: none, rules (no model), or model (the local model)',
   )
-  .option('--trusted-only', "leave out run errors and people's notes")
-  .action(async (words: string[], opts: { top?: number; trustedOnly?: boolean }) => {
-    const env = loadEnv();
-    const { embedder } = await chooseEmbedder('auto', env);
-    const store = openStore(env.RAG_STORE);
-    try {
-      const outcome = await ask({
-        store,
-        embedder,
-        llm: createProvider(env),
-        query: words.join(' '),
-        topK: opts.top ?? env.RAG_TOP_K,
-        filter: ragFilter(opts),
-        timeoutMs: env.OLLAMA_TIMEOUT_MS,
-        minSimilarity: env.RAG_MIN_SIMILARITY,
-      });
-      console.log(formatAsk(outcome));
-    } finally {
-      await store.close();
-    }
-  });
+    .choices([...REWRITE_MODES])
+    .default('none');
+}
 
 /**
  * The run history's "rag" runs as the gate reads them, oldest first. A run passed when every result
@@ -2236,6 +2284,8 @@ rag
       .default('memory'),
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
+  .addOption(rewriteOption())
+  .option('--lookup', LOOKUP_HELP)
   .option(
     '--answers',
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
@@ -2270,6 +2320,8 @@ rag
       gate?: boolean;
       out?: string;
       store: 'memory' | 'pgvector';
+      rewrite: RewriteMode;
+      lookup?: boolean;
     }) => {
       const env = loadEnv();
       // The budget counts from the start, so building the index uses it too: the stage's own timeout
@@ -2303,15 +2355,23 @@ rag
       await indexDocuments({
         store,
         embedder,
-        documents: collectDocuments({ runHistory: false, decisions: false }),
+        documents: await collectDocuments({ runHistory: false, decisions: false }),
         chunkSize: env.RAG_CHUNK_SIZE,
       });
       const golden = readGolden();
+      const rewriter = chooseRewriter(opts.rewrite, llm, { timeoutMs: env.OLLAMA_TIMEOUT_MS });
+      const records = opts.lookup ? readDomainRecords() : [];
       const report = await runRetrievalEval(
         golden,
-        async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
+        async (question) => {
+          const query = { store, embedder, query: question, topK: opts.k, rewriter };
+          return (opts.lookup ? await lookupThenSearch({ ...query, records }) : await multiQuerySearch(query))
+            .hits;
+        },
         opts.k,
       );
+      if (opts.rewrite !== 'none') console.log(`Query rewriting: ${opts.rewrite}.`);
+      if (opts.lookup) console.log(`Domain lookup first: ${records.length} records.`);
       console.log(formatRetrievalEval(report, reason));
 
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
@@ -2371,7 +2431,8 @@ rag
         );
       }
       const belowFloor = opts.minRecall !== undefined && report.recall < opts.minRecall;
-      const environment = `${embedder.model}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
+      // The gate compares runs with the same set-up, so rewriting and lookups are part of it.
+      const environment = `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
       const retrievalMetrics = {
         recall: report.recall,
         mrr: report.mrr,

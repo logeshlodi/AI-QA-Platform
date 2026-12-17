@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import type { Chunk, Hit, IndexMeta, SearchFilter, StoredChunk, Trust } from '../types';
+import type { Chunk, DocumentKind, Hit, IndexMeta, SearchFilter, StoredChunk, Trust } from '../types';
 import { cosine } from '../embed/provider';
 import { matchesFilter, toFtsQuery, type DocumentRecord, type StoreCounts, type VectorStore } from './store';
 
@@ -32,12 +32,24 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE TABLE IF NOT EXISTS chunks (
   rowid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, path TEXT NOT NULL, source TEXT NOT NULL,
   heading TEXT NOT NULL, text TEXT NOT NULL, hash TEXT NOT NULL, trust TEXT NOT NULL, line INTEGER,
-  vector BLOB
+  vector BLOB, kind TEXT, date TEXT
 );
 CREATE INDEX IF NOT EXISTS chunks_by_path ON chunks (path);
 CREATE INDEX IF NOT EXISTS chunks_by_hash ON chunks (hash);
 CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(heading, text, tokenize = 'porter unicode61');
 `;
+
+/**
+ * Columns added after the first release, with their types. CREATE TABLE IF NOT EXISTS leaves an
+ * older index's table as it was, so the store adds each missing column itself; old rows read as
+ * NULL until the next `rag index` writes them again (see documentHash).
+ */
+const ADDED_CHUNK_COLUMNS: readonly (readonly [string, string])[] = [
+  ['kind', 'TEXT'],
+  ['date', 'TEXT'],
+];
+
+const CHUNK_COLUMNS = 'id, path, source, heading, text, hash, trust, line, kind, date';
 
 /** FTS5 column weights for bm25(): a word in the heading counts twice as much as one in the text. */
 const BM25 = 'bm25(chunks_fts, 2.0, 1.0)';
@@ -59,7 +71,32 @@ function rowToChunk(row: Record<string, unknown>): Chunk {
     hash: String(row.hash),
     trust: String(row.trust) as Trust,
     ...(typeof row.line === 'number' || typeof row.line === 'bigint' ? { line: Number(row.line) } : {}),
+    ...(typeof row.kind === 'string' ? { kind: row.kind as DocumentKind } : {}),
+    ...(typeof row.date === 'string' ? { date: row.date } : {}),
   };
+}
+
+/** WHERE clauses for a filter on the chunks table aliased `c`, the same rules as matchesFilter. */
+function filterSql(filter: SearchFilter): { where: string[]; params: unknown[] } {
+  const where: string[] = [];
+  const params: unknown[] = [];
+  const anyOf = (column: string, values: readonly string[]): void => {
+    where.push(`c.${column} IN (${values.map(() => '?').join(', ')})`);
+    params.push(...values);
+  };
+  if (filter.trustedOnly) where.push("c.trust = 'trusted'");
+  if (filter.sources && filter.sources.length > 0) anyOf('source', filter.sources);
+  if (filter.kinds && filter.kinds.length > 0) anyOf('kind', filter.kinds);
+  // A NULL date fails both comparisons, so undated chunks drop out of a dated search, as in memory.
+  if (filter.since) {
+    where.push('c.date >= ?');
+    params.push(filter.since);
+  }
+  if (filter.until) {
+    where.push('c.date <= ?');
+    params.push(filter.until);
+  }
+  return { where, params };
 }
 
 export class SqliteVectorStore implements VectorStore {
@@ -82,6 +119,14 @@ export class SqliteVectorStore implements VectorStore {
     this.db = new sqlite.DatabaseSync(location);
     try {
       this.db.exec(RAG_SCHEMA);
+      const have = new Set(
+        this.db
+          .prepare('PRAGMA table_info(chunks)')
+          .all()
+          .map((c) => String(c.name)),
+      );
+      for (const [column, type] of ADDED_CHUNK_COLUMNS)
+        if (!have.has(column)) this.db.exec(`ALTER TABLE chunks ADD COLUMN ${column} ${type}`);
     } catch (error) {
       this.db.close();
       throw new Error(
@@ -136,7 +181,7 @@ export class SqliteVectorStore implements VectorStore {
 
   async replaceDocument(doc: DocumentRecord, chunks: StoredChunk[]): Promise<void> {
     const insertChunk = this.db.prepare(
-      'INSERT INTO chunks (id, path, source, heading, text, hash, trust, line, vector) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING rowid',
+      'INSERT INTO chunks (id, path, source, heading, text, hash, trust, line, vector, kind, date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING rowid',
     );
     const insertFts = this.db.prepare('INSERT INTO chunks_fts (rowid, heading, text) VALUES (?, ?, ?)');
     this.transaction(() => {
@@ -152,6 +197,8 @@ export class SqliteVectorStore implements VectorStore {
           c.trust,
           c.line ?? null,
           c.vector && c.vector.length > 0 ? toBlob(c.vector) : null,
+          c.kind ?? null,
+          c.date ?? null,
         );
         insertFts.run(row?.rowid, c.heading, c.text);
       }
@@ -181,18 +228,15 @@ export class SqliteVectorStore implements VectorStore {
   async keywordSearch(query: string, limit: number, filter: SearchFilter = {}): Promise<Hit[]> {
     const match = toFtsQuery(query);
     if (!match) return [];
-    const where: string[] = ['chunks_fts MATCH ?'];
-    const params: unknown[] = [match];
-    if (filter.trustedOnly) where.push("c.trust = 'trusted'");
-    if (filter.sources && filter.sources.length > 0) {
-      where.push(`c.source IN (${filter.sources.map(() => '?').join(', ')})`);
-      params.push(...filter.sources);
-    }
-    params.push(limit);
+    const filtered = filterSql(filter);
+    const where = ['chunks_fts MATCH ?', ...filtered.where];
+    const params: unknown[] = [match, ...filtered.params, limit];
     // bm25() is lower for a better match; its negation is the score, so higher is better everywhere.
     const rows = this.db
       .prepare(
-        `SELECT c.id, c.path, c.source, c.heading, c.text, c.hash, c.trust, c.line, -${BM25} AS score
+        `SELECT ${CHUNK_COLUMNS.split(', ')
+          .map((col) => `c.${col}`)
+          .join(', ')}, -${BM25} AS score
          FROM chunks_fts JOIN chunks c ON c.rowid = chunks_fts.rowid
          WHERE ${where.join(' AND ')} ORDER BY ${BM25}, c.id LIMIT ?`,
       )
@@ -202,9 +246,7 @@ export class SqliteVectorStore implements VectorStore {
 
   private loadVectors(): { chunk: Chunk; vector: Float32Array }[] {
     this.vectors ??= this.db
-      .prepare(
-        'SELECT id, path, source, heading, text, hash, trust, line, vector FROM chunks WHERE vector IS NOT NULL',
-      )
+      .prepare(`SELECT ${CHUNK_COLUMNS}, vector FROM chunks WHERE vector IS NOT NULL`)
       .all()
       .flatMap((r) => {
         const vector = fromBlob(r.vector);
@@ -223,9 +265,7 @@ export class SqliteVectorStore implements VectorStore {
   }
 
   async getChunks(ids: string[]): Promise<Chunk[]> {
-    const select = this.db.prepare(
-      'SELECT id, path, source, heading, text, hash, trust, line FROM chunks WHERE id = ?',
-    );
+    const select = this.db.prepare(`SELECT ${CHUNK_COLUMNS} FROM chunks WHERE id = ?`);
     return ids.flatMap((id) => {
       const row = select.get(id);
       return row ? [rowToChunk(row)] : [];

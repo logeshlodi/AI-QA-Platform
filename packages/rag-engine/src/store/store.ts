@@ -67,10 +67,15 @@ export function toFtsQuery(query: string): string {
     .join(' OR ');
 }
 
-/** Whether a chunk passes a filter. */
+/** Whether a chunk passes a filter. The SQL stores apply the same rules in their WHERE clauses. */
 export function matchesFilter(chunk: Chunk, filter: SearchFilter = {}): boolean {
   if (filter.trustedOnly && chunk.trust !== 'trusted') return false;
   if (filter.sources && filter.sources.length > 0 && !filter.sources.includes(chunk.source)) return false;
+  if (filter.kinds && filter.kinds.length > 0 && !(chunk.kind && filter.kinds.includes(chunk.kind)))
+    return false;
+  // YYYY-MM-DD strings sort as dates do, so a string comparison is a date comparison.
+  if (filter.since && !(chunk.date && chunk.date >= filter.since)) return false;
+  if (filter.until && !(chunk.date && chunk.date <= filter.until)) return false;
   return true;
 }
 
