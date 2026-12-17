@@ -1,5 +1,6 @@
 // The retrieval eval: a golden set of questions, each with the files that hold the answer, scored by
-// recall@k (is any expected file in the top k?) and MRR (how high is the first one?). CI runs it
+// recall@k (is any expected file in the top k?), MRR (how high is the first one?), context precision
+// (how much of the top k is expected) and context recall (how many expected files made it). CI runs it
 // keyword-only against a floor; the laptop runs it with the model (R2 gate: recall@5 ≥ 0.80).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,6 +40,10 @@ export interface QuestionScore {
   /** 1-based rank of the first expected path among the hits, or undefined when it is not there. */
   rank?: number;
   top: string[];
+  /** Context precision: the share of the places in the top k that the golden set expects. */
+  precision: number;
+  /** Context recall: the share of the expected places that are in the top k. */
+  contextRecall: number;
 }
 
 export interface EvalReport {
@@ -46,6 +51,9 @@ export interface EvalReport {
   questions: number;
   recall: number;
   mrr: number;
+  /** Mean context precision and context recall over the questions (see QuestionScore). */
+  precision: number;
+  contextRecall: number;
   byKind: Record<string, { questions: number; recall: number }>;
   misses: QuestionScore[];
   scores: QuestionScore[];
@@ -59,7 +67,17 @@ export function rankedPaths(hits: readonly Hit[]): string[] {
 export function scoreQuestion(q: GoldenQuestion, hits: readonly Hit[]): QuestionScore {
   const top = rankedPaths(hits);
   const index = top.findIndex((p) => q.expect.includes(p));
-  return { id: q.id, kind: q.kind, top, ...(index >= 0 ? { rank: index + 1 } : {}) };
+  const relevant = top.filter((p) => q.expect.includes(p)).length;
+  return {
+    id: q.id,
+    kind: q.kind,
+    top,
+    ...(index >= 0 ? { rank: index + 1 } : {}),
+    // Places, not chunks: two chunks of one expected file are one relevant place, so a file that
+    // fills the top k does not look more precise than one that appears once.
+    precision: top.length ? relevant / top.length : 0,
+    contextRecall: relevant / new Set(q.expect).size,
+  };
 }
 
 export async function runRetrievalEval(
@@ -84,6 +102,14 @@ export async function runRetrievalEval(
     recall: ratio(scores.filter(found).length, scores.length),
     mrr: ratio(
       scores.reduce((sum, s) => sum + (found(s) ? 1 / (s.rank as number) : 0), 0),
+      scores.length,
+    ),
+    precision: ratio(
+      scores.reduce((sum, s) => sum + s.precision, 0),
+      scores.length,
+    ),
+    contextRecall: ratio(
+      scores.reduce((sum, s) => sum + s.contextRecall, 0),
       scores.length,
     ),
     byKind,

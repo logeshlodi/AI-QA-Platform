@@ -195,6 +195,17 @@ describe('runAnswerEval', () => {
     expect(report.scores.find((s) => s.id === 'n2')?.correct).toBe(false);
   });
 
+  it('keeps answer relevance when the judge gives it, and faithfulness from a bare number', async () => {
+    const report = await runAnswerEval({
+      golden,
+      negatives: [],
+      ask: async (q) => outcomes[q] as AskOutcome,
+      judge: async (q) => (q.startsWith('Does') ? { faithfulness: 5, relevance: 4 } : 3),
+    });
+    expect(report).toMatchObject({ faithfulness: 4, relevance: 4 });
+    expect(report.scores.filter((s) => s.relevance !== undefined)).toHaveLength(1);
+  });
+
   it('leaves faithfulness and similarity out when there is nothing to report', async () => {
     const report = await runAnswerEval({
       golden: [],

@@ -40,18 +40,28 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   `RAG_MIN_SIMILARITY` (default 0.3), it says "not in the docs" with that reason and never asks the
   model, so a weak match cannot turn into a confident guess.
 - **Eval** (`src/eval.ts`, `eval/golden.jsonl`): 40 questions with the files that answer them, by kind
-  (exact names, meaning, code, records), scored by recall@5 and MRR. CI runs it on keywords alone
-  with a floor of 0.75 (today 0.85); the R2 gate with the model is 0.80.
+  (exact names, meaning, code, records), scored by recall@5 and MRR, and by context precision (the
+  share of the top five that are expected files) and context recall (the share of expected files
+  found). CI runs it on keywords alone with a floor of 0.75 (today 0.85); the R2 gate with the
+  model is 0.80.
 - **Answer eval** (`src/answer-eval.ts`, `eval/not-in-docs.jsonl`): `rag eval --answers` asks the
   model every golden question and 8 questions the docs do not cover. It reports the share answered
   with valid citations, the share of those that cite an expected file, the share of unanswerable
-  questions declined, and with `--judge` a faithfulness score from the ai-agents judge (1 to 5). It
+  questions declined, and with `--judge` a faithfulness score from the ai-agents judge (1 to 5) and
+  an answer relevance score (the judge's "answers the question" criterion, 1 to 5). It
   also prints the median best-match similarity of each group, to set `RAG_MIN_SIMILARITY` by data.
   `--record` saves the scores to the run history as suite "rag". `--max-questions N` asks at most N,
   spread evenly over both sets (at least one the docs do not cover), and `--budget M` stops asking
   new questions after M minutes, records what was measured and says how many were left. It needs
   the model, so it runs in the Jenkins nightly (`Jenkinsfile.agents-nightly`, stage "RAG evals": 12
   questions on weeknights, all of them on the Sunday full run), not in GitHub's CI.
+- **Gate** (`src/gate.ts`, Phase 11 A5): `rag eval --gate` compares tonight's run with the last
+  passing run recorded in the same setup and fails if any measure dropped: retrieval (recall@5, MRR,
+  context precision, context recall) beyond rounding, answers (answered, cited, declined) by more
+  than 0.1, and the judge's faithfulness and relevance by more than half a point. Answers are only
+  compared with a run that asked the same questions and asked all of them. A failed run is recorded
+  as failed, so it never becomes the baseline; a run with `--record` and without `--gate` sets a new
+  baseline on purpose. The Jenkins nightly runs with `--gate`.
 - **MCP**: the platform's MCP server has a `knowledge_search` tool over the same index.
 
 ## Sprint R3: the agents search the index

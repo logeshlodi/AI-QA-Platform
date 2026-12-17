@@ -20,7 +20,9 @@ it (a generation failure: the prompt, the model, the citation check). Test them 
 - **Generation** varies, so it gets measured, not asserted. `rag eval --answers --judge` asks the model
   every golden question and eight the docs cannot answer (`eval/not-in-docs.jsonl`), and reports how
   many answers had valid citations, how many cited an expected file, how many unanswerable questions
-  it declined, and a faithfulness score from a judge model. That runs nightly on the laptop.
+  it declined, and faithfulness and answer relevance scores from a judge model. That runs nightly on
+  the laptop with `--gate`: the night fails if any measure fell below the last passing night's, so
+  a change that makes retrieval or answers worse shows up the next morning.
 
 The questions are split by kind: exact names, questions in other words, code, records. The split
 shows where to look. Keywords find every exact name (100 %) and miss questions phrased in other words

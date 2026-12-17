@@ -60,7 +60,10 @@ import {
   chooseRewriter,
   REWRITE_MODES,
   type RewriteMode,
+  compareRagRuns,
+  formatGate,
   type EmbedderChoice,
+  type GateRun,
   type FaithfulnessJudge,
   type FilterFlags,
   type SearchFilter,
@@ -101,6 +104,7 @@ import {
   renderPdfReport,
   reportInput,
   type ResultRecord,
+  type StoredRun,
 } from '@aiqa/reporting-engine';
 import {
   askOnTerminal,
@@ -2226,6 +2230,28 @@ function rewriteOption(): Option {
     .default('none');
 }
 
+/**
+ * The run history's "rag" runs as the gate reads them, oldest first. A run passed when every result
+ * in it passed, so a night that failed the gate or the floor never becomes the one to beat.
+ */
+function ragGateHistory(runs: readonly StoredRun[]): GateRun[] {
+  return runs
+    .filter((r) => r.run.suite === 'rag')
+    .map((r) => {
+      const retrieval = r.results.find((x) => x.testId === 'rag:retrieval')?.metrics;
+      const answers = r.results.find((x) => x.testId === 'rag:answers')?.metrics;
+      return {
+        environment: r.run.environment,
+        passed: r.results.every((x) => x.status === 'passed'),
+        ...(retrieval ? { retrieval: { metrics: retrieval } } : {}),
+        // Runs recorded before "asked" was kept count as a different sample, so they are not compared.
+        ...(answers
+          ? { answers: { metrics: answers, asked: answers.asked ?? -1, skipped: answers.skipped ?? 0 } }
+          : {}),
+      };
+    });
+}
+
 const FAITHFULNESS_RUBRIC = [
   {
     id: 'grounded',
@@ -2276,6 +2302,10 @@ rag
     (v) => Number.parseFloat(v),
   )
   .option('--record', 'save the scores to the run history as suite "rag"')
+  .option(
+    '--gate',
+    'exit 1 when a measure fell since the last passing run in the same setup (the nightly; see RAG_GATE_MEASURES)',
+  )
   .option('--out <file>', 'also write the full report as JSON')
   .action(
     async (opts: {
@@ -2287,6 +2317,7 @@ rag
       maxQuestions?: number;
       budget?: number;
       record?: boolean;
+      gate?: boolean;
       out?: string;
       store: 'memory' | 'pgvector';
       rewrite: RewriteMode;
@@ -2346,15 +2377,19 @@ rag
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
       if (opts.answers) {
         const faithfulness: FaithfulnessJudge | undefined = opts.judge
-          ? async (question, outcome) =>
-              (
-                await judge(
-                  `Answer this question from the numbered sources only.\nQuestion: ${question}\n\n${buildContext(outcome.search.hits).text}`,
-                  outcome.answer,
-                  FAITHFULNESS_RUBRIC,
-                  { model: judgeModel, log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS },
-                )
-              ).mean
+          ? async (question, outcome) => {
+              const verdict = await judge(
+                `Answer this question from the numbered sources only.\nQuestion: ${question}\n\n${buildContext(outcome.search.hits).text}`,
+                outcome.answer,
+                FAITHFULNESS_RUBRIC,
+                { model: judgeModel, log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS },
+              );
+              if (verdict.mean === undefined) return undefined;
+              // Faithfulness stays the mean of all three criteria, as it was recorded before answer
+              // relevance had its own measure, so the nights before and after compare.
+              const relevance = verdict.scores.find((s) => s.criterion === 'answers')?.score;
+              return { faithfulness: verdict.mean, ...(relevance === undefined ? {} : { relevance }) };
+            }
           : undefined;
         console.log('');
         const picked = sampleEvalQuestions(
@@ -2396,6 +2431,48 @@ rag
         );
       }
       const belowFloor = opts.minRecall !== undefined && report.recall < opts.minRecall;
+      // The gate compares runs with the same set-up, so rewriting and lookups are part of it.
+      const environment = `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
+      const retrievalMetrics = {
+        recall: report.recall,
+        mrr: report.mrr,
+        precision: report.precision,
+        context_recall: report.contextRecall,
+      };
+      const answerMetrics = answers && {
+        answered: answers.answered,
+        cited_expected: answers.citedExpected,
+        declined: answers.declined,
+        asked: answers.scores.length,
+        ...(answers.faithfulness === undefined ? {} : { faithfulness: answers.faithfulness }),
+        ...(answers.relevance === undefined ? {} : { relevance: answers.relevance }),
+        ...(answers.skipped ? { skipped: answers.skipped } : {}),
+      };
+      let gateFailed = { retrieval: false, answers: false };
+      if (opts.gate) {
+        const now: GateRun = {
+          environment,
+          passed: true,
+          retrieval: { metrics: retrievalMetrics },
+          ...(answerMetrics
+            ? {
+                answers: {
+                  metrics: answerMetrics,
+                  asked: answerMetrics.asked,
+                  skipped: answers?.skipped ?? 0,
+                },
+              }
+            : {}),
+        };
+        const history = createRunRepository(HISTORY_DIR);
+        const result = compareRagRuns(now, ragGateHistory(history.listRuns(500)));
+        history.close();
+        console.log(`\n${formatGate(result)}`);
+        gateFailed = {
+          retrieval: result.drops.some((d) => d.measure.part === 'retrieval'),
+          answers: result.drops.some((d) => d.measure.part === 'answers'),
+        };
+      }
       if (opts.record) {
         const runId = randomUUID();
         const repo = createRunRepository(HISTORY_DIR);
@@ -2406,7 +2483,7 @@ rag
             pipeline: pipelineName(),
             startedAt: started,
             finishedAt: new Date().toISOString(),
-            environment: `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
+            environment,
           },
           results: [
             {
@@ -2416,9 +2493,9 @@ rag
               title: `rag › retrieval recall@${opts.k}`,
               file: 'rag/retrieval',
               project: embedder.model,
-              status: belowFloor ? 'failed' : 'passed',
+              status: belowFloor || gateFailed.retrieval ? 'failed' : 'passed',
               durationMs: 0,
-              metrics: { recall: report.recall, mrr: report.mrr },
+              metrics: retrievalMetrics,
             },
             ...(answers
               ? [
@@ -2429,15 +2506,9 @@ rag
                     title: 'rag › answers',
                     file: 'rag/answers',
                     project: embedder.model,
-                    status: 'passed' as const,
+                    status: gateFailed.answers ? ('failed' as const) : ('passed' as const),
                     durationMs: 0,
-                    metrics: {
-                      answered: answers.answered,
-                      cited_expected: answers.citedExpected,
-                      declined: answers.declined,
-                      ...(answers.faithfulness === undefined ? {} : { faithfulness: answers.faithfulness }),
-                      ...(answers.skipped ? { skipped: answers.skipped } : {}),
-                    },
+                    metrics: answerMetrics ?? {},
                   },
                 ]
               : []),
@@ -2452,6 +2523,7 @@ rag
         console.log(`Recall ${report.recall} is below the floor of ${opts.minRecall}.`);
         process.exitCode = 1;
       }
+      if (gateFailed.retrieval || gateFailed.answers) process.exitCode = 1;
     },
   );
 
