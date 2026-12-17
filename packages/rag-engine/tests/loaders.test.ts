@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   chunkDocument,
   collectDocuments,
+  dropComments,
+  dropElements,
   htmlToMarkdown,
   loadAsMarkdown,
   loadedFormatOf,
@@ -52,6 +54,17 @@ describe('htmlToMarkdown', () => {
 
   it('cannot be tricked into keeping a tag by splitting it', () => {
     expect(htmlToMarkdown('<p>a <scr<b>ipt>x</p>')).toBe('a iptx');
+  });
+
+  it('drops comments and hidden elements in one pass, unclosed ones to the end of the page', () => {
+    expect(dropComments('a<!-- x -->b<!-- y')).toBe('ab');
+    expect(dropElements('a<SCRIPT src=x>1</script >b<header>h</header><nav>n', ['script', 'nav'])).toBe(
+      'ab<header>h</header>',
+    );
+    // A page of nothing but unclosed comment openers is read in linear time, not hung on.
+    const started = performance.now();
+    expect(htmlToMarkdown('<p>ok</p>' + '<!--'.repeat(200_000))).toBe('ok');
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 });
 

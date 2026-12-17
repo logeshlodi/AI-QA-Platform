@@ -62,6 +62,65 @@ function stripTags(html: string): string {
   return text.replace(/[<>]/g, '');
 }
 
+/** Elements whose content is not what a reader reads: dropped whole, content included. */
+const HIDDEN_ELEMENTS = ['script', 'style', 'noscript', 'template', 'svg', 'head', 'nav'] as const;
+
+/**
+ * The HTML without its comments. A scan with indexOf rather than a regular expression, so a page full
+ * of unclosed "<!--" cannot make it slow (each character is looked at a bounded number of times). An
+ * unclosed comment runs to the end of the page, as a browser reads it.
+ */
+export function dropComments(html: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf('<!--', at);
+    if (open === -1) return out + html.slice(at);
+    out += html.slice(at, open);
+    const close = html.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    at = close + 3;
+  }
+}
+
+/**
+ * The HTML without the named elements and everything inside them, found case-insensitively by name
+ * followed by a character that ends a tag name. An unclosed element runs to the end of the page. Like
+ * dropComments it scans with indexOf, so its time grows with the page's length, never faster.
+ */
+export function dropElements(html: string, names: readonly string[]): string {
+  const lower = html.toLowerCase();
+  let out = '';
+  let at = 0;
+  for (;;) {
+    // The nearest opening tag of any of the names.
+    let open = -1;
+    let name = '';
+    for (const candidate of names) {
+      let from = at;
+      for (;;) {
+        const i = lower.indexOf(`<${candidate}`, from);
+        if (i === -1) break;
+        if (/[\s>/]/.test(lower[i + candidate.length + 1] ?? '>')) {
+          if (open === -1 || i < open) {
+            open = i;
+            name = candidate;
+          }
+          break;
+        }
+        from = i + 1; // "<scripts" or "<header": not this element
+      }
+    }
+    if (open === -1) return out + html.slice(at);
+    out += html.slice(at, open);
+    const close = lower.indexOf(`</${name}`, open);
+    if (close === -1) return out;
+    const end = lower.indexOf('>', close);
+    if (end === -1) return out;
+    at = end + 1;
+  }
+}
+
 /** One line of text from an element's inner HTML. */
 const inline = (html: string) =>
   decodeEntities(stripTags(html.replace(/<br\s*\/?>/gi, ' ')))
@@ -76,9 +135,7 @@ const inline = (html: string) =>
  */
 export function htmlToMarkdown(html: string): string {
   const title = inline(/<title\b[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '');
-  const body = html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style|noscript|template|svg|head|nav)\b[\s\S]*?<\/\1\s*>/gi, '');
+  const body = dropElements(dropComments(html), HIDDEN_ELEMENTS);
   const lines: string[] = [];
   // Matches are taken left to right without overlap, so a table row is read before the paragraphs in
   // its cells, and a list item before any paragraph inside it.

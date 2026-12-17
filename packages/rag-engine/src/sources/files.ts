@@ -134,13 +134,21 @@ export async function readFileDocuments(
       docs.push({ ...base, text: fs.readFileSync(file, 'utf8') });
       continue;
     }
-    const size = fs.statSync(file).size;
-    if (size > MAX_LOADED_BYTES) {
-      onSkip({ path: rel, reason: `${Math.round(size / 1024 / 1024)} MB is over the 20 MB limit` });
-      continue;
+    // One open file for the size check and the read, so the file cannot change between the two.
+    const fd = fs.openSync(file, 'r');
+    let bytes: Buffer;
+    try {
+      const size = fs.fstatSync(fd).size;
+      if (size > MAX_LOADED_BYTES) {
+        onSkip({ path: rel, reason: `${Math.round(size / 1024 / 1024)} MB is over the 20 MB limit` });
+        continue;
+      }
+      bytes = fs.readFileSync(fd);
+    } finally {
+      fs.closeSync(fd);
     }
     try {
-      const text = await loadAsMarkdown(format, fs.readFileSync(file), path.basename(rel));
+      const text = await loadAsMarkdown(format, bytes, path.basename(rel));
       if (text.trim()) docs.push({ ...base, kind: 'markdown', text, from: format });
       else onSkip({ path: rel, reason: 'no text in it (a scanned PDF needs OCR first)' });
     } catch (error) {
