@@ -9,7 +9,7 @@ import { chunkDocument, embeddingText } from './chunk';
 import { DECISIONS_FILE, REPO_ROOT } from './config';
 import type { EmbeddingProvider } from './embed/provider';
 import { contentHash } from './hash';
-import { readFileDocuments } from './sources/files';
+import { readFileDocuments, type SkippedFile } from './sources/files';
 import { interviewDocuments, readDecisionDocuments, readRunFailureDocuments } from './sources/records';
 import type { DocumentRecord, VectorStore } from './store/store';
 import type { Chunk, SourceDocument, StoredChunk } from './types';
@@ -24,11 +24,14 @@ export interface CollectOptions {
   decisionsFile?: string;
   /** Where the run history is; defaults to the repository's. */
   historyDir?: string;
+  /** Told about each allowed file that could not be read (a broken PDF, a file over 20 MB). */
+  onSkip?: (skipped: SkippedFile) => void;
 }
 
 /** Every document the default sources produce. */
-export function collectDocuments(options: CollectOptions = {}): SourceDocument[] {
-  const docs = [...readFileDocuments(options.root ?? REPO_ROOT), ...interviewDocuments()];
+export async function collectDocuments(options: CollectOptions = {}): Promise<SourceDocument[]> {
+  const files = await readFileDocuments(options.root ?? REPO_ROOT, undefined, options.onSkip);
+  const docs = [...files, ...interviewDocuments()];
   if (options.runHistory !== false) docs.push(...readRunFailureDocuments(options.historyDir));
   if (options.decisions !== false)
     docs.push(...readDecisionDocuments(options.decisionsFile ?? DECISIONS_FILE));

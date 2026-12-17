@@ -97,10 +97,25 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Tests**: `apps/web/tests/docs.test.ts` (route logic, scripted model) and the "Ask the docs"
   specs in `apps/web/tests/e2e/chat.spec.ts`, on a keyword-only index the fixture seed writes.
 
+## Phase 11, Sprint A5: RAG depth
+
+Every A5 option is additive: the defaults Phase 10 measured stay as they are, and an option is kept
+on only where `pnpm rag:eval` shows it raises a measure.
+
+- **Loaders** (`src/sources/loaders.ts`): PDF (pdf.js, one `## Page n` section per page, the title
+  from the metadata), Word (mammoth, by the document's styles) and HTML (headings, paragraphs, lists,
+  table rows and code; scripts, styles and navigation dropped) become Markdown, so the Markdown chunker
+  splits them at their headings. They read the `library` source only: `docs/library/`, which is
+  git-ignored so a company document put there stays on that laptop. Its files were written outside the
+  repository, so they are `untrusted`. A file over 20 MB, or one a loader cannot read (encrypted,
+  broken, a scan with no text), is skipped with the reason and the rest is indexed. Chunks of a loaded
+  file carry no line number: the heading (`Guide > Page 3`) says where to look.
+
 ## Use it
 
 ```bash
 pnpm aiqa rag index            # build or refresh (auto: Ollama when AI_ENABLED=true, else keyword-only)
+                               # PDFs, Word documents and HTML pages in docs/library/ are included
 pnpm aiqa rag index --rebuild  # start again, e.g. after changing RAG_EMBED_MODEL
 pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs

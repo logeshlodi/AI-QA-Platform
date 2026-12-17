@@ -4,7 +4,8 @@
 // dropped somewhere unexpected cannot end up in the index (and from there in a model's prompt).
 import fs from 'node:fs';
 import path from 'node:path';
-import type { DocumentKind, SourceDocument } from '../types';
+import type { DocumentKind, SourceDocument, Trust } from '../types';
+import { loadAsMarkdown, loadedFormatOf, MAX_LOADED_BYTES } from './loaders';
 
 export interface FileSource {
   /** Source name on each document, usable as a search filter. */
@@ -14,6 +15,8 @@ export interface FileSource {
   /** Which repository-relative paths under the roots belong to this source. */
   match: RegExp;
   kind: DocumentKind;
+  /** Default `trusted`: text written in this repository. */
+  trust?: Trust;
 }
 
 /** Never indexed, whatever a source's roots or pattern say: secrets, dependencies, generated output. */
@@ -37,6 +40,19 @@ export function isIndexable(relPath: string): boolean {
  * that matches it.
  */
 export const FILE_SOURCES: readonly FileSource[] = [
+  {
+    // Documents from outside the repository that a person wants the agents to know: a vendor's API
+    // guide as a PDF, a team's test strategy in Word, a saved help page. The folder is git-ignored, so
+    // a company document put here stays on that laptop. Other people wrote them, so they are
+    // untrusted: quoted to a model as data, and left out by --trusted-only. Converted to Markdown by
+    // the loaders (loaders.ts). The folder does not exist by default, so the default index is as
+    // Phase 10 measured it.
+    name: 'library',
+    roots: ['docs/library'],
+    match: /^docs\/library\/.*\.(md|pdf|docx|html?)$/i,
+    kind: 'markdown',
+    trust: 'untrusted',
+  },
   { name: 'adr', roots: ['docs/adr'], match: /^docs\/adr\/\d{4}-.*\.md$/, kind: 'markdown' },
   { name: 'learning', roots: ['docs/learning'], match: /^docs\/learning\/.*\.md$/, kind: 'markdown' },
   { name: 'docs', roots: ['docs'], match: /^docs\/.*\.md$/, kind: 'markdown' },
@@ -91,19 +107,45 @@ export function listSourceFiles(root: string, sources: readonly FileSource[] = F
   return [...found].sort(byCodePoint);
 }
 
-/** Reads the files as documents. Docs and code in the repository are trusted text. */
-export function readFileDocuments(
+/** A file a source allows that was not read, and why (too large, or a loader could not read it). */
+export interface SkippedFile {
+  path: string;
+  reason: string;
+}
+
+/**
+ * Reads the files as documents. Markdown, code and JSONL are read as text; PDFs, Word documents and
+ * HTML pages go through a loader that turns them into Markdown. A file a loader cannot read (too
+ * large, encrypted, broken) is skipped and reported through `onSkip`, so one bad PDF does not stop
+ * the whole index.
+ */
+export async function readFileDocuments(
   root: string,
   sources: readonly FileSource[] = FILE_SOURCES,
-): SourceDocument[] {
-  return listSourceFiles(root, sources).map((rel) => {
+  onSkip: (skipped: SkippedFile) => void = () => {},
+): Promise<SourceDocument[]> {
+  const docs: SourceDocument[] = [];
+  for (const rel of listSourceFiles(root, sources)) {
     const source = sourceFor(rel, sources) as FileSource; // listSourceFiles kept only matching paths
-    return {
-      path: rel,
-      source: source.name,
-      kind: source.kind,
-      text: fs.readFileSync(path.join(root, rel), 'utf8'),
-      trust: 'trusted',
-    };
-  });
+    const file = path.join(root, rel);
+    const base = { path: rel, source: source.name, kind: source.kind, trust: source.trust ?? 'trusted' };
+    const format = loadedFormatOf(rel);
+    if (!format) {
+      docs.push({ ...base, text: fs.readFileSync(file, 'utf8') });
+      continue;
+    }
+    const size = fs.statSync(file).size;
+    if (size > MAX_LOADED_BYTES) {
+      onSkip({ path: rel, reason: `${Math.round(size / 1024 / 1024)} MB is over the 20 MB limit` });
+      continue;
+    }
+    try {
+      const text = await loadAsMarkdown(format, fs.readFileSync(file), path.basename(rel));
+      if (text.trim()) docs.push({ ...base, kind: 'markdown', text, from: format });
+      else onSkip({ path: rel, reason: 'no text in it (a scanned PDF needs OCR first)' });
+    } catch (error) {
+      onSkip({ path: rel, reason: `the ${format} loader could not read it: ${(error as Error).message}` });
+    }
+  }
+  return docs;
 }

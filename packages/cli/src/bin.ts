@@ -2076,7 +2076,11 @@ rag
     const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
     const store = openStore(env.RAG_STORE);
     try {
-      const documents = collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions });
+      const documents = await collectDocuments({
+        runHistory: opts.runHistory,
+        decisions: opts.decisions,
+        onSkip: ({ path: file, reason }) => console.log(`  skipped ${file}: ${reason}`),
+      });
       const report = await indexDocuments({
         store,
         embedder,
@@ -2104,7 +2108,7 @@ rag
     try {
       const status = await indexStatus(
         store,
-        collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
+        await collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
       );
       console.log(formatIndexStatus(status));
       if (opts.strict && !status.upToDate) process.exitCode = 1;
@@ -2120,7 +2124,7 @@ rag
   .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10))
   .option(
     '--source <names>',
-    'only these sources, comma-separated: adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
+    'only these sources, comma-separated: adr,learning,docs,library,ai-kit,readme,domain,code,interview,run-history,decisions',
   )
   .option('--trusted-only', "leave out run errors and people's notes")
   .option('--json', 'print the hits as JSON')
@@ -2272,7 +2276,7 @@ rag
       await indexDocuments({
         store,
         embedder,
-        documents: collectDocuments({ runHistory: false, decisions: false }),
+        documents: await collectDocuments({ runHistory: false, decisions: false }),
         chunkSize: env.RAG_CHUNK_SIZE,
       });
       const golden = readGolden();

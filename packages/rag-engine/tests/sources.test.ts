@@ -46,7 +46,7 @@ describe('file sources (allow-list)', () => {
     let root = '';
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-    it('lists only allowed files and reads them as trusted documents', () => {
+    it('lists only allowed files and reads them as trusted documents', async () => {
       root = fs.mkdtempSync(path.join(os.tmpdir(), 'rag-src-'));
       const write = (rel: string, text: string) => {
         fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -58,7 +58,7 @@ describe('file sources (allow-list)', () => {
       write('docs/node_modules/x.md', '# no');
       write('packages/ai-engine/src/client.ts', 'export {}');
       expect(listSourceFiles(root)).toEqual(['README.md', 'docs/faq.md']);
-      const docs = readFileDocuments(root);
+      const docs = await readFileDocuments(root);
       expect(docs).toMatchObject([
         { path: 'README.md', source: 'readme', kind: 'markdown', trust: 'trusted' },
         { path: 'docs/faq.md', source: 'docs', text: '# FAQ' },

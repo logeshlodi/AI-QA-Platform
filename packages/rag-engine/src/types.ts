@@ -24,6 +24,12 @@ export interface SourceDocument {
   kind: DocumentKind;
   text: string;
   trust: Trust;
+  /**
+   * Set when a loader converted the file to Markdown (a PDF, a Word document, an HTML page). Line
+   * numbers in the converted text are not lines of the file, so its chunks carry none; the heading
+   * ("Page 3", a section title) says where to look instead.
+   */
+  from?: 'pdf' | 'docx' | 'html';
 }
 
 /** A piece of a document small enough to embed and to quote. */
