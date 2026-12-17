@@ -1,0 +1,12 @@
+[
+  {
+    "name": "read an issue",
+    "request": { "method": "GET", "path": "/api/issues/*" },
+    "response": { "status": 200, "body": { "key": "SHOP-12", "status": "In Progress" } }
+  },
+  {
+    "name": "create an issue",
+    "request": { "method": "POST", "path": "/api/issues", "bodyIncludes": ["\"severity\":\"major\""] },
+    "response": { "status": 201, "body": { "key": "SHOP-13" } }
+  }
+]

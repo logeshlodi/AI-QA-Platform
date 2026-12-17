@@ -899,6 +899,15 @@ importers:
         specifier: 'catalog:'
         version: 1.66.0
 
+  packages/integrations:
+    dependencies:
+      '@aiqa/shared':
+        specifier: workspace:*
+        version: link:../shared
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+
   packages/interview-learning: {}
 
   packages/langgraph-compare:

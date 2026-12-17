@@ -1,0 +1,18 @@
+{
+  "name": "@aiqa/integrations",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One way to reach the trackers and chat tools a team already uses (Jira, Azure Boards, Slack, Teams): a tracker interface checked with zod, settings from the environment, a host allow-list, dry-run before any write, and a replay server of recorded answers for offline tests",
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "replay": "tsx src/replay-cli.ts"
+  },
+  "dependencies": {
+    "@aiqa/shared": "workspace:*",
+    "zod": "catalog:"
+  }
+}
