@@ -80,7 +80,8 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Contract** (`src/store/contract.ts`): seven checks every store must pass, run by the unit tests on
   memory and SQLite, and on pgvector when `RAG_TEST_DATABASE_URL` is set. The data suite runs them
   against the stack's `rag-db` (Docker and the Kubernetes chart), so `pnpm stack:test` covers it.
-- **Eval on pgvector**: `pnpm rag:eval --store pgvector` scores the golden set on a pgvector index in
+- **Eval on pgvector**: `pnpm rag:eval --rewrite model    # the golden set with the model's wordings (AI_ENABLED=true)
+pnpm rag:eval --store pgvector` scores the golden set on a pgvector index in
   its own schema and drops it afterwards.
 
 ## Sprint R4: "Ask the docs" in the web app
@@ -97,6 +98,22 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Tests**: `apps/web/tests/docs.test.ts` (route logic, scripted model) and the "Ask the docs"
   specs in `apps/web/tests/e2e/chat.spec.ts`, on a keyword-only index the fixture seed writes.
 
+## Phase 11, Sprint A5: RAG depth
+
+Every A5 option is additive: the defaults Phase 10 measured stay as they are, and an option is kept
+on only where `pnpm rag:eval` shows it raises a measure.
+
+- **Query rewriting and multi-query** (`src/rewrite.ts`, `--rewrite` on `rag search` and `rag eval`,
+  off by default): the question is searched in up to three other wordings as well, and the ranked
+  lists are merged by RRF, so a chunk several wordings find rises. `rules` needs no model: code names
+  split into words (`runStore` → `run Store`) and a small list of testing synonyms (flaky and
+  intermittent, locator and selector, e2e and end-to-end). `model` asks the local model for the
+  wordings, checks its JSON, and uses the rules when the model is off or replies with anything else.
+  The model's wordings are only ever searched for, never followed. Only the person's own wording sets
+  the similarity `rag ask` compares with its floor. Measured on the golden set: keyword-only, rules
+  give the same recall@5 (82.5 %) and MRR 0.561 against 0.56; with the fake embedder, recall@5 goes
+  from 65 % to 67.5 %. Too small a change to switch it on; `model` waits for a laptop run with Ollama.
+
 ## Use it
 
 ```bash
@@ -104,6 +121,7 @@ pnpm aiqa rag index            # build or refresh (auto: Ollama when AI_ENABLED=
 pnpm aiqa rag index --rebuild  # start again, e.g. after changing RAG_EMBED_MODEL
 pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
+pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too, merged
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)

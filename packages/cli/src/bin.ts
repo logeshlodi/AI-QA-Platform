@@ -52,7 +52,10 @@ import {
   runAnswerEval,
   runRetrievalEval,
   sampleEvalQuestions,
-  search as ragSearch,
+  multiQuerySearch,
+  chooseRewriter,
+  REWRITE_MODES,
+  type RewriteMode,
   type EmbedderChoice,
   type FaithfulnessJudge,
   type SearchFilter,
@@ -2123,23 +2126,27 @@ rag
     'only these sources, comma-separated: adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
   )
   .option('--trusted-only', "leave out run errors and people's notes")
+  .addOption(rewriteOption())
   .option('--json', 'print the hits as JSON')
   .action(
     async (
       words: string[],
-      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean },
+      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean; rewrite: RewriteMode },
     ) => {
       const env = loadEnv();
       const { embedder } = await chooseEmbedder('auto', env);
       const store = openStore(env.RAG_STORE);
       try {
-        const result = await ragSearch({
+        const result = await multiQuerySearch({
           store,
           embedder,
           query: words.join(' '),
           topK: opts.top ?? env.RAG_TOP_K,
           filter: ragFilter(opts),
+          rewriter: chooseRewriter(opts.rewrite, createProvider(env), { timeoutMs: env.OLLAMA_TIMEOUT_MS }),
         });
+        if (!opts.json && result.queries.length > 1)
+          console.log(`Also searched: ${result.queries.slice(1).join(' | ')}\n`);
         console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
       } finally {
         await store.close();
@@ -2178,6 +2185,19 @@ rag
     }
   });
 
+/**
+ * `--rewrite` for search and eval: none (the default Phase 10 measured), rules (code names split
+ * and testing synonyms, no model) or model (the local model's wordings, rules when it is off).
+ */
+function rewriteOption(): Option {
+  return new Option(
+    '--rewrite <mode>',
+    'also search other wordings and merge: none, rules (no model), or model (the local model)',
+  )
+    .choices([...REWRITE_MODES])
+    .default('none');
+}
+
 const FAITHFULNESS_RUBRIC = [
   {
     id: 'grounded',
@@ -2210,6 +2230,7 @@ rag
       .default('memory'),
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
+  .addOption(rewriteOption())
   .option(
     '--answers',
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
@@ -2239,6 +2260,7 @@ rag
       record?: boolean;
       out?: string;
       store: 'memory' | 'pgvector';
+      rewrite: RewriteMode;
     }) => {
       const env = loadEnv();
       // The budget counts from the start, so building the index uses it too: the stage's own timeout
@@ -2276,11 +2298,14 @@ rag
         chunkSize: env.RAG_CHUNK_SIZE,
       });
       const golden = readGolden();
+      const rewriter = chooseRewriter(opts.rewrite, llm, { timeoutMs: env.OLLAMA_TIMEOUT_MS });
       const report = await runRetrievalEval(
         golden,
-        async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
+        async (question) =>
+          (await multiQuerySearch({ store, embedder, query: question, topK: opts.k, rewriter })).hits,
         opts.k,
       );
+      if (opts.rewrite !== 'none') console.log(`Query rewriting: ${opts.rewrite}.`);
       console.log(formatRetrievalEval(report, reason));
 
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
@@ -2346,7 +2371,7 @@ rag
             pipeline: pipelineName(),
             startedAt: started,
             finishedAt: new Date().toISOString(),
-            environment: `${embedder.model}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
+            environment: `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
           },
           results: [
             {
