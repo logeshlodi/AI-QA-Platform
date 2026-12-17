@@ -131,6 +131,16 @@ on only where `pnpm rag:eval` shows it raises a measure.
   the similarity `rag ask` compares with its floor. Measured on the golden set: keyword-only, rules
   give the same recall@5 (82.5 %) and MRR 0.561 against 0.56; with the fake embedder, recall@5 goes
   from 65 % to 67.5 %. Too small a change to switch it on; `model` waits for a laptop run with Ollama.
+- **Domain lookups first** (`src/lookup.ts`, `--lookup` on `rag search` and `rag eval`, off by
+  default): a question that names a kind of record (endpoints, rules, tables, jobs, topics) is looked
+  up in `memories/repo/domain` before the search runs. Up to three records come first and the
+  search's hits fill the rest. When the question names a service (`@aiqa/web`, "the web app"), only
+  that service's records count; otherwise only records that share a word with the question. Each
+  record is cited by its JSONL file and line, and its text names the code it was taken from. A
+  question with no kind word is left to the search. On the golden set, keyword-only: recall@5 from
+  82.5 % to 85 %, MRR from 0.56 to 0.617; with the fake embedder: 65 % to 70 %, 0.452 to 0.519. No
+  measure drops, but only three golden questions are about records, so it stays off by default
+  until there are more.
 
 ## Use it
 
@@ -142,6 +152,7 @@ pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # failures seen since a day
 pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too, merged
+pnpm aiqa rag search "which endpoints does the web app have" --lookup   # records first
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)

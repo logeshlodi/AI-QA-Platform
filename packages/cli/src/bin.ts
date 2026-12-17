@@ -54,6 +54,8 @@ import {
   runAnswerEval,
   runRetrievalEval,
   sampleEvalQuestions,
+  lookupThenSearch,
+  readDomainRecords,
   multiQuerySearch,
   chooseRewriter,
   REWRITE_MODES,
@@ -2030,6 +2032,10 @@ program
     },
   );
 
+/** `--lookup` on search and eval: the domain records a question names, before the search's hits. */
+const LOOKUP_HELP =
+  'look the question up in memories/repo/domain first (service, endpoints, events, rules, jobs), then search';
+
 const rag = program
   .command('rag')
   .description("search the repository's docs, code and history: build and check the index");
@@ -2145,22 +2151,27 @@ const ragSearchCommand = rag
   .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10));
 withFilterFlags(ragSearchCommand)
   .addOption(rewriteOption())
+  .option('--lookup', LOOKUP_HELP)
   .option('--json', 'print the hits as JSON')
   .action(
-    async (words: string[], opts: FilterFlags & { top?: number; json?: boolean; rewrite: RewriteMode }) => {
+    async (
+      words: string[],
+      opts: FilterFlags & { top?: number; json?: boolean; rewrite: RewriteMode; lookup?: boolean },
+    ) => {
       const filter = ragFilter(opts);
       const env = loadEnv();
       const { embedder } = await chooseEmbedder('auto', env);
       const store = openStore(env.RAG_STORE);
       try {
-        const result = await multiQuerySearch({
+        const query = {
           store,
           embedder,
           query: words.join(' '),
           topK: opts.top ?? env.RAG_TOP_K,
           filter,
           rewriter: chooseRewriter(opts.rewrite, createProvider(env), { timeoutMs: env.OLLAMA_TIMEOUT_MS }),
-        });
+        };
+        const result = opts.lookup ? await lookupThenSearch(query) : await multiQuerySearch(query);
         if (!opts.json && result.queries.length > 1)
           console.log(`Also searched: ${result.queries.slice(1).join(' | ')}\n`);
         console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
@@ -2248,6 +2259,7 @@ rag
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
   .addOption(rewriteOption())
+  .option('--lookup', LOOKUP_HELP)
   .option(
     '--answers',
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
@@ -2278,6 +2290,7 @@ rag
       out?: string;
       store: 'memory' | 'pgvector';
       rewrite: RewriteMode;
+      lookup?: boolean;
     }) => {
       const env = loadEnv();
       // The budget counts from the start, so building the index uses it too: the stage's own timeout
@@ -2316,13 +2329,18 @@ rag
       });
       const golden = readGolden();
       const rewriter = chooseRewriter(opts.rewrite, llm, { timeoutMs: env.OLLAMA_TIMEOUT_MS });
+      const records = opts.lookup ? readDomainRecords() : [];
       const report = await runRetrievalEval(
         golden,
-        async (question) =>
-          (await multiQuerySearch({ store, embedder, query: question, topK: opts.k, rewriter })).hits,
+        async (question) => {
+          const query = { store, embedder, query: question, topK: opts.k, rewriter };
+          return (opts.lookup ? await lookupThenSearch({ ...query, records }) : await multiQuerySearch(query))
+            .hits;
+        },
         opts.k,
       );
       if (opts.rewrite !== 'none') console.log(`Query rewriting: ${opts.rewrite}.`);
+      if (opts.lookup) console.log(`Domain lookup first: ${records.length} records.`);
       console.log(formatRetrievalEval(report, reason));
 
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
@@ -2388,7 +2406,7 @@ rag
             pipeline: pipelineName(),
             startedAt: started,
             finishedAt: new Date().toISOString(),
-            environment: `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
+            environment: `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
           },
           results: [
             {
