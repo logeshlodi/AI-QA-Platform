@@ -22,7 +22,8 @@
 // - `aiqa rag eval --answers --judge --record`: retrieval recall@5 with real embeddings, then golden
 //   questions asked of the model (answered with valid citations, cited the right file, faithfulness
 //   by the judge) and the not-in-the-docs questions (declined), suite "rag". Nightly it asks 12 of
-//   the 48, spread over both sets; the full run asks all of them.
+//   the 48, spread over both sets; the full run asks all of them. `--gate` (Phase 11, A5) fails the
+//   stage when any measure fell below the last passing night with the same questions and setup.
 // - On the full run (Sundays, or FULL_RUN), the labelled evals run as `agents eval all --ab`: triage,
 //   generator, planner and healing-review each run a second time with the retrieve tool over the
 //   knowledge index (built in the stage before), and both halves are recorded side by side
@@ -268,7 +269,7 @@ pipeline {
             def questions = full ? '' : ' --max-questions 12'
             timeout(time: limit, unit: 'MINUTES') {
               // GitHub's CI gates keyword-only recall at 75 %; with embeddings the floor is higher.
-              aiqa "rag eval --answers --judge --record --min-recall 0.8 --budget ${limit - 10}${questions} --out .aiqa/agents/rag-eval.json"
+              aiqa "rag eval --answers --judge --record --gate --min-recall 0.8 --budget ${limit - 10}${questions} --out .aiqa/agents/rag-eval.json"
             }
           }
         }

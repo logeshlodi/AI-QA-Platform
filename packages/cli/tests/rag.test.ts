@@ -177,6 +177,10 @@ describe('aiqa rag eval --answers', () => {
     );
     expect(text).toContain('Declined 75 % of 8 questions the docs do not cover.');
     expect(text).toContain('Faithfulness (judge, 1 to 5): 4.2');
+    expect(formatAnswerEval({ ...answers, relevance: 4.5 })).toContain(
+      'Answer relevance (judge, 1 to 5): 4.5',
+    );
+    expect(text).not.toContain('Answer relevance');
     expect(text).toContain('answerable 0.71, not covered 0.24');
     expect(text).toContain('weekly-job: no answer (the answer cited no source)');
     expect(text).toContain('payroll: answered a question the docs do not cover');
@@ -205,13 +209,18 @@ describe('aiqa rag eval', () => {
       questions: 4,
       recall: 0.75,
       mrr: 0.6,
+      precision: 0.25,
+      contextRecall: 0.625,
       byKind: { semantic: { questions: 2, recall: 0.5 }, keyword: { questions: 2, recall: 1 } },
-      misses: [{ id: 'q4', kind: 'semantic', top: ['a.md', 'b.md', 'c.md', 'd.md'] }],
+      misses: [
+        { id: 'q4', kind: 'semantic', top: ['a.md', 'b.md', 'c.md', 'd.md'], precision: 0, contextRecall: 0 },
+      ],
       scores: [],
     };
     const text = formatRetrievalEval(report, 'keyword only');
     expect(text.split('\n')).toEqual([
       'Retrieval eval, keyword only: recall@5 75 % (3 of 4), MRR 0.6',
+      '  context precision 25 %, context recall 62.5 %',
       '  keyword: 100 % of 2',
       '  semantic: 50 % of 2',
       'Missed:',

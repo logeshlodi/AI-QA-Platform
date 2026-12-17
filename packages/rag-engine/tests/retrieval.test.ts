@@ -275,6 +275,27 @@ describe('retrieval eval', () => {
     expect(report.scores[0]?.rank).toBe(2);
   });
 
+  it('scores context precision and context recall by place, not by chunk', () => {
+    const two = parseGolden(
+      '{"id":"q3","question":"Where are flaky tests and runs?","expect":["a.md","b.md"],"kind":"semantic"}',
+    );
+    const score = scoreQuestion(two[0]!, [
+      hit({ path: 'a.md' }),
+      hit({ path: 'a.md' }),
+      hit({ path: 'x.md' }),
+    ]);
+    expect(score).toMatchObject({ precision: 0.5, contextRecall: 0.5 });
+    expect(scoreQuestion(two[0]!, [])).toMatchObject({ precision: 0, contextRecall: 0 });
+  });
+
+  it('averages context precision and recall over the questions', async () => {
+    const report = await runRetrievalEval(golden, async () => [
+      hit({ path: 'docs/flaky.md' }),
+      hit({ path: 'y.md' }),
+    ]);
+    expect(report).toMatchObject({ precision: 0.25, contextRecall: 0.5 });
+  });
+
   it('counts two chunks of one file as one place', () => {
     expect(rankedPaths([hit({ path: 'a' }), hit({ path: 'b' }), hit({ path: 'a' })])).toEqual(['a', 'b']);
     expect(scoreQuestion(golden[1]!, [hit()]).rank).toBeUndefined();

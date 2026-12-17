@@ -100,6 +100,7 @@ export function formatRetrievalEval(report: EvalReport, label: string): string {
   const misses = report.misses.map((m) => `  ${m.id}: got ${m.top.slice(0, 3).join(', ') || 'nothing'}`);
   return [
     `Retrieval eval, ${label}: recall@${report.k} ${pct(report.recall)} (${report.questions - report.misses.length} of ${report.questions}), MRR ${report.mrr}`,
+    `  context precision ${pct(report.precision)}, context recall ${pct(report.contextRecall)}`,
     ...kinds,
     ...(misses.length ? ['Missed:', ...misses] : []),
   ].join('\n');
@@ -117,6 +118,7 @@ export function formatAnswerEval(report: AnswerReport): string {
     `Answer eval: ${pct(report.answered)} of ${report.answerable} answerable questions answered with valid citations; ${pct(report.citedExpected)} of those cite an expected file.`,
     `  Declined ${pct(report.declined)} of ${report.unanswerable} questions the docs do not cover.`,
     ...(report.faithfulness === undefined ? [] : [`  Faithfulness (judge, 1 to 5): ${report.faithfulness}`]),
+    ...(report.relevance === undefined ? [] : [`  Answer relevance (judge, 1 to 5): ${report.relevance}`]),
     `  Best-match similarity, median: answerable ${sim(report.similarity.answerable)}, not covered ${sim(report.similarity.unanswerable)} (RAG_MIN_SIMILARITY sits between them).`,
     ...(report.skipped
       ? [

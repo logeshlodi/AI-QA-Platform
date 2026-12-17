@@ -19,4 +19,5 @@ export * from './context';
 export * from './ask';
 export * from './eval';
 export * from './answer-eval';
+export * from './gate';
 export * from './retriever';

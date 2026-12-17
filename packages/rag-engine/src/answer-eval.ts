@@ -6,6 +6,7 @@
 //     "correct not-in-the-docs answers")
 //   - faithfulness: a judge model's 1 to 5 on whether every claim is in the cited sources (optional;
 //     the CLI passes the ai-agents judge, which rag-engine cannot import without a cycle)
+//   - answer relevance: the same judge's 1 to 5 on whether the answer addresses the question asked
 // It also prints the best-match similarity of each group, to tune RAG_MIN_SIMILARITY by data.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,11 +34,22 @@ export function readNegatives(file = NEGATIVE_FILE): NegativeQuestion[] {
   return parseNegatives(fs.readFileSync(file, 'utf8'));
 }
 
-/** Scores one answer 1 to 5 for faithfulness to its sources; undefined when there is no judgement. */
+/** A judge's scores for one answer, each 1 to 5. */
+export interface AnswerJudgement {
+  /** Is every claim in the cited sources? */
+  faithfulness: number;
+  /** Does the answer address the question that was asked? */
+  relevance?: number;
+}
+
+/**
+ * Scores one answer 1 to 5 for faithfulness to its sources, and for relevance when the judge gives
+ * it; undefined when there is no judgement. A bare number is a faithfulness score.
+ */
 export type FaithfulnessJudge = (
   question: string,
   outcome: Extract<AskOutcome, { kind: 'answer' }>,
-) => Promise<number | undefined>;
+) => Promise<number | AnswerJudgement | undefined>;
 
 export interface AnswerScore {
   id: string;
@@ -48,6 +60,7 @@ export interface AnswerScore {
   /** Answerable and answered: does a citation point at an expected file? */
   citedExpected?: boolean;
   faithfulness?: number;
+  relevance?: number;
   topSimilarity?: number;
   /** Did it do the right thing: answer an answerable question, or decline an unanswerable one. */
   correct: boolean;
@@ -62,6 +75,8 @@ export interface AnswerReport {
   declined: number;
   /** Mean judge score of the answers that were judged, 1 to 5. */
   faithfulness?: number;
+  /** Mean judge score for answering the question asked, 1 to 5, when the judge gave one. */
+  relevance?: number;
   /** Median best-match similarity per group, hybrid mode only. */
   similarity: { answerable?: number; unanswerable?: number };
   scores: AnswerScore[];
@@ -130,12 +145,14 @@ export async function runAnswerEval(options: {
     } else {
       const cited = new Set([...outcome.answer.matchAll(/\[(\d+)/g)].map((m) => Number(m[1])));
       const citedExpected = outcome.sources.some((s) => cited.has(s.n) && q.expect.includes(s.path));
-      const faithfulness = options.judge ? await options.judge(q.question, outcome) : undefined;
+      const judged = options.judge ? await options.judge(q.question, outcome) : undefined;
+      const scored = typeof judged === 'number' ? { faithfulness: judged } : judged;
       scores.push({
         ...common,
         citedExpected,
         correct: true,
-        ...(faithfulness === undefined ? {} : { faithfulness }),
+        ...(scored === undefined ? {} : { faithfulness: scored.faithfulness }),
+        ...(scored?.relevance === undefined ? {} : { relevance: scored.relevance }),
       });
     }
     progress();
@@ -159,6 +176,8 @@ export async function runAnswerEval(options: {
   const negative = scores.filter((s) => !s.answerable);
   const answered = positive.filter((s) => s.outcome === 'answer');
   const judged = answered.flatMap((s) => (s.faithfulness === undefined ? [] : [s.faithfulness]));
+  const relevant = answered.flatMap((s) => (s.relevance === undefined ? [] : [s.relevance]));
+  const mean = (values: number[]) => Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(2));
   const sims = (group: AnswerScore[]) =>
     median(group.flatMap((s) => (s.topSimilarity === undefined ? [] : [s.topSimilarity])));
   const answerableSim = sims(positive);
@@ -169,9 +188,8 @@ export async function runAnswerEval(options: {
     answered: ratio(answered.length, positive.length),
     citedExpected: ratio(answered.filter((s) => s.citedExpected).length, answered.length),
     declined: ratio(negative.filter((s) => s.correct).length, negative.length),
-    ...(judged.length
-      ? { faithfulness: Number((judged.reduce((a, b) => a + b, 0) / judged.length).toFixed(2)) }
-      : {}),
+    ...(judged.length ? { faithfulness: mean(judged) } : {}),
+    ...(relevant.length ? { relevance: mean(relevant) } : {}),
     similarity: {
       ...(answerableSim === undefined ? {} : { answerable: answerableSim }),
       ...(unanswerableSim === undefined ? {} : { unanswerable: unanswerableSim }),
