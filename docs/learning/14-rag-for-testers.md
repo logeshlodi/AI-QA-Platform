@@ -73,6 +73,10 @@ pnpm vitest run packages/rag-engine apps/web/tests/docs.test.ts
 RAG_ENABLED=true pnpm web                   # then "Ask the docs" at http://localhost:3200/chat
 ```
 
+Your own PDFs, Word documents and saved HTML pages go in `docs/library/` (git-ignored, so they stay on
+your laptop); `rag index` turns them into Markdown and marks them untrusted, and `--source library`
+searches only them.
+
 On pgvector: `pnpm stack:up`, then `RAG_STORE=pgvector RAG_DATABASE_URL=postgres://aiqa:aiqa@localhost:5433/rag pnpm aiqa rag index`.
 
 ## Questions to answer out loud

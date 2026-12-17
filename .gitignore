@@ -27,3 +27,7 @@ reports/hub/
 review-output/
 # Claude Code's per-person settings (permissions, local hooks); the shared ones are .claude/settings.json
 .claude/settings.local.json
+
+# Documents from outside the repository for the knowledge index (pnpm aiqa rag index, source
+# "library"): a vendor's PDF or a team's Word document stays on the laptop that indexed it.
+docs/library/

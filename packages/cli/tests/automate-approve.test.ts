@@ -44,6 +44,9 @@ function repo() {
   git(dir, 'init', '-q', '-b', 'main');
   git(dir, 'config', 'user.email', 'test@aiqa.test');
   git(dir, 'config', 'user.name', 'Test');
+  // Keep LF on Windows too: a machine with core.autocrlf=true would otherwise check the applied
+  // spec out with CRLF, and the byte-for-byte comparison below would fail.
+  git(dir, 'config', 'core.autocrlf', 'false');
   fs.writeFileSync(path.join(dir, 'other.txt'), 'x\n');
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'init');
