@@ -68,6 +68,7 @@ history and decisions out, since those hold the evals' own results.
 pnpm aiqa rag index                         # keyword-only without a model; AI_ENABLED=true for vectors
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # only failures seen since then
+pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too
 pnpm rag:eval --embedder none               # what CI runs
 pnpm vitest run packages/rag-engine apps/web/tests/docs.test.ts
 RAG_ENABLED=true pnpm web                   # then "Ask the docs" at http://localhost:3200/chat
