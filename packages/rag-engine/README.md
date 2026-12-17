@@ -77,7 +77,7 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
   terms the other stores use, so a question finds the same passages whichever store holds them
   (recall@5 0.85 on keywords alone, as SQLite). Vectors use the `<=>` cosine operator. Each store can
   live in its own schema, so tests and evals never touch a real index.
-- **Contract** (`src/store/contract.ts`): seven checks every store must pass, run by the unit tests on
+- **Contract** (`src/store/contract.ts`): nine checks every store must pass, run by the unit tests on
   memory and SQLite, and on pgvector when `RAG_TEST_DATABASE_URL` is set. The data suite runs them
   against the stack's `rag-db` (Docker and the Kubernetes chart), so `pnpm stack:test` covers it.
 - **Eval on pgvector**: `pnpm rag:eval --store pgvector` scores the golden set on a pgvector index in
@@ -110,6 +110,16 @@ on only where `pnpm rag:eval` shows it raises a measure.
   repository, so they are `untrusted`. A file over 20 MB, or one a loader cannot read (encrypted,
   broken, a scan with no text), is skipped with the reason and the rest is indexed. Chunks of a loaded
   file carry no line number: the heading (`Guide > Page 3`) says where to look.
+- **Metadata filters** (`src/filter.ts`, `SearchFilter`): besides source and trust, a search can keep
+  only some kinds of document (`markdown`, `typescript`, `jsonl`, `record`) and only a span of days
+  (`since`, `until`, both inclusive, as YYYY-MM-DD). A file is dated by the day it last changed on
+  disk, a past failure by the last run it was seen in, a decision by the day it was made; interview
+  questions have no date, so a dated search leaves them out. Each chunk keeps its document's kind and
+  date in the store (new `kind` and `date` columns, which SQLite and pgvector add to an older index
+  themselves). The first `rag index` after the upgrade writes every document again to fill them in,
+  reusing every vector, so nothing is embedded twice. `rag search` and `rag ask` take `--kind`,
+  `--since` and `--until`; the MCP tool `knowledge_search` takes `kind`, `since` and `until` and gives
+  each hit its date. A wrong value is refused with what it should be, never turned into an empty search.
 
 ## Use it
 
@@ -119,6 +129,7 @@ pnpm aiqa rag index            # build or refresh (auto: Ollama when AI_ENABLED=
 pnpm aiqa rag index --rebuild  # start again, e.g. after changing RAG_EMBED_MODEL
 pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
+pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # failures seen since a day
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)

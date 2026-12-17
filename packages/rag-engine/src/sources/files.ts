@@ -107,6 +107,19 @@ export function listSourceFiles(root: string, sources: readonly FileSource[] = F
   return [...found].sort(byCodePoint);
 }
 
+/**
+ * The day a file last changed on this disk (its modification time, in UTC), for a date filter. A
+ * fresh clone gives every file the clone's date; git history would be truer but needs git and a
+ * full history, and the filter's main use is records, which carry their own dates.
+ */
+export function fileDate(file: string): string {
+  return dayOf(fs.statSync(file).mtime);
+}
+
+function dayOf(time: Date): string {
+  return time.toISOString().slice(0, 10);
+}
+
 /** A file a source allows that was not read, and why (too large, or a loader could not read it). */
 export interface SkippedFile {
   path: string;
@@ -131,16 +144,18 @@ export async function readFileDocuments(
     const base = { path: rel, source: source.name, kind: source.kind, trust: source.trust ?? 'trusted' };
     const format = loadedFormatOf(rel);
     if (!format) {
-      docs.push({ ...base, text: fs.readFileSync(file, 'utf8') });
+      docs.push({ ...base, text: fs.readFileSync(file, 'utf8'), date: fileDate(file) });
       continue;
     }
     // One open file for the size check and the read, so the file cannot change between the two.
     const fd = fs.openSync(file, 'r');
     let bytes: Buffer;
+    let date: string;
     try {
-      const size = fs.fstatSync(fd).size;
-      if (size > MAX_LOADED_BYTES) {
-        onSkip({ path: rel, reason: `${Math.round(size / 1024 / 1024)} MB is over the 20 MB limit` });
+      const stat = fs.fstatSync(fd);
+      date = dayOf(stat.mtime);
+      if (stat.size > MAX_LOADED_BYTES) {
+        onSkip({ path: rel, reason: `${Math.round(stat.size / 1024 / 1024)} MB is over the 20 MB limit` });
         continue;
       }
       bytes = fs.readFileSync(fd);
@@ -149,7 +164,7 @@ export async function readFileDocuments(
     }
     try {
       const text = await loadAsMarkdown(format, bytes, path.basename(rel));
-      if (text.trim()) docs.push({ ...base, kind: 'markdown', text, from: format });
+      if (text.trim()) docs.push({ ...base, kind: 'markdown', text, from: format, date });
       else onSkip({ path: rel, reason: 'no text in it (a scanned PDF needs OCR first)' });
     } catch (error) {
       onSkip({ path: rel, reason: `the ${format} loader could not read it: ${(error as Error).message}` });

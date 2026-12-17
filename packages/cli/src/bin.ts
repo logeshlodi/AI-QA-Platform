@@ -41,11 +41,13 @@ import {
   buildContext,
   chooseEmbedder,
   collectDocuments,
+  DOCUMENT_KINDS,
   indexDocuments,
   indexStatus,
   knowledgeRetriever,
   MemoryVectorStore,
   openStore,
+  parseFilterFlags,
   PgVectorStore,
   readGolden,
   readNegatives,
@@ -55,6 +57,7 @@ import {
   search as ragSearch,
   type EmbedderChoice,
   type FaithfulnessJudge,
+  type FilterFlags,
   type SearchFilter,
   type VectorStore,
 } from '@aiqa/rag-engine';
@@ -2040,13 +2043,28 @@ function throttle(print: (message: string) => void): (message: string) => void {
   };
 }
 
-/** The search filter from --source and --trusted-only. */
-function ragFilter(opts: { source?: string; trustedOnly?: boolean }): SearchFilter {
-  const sources = opts.source
-    ?.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return { ...(sources?.length ? { sources } : {}), ...(opts.trustedOnly ? { trustedOnly: true } : {}) };
+/** The search filter from --source, --kind, --since, --until and --trusted-only. */
+function ragFilter(opts: FilterFlags): SearchFilter {
+  try {
+    return parseFilterFlags(opts);
+  } catch (error) {
+    // A wrong flag is the person's typo, not a crash: say which flag and what it takes.
+    console.error((error as Error).message);
+    process.exit(2);
+  }
+}
+
+/** The filter flags `rag search` and `rag ask` share. */
+function withFilterFlags(command: Command): Command {
+  return command
+    .option(
+      '--source <names>',
+      'only these sources, comma-separated: library,adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
+    )
+    .option('--kind <kinds>', `only these kinds, comma-separated: ${DOCUMENT_KINDS.join(',')}`)
+    .option('--since <day>', 'only documents dated on or after this day (YYYY-MM-DD); undated ones drop out')
+    .option('--until <day>', 'only documents dated on or before this day (YYYY-MM-DD)')
+    .option('--trusted-only', "leave out run errors and people's notes");
 }
 
 interface RagSourceOptions {
@@ -2117,41 +2135,33 @@ rag
     }
   });
 
-rag
+const ragSearchCommand = rag
   .command('search')
   .description('the chunks that best match a question: keyword and vector search merged')
   .argument('<query...>', 'what to look for')
-  .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10))
-  .option(
-    '--source <names>',
-    'only these sources, comma-separated: adr,learning,docs,library,ai-kit,readme,domain,code,interview,run-history,decisions',
-  )
-  .option('--trusted-only', "leave out run errors and people's notes")
+  .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10));
+withFilterFlags(ragSearchCommand)
   .option('--json', 'print the hits as JSON')
-  .action(
-    async (
-      words: string[],
-      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean },
-    ) => {
-      const env = loadEnv();
-      const { embedder } = await chooseEmbedder('auto', env);
-      const store = openStore(env.RAG_STORE);
-      try {
-        const result = await ragSearch({
-          store,
-          embedder,
-          query: words.join(' '),
-          topK: opts.top ?? env.RAG_TOP_K,
-          filter: ragFilter(opts),
-        });
-        console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
-      } finally {
-        await store.close();
-      }
-    },
-  );
+  .action(async (words: string[], opts: FilterFlags & { top?: number; json?: boolean }) => {
+    const filter = ragFilter(opts);
+    const env = loadEnv();
+    const { embedder } = await chooseEmbedder('auto', env);
+    const store = openStore(env.RAG_STORE);
+    try {
+      const result = await ragSearch({
+        store,
+        embedder,
+        query: words.join(' '),
+        topK: opts.top ?? env.RAG_TOP_K,
+        filter,
+      });
+      console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
+    } finally {
+      await store.close();
+    }
+  });
 
-rag
+const ragAskCommand = rag
   .command('ask')
   .description(
     'an answer from the docs by the local model, every claim cited and checked; the sources alone when AI is off',
@@ -2159,28 +2169,29 @@ rag
   .argument('<question...>', 'the question')
   .option('-k, --top <n>', 'how many sources the model reads (default RAG_TOP_K)', (v) =>
     Number.parseInt(v, 10),
-  )
-  .option('--trusted-only', "leave out run errors and people's notes")
-  .action(async (words: string[], opts: { top?: number; trustedOnly?: boolean }) => {
-    const env = loadEnv();
-    const { embedder } = await chooseEmbedder('auto', env);
-    const store = openStore(env.RAG_STORE);
-    try {
-      const outcome = await ask({
-        store,
-        embedder,
-        llm: createProvider(env),
-        query: words.join(' '),
-        topK: opts.top ?? env.RAG_TOP_K,
-        filter: ragFilter(opts),
-        timeoutMs: env.OLLAMA_TIMEOUT_MS,
-        minSimilarity: env.RAG_MIN_SIMILARITY,
-      });
-      console.log(formatAsk(outcome));
-    } finally {
-      await store.close();
-    }
-  });
+  );
+withFilterFlags(ragAskCommand).action(async (words: string[], opts: FilterFlags & { top?: number }) => {
+  // Checked before the index is opened, so a wrong flag exits without leaving it open.
+  const filter = ragFilter(opts);
+  const env = loadEnv();
+  const { embedder } = await chooseEmbedder('auto', env);
+  const store = openStore(env.RAG_STORE);
+  try {
+    const outcome = await ask({
+      store,
+      embedder,
+      llm: createProvider(env),
+      query: words.join(' '),
+      topK: opts.top ?? env.RAG_TOP_K,
+      filter,
+      timeoutMs: env.OLLAMA_TIMEOUT_MS,
+      minSimilarity: env.RAG_MIN_SIMILARITY,
+    });
+    console.log(formatAsk(outcome));
+  } finally {
+    await store.close();
+  }
+});
 
 const FAITHFULNESS_RUBRIC = [
   {

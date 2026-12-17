@@ -22,7 +22,9 @@ Code as `aiqa`. `triage_failures` uses a model only when one is configured (`AI_
 same and never reruns or quarantines anything; `parse_story` uses rules only. Agents that write
 (quarantine, heal a branch) stay in the web app's chat, where a person approves each write. `knowledge_search` reads the local index that `pnpm aiqa rag index`
 builds (`@aiqa/rag-engine`), only when `RAG_ENABLED=true`, and says so when it is off or there is no index;
-run output in it is marked `untrusted`.
+run output in it is marked `untrusted`. Besides `source` and `trustedOnly` it takes `kind` (markdown,
+typescript, jsonl, record) and `since` and `until` (YYYY-MM-DD, inclusive), and each hit says its date
+when it has one.
 
 ## Playwright MCP
 
