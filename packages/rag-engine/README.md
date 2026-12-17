@@ -97,6 +97,22 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Tests**: `apps/web/tests/docs.test.ts` (route logic, scripted model) and the "Ask the docs"
   specs in `apps/web/tests/e2e/chat.spec.ts`, on a keyword-only index the fixture seed writes.
 
+## Phase 11, Sprint A5: RAG depth
+
+Every A5 option is additive: the defaults Phase 10 measured stay as they are, and an option is kept
+on only where `pnpm rag:eval` shows it raises a measure.
+
+- **Domain lookups first** (`src/lookup.ts`, `--lookup` on `rag search` and `rag eval`, off by
+  default): a question that names a kind of record (endpoints, rules, tables, jobs, topics) is looked
+  up in `memories/repo/domain` before the search runs. Up to three records come first and the
+  search's hits fill the rest. When the question names a service (`@aiqa/web`, "the web app"), only
+  that service's records count; otherwise only records that share a word with the question. Each
+  record is cited by its JSONL file and line, and its text names the code it was taken from. A
+  question with no kind word is left to the search. On the golden set, keyword-only: recall@5 from
+  82.5 % to 85 %, MRR from 0.56 to 0.617; with the fake embedder: 65 % to 70 %, 0.452 to 0.519. No
+  measure drops, but only three golden questions are about records, so it stays off by default
+  until there are more.
+
 ## Use it
 
 ```bash
@@ -104,6 +120,7 @@ pnpm aiqa rag index            # build or refresh (auto: Ollama when AI_ENABLED=
 pnpm aiqa rag index --rebuild  # start again, e.g. after changing RAG_EMBED_MODEL
 pnpm aiqa rag status           # what is in the index and what changed since
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
+pnpm aiqa rag search "which endpoints does the web app have" --lookup   # records first
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)

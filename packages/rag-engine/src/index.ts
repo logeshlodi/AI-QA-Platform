@@ -15,6 +15,7 @@ export * from './sources/records';
 export * from './config';
 export * from './indexer';
 export * from './search';
+export * from './lookup';
 export * from './context';
 export * from './ask';
 export * from './eval';

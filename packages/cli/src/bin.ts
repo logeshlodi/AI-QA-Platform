@@ -53,6 +53,8 @@ import {
   runRetrievalEval,
   sampleEvalQuestions,
   search as ragSearch,
+  lookupThenSearch,
+  readDomainRecords,
   type EmbedderChoice,
   type FaithfulnessJudge,
   type SearchFilter,
@@ -2024,6 +2026,10 @@ program
     },
   );
 
+/** `--lookup` on search and eval: the domain records a question names, before the search's hits. */
+const LOOKUP_HELP =
+  'look the question up in memories/repo/domain first (service, endpoints, events, rules, jobs), then search';
+
 const rag = program
   .command('rag')
   .description("search the repository's docs, code and history: build and check the index");
@@ -2123,23 +2129,21 @@ rag
     'only these sources, comma-separated: adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
   )
   .option('--trusted-only', "leave out run errors and people's notes")
+  .option('--lookup', LOOKUP_HELP)
   .option('--json', 'print the hits as JSON')
   .action(
     async (
       words: string[],
-      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean },
+      opts: { top?: number; source?: string; trustedOnly?: boolean; json?: boolean; lookup?: boolean },
     ) => {
       const env = loadEnv();
       const { embedder } = await chooseEmbedder('auto', env);
       const store = openStore(env.RAG_STORE);
       try {
-        const result = await ragSearch({
-          store,
-          embedder,
-          query: words.join(' '),
-          topK: opts.top ?? env.RAG_TOP_K,
-          filter: ragFilter(opts),
-        });
+        const query = { store, embedder, query: words.join(' '), topK: opts.top ?? env.RAG_TOP_K };
+        const result = opts.lookup
+          ? await lookupThenSearch({ ...query, filter: ragFilter(opts) })
+          : await ragSearch({ ...query, filter: ragFilter(opts) });
         console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
       } finally {
         await store.close();
@@ -2210,6 +2214,7 @@ rag
       .default('memory'),
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
+  .option('--lookup', LOOKUP_HELP)
   .option(
     '--answers',
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
@@ -2239,6 +2244,7 @@ rag
       record?: boolean;
       out?: string;
       store: 'memory' | 'pgvector';
+      lookup?: boolean;
     }) => {
       const env = loadEnv();
       // The budget counts from the start, so building the index uses it too: the stage's own timeout
@@ -2276,11 +2282,17 @@ rag
         chunkSize: env.RAG_CHUNK_SIZE,
       });
       const golden = readGolden();
+      const records = opts.lookup ? readDomainRecords() : [];
       const report = await runRetrievalEval(
         golden,
-        async (question) => (await ragSearch({ store, embedder, query: question, topK: opts.k })).hits,
+        async (question) =>
+          (opts.lookup
+            ? await lookupThenSearch({ store, embedder, query: question, topK: opts.k, records })
+            : await ragSearch({ store, embedder, query: question, topK: opts.k })
+          ).hits,
         opts.k,
       );
+      if (opts.lookup) console.log(`Domain lookup first: ${records.length} records.`);
       console.log(formatRetrievalEval(report, reason));
 
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
@@ -2346,7 +2358,7 @@ rag
             pipeline: pipelineName(),
             startedAt: started,
             finishedAt: new Date().toISOString(),
-            environment: `${embedder.model}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
+            environment: `${embedder.model}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`,
           },
           results: [
             {
