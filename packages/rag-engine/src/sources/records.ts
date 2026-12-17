@@ -75,6 +75,7 @@ export function runFailureDocuments(runs: readonly StoredRun[], maxErrorChars = 
   }
   return [...seen.values()].map(({ doc, count, lastAt }) => ({
     ...doc,
+    date: lastAt.slice(0, 10),
     text: `${doc.text}\nSeen ${count} time${count === 1 ? '' : 's'}, last on ${lastAt.slice(0, 10)}.`,
   }));
 }
@@ -146,6 +147,7 @@ export function decisionDocuments(jsonl: string): SourceDocument[] {
       source: 'decisions',
       kind: 'record',
       trust: 'untrusted',
+      ...(/^\d{4}-\d{2}-\d{2}/.test(d.at) ? { date: d.at.slice(0, 10) } : {}),
       text: text.filter(Boolean).join('\n'),
     });
   });

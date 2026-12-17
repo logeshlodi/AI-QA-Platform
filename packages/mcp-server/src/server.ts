@@ -10,6 +10,8 @@ import {
 } from '@aiqa/ai-agents';
 import { detectFlaky, metricTrends, outcomesOf, summarize, type StoredRun } from '@aiqa/reporting-engine';
 import type { SearchFilter, SearchResult } from '@aiqa/rag-engine';
+// The slim entry: only the filter's checks, without the chunkers and sources the main entry loads.
+import { DOCUMENT_KINDS, isoDay } from '@aiqa/rag-engine/serve';
 import type { HealEvent } from '@aiqa/self-healing-engine';
 import { aCustomer, anOrder, aProduct, shop } from '@aiqa/test-data-engine';
 import { McpServer } from '@modelcontextprotocol/server';
@@ -251,9 +253,19 @@ export function createPlatformServer(data: PlatformData): McpServer {
             'Only these sources: adr, docs, learning, ai-kit, readme, domain, code, interview, run-history, decisions.',
           ),
         trustedOnly: z.boolean().default(false).describe("Leave out run output and people's notes."),
+        kind: z
+          .array(z.enum(DOCUMENT_KINDS))
+          .optional()
+          .describe(
+            'Only these kinds of document: markdown (docs), typescript (code), jsonl (domain records), record.',
+          ),
+        since: isoDay
+          .optional()
+          .describe('Only documents dated on or after this day, YYYY-MM-DD. Undated documents drop out.'),
+        until: isoDay.optional().describe('Only documents dated on or before this day, YYYY-MM-DD.'),
       }),
     },
-    async ({ query, topK, source, trustedOnly }) => {
+    async ({ query, topK, source, trustedOnly, kind, since, until }) => {
       if (!data.knowledge) {
         return reply({
           mode: 'off',
@@ -261,7 +273,13 @@ export function createPlatformServer(data: PlatformData): McpServer {
           hits: [],
         });
       }
-      const filter: SearchFilter = { trustedOnly, ...(source?.length ? { sources: source } : {}) };
+      const filter: SearchFilter = {
+        trustedOnly,
+        ...(source?.length ? { sources: source } : {}),
+        ...(kind?.length ? { kinds: kind } : {}),
+        ...(since ? { since } : {}),
+        ...(until ? { until } : {}),
+      };
       const found = await data.knowledge(query, topK, filter);
       return reply({
         mode: found.mode,
@@ -272,6 +290,7 @@ export function createPlatformServer(data: PlatformData): McpServer {
           ...(chunk.line ? { line: chunk.line } : {}),
           heading: chunk.heading,
           source: chunk.source,
+          ...(chunk.date ? { date: chunk.date } : {}),
           trust: chunk.trust,
           score: Number(score.toFixed(4)),
           text: chunk.text.length > MAX_CHUNK_CHARS ? `${chunk.text.slice(0, MAX_CHUNK_CHARS)}…` : chunk.text,

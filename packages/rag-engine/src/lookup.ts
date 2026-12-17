@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { REPO_ROOT } from './config';
-import { search, type SearchOptions, type SearchResult } from './search';
+import { multiQuerySearch, type MultiQueryOptions, type MultiQueryResult } from './rewrite';
 import type { Chunk, Hit } from './types';
 
 export const DOMAIN_DIR = 'memories/repo/domain';
@@ -193,14 +193,14 @@ export function recordHit(record: DomainRecord, score = 1): Hit {
   return { chunk, score };
 }
 
-export interface LookupSearchOptions extends SearchOptions {
+export interface LookupSearchOptions extends MultiQueryOptions {
   /** The records to look in; read from memories/repo/domain when left out. */
   records?: readonly DomainRecord[];
   /** At most this many records before the search hits (default 3), so the search keeps room. */
   maxRecords?: number;
 }
 
-export interface LookupSearchResult extends SearchResult {
+export interface LookupSearchResult extends MultiQueryResult {
   /** How many of the hits came from the lookup: they come first. */
   lookedUp: number;
 }
@@ -213,7 +213,8 @@ export interface LookupSearchResult extends SearchResult {
 export async function lookupThenSearch(options: LookupSearchOptions): Promise<LookupSearchResult> {
   const { records, maxRecords, ...base } = options;
   const topK = base.topK ?? 6;
-  const found = await search(base);
+  // With a rewriter the search runs over every wording; without one it is the plain search.
+  const found = await multiQuerySearch(base);
   const allowed = !base.filter?.sources?.length || base.filter.sources.includes('domain');
   const picked = allowed
     ? lookupRecords(base.query, records ?? readDomainRecords(), Math.min(maxRecords ?? 3, topK))

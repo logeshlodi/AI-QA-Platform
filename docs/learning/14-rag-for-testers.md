@@ -67,11 +67,17 @@ history and decisions out, since those hold the evals' own results.
 ```bash
 pnpm aiqa rag index                         # keyword-only without a model; AI_ENABLED=true for vectors
 pnpm aiqa rag search "why is AI off by default" --source adr,docs
+pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # only failures seen since then
+pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too
 pnpm aiqa rag search "which endpoints does the web app have" --lookup   # records first
 pnpm rag:eval --embedder none               # what CI runs
 pnpm vitest run packages/rag-engine apps/web/tests/docs.test.ts
 RAG_ENABLED=true pnpm web                   # then "Ask the docs" at http://localhost:3200/chat
 ```
+
+Your own PDFs, Word documents and saved HTML pages go in `docs/library/` (git-ignored, so they stay on
+your laptop); `rag index` turns them into Markdown and marks them untrusted, and `--source library`
+searches only them.
 
 On pgvector: `pnpm stack:up`, then `RAG_STORE=pgvector RAG_DATABASE_URL=postgres://aiqa:aiqa@localhost:5433/rag pnpm aiqa rag index`.
 

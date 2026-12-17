@@ -168,7 +168,7 @@ describe('lookup, then search', () => {
     const { store, embedder } = await index();
     const plain = await search({ store, embedder, query: 'order service', topK: 2 });
     const none = await lookupThenSearch({ store, embedder, query: 'order service', topK: 2, records });
-    expect(none).toEqual({ ...plain, lookedUp: 0 });
+    expect(none).toEqual({ ...plain, lookedUp: 0, queries: ['order service'] });
     const filtered = await lookupThenSearch({
       store,
       embedder,

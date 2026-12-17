@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   decisionDocuments,
+  fileDate,
   firstErrorLine,
   interviewDocuments,
   isIndexable,
@@ -46,7 +47,7 @@ describe('file sources (allow-list)', () => {
     let root = '';
     afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
-    it('lists only allowed files and reads them as trusted documents', () => {
+    it('lists only allowed files and reads them as trusted documents', async () => {
       root = fs.mkdtempSync(path.join(os.tmpdir(), 'rag-src-'));
       const write = (rel: string, text: string) => {
         fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -58,11 +59,20 @@ describe('file sources (allow-list)', () => {
       write('docs/node_modules/x.md', '# no');
       write('packages/ai-engine/src/client.ts', 'export {}');
       expect(listSourceFiles(root)).toEqual(['README.md', 'docs/faq.md']);
-      const docs = readFileDocuments(root);
+      const docs = await readFileDocuments(root);
       expect(docs).toMatchObject([
         { path: 'README.md', source: 'readme', kind: 'markdown', trust: 'trusted' },
         { path: 'docs/faq.md', source: 'docs', text: '# FAQ' },
       ]);
+    });
+
+    it('dates each file by the day it last changed on disk, which a date filter uses', async () => {
+      root = fs.mkdtempSync(path.join(os.tmpdir(), 'rag-src-'));
+      const file = path.join(root, 'README.md');
+      fs.writeFileSync(file, '# Repo');
+      fs.utimesSync(file, new Date('2026-11-30T12:00:00Z'), new Date('2026-11-30T12:00:00Z'));
+      expect(fileDate(file)).toBe('2026-11-30');
+      expect((await readFileDocuments(root))[0]?.date).toBe('2026-11-30');
     });
   });
 });
@@ -132,6 +142,8 @@ describe('record sources', () => {
     expect(docs).toHaveLength(2);
     expect(docs.every((d) => d.trust === 'untrusted' && d.source === 'run-history')).toBe(true);
     expect(docs.find((d) => d.text.includes('Timeout'))?.text).toContain('Seen 2 times');
+    // Dated by the newest run it was seen in, so "failures since Monday" finds a repeat that is old.
+    expect(docs.find((d) => d.text.includes('Timeout'))?.date).toBe('2026-12-02');
     expect(
       runFailureDocuments([...runs].reverse())
         .map((d) => d.path)
@@ -167,6 +179,7 @@ describe('record sources', () => {
     expect(docs[0]?.text).toContain('the agent had said product-bug');
     expect(docs[0]?.text).toContain('Note: retry fixed it');
     expect(docs.every((d) => d.trust === 'untrusted')).toBe(true);
+    expect(docs.map((d) => d.date)).toEqual(['2026-12-01', '2026-12-02']);
   });
 
   it('gives no decisions when the log does not exist', () => {
