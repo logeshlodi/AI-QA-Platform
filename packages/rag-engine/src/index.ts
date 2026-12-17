@@ -11,6 +11,7 @@ export { SqliteVectorStore, RAG_SCHEMA } from './store/sqlite';
 export { PgVectorStore, toVectorLiteral, fromVectorLiteral } from './store/pgvector';
 export { storeContract, type StoreCheck } from './store/contract';
 export * from './sources/files';
+export * from './sources/loaders';
 export * from './sources/records';
 export * from './config';
 export * from './indexer';
