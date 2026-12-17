@@ -19,6 +19,7 @@ export * from './indexer';
 export * from './search';
 export * from './lookup';
 export * from './rewrite';
+export * from './rerank';
 export * from './context';
 export * from './ask';
 export * from './eval';

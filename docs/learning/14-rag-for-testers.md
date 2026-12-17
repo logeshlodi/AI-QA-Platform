@@ -72,6 +72,8 @@ pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # only failures seen since then
 pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too
 pnpm aiqa rag search "which endpoints does the web app have" --lookup   # records first
+pnpm aiqa rag search "how do I retry a flaky test" --rerank model   # a cross-encoder reorders them
+pnpm rag:eval --embedder none --rerank model   # does the reranker raise recall@5? (downloads once)
 pnpm rag:eval --embedder none               # what CI runs
 pnpm vitest run packages/rag-engine apps/web/tests/docs.test.ts
 RAG_ENABLED=true pnpm web                   # then "Ask the docs" at http://localhost:3200/chat

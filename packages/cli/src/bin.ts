@@ -60,6 +60,9 @@ import {
   chooseRewriter,
   REWRITE_MODES,
   type RewriteMode,
+  chooseReranker,
+  RERANK_MODES,
+  type RerankMode,
   compareRagRuns,
   formatGate,
   type EmbedderChoice,
@@ -2155,12 +2158,19 @@ const ragSearchCommand = rag
   .option('-k, --top <n>', 'how many results (default RAG_TOP_K)', (v) => Number.parseInt(v, 10));
 withFilterFlags(ragSearchCommand)
   .addOption(rewriteOption())
+  .addOption(rerankOption())
   .option('--lookup', LOOKUP_HELP)
   .option('--json', 'print the hits as JSON')
   .action(
     async (
       words: string[],
-      opts: FilterFlags & { top?: number; json?: boolean; rewrite: RewriteMode; lookup?: boolean },
+      opts: FilterFlags & {
+        top?: number;
+        json?: boolean;
+        rewrite: RewriteMode;
+        rerank: RerankMode;
+        lookup?: boolean;
+      },
     ) => {
       const filter = ragFilter(opts);
       const env = loadEnv();
@@ -2174,10 +2184,13 @@ withFilterFlags(ragSearchCommand)
           topK: opts.top ?? env.RAG_TOP_K,
           filter,
           rewriter: chooseRewriter(opts.rewrite, createProvider(env), { timeoutMs: env.OLLAMA_TIMEOUT_MS }),
+          reranker: chooseReranker(opts.rerank, env.RAG_RERANK_MODEL),
         };
         const result = opts.lookup ? await lookupThenSearch(query) : await multiQuerySearch(query);
         if (!opts.json && result.queries.length > 1)
           console.log(`Also searched: ${result.queries.slice(1).join(' | ')}\n`);
+        if (!opts.json && result.reranked) console.log(`Reranked by ${result.reranked}.\n`);
+        if (result.rerankError) console.error(`${result.rerankError}\n`);
         console.log(opts.json ? JSON.stringify(result, null, 2) : formatHits(result));
       } finally {
         await store.close();
@@ -2221,6 +2234,15 @@ withFilterFlags(ragAskCommand).action(async (words: string[], opts: FilterFlags 
  * `--rewrite` for search and eval: none (the default Phase 10 measured), rules (code names split
  * and testing synonyms, no model) or model (the local model's wordings, rules when it is off).
  */
+function rerankOption(): Option {
+  return new Option(
+    '--rerank <mode>',
+    'reorder the candidates with a local cross-encoder: none, or model (RAG_RERANK_MODEL, downloaded on first use)',
+  )
+    .choices([...RERANK_MODES])
+    .default('none');
+}
+
 function rewriteOption(): Option {
   return new Option(
     '--rewrite <mode>',
@@ -2285,6 +2307,7 @@ rag
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
   .addOption(rewriteOption())
+  .addOption(rerankOption())
   .option('--lookup', LOOKUP_HELP)
   .option(
     '--answers',
@@ -2321,6 +2344,7 @@ rag
       out?: string;
       store: 'memory' | 'pgvector';
       rewrite: RewriteMode;
+      rerank: RerankMode;
       lookup?: boolean;
     }) => {
       const env = loadEnv();
@@ -2361,16 +2385,23 @@ rag
       const golden = readGolden();
       const rewriter = chooseRewriter(opts.rewrite, llm, { timeoutMs: env.OLLAMA_TIMEOUT_MS });
       const records = opts.lookup ? readDomainRecords() : [];
+      const reranker = chooseReranker(opts.rerank, env.RAG_RERANK_MODEL);
+      // A reranker that fails keeps the search order, which would measure the search, not the
+      // reranker: the eval stops on the first failure instead.
       const report = await runRetrievalEval(
         golden,
         async (question) => {
-          const query = { store, embedder, query: question, topK: opts.k, rewriter };
-          return (opts.lookup ? await lookupThenSearch({ ...query, records }) : await multiQuerySearch(query))
-            .hits;
+          const query = { store, embedder, query: question, topK: opts.k, rewriter, reranker };
+          const found = opts.lookup
+            ? await lookupThenSearch({ ...query, records })
+            : await multiQuerySearch(query);
+          if (found.rerankError) throw new Error(found.rerankError);
+          return found.hits;
         },
         opts.k,
       );
       if (opts.rewrite !== 'none') console.log(`Query rewriting: ${opts.rewrite}.`);
+      if (reranker) console.log(`Reranked by ${reranker.label}.`);
       if (opts.lookup) console.log(`Domain lookup first: ${records.length} records.`);
       console.log(formatRetrievalEval(report, reason));
 
@@ -2432,7 +2463,7 @@ rag
       }
       const belowFloor = opts.minRecall !== undefined && report.recall < opts.minRecall;
       // The gate compares runs with the same set-up, so rewriting and lookups are part of it.
-      const environment = `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
+      const environment = `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${reranker ? `, rerank ${reranker.label}` : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
       const retrievalMetrics = {
         recall: report.recall,
         mrr: report.mrr,

@@ -7,6 +7,7 @@
 // defaults were measured, and an option is kept on only where `pnpm rag:eval` shows it helps.
 import type { LlmProvider } from '@aiqa/ai-engine';
 import { z } from 'zod';
+import { rerankHits, type Reranker } from './rerank';
 import { rrf, search, type SearchOptions, type SearchResult } from './search';
 import type { Hit } from './types';
 
@@ -146,11 +147,17 @@ export function chooseRewriter(
 export interface MultiQueryOptions extends SearchOptions {
   /** Where the other wordings come from. Without one this is the same as `search`. */
   rewriter?: QueryRewriter;
+  /** Reorders the wide candidate list before it is cut to topK. Without one the search order stands. */
+  reranker?: Reranker;
 }
 
 export interface MultiQueryResult extends SearchResult {
   /** Every wording that was searched, the person's own first. */
   queries: string[];
+  /** The reranker's label when it reordered the hits. */
+  reranked?: string;
+  /** Why the search order was kept, when the reranker failed. */
+  rerankError?: string;
 }
 
 /**
@@ -159,29 +166,38 @@ export interface MultiQueryResult extends SearchResult {
  * its mode, note and similarity are the ones reported.
  */
 export async function multiQuerySearch(options: MultiQueryOptions): Promise<MultiQueryResult> {
-  const { rewriter, ...base } = options;
+  const { rewriter, reranker, ...base } = options;
   const topK = base.topK ?? 6;
   // Each wording brings more candidates than it keeps, so the merge has something to agree on.
   // Slicing the person's own wide list gives exactly what a plain search with topK would.
   const wide = Math.max(base.candidates ?? 20, topK);
   const first = await search({ ...base, topK: wide });
   const rewrites = rewriter ? await rewriter(options.query) : [];
-  if (!rewrites.length) return { ...first, hits: first.hits.slice(0, topK), queries: [options.query] };
+  const queries = [options.query, ...rewrites];
 
-  const results = [
-    first,
-    ...(await Promise.all(rewrites.map((query) => search({ ...base, query, topK: wide })))),
-  ];
-  const byId = new Map<string, Hit['chunk']>();
-  for (const result of results) for (const hit of result.hits) byId.set(hit.chunk.id, hit.chunk);
-  const merged = rrf(results.map((r) => r.hits.map((h) => h.chunk.id))).slice(0, topK);
+  let hits = first.hits;
+  if (rewrites.length) {
+    const results = [
+      first,
+      ...(await Promise.all(rewrites.map((query) => search({ ...base, query, topK: wide })))),
+    ];
+    const byId = new Map<string, Hit['chunk']>();
+    for (const result of results) for (const hit of result.hits) byId.set(hit.chunk.id, hit.chunk);
+    hits = rrf(results.map((r) => r.hits.map((h) => h.chunk.id)))
+      .slice(0, wide)
+      .map(({ id, score }) => ({ chunk: byId.get(id) as Hit['chunk'], score }));
+  }
+  // The reranker reads the whole wide list: a passage the search put eleventh can be the answer.
+  const reranked = reranker ? await rerankHits(options.query, hits, reranker, topK) : undefined;
   return {
     mode: first.mode,
     ...(first.note ? { note: first.note } : {}),
     // Only the person's own wording sets the similarity: `rag ask` declines below a floor, and a
     // rewrite that happens to sit closer to some chunk must not talk it into answering.
     ...(first.topSimilarity === undefined ? {} : { topSimilarity: first.topSimilarity }),
-    hits: merged.map(({ id, score }) => ({ chunk: byId.get(id) as Hit['chunk'], score })),
-    queries: [options.query, ...rewrites],
+    hits: reranked ? reranked.hits : hits.slice(0, topK),
+    queries,
+    ...(reranked?.reranked ? { reranked: reranked.reranked } : {}),
+    ...(reranked?.error ? { rerankError: reranked.error } : {}),
   };
 }
