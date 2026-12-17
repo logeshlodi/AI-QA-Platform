@@ -20,6 +20,9 @@ ignoredBuiltDependencies:
   # uses WebdriverIO only for Appium sessions, so they are never needed.
   - edgedriver
   - geckodriver
+  # Transformers.js (the opt-in reranker): onnxruntime-node's install script fetches GPU builds the
+  # CPU reranker never uses; its CPU build ships in the package itself.
+  - onnxruntime-node
 
 # The same decisions for pnpm 11 and later, which read only allowBuilds (the two lists above are for
 # pnpm 10, which CI uses). Without it pnpm 12 stops the install with ERR_PNPM_IGNORED_BUILDS.
@@ -52,6 +55,9 @@ overrides:
   'readdir-glob>minimatch': ^11.0.1 # GHSA-g3hv-75wg-m249, through Appium's fake driver (archiver)
   '@stryker-mutator/core>minimatch': ^11.0.1 # the same, in mutation testing (pnpm test:mutation)
   'archiver-utils>glob': ^14.0.6 # GHSA-c6wh-w8c3-cv3g and GHSA-c859-jr93-m5j4 (its minimatch), through Testcontainers (archiver)
+  # Transformers.js imports sharp for image models; the reranker reads text only. sharp's libvips
+  # binaries are LGPL-3.0, outside the licence allow-list, so a stub that throws if called stands in.
+  '@huggingface/transformers>sharp': link:./packages/rag-engine/stubs/sharp
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
   # exceljs 4.4's unzipper 0.10 pulls in binary -> buffers, which has no licence at all. exceljs only uses
   # unzipper for its streaming reader (not used here); 0.12 has the same API and drops binary.
@@ -118,6 +124,9 @@ catalog:
   # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
   '@langchain/langgraph': 1.8.1
   '@langchain/core': 1.5.5
+  # Sprint A5's opt-in reranker (packages/rag-engine/src/rerank.ts, `--rerank model`): Transformers.js
+  # runs a cross-encoder on the CPU. Apache-2.0. Loaded only when a person turns the reranker on.
+  '@huggingface/transformers': 4.3.2
 
   # Web app (apps/web) and its shared components (packages/dashboard)
   'next': 16.5.1

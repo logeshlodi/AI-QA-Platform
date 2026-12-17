@@ -1,0 +1,12 @@
+{
+  "name": "sharp",
+  "version": "0.0.0-aiqa-stub",
+  "private": true,
+  "description": "Stands in for sharp under Transformers.js: the reranker reads text only, so no image library is installed",
+  "license": "MIT",
+  "main": "./index.cjs",
+  "exports": {
+    "import": "./index.mjs",
+    "require": "./index.cjs"
+  }
+}

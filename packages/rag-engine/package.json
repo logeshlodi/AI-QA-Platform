@@ -15,6 +15,7 @@
     "@aiqa/interview-learning": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",
+    "@huggingface/transformers": "catalog:",
     "mammoth": "catalog:",
     "pdfjs-dist": "catalog:",
     "pg": "catalog:",

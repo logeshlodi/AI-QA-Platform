@@ -29,6 +29,7 @@ describe('parseEnv', () => {
       RAG_TOP_K: 6,
       RAG_CHUNK_SIZE: 800,
       RAG_MIN_SIMILARITY: 0.3,
+      RAG_RERANK_MODEL: 'Xenova/bge-reranker-base',
       RAG_AGENTS: 'planner,healing-review',
     });
     expect(

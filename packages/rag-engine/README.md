@@ -151,6 +151,18 @@ on only where `pnpm rag:eval` shows it raises a measure.
   82.5 % to 85 %, MRR from 0.56 to 0.617; with the fake embedder: 65 % to 70 %, 0.452 to 0.519. No
   measure drops, but only three golden questions are about records, so it stays off by default
   until there are more.
+- **Reranker** (`src/rerank.ts`, `--rerank model` on `rag search` and `rag eval`, off by default): a
+  cross-encoder reads the question with each of the search's twenty candidates and puts them in order
+  of how well each answers it, before the list is cut to topK. It runs on the CPU through
+  Transformers.js (`@huggingface/transformers`, Apache-2.0); the model is `RAG_RERANK_MODEL`
+  (`Xenova/bge-reranker-base`, MIT), quantized, downloaded from the Hugging Face hub to
+  `.aiqa/rag/models` the first time it is used and read from there after. Nothing is loaded while the
+  option is off. A reranker that fails leaves the search's own order and says why; `rag eval` stops
+  instead, so a score is never the search's measured as the reranker's. Transformers.js imports
+  sharp for image models, whose libvips binaries are LGPL-3.0; a stub in `stubs/sharp` stands in for
+  it (a pnpm override), since the reranker reads text only. CI tests the wiring with a fake library
+  and never downloads; whether it stays off is the laptop's call, from `pnpm rag:eval --rerank model`
+  against the plain run.
 
 ## Use it
 
@@ -163,6 +175,7 @@ pnpm aiqa rag search "why is AI off by default" --source adr,docs
 pnpm aiqa rag search "login timeout" --kind record --since 2026-12-01   # failures seen since a day
 pnpm aiqa rag search "why is my e2e test flaky" --rewrite rules   # other wordings too, merged
 pnpm aiqa rag search "which endpoints does the web app have" --lookup   # records first
+pnpm aiqa rag search "how do I retry a flaky test" --rerank model   # reordered by the cross-encoder
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)

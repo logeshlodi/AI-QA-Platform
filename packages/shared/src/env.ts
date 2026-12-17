@@ -61,6 +61,9 @@ export const envSchema = z.object({
   // this cosine similarity. Low on purpose: it stops only clear misses; `rag eval --answers` prints
   // the similarities of answerable and unanswerable questions, to tune it on the laptop.
   RAG_MIN_SIMILARITY: z.coerce.number().min(0).max(1).default(0.3),
+  // The cross-encoder `--rerank model` downloads to .aiqa/rag/models on first use (Phase 11, A5). It
+  // must be an ONNX reranker on the Hugging Face hub; bge-reranker-base is the plan's choice (MIT).
+  RAG_RERANK_MODEL: z.string().min(1).default('Xenova/bge-reranker-base'),
   // Which agents get the retrieve tool when RAG_ENABLED is true: all, none, or a comma list of
   // triage, generator, planner, healing-review. The default is the A/B's verdict on the laptop
   // (14 Dec): Triage and the Generator gained nothing from it, so they run without it.
