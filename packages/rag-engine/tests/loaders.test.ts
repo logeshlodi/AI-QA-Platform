@@ -12,6 +12,7 @@ import {
   chunkDocument,
   collectDocuments,
   dropComments,
+  stripTags,
   dropElements,
   htmlToMarkdown,
   loadAsMarkdown,
@@ -54,6 +55,14 @@ describe('htmlToMarkdown', () => {
 
   it('cannot be tricked into keeping a tag by splitting it', () => {
     expect(htmlToMarkdown('<p>a <scr<b>ipt>x</p>')).toBe('a iptx');
+  });
+
+  it('strips tags in one pass, stray brackets too, and stays fast on a page of unclosed tags', () => {
+    expect(stripTags('<b>bold</b> 1 < 2 and 3 > 2')).toBe('bold 1  2');
+    expect(stripTags('x <i>y')).toBe('x y');
+    const started = performance.now();
+    expect(stripTags('ok' + '<'.repeat(200_000))).toBe('ok');
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it('drops comments and hidden elements in one pass, unclosed ones to the end of the page', () => {

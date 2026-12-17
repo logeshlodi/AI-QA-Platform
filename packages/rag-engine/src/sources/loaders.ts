@@ -48,18 +48,24 @@ function codePoint(n: number, fallback: string): string {
 }
 
 /**
- * Drops tags until none is left. One pass can join the pieces around a removed tag into a new one
- * ("<scr<b>ipt>"), so the pass repeats until the text stops changing; any < or > left after that is
- * part of a broken tag. Entities are decoded afterwards, so an escaped "&lt;" in the text survives.
+ * The text without its tags: everything from a "<" to the next ">" goes. A scan with indexOf rather
+ * than a regular expression, so a page of many "<" with no ">" cannot make it slow. Once no ">" is
+ * left, no later "<" can open a tag, so the rest is kept with its stray "<" dropped. The result has
+ * no "<" or ">" at all, so removing one tag can never join the pieces around it into another
+ * ("<scr<b>ipt>"). Entities are decoded afterwards, so an escaped "&lt;" in the text survives.
  */
-function stripTags(html: string): string {
-  let text = html;
-  let previous: string;
-  do {
-    previous = text;
-    text = text.replace(/<[^>]*>/g, '');
-  } while (text !== previous);
-  return text.replace(/[<>]/g, '');
+export function stripTags(html: string): string {
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf('<', at);
+    if (open === -1) break;
+    const close = html.indexOf('>', open + 1);
+    if (close === -1) break;
+    out += html.slice(at, open);
+    at = close + 1;
+  }
+  return (out + html.slice(at)).replaceAll('<', '').replaceAll('>', '');
 }
 
 /** Elements whose content is not what a reader reads: dropped whole, content included. */
