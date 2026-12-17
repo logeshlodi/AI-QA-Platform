@@ -24,6 +24,12 @@ export interface SourceDocument {
   kind: DocumentKind;
   text: string;
   trust: Trust;
+  /**
+   * The day the document last changed, as YYYY-MM-DD: a file's modification date on this disk, or a
+   * record's own date (when a failure was last seen, when a decision was made). A date filter needs
+   * it; documents without one are left out of a dated search.
+   */
+  date?: string;
 }
 
 /** A piece of a document small enough to embed and to quote. */
@@ -40,6 +46,10 @@ export interface Chunk {
   trust: Trust;
   /** 1-based first line in the file, when the chunk came from a file. */
   line?: number;
+  /** The document's kind, for a filter. Absent on chunks indexed before Phase 11 (re-index to add it). */
+  kind?: DocumentKind;
+  /** The document's date (YYYY-MM-DD), for a filter, when it has one. */
+  date?: string;
 }
 
 /** A chunk with its embedding, as the store keeps it. `vector` is absent in a keyword-only index. */
@@ -56,10 +66,19 @@ export interface IndexMeta {
   builtAt: string;
 }
 
-/** Restricts a search to some sources, or to trusted text only. */
+/**
+ * Restricts a search. Every field narrows it; an empty filter lets everything through. Dates are
+ * YYYY-MM-DD and inclusive, so `since` and `until` on the same day mean that one day.
+ */
 export interface SearchFilter {
   sources?: string[];
   trustedOnly?: boolean;
+  /** Only chunks of these kinds: markdown, typescript, jsonl or record. */
+  kinds?: DocumentKind[];
+  /** Only chunks dated on or after this day. A chunk without a date is left out. */
+  since?: string;
+  /** Only chunks dated on or before this day. A chunk without a date is left out. */
+  until?: string;
 }
 
 /** One search result: the chunk and its score in that search (BM25 or cosine; higher is better). */

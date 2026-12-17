@@ -255,6 +255,50 @@ describe('aiqa MCP server', () => {
     expect(result.hits[1].text).toHaveLength(1201);
   });
 
+  it('knowledge_search: passes kind and date filters through, gives each hit its date, and refuses a bad day', async () => {
+    const asked: SearchFilter[] = [];
+    const knowledge = async (_query: string, _topK: number, filter: SearchFilter) => {
+      asked.push(filter);
+      return {
+        mode: 'keyword' as const,
+        hits: [
+          {
+            chunk: {
+              id: 'r#0',
+              path: 'run-history:ui/login.spec.ts:abc',
+              source: 'run-history',
+              heading: '',
+              text: 'Timeout on the login button.',
+              hash: 'h',
+              trust: 'untrusted' as const,
+              kind: 'record' as const,
+              date: '2026-12-16',
+            },
+            score: 1,
+          },
+        ],
+      };
+    };
+    const server = await connect({ knowledge });
+    const result = await call(server, 'knowledge_search', {
+      query: 'login timeout',
+      kind: ['record'],
+      since: '2026-12-10',
+      until: '2026-12-17',
+    });
+    expect(asked).toEqual([
+      { trustedOnly: false, kinds: ['record'], since: '2026-12-10', until: '2026-12-17' },
+    ]);
+    expect(result.hits[0]).toMatchObject({ date: '2026-12-16', trust: 'untrusted' });
+
+    const bad = await server.callTool({
+      name: 'knowledge_search',
+      arguments: { query: 'login timeout', since: 'last week' },
+    });
+    expect(bad.isError).toBe(true);
+    expect(asked).toHaveLength(1);
+  });
+
   it('knowledge_search: says how to build the index when there is none', async () => {
     const result = await call(await connect(), 'knowledge_search', { query: 'anything' });
     expect(result).toEqual({ mode: 'off', note: expect.stringContaining('pnpm aiqa rag index'), hits: [] });

@@ -91,6 +91,15 @@ export function listSourceFiles(root: string, sources: readonly FileSource[] = F
   return [...found].sort(byCodePoint);
 }
 
+/**
+ * The day a file last changed on this disk (its modification time, in UTC), for a date filter. A
+ * fresh clone gives every file the clone's date; git history would be truer but needs git and a
+ * full history, and the filter's main use is records, which carry their own dates.
+ */
+export function fileDate(file: string): string {
+  return fs.statSync(file).mtime.toISOString().slice(0, 10);
+}
+
 /** Reads the files as documents. Docs and code in the repository are trusted text. */
 export function readFileDocuments(
   root: string,
@@ -98,12 +107,14 @@ export function readFileDocuments(
 ): SourceDocument[] {
   return listSourceFiles(root, sources).map((rel) => {
     const source = sourceFor(rel, sources) as FileSource; // listSourceFiles kept only matching paths
+    const file = path.join(root, rel);
     return {
       path: rel,
       source: source.name,
       kind: source.kind,
-      text: fs.readFileSync(path.join(root, rel), 'utf8'),
+      text: fs.readFileSync(file, 'utf8'),
       trust: 'trusted',
+      date: fileDate(file),
     };
   });
 }

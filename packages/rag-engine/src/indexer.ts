@@ -35,9 +35,14 @@ export function collectDocuments(options: CollectOptions = {}): SourceDocument[]
   return docs;
 }
 
-/** The hash that decides whether a document changed. */
+/**
+ * The hash that decides whether a document changed. The date is part of it, so a document whose
+ * date moved is written again with the new date (its chunks keep their vectors). Adding the date
+ * also changed every hash once, in Phase 11, which is how an older index gains each chunk's kind
+ * and date on its next `rag index` without embedding anything again.
+ */
 export function documentHash(doc: SourceDocument): string {
-  return contentHash(doc.source, doc.kind, doc.trust, doc.text);
+  return contentHash(doc.source, doc.kind, doc.trust, doc.date ?? '', doc.text);
 }
 
 export interface IndexOptions {

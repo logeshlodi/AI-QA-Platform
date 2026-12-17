@@ -1,5 +1,6 @@
 // @aiqa/rag-engine: retrieval over the repository's own knowledge (Phase 10, ADR 0020).
 export * from './types';
+export * from './filter';
 export { contentHash } from './hash';
 export * from './chunk';
 export * from './embed/provider';

@@ -48,6 +48,8 @@ export function chunkDocument(doc: SourceDocument, maxChars = 1500): Chunk[] {
     hash: contentHash(doc.path, part.heading, part.text),
     trust: doc.trust,
     ...(part.line > 0 ? { line: part.line } : {}),
+    kind: doc.kind,
+    ...(doc.date ? { date: doc.date } : {}),
   }));
 }
 
