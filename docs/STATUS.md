@@ -171,6 +171,14 @@ manager fixture fetches one Keycloak token per client per worker, refreshes it b
 reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
 event arriving after a later one, and that the body's event time puts them back in order.
 
+## Phase 12, integrations, delivery and enterprise features: planned (17 Dec)
+
+The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12 (Jira and Azure
+Boards, notifications, signed images, published packages, GitLab, preview environments, several
+products, `aiqa init`, a VS Code extension), plus three items Phase 11 sent here (filing bugs in a
+tracker, Jira story ids, Jira, Confluence and Wiki loaders), in seven sprints, I0 to I6. Nothing is
+built yet: it waits for your approval, and closes only after Phase 11's laptop gates do.
+
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 
 The plan is [agentic-plan.md](agentic-plan.md): the rest of the roadmap's Phase 11 after its RAG half
