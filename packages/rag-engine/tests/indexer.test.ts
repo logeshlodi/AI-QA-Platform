@@ -38,6 +38,18 @@ describe('planIndex', () => {
     expect(plan.unchanged).toBe(0);
   });
 
+  it('rewrites a document whose date moved, though its text did not', async () => {
+    const store = new MemoryVectorStore();
+    const fake = new FakeEmbedder(64);
+    const dated = (date: string) => [{ ...doc('docs/a.md', '# A\n\nAlpha.'), date }];
+    await indexDocuments({ store, embedder: fake, documents: dated('2026-12-01'), now });
+    const again = await indexDocuments({ store, embedder: fake, documents: dated('2026-12-17'), now });
+    // Written again with the new date, but the chunk's vector is reused: nothing is embedded.
+    expect(again.documents.changed).toBe(1);
+    expect(again.chunks).toMatchObject({ embedded: 0, reused: 1 });
+    expect((await store.getChunks(['docs/a.md#0']))[0]?.date).toBe('2026-12-17');
+  });
+
   it('refuses two documents with one path', () => {
     expect(() => planIndex([doc('a', 'x'), doc('a', 'y')], [])).toThrow(/share the path a/);
   });

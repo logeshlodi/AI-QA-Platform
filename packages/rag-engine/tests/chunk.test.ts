@@ -119,6 +119,14 @@ describe('chunkDocument', () => {
     expect(chunkDocument(doc)[0]?.hash).toBe(chunks[0]?.hash);
   });
 
+  it("carries the document's kind and date onto every chunk, and no date when it has none", () => {
+    expect(chunkDocument({ ...doc, date: '2026-12-17' })).toMatchObject([
+      { kind: 'markdown', date: '2026-12-17' },
+      { kind: 'markdown', date: '2026-12-17' },
+    ]);
+    expect(chunkDocument(doc)[0]).not.toHaveProperty('date');
+  });
+
   it('keeps a record whole and drops an empty one', () => {
     expect(chunkDocument({ ...doc, kind: 'record', text: '  hello  ' })).toMatchObject([
       { text: 'hello', heading: '' },

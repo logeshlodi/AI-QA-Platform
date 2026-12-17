@@ -47,13 +47,18 @@ export function storeContract(
       chunk('docs/flaky.md', 0, 'Flaky tests', 'A flaky test passes on retry. Quarantine it with a ticket.', {
         vector: vec(1, 0, 0),
         line: 1,
+        kind: 'markdown',
+        date: '2026-12-01',
       }),
       chunk('docs/flaky.md', 1, 'Flaky tests > Causes', 'Timing, shared state and network calls.', {
         vector: vec(0.8, 0.6, 0),
         line: 5,
+        kind: 'markdown',
+        date: '2026-12-01',
       }),
     ]);
     await store.replaceDocument({ path: 'docs/adr/0006-store.md', source: 'adr', hash: 'h2', chunks: 1 }, [
+      // No kind and no date: a chunk indexed before Phase 11 added them.
       chunk('docs/adr/0006-store.md', 0, 'Decision', 'The run store uses SQLite with a JSON fallback.', {
         vector: vec(0, 0, 1),
       }),
@@ -62,6 +67,8 @@ export function storeContract(
       chunk('run-history:x', 0, '', 'Timeout waiting for the flaky checkout button.', {
         trust: 'untrusted',
         vector: vec(0.9, 0.1, 0),
+        kind: 'record',
+        date: '2026-12-10',
       }),
     ]);
     return store;
@@ -130,6 +137,32 @@ export function storeContract(
         trustedOnly: true,
       });
       assert.ok(both.every((h) => h.chunk.source === 'docs'));
+    }),
+    check("keeps each chunk's kind and date, and leaves them out where there are none", async (store) => {
+      const [dated, undated] = await store.getChunks(['run-history:x#0', 'docs/adr/0006-store.md#0']);
+      assert.equal(dated?.kind, 'record');
+      assert.equal(dated?.date, '2026-12-10');
+      assert.ok(undated && !('kind' in undated) && !('date' in undated), 'an undated chunk gained fields');
+    }),
+    check('filters by kind and by date, inclusive, in both searches', async (store) => {
+      const ids = (hits: { chunk: { id: string } }[]) => hits.map((h) => h.chunk.id).sort(byCodePoint);
+      const records = await store.keywordSearch('flaky', 5, { kinds: ['record'] });
+      assert.deepEqual(ids(records), ['run-history:x#0']);
+      assert.deepEqual(ids(await store.vectorSearch(vec(1, 0, 0), 5, { kinds: ['record'] })), [
+        'run-history:x#0',
+      ]);
+      // Both ends are inclusive: since and until on the same day mean that day.
+      const sameDay = { since: '2026-12-10', until: '2026-12-10' };
+      assert.deepEqual(ids(await store.keywordSearch('flaky', 5, sameDay)), ['run-history:x#0']);
+      const december = await store.vectorSearch(vec(1, 0, 0), 5, { since: '2026-12-01' });
+      assert.deepEqual(ids(december), ['docs/flaky.md#0', 'docs/flaky.md#1', 'run-history:x#0']);
+      // A chunk without a date is never in a dated search, and one without a kind never in a kind search.
+      const early = await store.vectorSearch(vec(0, 0, 1), 5, { until: '2026-12-05' });
+      assert.deepEqual(ids(early), ['docs/flaky.md#0', 'docs/flaky.md#1']);
+      assert.deepEqual(await store.keywordSearch('SQLite', 5, { kinds: ['markdown'] }), []);
+      // Filters combine: every field narrows the search.
+      const both = await store.keywordSearch('flaky', 5, { kinds: ['markdown'], until: '2026-11-30' });
+      assert.deepEqual(both, []);
     }),
     check('replaces a document whole, removes one, and reuses vectors by hash', async (store) => {
       const keep = chunk(
