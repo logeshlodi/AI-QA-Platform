@@ -176,8 +176,10 @@ event arriving after a later one, and that the body's event time puts them back 
 The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12 (Jira and Azure
 Boards, notifications, signed images, published packages, GitLab, preview environments, several
 products, `aiqa init`, a VS Code extension), plus three items Phase 11 sent here (filing bugs in a
-tracker, Jira story ids, Jira, Confluence and Wiki loaders), in seven sprints, I0 to I6. Nothing is
-built yet: it waits for your approval, and closes only after Phase 11's laptop gates do.
+tracker, Jira story ids, Jira, Confluence and Wiki loaders) and everything from the roadmap's Phases 9
+to 11 not built yet (its Phase 10's Gen AI features and AI evaluation, the notification email
+baseline, and five Phase 11 pieces), in ten sprints, I0 to I9. Nothing is built yet: it waits for
+your approval, and closes only after Phase 11's laptop gates do.
 
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 

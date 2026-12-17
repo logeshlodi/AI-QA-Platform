@@ -12,8 +12,10 @@ editor extension, one dashboard for several projects).
 ## Where this phase comes from
 
 The enhancement roadmap (30 Nov 2026) calls its Phase 12 "Integrations, delivery and enterprise
-features" (6 to 7 days, v4.0). Three items that Phase 11 sent here are added to it
-([agentic-plan.md](agentic-plan.md)):
+features" (6 to 7 days, v4.0). On your word of 17 Dec, everything the roadmap's Phases 9 to 11 asked
+for that is not built yet is added to it, so nothing is left behind: three items Phase 11 sent here
+([agentic-plan.md](agentic-plan.md)), the roadmap's Phase 10 that was never built, one Phase 9 check
+and five Phase 11 pieces. The roadmap's Phase 12 items come first:
 
 | Item                                                                              | Source                      | Sprint |
 | --------------------------------------------------------------------------------- | --------------------------- | ------ |
@@ -32,11 +34,48 @@ features" (6 to 7 days, v4.0). Three items that Phase 11 sent here are added to 
 | Interactive wizard: `aiqa init`                                                   | Roadmap [B: Dev experience] | I5     |
 | VS Code extension: run, triage and heal from the editor through the MCP server    | Roadmap [B: Dev experience] | I5     |
 
+### Carried in from the roadmap's Phases 9 to 11
+
+Each roadmap line from Phases 9 to 11 was checked against the code on `main` (17 Dec). These are
+the ones not built, or built only in part:
+
+| Item (what is missing today)                                                         | Roadmap phase | Sprint |
+| ------------------------------------------------------------------------------------ | ------------- | ------ |
+| Notification emails compared with a baseline, like the PDF report and exports are    | 9             | I3     |
+| Test cases from a story (the requirement agent writes conditions, not test cases)    | 10            | I6     |
+| SQL validation generator: queries that check what a test wrote to Postgres           | 10            | I6     |
+| Jira story generator: a bug or gap written as a story with acceptance criteria       | 10            | I6     |
+| Pull request review agent in GitHub Actions (`agents review` exists, no workflow)    | 10            | I6     |
+| Hosted providers: OpenAI, Azure OpenAI, Anthropic, Gemini (only Ollama and the       | 10            | I6     |
+| OpenAI-compatible switch exist), with cost per call; keys optional                   |               |        |
+| Hallucination checks for every agent (today only the reporter and requirement agent) | 10            | I7     |
+| Prompt regression: the nightly eval compared with the last prompt version            | 10            | I7     |
+| Token and cost dashboard (tokens are recorded per task; no dashboard, no cost)       | 10            | I7     |
+| `aiqa agents compare-models`: the evals on two models side by side                   | 10            | I7     |
+| Faster judge measured: thinking off, under 20 minutes, calibration re-checked        | 10            | I7     |
+| Agent quality trends: judged score per agent per night (task trends exist)           | 10            | I7     |
+| Playwright healer comparison (their side of the healing task not run)                | 10            | I7     |
+| Benchmark figures in the KPI page: healing success, triage time, flaky reduction     | 10            | I7     |
+| Every agent exposed as an MCP tool (10 tools today, mostly read-only)                | 11            | I8     |
+| `aiqa automate` runs the other browsers once Chromium is green (Chromium only today) | 11            | I8     |
+| The web app shows each automate request moving through the steps live                | 11            | I8     |
+| Approval opens a branch and a pull request (today a local branch and patch)          | 11            | I8     |
+| `aiqa rag ingest` and `aiqa rag query` as the roadmap names them (today index, ask)  | 11            | I8     |
+
+Already built and not repeated: from Phase 10, the story parser, prompt versioning, the prompt
+library, the guardrails and the thinking-off switch (Sprint A0), and risk prediction (`aiqa select`
+already scores each spec by how the change reaches it, its failure rate and its flakiness, and runs
+the riskiest first); from Phase 9, the token matrix and
+the PDF report and export baselines. The roadmap doc's Phase 11 ticks are out of date: the rest of
+its Phase 11 is on `main` and waits only for the laptop runs below. The PDF books in Phase 9's
+baseline line do not exist yet; their baseline test comes with the learning track that makes them.
+
 The roadmap's gate is kept as the phase's gate: **one bug filed in Jira from a failing run, one Slack
 message, one image on GHCR**, with every pipeline green on the closing commit.
 
-The roadmap's Phase 10 ("Gen AI features and AI evaluation") is still not built, apart from the
-foundations Sprint A0 took. It is not part of this phase; see [Open questions](#open-questions-for-you).
+Sprints I6 and I7 add to that gate: the PR review agent comments on a real pull
+request, prompt regression fails the nightly on a planted drop, and the token and cost dashboard
+shows a night of runs.
 
 ## Rules this phase keeps
 
@@ -87,13 +126,20 @@ What in Phase 12 leans on those runs:
   touch, so the two can run in either order.
 - **I3's release check** uses the Release agent's rules path, not its model, so it does not wait on
   A2's eval.
-- **I6 (closing Phase 12)** waits for Phase 11 to be closed first.
+- **I7's evaluation work** reads the same eval results the A2 and A6 runs write. The faster judge
+  and prompt regression come in switched off, so the A2 and A6 numbers are measured with today's
+  judge; the faster judge becomes the default only after its calibration is re-checked on the
+  laptop, once Phase 11 is closed.
+- **I8's other browsers and pull request approval** are added beside A4's Chromium-first pipeline,
+  off by default, so A4's 15-of-20 gate is measured on the pipeline as it is.
+- **I9 (closing Phase 12)** waits for Phase 11 to be closed first.
 
 ## Sprints
 
 Each sprint lists what it delivers, one pull request per bullet unless it says otherwise, and the
-gate that closes it. Days are working days; the roadmap's 6 to 7 grows to about 9 to 11 with the
-three items from Phase 11.
+gate that closes it. Days are working days; the roadmap's 6 to 7 grows to about 17 to 20 with what
+was carried in. I0 to I5 are the integrations; I6 to I8 are the carried-in work and can go before,
+between or after them once I0 is merged.
 
 ### I0. Foundations (1 day)
 
@@ -162,8 +208,12 @@ laptop, a sprint pulled from your Jira site and the hook's report on one real co
 - **A release readiness page** in the web app (`/release`) with the same result, gate by gate, with
   links to the evidence.
 
-Gate: **one Slack message** from a real failing run (and an email in Mailpit in CI); `aiqa release
-check` exits 1 on a planted red gate in a unit test and 0 on `main`.
+- **The notification email compared with a baseline** (Phase 9's last doc-compare line): the email
+  test reads the message from Mailpit and checks it against a stored baseline, as the PDF report and
+  the exports already are.
+
+Gate: **one Slack message** from a real failing run (and an email in Mailpit in CI, matching its
+baseline); `aiqa release check` exits 1 on a planted red gate in a unit test and 0 on `main`.
 
 ### I4. Delivery (2 days)
 
@@ -205,22 +255,96 @@ Gate: two products side by side in the web app with seeded runs (end-to-end test
 `aiqa init` scaffolds a project that passes its own smoke test in CI; the extension's integration
 tests pass in CI with VS Code's test runner, and you try it once on the laptop.
 
-### I6. Proof and learning (1 day)
+### I6. Gen AI features carried from the roadmap's Phase 10 (3 days)
+
+- **Test cases from a story:** `aiqa agents testcases <story>` turns a story (the A0 parser's output)
+  into structured test cases (preconditions, steps, data, expected results), the same shape
+  `aiqa automate` reads, so a story can go straight to the planner and generator. Rules first: one
+  case per acceptance criterion and per condition the requirement agent lists; the model only words
+  them.
+- **SQL validation generator:** `aiqa agents sql <spec>` reads what a data test writes and proposes
+  `SELECT` queries that check it in Postgres; the queries run in the data suites. Read-only by rule:
+  anything but a single `SELECT` is refused before it reaches the database.
+- **Jira story generator:** a bug report or a coverage gap written as a story with acceptance
+  criteria, in the Gherkin the story parser reads back. Written as Markdown; with I1 merged it can be
+  filed in Jira with `--send`.
+- **Pull request review agent in GitHub Actions:** a `pr-review.yml` workflow runs the existing
+  `aiqa agents review --base origin/main --markdown` on the pull request's diff (rules only in CI, no
+  model) and keeps one comment on the pull request up to date. Pull requests from forks get no
+  comment, since they have no write token.
+- **Hosted providers behind the existing switch:** OpenAI, Azure OpenAI, Anthropic and Gemini, with
+  structured output, streaming, retries, timeouts and the cost of each call. Ollama stays the default;
+  each provider is used only when its key is set, every call goes through the A0 guardrails (PII
+  masked, budgets), and CI tests them against recorded responses only.
+
+Gate: the PR review agent comments on a real pull request in this repository; test cases from
+`docs/examples/sort-products.feature` match a labelled set; the SQL check catches a planted wrong
+write; a hosted call works with your key if you choose to set one.
+
+### I7. AI evaluation carried from the roadmap's Phase 10 (3 days)
+
+- **Hallucination checks for every agent:** the reporter's check (numbers not in the input),
+  generalised to names, numbers and selectors, run on every agent's output before it is used, with
+  the count in each eval.
+- **Prompt regression:** the nightly eval compares each prompt's scores with its last version's
+  (prompt ids and versions are already recorded) and fails on a drop beyond the gate. Off until
+  Phase 11 is closed, then on in the agents nightly.
+- **Token and cost dashboard:** tokens per agent per night on the agents page, and what the same runs
+  would cost on each hosted model, from a price list kept in the repository with its date.
+- **`aiqa agents compare-models <a> <b>`:** the agent evals on two models side by side, in one
+  Markdown report.
+- **Faster judge measured:** the judge with thinking off and a shorter prompt behind `--fast`, timed
+  (the goal is under 20 minutes) and checked against the labelled calibration set; the generator's
+  thinking-off run on `qwen3:8b` and the sign-in fix re-checked. Laptop runs.
+- **Agent quality trends:** the judged score per agent per night on the agents page, with the gate
+  line; a drop of more than 0.5 marks the Jenkins and Azure DevOps builds unstable.
+- **Playwright healer comparison completed:** a prepared script for you to run their healer in
+  Claude Code on the same broken page object; `docs/agents-vs-playwright.md` gets its last row.
+- **Benchmark figures in the KPI page:** healing success rate, average triage time and flaky
+  reduction since quarantine.
+
+Gate: prompt regression fails the nightly on a planted drop and passes without it; the cost
+dashboard and the per-agent trend show a night of runs; the healer row is filled in.
+
+### I8. Phase 11 pieces still missing (2 days)
+
+- **Every agent as an MCP tool:** the planner, generator, healer, reviewer, requirement, bug, release
+  and automate agents join the 10 tools the MCP server has. Tools that write (a spec, a patch, a
+  filed bug) return a dry run unless the caller passes the approval, as the CLI does.
+- **Other browsers once green:** `aiqa automate --run --browsers all` runs Firefox and WebKit after
+  the Chromium run passes, and the evidence pack shows each.
+- **Live progress in the web app:** the automate page and the workflow page update step by step
+  while a request runs (server-sent events from the run log the workflow already writes).
+- **Approval opens a pull request:** `aiqa automate-approve --pr` pushes the branch and opens a pull
+  request with the evidence pack as its body, using `GITHUB_TOKEN`. The local branch and patch stay
+  the default; this is Phase 11's second open question, and it waits for your answer.
+- **`aiqa rag ingest` and `aiqa rag query`** as names for the existing `index` and `ask`, so the
+  roadmap's commands work.
+
+Gate: the MCP inspector lists and runs every agent; one automate request passes in all three
+browsers; the web page shows a run's steps as they happen.
+
+### I9. Proof and learning (1 to 2 days)
 
 - Learning guide 16, "Integrations and delivery for testers"; about 25 interview questions under a new
   `integrations` quiz topic; rows in `testing-types.md` and `features.md`; `docs/architecture`
   updated with an integrations page and diagram.
+- Guide 13, "Testing AI features", extended with the I6 and I7 work, with quiz questions under the
+  existing AI topics.
 - ADR 0022: one adapter interface, dry-run first, hosts from settings, recorded responses in CI.
-- The roadmap doc's Phase 12 tasks ticked.
+  ADR 0023: hosted providers behind the switch, keys optional, cost per call.
+- The roadmap doc's Phase 10, 11 and 12 tasks ticked to match the code.
 - Phase 12 closed in `STATUS.md`, after Phase 11 is closed.
 
 Gate (the roadmap's): one bug filed in Jira from a failing run, one Slack message, one image on GHCR,
-and every pipeline green on the closing commit.
+the PR review comment and a prompt-regression failure on a planted drop, and every pipeline green on
+the closing commit.
 
 ## Pull requests
 
-About 20, each based on `main`. The order inside a sprint is the order below; sprints I3, I4 and I5
-do not depend on I1 or I2 and can go in any order once I0 is merged.
+About 38, each based on `main`. The order inside a sprint is the order below; sprints I3 to I8 do
+not depend on I1 or I2 and can go in any order once I0 is merged (I6's Jira filing and I7's cost
+figures use I1 and I6 when they are there).
 
 | Sprint | Pull requests                                                                                   |
 | ------ | ----------------------------------------------------------------------------------------------- |
@@ -231,11 +355,15 @@ do not depend on I1 or I2 and can go in any order once I0 is merged.
 | I3     | 9. notifiers · 10. wired into the three CI systems · 11. `aiqa release check` and `/release`    |
 | I4     | 12. GHCR images, signed · 13. GitHub Packages and the consumer repo · 14. GitLab · 15. previews |
 | I5     | 16. several products · 17. `aiqa init` · 18. VS Code extension                                  |
-| I6     | 19. guide, quiz, ADR, architecture · 20. Phase 12 closed in `STATUS.md`                         |
+| I6     | 19. test cases from a story · 20. SQL check · 21. Jira story · 22. PR review · 23. providers    |
+| I7     | 24. hallucination checks · 25. prompt regression · 26. cost dashboard · 27. compare-models      |
+|        | · 28. faster judge · 29. quality trends · 30. healer comparison · 31. KPI benchmarks            |
+| I8     | 32. agents as MCP tools · 33. other browsers · 34. live progress · 35. `--pr` · 36. rag names   |
+| I9     | 37. guides, quiz, ADRs, architecture · 38. Phase 12 closed in `STATUS.md`                       |
 
 ## What you need to set up
 
-Nothing here costs money. Each item is needed only for the sprint named; everything else runs with
+Nothing here costs money unless you choose to set a hosted model key in I6. Each item is needed only for the sprint named; everything else runs with
 recorded responses.
 
 | Sprint | What                                                                                                 | Stored as                                        |
@@ -248,10 +376,12 @@ recorded responses.
 | I4     | GHCR and GitHub Packages need no new secret (the workflow's own token, with `packages: write`)       | Workflow permissions                             |
 | I4     | A new repository for the sample consumer, and a token that can read packages                         | Your call: a private repo under your account     |
 | I4     | A free gitlab.com account and a project for the pipeline (gitlab.com may ask you to verify it first) | Your account                                     |
+| I6     | Hosted model keys, only if you want them: each is optional and paid by use with its provider         | `OPENAI_API_KEY` and the like, never in CI       |
 
 On the laptop: the real Jira and Azure Boards calls (I1), `aiqa jira login` against Windows Credential
 Manager and the hook on a real commit (I2), the Jenkins and Azure DevOps notifications (I3), and one
-try of the VS Code extension (I5).
+try of the VS Code extension (I5), the faster judge, model comparison and healer comparison (I7),
+and the three-browser automate run (I8).
 
 ## Tools
 
@@ -267,6 +397,9 @@ try of the VS Code extension (I5).
 | Package publishing           | Changesets, already in the repository                                      | MIT        |
 | `aiqa init` questions        | Node's own `readline/promises` (no new package)                            | (built in) |
 | VS Code extension            | `@types/vscode`, `@vscode/test-electron`, `@vscode/vsce`                   | MIT        |
+| Hosted providers             | Their HTTP APIs through Node's own `fetch` (no vendor SDKs)                | (built in) |
+| Pull request comment         | `actions/github-script`                                                    | MIT        |
+| Live progress                | Server-sent events from Next.js route handlers                             | (built in) |
 
 ## CI
 
@@ -281,17 +414,19 @@ try of the VS Code extension (I5).
 | Signed images and packages                               | `release.yml` on a version tag                             |
 | Preview environment                                      | `kubernetes.yml` on pull requests that change the services |
 | GitLab pipeline                                          | gitlab.com, run once by hand                               |
+| PR review comment                                        | `pr-review.yml` on every pull request                      |
+| Generators, hallucination checks, providers              | Every push, recorded responses                             |
+| Prompt regression, quality trends, cost                  | Agents nightly (Jenkins and Azure DevOps)                  |
+| Agents as MCP tools, live progress                       | Every push; three browsers in the nightly                  |
 
 ## Open questions for you
 
 1. **Start beside Phase 11's laptop runs?** The plan starts I0 now and keeps every Phase 11 measure
    untouched, as Phase 11 did beside Phase 10. The other choice is to finish the laptop runs first.
-2. **The roadmap's Phase 10** (Gen AI features and AI evaluation: the pull request review agent, risk
-   prediction, hallucination checks, prompt regression, the token and cost dashboard, model
-   comparison, the faster judge and the rest) is still waiting. The suggestion is to build it as
-   Phase 13 and move the roadmap's portfolio phase to Phase 14, so the portfolio shows it.
+2. **Approval opening a pull request (I8).** Phase 11 kept local branches and patches with no token in
+   the agents. Should `--pr` be built, off by default, or left out?
 3. **Which accounts you have:** a Jira Cloud site, a Slack workspace, a Microsoft 365 account for
-   Teams, a gitlab.com account. Anything you do not have stays on recorded responses.
+   Teams, a gitlab.com account, and any hosted model key you want to try (none is needed). Anything you do not have stays on recorded responses.
 4. **The consumer repository and image visibility:** a new private repository under your account for
    the consumer, and whether the GHCR images and packages stay private or are made public. Making
    them public is yours to do.
