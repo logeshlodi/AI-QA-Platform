@@ -114,6 +114,10 @@ catalog:
   '@modelcontextprotocol/server': 2.5.0
   '@modelcontextprotocol/client': 2.5.0
   '@playwright/mcp': 0.0.87
+  # Sprint A6's comparison only (packages/langgraph-compare): LangGraph.js runs the same failure-to-bug
+  # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
+  '@langchain/langgraph': 1.8.1
+  '@langchain/core': 1.5.5
 
   # Web app (apps/web) and its shared components (packages/dashboard)
   'next': 16.5.1

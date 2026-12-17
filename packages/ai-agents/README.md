@@ -116,7 +116,8 @@ for a product failure, the bug agent (`src/evals/tasks.ts`). Each task is scored
 
 The gate is 80 % of the tasks ending right. `--record` saves the scores as suite `agents`, and the
 web app's agents page charts them. The scoring takes any runtime's run log, so the LangGraph.js
-comparison is scored by the same cases.
+comparison ([`packages/langgraph-compare`](../langgraph-compare/README.md), `pnpm agents:compare`) is
+scored by the same cases.
 
 ```bash
 npx pnpm aiqa agents eval tasks --record

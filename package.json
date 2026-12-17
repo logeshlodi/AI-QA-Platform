@@ -83,6 +83,7 @@
     "agents:eval": "tsx packages/cli/src/bin.ts agents eval triage",
     "mcp:smoke": "node packages/mcp-server/scripts/smoke.mjs",
     "agents:eval:all": "tsx packages/cli/src/bin.ts agents eval all --record",
+    "agents:compare": "tsx packages/langgraph-compare/src/bin.ts",
     "rag:spike": "node scripts/rag/spike.mjs",
     "rag:eval": "tsx packages/cli/src/bin.ts rag eval",
     "web": "pnpm --filter @aiqa/web dev",
