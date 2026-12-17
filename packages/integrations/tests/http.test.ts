@@ -41,7 +41,7 @@ describe('IntegrationClient', () => {
   it('refuses a configured host when the allow-list given to the client leaves it out', async () => {
     const client = new IntegrationClient(settings.jira!, { allowedHosts: ['hooks.slack.com'] });
     await expect(client.request({ method: 'GET', path: '/rest/api/3/myself' }, z.unknown())).rejects.toThrow(
-      /shop\.atlassian\.net/,
+      'shop.atlassian.net',
     );
   });
 

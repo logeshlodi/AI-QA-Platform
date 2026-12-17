@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -50,10 +50,14 @@ export interface ReplayServer {
 /** Every recording in a folder (and its subfolders): each .json file holds one or a list. */
 export function loadRecordings(dir: string): Recording[] {
   const out: Recording[] = [];
-  for (const entry of readdirSync(dir).sort((a, b) => a.localeCompare(b, 'en'))) {
-    const file = path.join(dir, entry);
-    if (statSync(file).isDirectory()) out.push(...loadRecordings(file));
-    else if (entry.endsWith('.json')) {
+  // The entry's type comes with the listing, so there is no separate check that could go stale.
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name.localeCompare(b.name, 'en'),
+  );
+  for (const entry of entries) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...loadRecordings(file));
+    else if (entry.isFile() && entry.name.endsWith('.json')) {
       const raw: unknown = JSON.parse(readFileSync(file, 'utf8'));
       const result = z.array(recordingSchema).safeParse(Array.isArray(raw) ? raw : [raw]);
       if (!result.success)
