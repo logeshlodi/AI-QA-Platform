@@ -6,6 +6,7 @@ import {
   IntegrationHttpError,
   allowedHosts,
   emailSettings,
+  isAddress,
   formatNotification,
   integrationSettings,
   loadRecordings,
@@ -159,6 +160,24 @@ describe('e-mail', () => {
     expect(() => emailSettings(parseEnv({ NOTIFY_EMAIL_TO: 'qa@example.test, nobody' }))).toThrow(
       ConfigError,
     );
+  });
+
+  it('checks addresses in time linear in their length, whatever they hold', () => {
+    for (const ok of ['qa@example.test', 'a.b+c@mail.example.co.uk']) expect(isAddress(ok)).toBe(true);
+    for (const bad of [
+      'nobody',
+      '@example.test',
+      'qa@example',
+      'qa@.test',
+      'qa@test.',
+      'a@b@c.d',
+      'q a@x.y',
+      '<q@x.y>',
+    ])
+      expect(isAddress(bad)).toBe(false);
+    const started = Date.now();
+    expect(isAddress(`!@!.${'!.'.repeat(50_000)}`)).toBe(false); // ends in a dot
+    expect(Date.now() - started).toBeLessThan(100);
   });
 
   it('builds the same message as text and as escaped HTML', () => {
