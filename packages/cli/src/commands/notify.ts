@@ -20,6 +20,8 @@ export interface NotifyFlags {
   to?: string;
   onlyFailures?: boolean;
   reportUrl?: string;
+  /** Only runs that started at or after this (ISO time, or milliseconds): this CI build's runs. */
+  since?: string;
   send?: boolean;
 }
 
@@ -127,13 +129,63 @@ export function formatResults(results: readonly ChannelResult[]): string {
     .join('\n\n');
 }
 
+/** The variables `aiqa notify` reads; a CI system passes them even when they are not set. */
+export const NOTIFY_VARIABLES = [
+  'SLACK_WEBHOOK_URL',
+  'TEAMS_WEBHOOK_URL',
+  'NOTIFY_EMAIL_TO',
+  'SMTP_URL',
+  'MAIL_FROM',
+] as const;
+
+/**
+ * The environment with the notifiers' unset secrets taken out: GitHub Actions passes a missing
+ * secret as an empty string, and Azure DevOps passes a missing variable as its own name, `$(NAME)`.
+ * Either would otherwise be read as a webhook URL that is not valid.
+ */
+export function notifyEnv(source: NodeJS.ProcessEnv = process.env): Record<string, string | undefined> {
+  const env: Record<string, string | undefined> = { ...source };
+  for (const name of NOTIFY_VARIABLES) {
+    const value = env[name]?.trim();
+    if (!value || /^\$\([\w.]+\)$/.test(value)) delete env[name];
+  }
+  return env;
+}
+
+/** --since as a time: an ISO date, or milliseconds since 1970 (Jenkins' build start). */
+export function parseSince(since?: string): number | undefined {
+  if (!since) return undefined;
+  const at = /^\d+$/.test(since) ? Number(since) : Date.parse(since);
+  if (Number.isNaN(at))
+    throw new ConfigError(`--since: ${since} is not a time (an ISO date or milliseconds).`);
+  return at;
+}
+
 export async function runNotify(flags: NotifyFlags, runs: readonly StoredRun[], env: Env): Promise<string> {
   const channels = parseChannels(flags.to);
-  const run = buildNotifyRun(runs, { suite: flags.suite, reportUrl: flags.reportUrl ?? ciRunUrl() });
-  if (!run)
-    return flags.suite
-      ? `No recorded run of the ${flags.suite} suite, so nothing to say. Run it with AIQA_HISTORY=${flags.suite} first.`
-      : 'No runs recorded, so nothing to say. Run "pnpm test:api" or "pnpm test:ui" first.';
-  const results = await notify(run, { env, channels, onlyFailures: flags.onlyFailures, send: flags.send });
-  return formatResults(results);
+  const since = parseSince(flags.since);
+  const recent = since === undefined ? runs : runs.filter((r) => Date.parse(r.run.startedAt) >= since);
+  const suites = flags.suite
+    ?.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean) ?? [undefined];
+  const reportUrl = flags.reportUrl ?? ciRunUrl();
+  const out: string[] = [];
+  for (const suite of suites) {
+    const run = buildNotifyRun(runs, { suite, reportUrl });
+    const latestIsRecent =
+      run && recent.some((r) => r.run.suite === run.suite && r.run.startedAt === run.startedAt);
+    if (!run || !latestIsRecent) {
+      const when = since === undefined ? '' : ' in this build';
+      out.push(
+        suite
+          ? `${suite}: no recorded run${when}, so nothing to say.`
+          : `No runs recorded${when}, so nothing to say. Run "pnpm test:api" or "pnpm test:ui" first.`,
+      );
+      continue;
+    }
+    const results = await notify(run, { env, channels, onlyFailures: flags.onlyFailures, send: flags.send });
+    out.push(suites.length > 1 ? `${run.suite}:\n${formatResults(results)}` : formatResults(results));
+  }
+  return out.join('\n\n');
 }

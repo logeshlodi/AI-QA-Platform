@@ -402,6 +402,8 @@ pipeline {
               aiqa("history --suite ${suite} --limit 7", true)
             }
             aiqa('perf', true)
+            // Phase 12, I3: each eval suite this build recorded, as one message to Slack and Teams.
+            notifyNightly('agents,agents-quality,kit-evals,rag')
             // The agent evals and their judged quality as an Allure report (they need a model, so they
             // run here and not in GitHub's CI), with its history kept in this job's workspace.
             bat(returnStatus: true, script: 'node_modules\\.bin\\pnpm.cmd report:allure')
@@ -412,6 +414,27 @@ pipeline {
       }
       archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, .aiqa/automate-eval/**, .aiqa/runs/nightly-*/**, reports/allure/report/**, reports/allure/summary.md'
     }
+  }
+}
+
+// The nightly summary (aiqa notify) to every channel whose credential exists: Secret text credentials
+// "aiqa-slack-webhook" and "aiqa-teams-webhook" (Manage Jenkins > Credentials). A missing one only
+// leaves that channel out; NOTIFY_EMAIL_TO and SMTP_URL from the agent's environment add e-mail.
+def notifyNightly(String suites) {
+  def bindings = []
+  for (pair in [['aiqa-slack-webhook', 'SLACK_WEBHOOK_URL'], ['aiqa-teams-webhook', 'TEAMS_WEBHOOK_URL']]) {
+    try {
+      withCredentials([string(credentialsId: pair[0], variable: pair[1])]) { bindings << pair }
+    } catch (err) {
+      echo "No ${pair[0]} credential, so no ${pair[1] == 'SLACK_WEBHOOK_URL' ? 'Slack' : 'Teams'} message."
+    }
+  }
+  def credentials = []
+  for (pair in bindings) {
+    credentials << string(credentialsId: pair[0], variable: pair[1])
+  }
+  withCredentials(credentials) {
+    aiqa("notify --suite ${suites} --since ${currentBuild.startTimeInMillis} --send", true)
   }
 }
 

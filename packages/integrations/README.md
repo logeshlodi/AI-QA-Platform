@@ -156,6 +156,10 @@ is `--report-url`, or the CI run's page on GitHub Actions, Jenkins and Azure Dev
   STARTTLS, which is required), and its password is masked when printed.
 - A channel that is not configured is skipped and named, so the same step in a fork or a pull
   request without the secrets sends nothing and passes.
+- In CI it runs in three places: GitHub Actions' API, UI and data jobs on failure (`main` and the
+  nightly), the Azure DevOps Windows nightly, and the Jenkins agents nightly. `--since` keeps each to
+  the runs its own build recorded, and an empty secret (GitHub) or an unexpanded `$(NAME)` (Azure
+  DevOps) counts as not set. Setup: each CI folder's README under `infrastructure/`.
 
 ## Knowledge for the index: Jira, Confluence and the GitHub Wiki
 
