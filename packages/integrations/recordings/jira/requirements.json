@@ -1,0 +1,27 @@
+[
+  {
+    "name": "requirements: the stories in a sprint",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/search/jql",
+      "query": {
+        "jql": "sprint = 12 AND issuetype not in subTaskIssueTypes() ORDER BY rank",
+        "fields": "summary"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "issues": [
+          {
+            "id": "10012",
+            "key": "SHOP-12",
+            "self": "https://your-domain.atlassian.net/rest/api/3/issue/10012",
+            "fields": { "summary": "Cart badge shows the number of items" }
+          }
+        ],
+        "isLast": true
+      }
+    }
+  }
+]
