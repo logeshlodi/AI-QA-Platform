@@ -17,7 +17,7 @@ import {
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
 import { publishResults, RESULT_TARGETS, resultsAdapter, type PublishFlags } from './commands/results';
-import { runNotify, type NotifyFlags } from './commands/notify';
+import { notifyEnv, runNotify, type NotifyFlags } from './commands/notify';
 import {
   BUG_TRACKERS,
   bugTracker,
@@ -240,7 +240,7 @@ import {
   type TaskScore,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
-import { loadEnv, resetEnvCache } from '@aiqa/shared';
+import { loadEnv, parseEnv, resetEnvCache } from '@aiqa/shared';
 import {
   formatCoverage,
   LEVELS,
@@ -3076,14 +3076,18 @@ results
 program
   .command('notify')
   .description("send the latest recorded run's summary to Slack, Teams and e-mail (a dry run unless --send)")
-  .option('--suite <name>', 'the suite whose latest run is sent (default: the latest run of any suite)')
+  .option(
+    '--suite <names>',
+    'the suites whose latest runs are sent, comma separated, one message each (default: the latest run)',
+  )
   .option('--to <channels>', 'slack, teams and email, comma separated (default: every configured one)')
   .option('--only-failures', 'send nothing when the run passed (for a CI step on failure)')
   .option('--report-url <url>', "where the report is; defaults to the CI run's page")
+  .option('--since <time>', "only runs that started since then: this build's start (ISO time or ms)")
   .option('--history <dir>', 'the run history folder', HISTORY_DIR)
   .option('--send', 'send it; without this each message is printed and nothing is sent')
   .action(async (opts: NotifyFlags & { history: string }) => {
-    console.log(await runNotify(opts, loadRuns(opts.history, 200), loadEnv()));
+    console.log(await runNotify(opts, loadRuns(opts.history, 200), parseEnv(notifyEnv())));
   });
 
 // Jira requirements memory (Phase 12, I2): stories and their acceptance criteria on this machine,
