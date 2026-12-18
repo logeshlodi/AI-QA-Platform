@@ -129,7 +129,7 @@ describe('JiraTracker writes', () => {
       labels: ['aiqa'],
       priority: { name: 'High' },
     });
-    expect(outcome.request.then?.map((r) => r.url)).toEqual([
+    expect(outcome.request.followedBy?.map((r) => r.url)).toEqual([
       `${server!.url}/rest/api/3/issue/NEW/attachments`,
       `${server!.url}/rest/api/3/issueLink`,
     ]);

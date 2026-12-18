@@ -39,7 +39,7 @@ export interface PlannedRequest {
   /** The files a multipart request would send, by name. */
   files?: string[];
   /** Requests that would follow this one (attachments, a link), when an adapter knows them. */
-  then?: PlannedRequest[];
+  followedBy?: PlannedRequest[];
 }
 
 export type Outcome<T> = { sent: false; request: PlannedRequest } | { sent: true; status: number; data: T };
@@ -147,13 +147,7 @@ export class IntegrationClient {
     const response = await doFetch(url, {
       method: request.method,
       headers: this.headers(request),
-      body: request.files
-        ? await formData(request.files)
-        : request.upload
-          ? new Uint8Array(await readFile(path.resolve(request.upload.path)))
-          : request.body === undefined
-            ? undefined
-            : JSON.stringify(request.body),
+      body: await requestBody(request),
       redirect: 'manual',
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 30_000),
     });
@@ -194,6 +188,12 @@ export class IntegrationClient {
   }
 }
 
+async function requestBody(request: IntegrationRequest): Promise<BodyInit | undefined> {
+  if (request.files) return formData(request.files);
+  if (request.upload) return new Uint8Array(await readFile(path.resolve(request.upload.path)));
+  return request.body === undefined ? undefined : JSON.stringify(request.body);
+}
+
 async function formData(files: NonNullable<IntegrationRequest['files']>): Promise<FormData> {
   const form = new FormData();
   for (const file of files) {
@@ -205,7 +205,7 @@ async function formData(files: NonNullable<IntegrationRequest['files']>): Promis
 
 /** What a dry run prints: the request, secrets masked, and how to send it. */
 export function formatDryRun(request: PlannedRequest): string {
-  const then = (request.then ?? []).flatMap((next) => [
+  const following = (request.followedBy ?? []).flatMap((next) => [
     '',
     'Then:',
     ...describe(next).map((line) => `  ${line}`),
@@ -213,11 +213,11 @@ export function formatDryRun(request: PlannedRequest): string {
   return [
     `Dry run, nothing sent to ${request.service} (add --send to send it):`,
     ...describe(request),
-    ...then,
+    ...following,
   ].join('\n');
 }
 
-function describe(request: Omit<PlannedRequest, 'then'>): string[] {
+function describe(request: Omit<PlannedRequest, 'followedBy'>): string[] {
   const headers = Object.entries(request.headers).map(([k, v]) => `${k}: ${v}`);
   const body = request.body === undefined ? [] : ['', JSON.stringify(request.body, null, 2)];
   const files = request.files?.length ? ['', `Files: ${request.files.join(', ')}`] : [];

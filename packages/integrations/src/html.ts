@@ -1,3 +1,5 @@
+import { headingOf, itemText, listKind, paragraphs } from './text';
+
 /**
  * HTML, the rich text Azure Boards keeps in a work item's description, acceptance criteria and repro
  * steps, turned into plain text for the agents and back for what the platform writes. Reading walks
@@ -27,63 +29,64 @@ function decode(text: string): string {
 
 const BREAK_BLOCKS = new Set(['p', 'div', 'table', 'tr', 'blockquote', 'pre', 'section', 'article']);
 const SKIPPED = new Set(['script', 'style', 'head', 'title']);
+const ITEM_LINE = /^\s*(?:-|\d+\.) /;
 
-/** Plain text from an HTML fragment: paragraphs and divs on their own lines, lists keep markers. */
-export function htmlToText(html: string | null | undefined): string {
-  if (!html) return '';
-  const out: string[] = [];
-  const lists: { ordered: boolean; next: number }[] = [];
+/** Walks an HTML fragment's tags once, writing text with the line breaks the tags imply. */
+class HtmlReader {
+  private readonly out: string[] = [];
+  private readonly lists: { ordered: boolean; next: number }[] = [];
   // Right after a list marker, a paragraph or div opening the item's text adds no line break.
-  let itemStart = false;
-  let i = 0;
-  while (i < html.length) {
-    const lt = html.indexOf('<', i);
-    const end = lt < 0 ? html.length : lt;
-    if (end > i) {
-      const text = decode(html.slice(i, end)).replace(/\s+/g, ' ');
-      if (text.trim()) itemStart = false;
-      out.push(itemStart ? text.trimStart() : text);
-    }
-    if (lt < 0) break;
-    const gt = html.indexOf('>', lt);
-    // An unclosed tag at the end is dropped with everything after it.
-    if (gt < 0) break;
-    i = gt + 1;
-    const tag = /^<\s*(\/?)\s*([a-z][a-z0-9]*)/i.exec(html.slice(lt, gt + 1));
-    if (!tag) continue;
-    const closing = tag[1] === '/';
-    const name = (tag[2] as string).toLowerCase();
-    if (SKIPPED.has(name) && !closing) {
-      const close = html.toLowerCase().indexOf(`</${name}`, i);
-      i = close < 0 ? html.length : close;
-      continue;
-    }
-    if (name === 'br') out.push('\n');
-    else if (/^h[1-6]$/.test(name)) out.push(closing ? '\n\n' : `\n\n${'#'.repeat(Number(name[1]))} `);
-    else if (name === 'ul' || name === 'ol') {
-      if (closing) lists.pop();
-      else lists.push({ ordered: name === 'ol', next: 1 });
-      out.push('\n');
-    } else if (name === 'li' && !closing) {
-      const list = lists.at(-1);
-      const marker = list?.ordered ? `${list.next++}. ` : '- ';
-      out.push(`\n${'  '.repeat(Math.max(0, lists.length - 1))}${marker}`);
-      itemStart = true;
-    } else if (name === 'td' || name === 'th') {
-      if (closing) out.push(' | ');
-    } else if (BREAK_BLOCKS.has(name) && !itemStart) out.push(name === 'p' && !lists.length ? '\n\n' : '\n');
+  private itemStart = false;
+
+  text(raw: string): void {
+    const text = decode(raw).replace(/\s+/g, ' ');
+    if (text.trim()) {
+      this.out.push(this.itemStart ? text.trimStart() : text);
+      this.itemStart = false;
+    } else this.out.push(text);
   }
 
-  const lines = out
-    .join('')
-    .split('\n')
-    .map((line) => {
-      const trimmed = line.replace(/\s*\|\s*$/, '').trimEnd();
-      // A list item keeps its indent; any other line loses the spaces around its tags.
-      return /^\s*(?:-|\d+\.) /.test(trimmed) ? trimmed.replace(/^ (?=\S)/, '') : trimmed.trimStart();
-    });
-  const isItem = (line: string | undefined) => line !== undefined && /^\s*(?:-|\d+\.) /.test(line);
-  // A list stays on consecutive lines even when its items were paragraphs.
+  tag(name: string, closing: boolean): void {
+    if (name === 'br') this.out.push('\n');
+    else if (/^h[1-6]$/.test(name)) this.out.push(closing ? '\n\n' : `\n\n${'#'.repeat(Number(name[1]))} `);
+    else if (name === 'ul' || name === 'ol') this.list(name === 'ol', closing);
+    else if (name === 'li') this.item(closing);
+    else if (name === 'td' || name === 'th') this.out.push(closing ? ' | ' : '');
+    else if (BREAK_BLOCKS.has(name) && !this.itemStart) this.out.push(this.blockBreak(name));
+  }
+
+  private blockBreak(name: string): string {
+    return name === 'p' && !this.lists.length ? '\n\n' : '\n';
+  }
+
+  private list(ordered: boolean, closing: boolean): void {
+    if (closing) this.lists.pop();
+    else this.lists.push({ ordered, next: 1 });
+    this.out.push('\n');
+  }
+
+  private item(closing: boolean): void {
+    if (closing) return;
+    const list = this.lists.at(-1);
+    const marker = list?.ordered ? `${list.next++}. ` : '- ';
+    this.out.push(`\n${'  '.repeat(Math.max(0, this.lists.length - 1))}${marker}`);
+    this.itemStart = true;
+  }
+
+  result(): string {
+    return tidy(this.out.join(''));
+  }
+}
+
+/** Trims each line, drops the blank lines a list's paragraphs leave between its items. */
+function tidy(text: string): string {
+  const lines = text.split('\n').map((line) => {
+    let trimmed = line.trimEnd();
+    if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1).trimEnd();
+    // A list item keeps its indent; any other line loses the spaces around its tags.
+    return ITEM_LINE.test(trimmed) ? trimmed : trimmed.trimStart();
+  });
+  const isItem = (line: string | undefined) => line !== undefined && ITEM_LINE.test(line);
   const kept = lines.filter((line, n) => {
     if (line) return true;
     const before = lines.slice(0, n).findLast(Boolean);
@@ -94,6 +97,32 @@ export function htmlToText(html: string | null | undefined): string {
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/** Plain text from an HTML fragment: paragraphs and divs on their own lines, lists keep markers. */
+export function htmlToText(html: string | null | undefined): string {
+  if (!html) return '';
+  const reader = new HtmlReader();
+  const lower = html.toLowerCase();
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf('<', i);
+    const end = lt < 0 ? html.length : lt;
+    if (end > i) reader.text(html.slice(i, end));
+    const gt = lt < 0 ? -1 : html.indexOf('>', lt);
+    // No tag left, or an unclosed one at the end, which is dropped with everything after it.
+    if (gt < 0) break;
+    i = gt + 1;
+    const tag = /^<\s*(\/?)\s*([a-z][a-z0-9]*)/i.exec(html.slice(lt, gt + 1));
+    if (!tag) continue;
+    const name = (tag[2] as string).toLowerCase();
+    const closing = tag[1] === '/';
+    if (SKIPPED.has(name) && !closing) {
+      const close = lower.indexOf(`</${name}`, i);
+      i = close < 0 ? html.length : close;
+    } else reader.tag(name, closing);
+  }
+  return reader.result();
 }
 
 /** Text with every character HTML gives a meaning to escaped. */
@@ -107,25 +136,19 @@ export function escapeHtml(text: string): string {
  */
 export function textToHtml(value: string): string {
   const out: string[] = [];
-  for (const block of value.replace(/\r\n/g, '\n').split(/\n\s*\n/)) {
-    const lines = block.split('\n').filter((line) => line.trim() !== '');
-    if (!lines.length) continue;
-    const heading = /^(#{1,6})\s+(.*)$/.exec(lines[0]!);
-    if (heading) {
-      const level = heading[1]!.length;
-      out.push(`<h${level}>${escapeHtml(heading[2]!)}</h${level}>`);
-      lines.shift();
-      if (!lines.length) continue;
-    }
-    const bullet = lines.every((l) => /^\s*[-*]\s+/.test(l));
-    const ordered = lines.every((l) => /^\s*\d+[.)]\s+/.test(l));
-    if (bullet || ordered) {
-      const tag = bullet ? 'ul' : 'ol';
-      const marker = bullet ? /^\s*[-*]\s+/ : /^\s*\d+[.)]\s+/;
-      out.push(
-        `<${tag}>${lines.map((l) => `<li>${escapeHtml(l.replace(marker, ''))}</li>`).join('')}</${tag}>`,
-      );
-    } else out.push(`<p>${lines.map(escapeHtml).join('<br>')}</p>`);
+  for (const lines of paragraphs(value)) {
+    const heading = headingOf(lines[0]!);
+    if (heading) out.push(`<h${heading.level}>${escapeHtml(heading.text)}</h${heading.level}>`);
+    const rest = heading ? lines.slice(1) : lines;
+    if (rest.length) out.push(blockToHtml(rest));
   }
   return out.join('');
+}
+
+function blockToHtml(lines: readonly string[]): string {
+  const kind = listKind(lines);
+  if (!kind) return `<p>${lines.map(escapeHtml).join('<br>')}</p>`;
+  const tag = kind === 'bullet' ? 'ul' : 'ol';
+  const items = lines.map((line) => `<li>${escapeHtml(itemText(line))}</li>`).join('');
+  return `<${tag}>${items}</${tag}>`;
 }

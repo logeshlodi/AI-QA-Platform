@@ -135,10 +135,13 @@ export class JiraTracker implements TrackerAdapter {
     });
 
     if (!this.options.send) {
-      const then: PlannedRequest[] = [];
-      if (bug.attachments.length) then.push(this.client.plan(attach('NEW')));
-      if (bug.storyKey) then.push(this.client.plan(this.link('NEW', bug.storyKey)));
-      return { sent: false, request: { ...this.client.plan(create), ...(then.length ? { then } : {}) } };
+      const followedBy: PlannedRequest[] = [];
+      if (bug.attachments.length) followedBy.push(this.client.plan(attach('NEW')));
+      if (bug.storyKey) followedBy.push(this.client.plan(this.link('NEW', bug.storyKey)));
+      return {
+        sent: false,
+        request: { ...this.client.plan(create), ...(followedBy.length ? { followedBy } : {}) },
+      };
     }
 
     const created = await this.client.request(create, createdSchema);

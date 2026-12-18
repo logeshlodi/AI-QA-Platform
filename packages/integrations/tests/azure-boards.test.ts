@@ -130,7 +130,7 @@ describe('AzureBoardsTracker writes', () => {
     );
     const repro = ops.find((o) => o.path === '/fields/Microsoft.VSTS.TCM.ReproSteps')?.value;
     expect(repro).toContain('<h2>Steps to reproduce</h2><ol><li>Open the inventory page</li>');
-    expect(outcome.request.then?.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
+    expect(outcome.request.followedBy?.map((r) => `${r.method} ${new URL(r.url).pathname}`)).toEqual([
       `POST ${PROJECT}/_apis/wit/attachments`,
       `PATCH ${PROJECT}/_apis/wit/workitems/NEW`,
     ]);

@@ -147,24 +147,21 @@ export class AzureBoardsTracker implements TrackerAdapter {
     };
   }
 
+  /** The new bug's fields, and its story link, so a bug is never filed without it. */
+  private bugFields(bug: z.output<typeof bugDraftSchema>): PatchOp[] {
+    const field = (name: string, value: unknown): PatchOp => ({ op: 'add', path: `/fields/${name}`, value });
+    const [severity, priority] = SEVERITY[bug.severity];
+    const ops = [field(FIELD.title, bug.title), field(FIELD.repro, textToHtml(bugText(bug)))];
+    if (this.options.severity !== false)
+      ops.push(field(FIELD.severity, severity), field(FIELD.priority, priority));
+    if (bug.labels.length) ops.push(field(FIELD.tags, bug.labels.join('; ')));
+    if (bug.storyKey) ops.push(this.relation(bug.storyKey));
+    return ops;
+  }
+
   async createBug(draft: BugDraft): Promise<Outcome<IssueRef>> {
     const bug = bugDraftSchema.parse(draft);
-    const [severity, priority] = SEVERITY[bug.severity];
-    const ops: PatchOp[] = [
-      { op: 'add', path: `/fields/${FIELD.title}`, value: bug.title },
-      { op: 'add', path: `/fields/${FIELD.repro}`, value: textToHtml(bugText(bug)) },
-      ...(this.options.severity === false
-        ? []
-        : [
-            { op: 'add' as const, path: `/fields/${FIELD.severity}`, value: severity },
-            { op: 'add' as const, path: `/fields/${FIELD.priority}`, value: priority },
-          ]),
-      ...(bug.labels.length
-        ? [{ op: 'add' as const, path: `/fields/${FIELD.tags}`, value: bug.labels.join('; ') }]
-        : []),
-      // The story link goes in with the bug, so a bug is never filed without it.
-      ...(bug.storyKey ? [this.relation(bug.storyKey)] : []),
-    ];
+    const ops = this.bugFields(bug);
     const create: IntegrationRequest = {
       method: 'POST',
       path: `/_apis/wit/workitems/$${encodeURIComponent(this.options.bugType ?? 'Bug')}`,
@@ -180,31 +177,20 @@ export class AzureBoardsTracker implements TrackerAdapter {
     });
 
     if (!this.options.send) {
-      const then: PlannedRequest[] = bug.attachments.map((file) => this.client.plan(upload(file)));
-      if (bug.attachments.length)
-        then.push(
-          this.client.plan(
-            this.patch(
-              'NEW',
-              bug.attachments.map((file) => attached(`(the uploaded ${file.fileName})`)),
-            ),
-          ),
-        );
-      return { sent: false, request: { ...this.client.plan(create), ...(then.length ? { then } : {}) } };
+      const followedBy: PlannedRequest[] = bug.attachments.map((file) => this.client.plan(upload(file)));
+      const placeholders = bug.attachments.map((file) => attached(`(the uploaded ${file.fileName})`));
+      if (placeholders.length) followedBy.push(this.client.plan(this.patch('NEW', placeholders)));
+      return {
+        sent: false,
+        request: { ...this.client.plan(create), ...(followedBy.length ? { followedBy } : {}) },
+      };
     }
 
     const created = await this.client.request(create, workItemSchema);
     if (!created.sent) throw new Error('azure-boards: the bug was not sent');
     const id = String(created.data.id);
     try {
-      if (bug.attachments.length) {
-        const urls: string[] = [];
-        for (const file of bug.attachments) {
-          const uploaded = await this.client.request(upload(file), attachmentSchema);
-          if (uploaded.sent) urls.push(uploaded.data.url);
-        }
-        await this.client.request(this.patch(id, urls.map(attached)), workItemSchema);
-      }
+      await this.attachEvidence(id, bug.attachments.map(upload));
     } catch (error) {
       // The bug exists; say so, so nobody files it twice.
       throw new Error(`azure-boards: created work item ${id}, but ${(error as Error).message}`, {
@@ -212,6 +198,17 @@ export class AzureBoardsTracker implements TrackerAdapter {
       });
     }
     return { sent: true, status: created.status, data: { key: id, url: this.edit(id) } };
+  }
+
+  /** Uploads each file, then attaches them all to the work item in one update. */
+  private async attachEvidence(id: string, uploads: IntegrationRequest[]): Promise<void> {
+    if (!uploads.length) return;
+    const urls: string[] = [];
+    for (const upload of uploads) {
+      const uploaded = await this.client.request(upload, attachmentSchema);
+      if (uploaded.sent) urls.push(uploaded.data.url);
+    }
+    await this.client.request(this.patch(id, urls.map(attached)), workItemSchema);
   }
 
   async linkToStory(bugId: string, storyId: string): Promise<Outcome<void>> {
