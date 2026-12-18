@@ -1,0 +1,109 @@
+[
+  {
+    "name": "knowledge: find a space by its key",
+    "request": { "method": "GET", "path": "/wiki/api/v2/spaces", "query": { "keys": "ENG" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "123456", "key": "ENG", "name": "Engineering", "type": "global", "status": "current" }
+        ],
+        "_links": {}
+      }
+    }
+  },
+  {
+    "name": "knowledge: the second page of the space's pages",
+    "request": {
+      "method": "GET",
+      "path": "/wiki/api/v2/spaces/123456/pages",
+      "query": { "cursor": "eyJpZCI6Ijk4NzY2In0" }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "id": "98766",
+            "status": "current",
+            "title": "Release checklist",
+            "spaceId": "123456",
+            "version": { "number": 1, "createdAt": "2026-11-20T08:00:00.000Z", "minorEdit": false },
+            "_links": { "webui": "/spaces/ENG/pages/98766/Release+checklist" }
+          }
+        ],
+        "_links": {}
+      }
+    }
+  },
+  {
+    "name": "knowledge: the first page of the space's pages",
+    "request": { "method": "GET", "path": "/wiki/api/v2/spaces/123456/pages", "query": { "limit": "50" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "results": [
+          {
+            "id": "98765",
+            "status": "current",
+            "title": "Checkout test strategy",
+            "spaceId": "123456",
+            "version": { "number": 3, "createdAt": "2026-12-01T10:00:00.000Z", "minorEdit": false },
+            "_links": { "webui": "/spaces/ENG/pages/98765/Checkout+test+strategy" }
+          }
+        ],
+        "_links": { "next": "/wiki/api/v2/spaces/123456/pages?cursor=eyJpZCI6Ijk4NzY2In0&limit=50" }
+      }
+    }
+  },
+  {
+    "name": "knowledge: a page with its storage body",
+    "request": {
+      "method": "GET",
+      "path": "/wiki/api/v2/pages/98765",
+      "query": { "body-format": "storage" }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "98765",
+        "status": "current",
+        "title": "Checkout test strategy",
+        "spaceId": "123456",
+        "version": { "number": 3, "createdAt": "2026-12-01T10:00:00.000Z", "minorEdit": false },
+        "body": {
+          "storage": {
+            "representation": "storage",
+            "value": "<h2>Scope</h2><p>Every checkout step has an end-to-end test.</p><ul><li>Guest checkout</li><li>Saved card</li></ul>"
+          }
+        },
+        "_links": { "webui": "/spaces/ENG/pages/98765/Checkout+test+strategy" }
+      }
+    }
+  },
+  {
+    "name": "knowledge: another page with its storage body",
+    "request": {
+      "method": "GET",
+      "path": "/wiki/api/v2/pages/98766",
+      "query": { "body-format": "storage" }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "98766",
+        "status": "current",
+        "title": "Release checklist",
+        "spaceId": "123456",
+        "version": { "number": 1, "createdAt": "2026-11-20T08:00:00.000Z", "minorEdit": false },
+        "body": {
+          "storage": {
+            "representation": "storage",
+            "value": "<p>Run the smoke suite before each release.</p>"
+          }
+        },
+        "_links": { "webui": "/spaces/ENG/pages/98766/Release+checklist" }
+      }
+    }
+  }
+]

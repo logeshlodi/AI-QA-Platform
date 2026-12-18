@@ -12,3 +12,5 @@ export * from './test-management';
 export * from './testrail';
 export * from './xray';
 export * from './zephyr';
+export * from './knowledge';
+export * from './wiki';

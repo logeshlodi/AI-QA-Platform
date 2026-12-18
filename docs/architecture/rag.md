@@ -99,6 +99,25 @@ pgvector` stay away from a real index.
 | `RAG_CHUNK_SIZE`     | `800`                    | Characters per chunk                                                                                      |
 | `RAG_MIN_SIMILARITY` | `0.3`                    | Below this best match (hybrid mode), "not in the docs" without asking the model                           |
 | `RAG_AGENTS`         | `planner,healing-review` | Agents that get the retrieve tool: `all`, `none` or a comma list; the default is the laptop A/B's verdict |
+| `RAG_SOURCES`        | none                     | Tracker knowledge in the index: a comma list of `jira`, `confluence`, `wiki` (see below)                  |
+
+### Tracker knowledge: Jira, Confluence and the GitHub Wiki (Phase 12)
+
+`pnpm aiqa rag sync [jira] [confluence] [wiki]` fetches them into `.aiqa/knowledge/<source>/`
+(git-ignored), with reads only and only from the hosts in `.env`; `rag index` then reads that folder
+for the sources `RAG_SOURCES` names. Nothing else changes, so with `RAG_SOURCES` empty (the default)
+the index and its evaluation are the same as before.
+
+| Source       | Setting                                 | Kept as                                  | A later sync fetches                              |
+| ------------ | --------------------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| `jira`       | `RAG_JIRA_JQL`, and the `JIRA_*` site   | One file per issue: summary, facts, text | Issues updated since the day before the last      |
+| `confluence` | `RAG_CONFLUENCE_SPACES` (the Jira site) | One file per page, storage format        | The page list, then only pages with a new version |
+| `wiki`       | `RAG_WIKI_URL`, or origin's `.wiki.git` | A shallow clone of the wiki              | The newest commit                                 |
+
+Every one is `untrusted`: other people wrote it, so it is quoted to a model as data and left out by
+`--trusted-only`. Confluence pages are turned into Markdown with the HTML loader, so they split on
+their headings like any guide. `--full` fetches everything again and drops issues and pages that are
+gone; Confluence drops a deleted page on every sync, since the page list is complete each time.
 
 ## How it is tested
 

@@ -68,6 +68,16 @@ export const envSchema = z.object({
   // triage, generator, planner, healing-review. The default is the A/B's verdict on the laptop
   // (14 Dec): Triage and the Generator gained nothing from it, so they run without it.
   RAG_AGENTS: z.string().default('planner,healing-review'),
+  // Tracker knowledge in the index (Phase 12, I2): a comma list of jira, confluence, wiki. Empty by
+  // default, so the index the evaluation measures does not change until a source is named. `aiqa rag
+  // sync` fetches them; `rag index` reads only what was fetched.
+  RAG_SOURCES: z.string().default(''),
+  // The Jira issues to index, as JQL (for example: project = SHOP AND statusCategory != Done).
+  RAG_JIRA_JQL: z.string().min(1).optional(),
+  // The Confluence spaces to index, as a comma list of space keys. Uses the Jira site and token.
+  RAG_CONFLUENCE_SPACES: z.string().min(1).optional(),
+  // The wiki to clone; defaults to the GitHub Wiki of this repository's origin.
+  RAG_WIKI_URL: z.string().min(1).optional(),
   // Integrations (packages/integrations, Phase 12). Each one is off until its variables are set, and
   // only the hosts in these URLs can be reached. Real values go in CI secrets or your shell.
   // Jira Cloud: the site (https://your-site.atlassian.net), the account's e-mail and an API token.

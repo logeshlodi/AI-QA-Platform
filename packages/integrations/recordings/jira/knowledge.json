@@ -1,0 +1,72 @@
+[
+  {
+    "name": "knowledge: the second page of a JQL search",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/search/jql",
+      "query": { "nextPageToken": "CAEaAggD" }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "issues": [
+          {
+            "id": "10014",
+            "key": "SHOP-14",
+            "self": "https://your-domain.atlassian.net/rest/api/3/issue/10014",
+            "fields": {
+              "summary": "Sort the inventory by price",
+              "updated": "2026-12-10T09:30:00.000+0000",
+              "status": { "name": "In Progress" },
+              "issuetype": { "name": "Story" },
+              "labels": [],
+              "description": null
+            }
+          }
+        ],
+        "isLast": true
+      }
+    }
+  },
+  {
+    "name": "knowledge: the first page of a JQL search",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/search/jql",
+      "query": { "fields": "summary,description,updated,status,issuetype,labels", "maxResults": "50" }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "issues": [
+          {
+            "id": "10012",
+            "key": "SHOP-12",
+            "self": "https://your-domain.atlassian.net/rest/api/3/issue/10012",
+            "fields": {
+              "summary": "Cart badge shows the number of items",
+              "updated": "2026-12-08T14:05:00.000+0000",
+              "status": { "name": "To Do" },
+              "issuetype": { "name": "Story" },
+              "labels": ["checkout"],
+              "description": {
+                "type": "doc",
+                "version": 1,
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      { "type": "text", "text": "The badge counts the items in the cart and hides at zero." }
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        ],
+        "nextPageToken": "CAEaAggD",
+        "isLast": false
+      }
+    }
+  }
+]

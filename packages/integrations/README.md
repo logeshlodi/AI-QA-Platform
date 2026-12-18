@@ -132,3 +132,26 @@ A test names its case in its title (`C12 adds an item`), a tag (`@C12`) or an an
 - **Zephyr Scale Cloud** (`ZEPHYR_API_TOKEN`): one test execution per result in `--cycle`, as Pass,
   Fail, Blocked or Not Executed. If one is refused, the error says how many were already recorded.
 - Projects that renamed the statuses pass `statuses` to the adapter.
+
+## Knowledge for the index: Jira, Confluence and the GitHub Wiki
+
+```sh
+pnpm aiqa rag sync jira confluence wiki   # or no names: the sources in RAG_SOURCES
+pnpm aiqa rag sync jira --full            # fetch everything again, drop issues that are gone
+pnpm aiqa rag index
+```
+
+`src/knowledge.ts` and `src/wiki.ts` fetch, with reads only, into `.aiqa/knowledge/<source>/`
+(git-ignored); the knowledge index reads that folder for the sources `RAG_SOURCES` names.
+
+- **Jira** (`RAG_JIRA_JQL`, a JQL query, and the `JIRA_*` site): one file per issue with its summary,
+  type, status, labels and description. After the first sync only issues updated since the day
+  before the last one are fetched.
+- **Confluence** (`RAG_CONFLUENCE_SPACES`, like `ENG,QA`): Confluence Cloud is on the Jira site, so it
+  uses the same settings and host. Each sync lists the spaces' pages and fetches the body only of
+  pages with a new version; a page that is no longer listed leaves the cache.
+- **GitHub Wiki** (`RAG_WIKI_URL`, or the `.wiki.git` next to this repository's origin): a shallow
+  clone, moved to the newest commit on each sync. Only `https://` URLs or a folder on this machine
+  are taken, so a setting cannot make git run a command.
+
+What a tracker holds was written by other people, so the index marks all of it untrusted.
