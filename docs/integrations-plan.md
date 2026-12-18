@@ -1,6 +1,6 @@
 # Phase 12 plan: integrations, delivery and enterprise features
 
-Date: 17 Dec 2026. Status: in progress. I0 is on `main` (18 Dec); I1 is being built: the Jira and Azure Boards adapters, TestRail, Xray and Zephyr Scale results, and the Bug agent filing its reports; Jira story ids as input are next.
+Date: 17 Dec 2026. Status: in progress. I0 is on `main` (18 Dec); I1 is built and waiting to be merged: the Jira and Azure Boards adapters, TestRail, Xray and Zephyr Scale results, the Bug agent filing its reports, and story ids as input. Its laptop gate needs your Jira and Azure Boards accounts.
 
 Phase 11 made the agents work together, but everything they make stays on this machine: a bug report
 is a Markdown file, a test case arrives as a pasted file, a failed nightly is seen only by whoever

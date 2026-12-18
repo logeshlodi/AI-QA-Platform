@@ -216,7 +216,7 @@ export function readReportData(reportFile: string): BugReport {
  */
 export function runBugFiler(
   tracker: TrackerAdapter,
-  o: { folder: string; root: string; tracker: string; planned?: string[]; now?: () => Date },
+  o: { folder: string; root: string; tracker: string; story?: string; planned?: string[]; now?: () => Date },
 ): (report: BugReport, artifact?: string) => Promise<{ key: string; url: string } | undefined> {
   return async (report, artifact) => {
     if (!artifact) throw new Error('the report was not written, so there is nothing to file');
@@ -225,6 +225,7 @@ export function runBugFiler(
     const said = await fileBugReport(tracker, report, file, {
       root: o.root,
       tracker: o.tracker,
+      ...(o.story ? { story: o.story } : {}),
       ...(o.now ? { now: o.now() } : {}),
     });
     const issue = filedIssue(file);
