@@ -12,6 +12,20 @@ describe('parseEnv', () => {
     expect(env).toMatchObject({ AI_ENABLED: true, HEAL_THRESHOLD: 0.9, CI: true, HEAL_MODE: 'runtime' });
   });
 
+  it('leaves every integration unset by default and checks the ones that are set', () => {
+    const none = parseEnv({});
+    expect([none.JIRA_BASE_URL, none.AZURE_BOARDS_URL, none.SLACK_WEBHOOK_URL]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(
+      parseEnv({ JIRA_BASE_URL: 'https://shop.atlassian.net', JIRA_EMAIL: 'tester@example.com' }),
+    ).toMatchObject({ JIRA_BASE_URL: 'https://shop.atlassian.net', JIRA_EMAIL: 'tester@example.com' });
+    expect(() => parseEnv({ JIRA_EMAIL: 'not an e-mail' })).toThrow(/JIRA_EMAIL/);
+    expect(() => parseEnv({ SLACK_WEBHOOK_URL: 'hooks.slack.com' })).toThrow(/SLACK_WEBHOOK_URL/);
+  });
+
   it('rejects an unknown heal mode and names the variable', () => {
     expect(() => parseEnv({ HEAL_MODE: 'always' })).toThrow(ConfigError);
     expect(() => parseEnv({ HEAL_MODE: 'always' })).toThrow(/HEAL_MODE/);

@@ -68,6 +68,19 @@ export const envSchema = z.object({
   // triage, generator, planner, healing-review. The default is the A/B's verdict on the laptop
   // (14 Dec): Triage and the Generator gained nothing from it, so they run without it.
   RAG_AGENTS: z.string().default('planner,healing-review'),
+  // Integrations (packages/integrations, Phase 12). Each one is off until its variables are set, and
+  // only the hosts in these URLs can be reached. Real values go in CI secrets or your shell.
+  // Jira Cloud: the site (https://your-site.atlassian.net), the account's e-mail and an API token.
+  JIRA_BASE_URL: z.url().optional(),
+  JIRA_EMAIL: z.email().optional(),
+  JIRA_API_TOKEN: z.string().min(1).optional(),
+  // Azure Boards: the organisation and project (https://dev.azure.com/your-org/your-project) and a
+  // personal access token with Work Items read and write.
+  AZURE_BOARDS_URL: z.url().optional(),
+  AZURE_BOARDS_TOKEN: z.string().min(1).optional(),
+  // Incoming webhooks. The URL is the secret: anyone holding it can post to the channel.
+  SLACK_WEBHOOK_URL: z.url().optional(),
+  TEAMS_WEBHOOK_URL: z.url().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

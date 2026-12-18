@@ -15,6 +15,7 @@ export default defineConfig({
       '@aiqa/ai-agents': pkg('ai-agents'),
       '@aiqa/templates': pkg('templates'),
       '@aiqa/payments': pkg('payments'),
+      '@aiqa/integrations': pkg('integrations'),
       '@aiqa/doc-compare': pkg('doc-compare'),
       // Before the package itself: an alias also matches what follows it after a slash.
       '@aiqa/rag-engine/serve': path.resolve(__dirname, 'packages/rag-engine/src/serve.ts'),
@@ -24,7 +25,7 @@ export default defineConfig({
   test: {
     // Unit tests only. Browser and API specs are run by Playwright.
     include: [
-      'packages/{shared,ux,ai-engine,self-healing-engine,reporting-engine,test-data-engine,interview-learning,ai-agents,rag-engine,mcp-server,cli,load-tests,templates,mobile-framework,payments,doc-compare,langgraph-compare}/tests/**/*.test.ts',
+      'packages/{shared,ux,ai-engine,self-healing-engine,reporting-engine,test-data-engine,interview-learning,ai-agents,rag-engine,mcp-server,cli,load-tests,templates,mobile-framework,payments,doc-compare,langgraph-compare,integrations}/tests/**/*.test.ts',
       'apps/order-service/tests/**/*.test.ts',
       // Only the unit tests: the other contract-tests projects need pacts, a mock or the stack.
       'packages/contract-tests/tests/unit/**/*.test.ts',

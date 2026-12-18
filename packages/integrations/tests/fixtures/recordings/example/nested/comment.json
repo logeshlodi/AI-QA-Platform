@@ -1,0 +1,5 @@
+{
+  "name": "add a comment",
+  "request": { "method": "POST", "path": "/api/issues/SHOP-12/comments" },
+  "response": { "status": 201 }
+}
