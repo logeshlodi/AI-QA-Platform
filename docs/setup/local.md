@@ -53,7 +53,9 @@ up from your second run onwards.
 The AI features use a model that runs on your own machine, so nothing leaves it:
 
 1. Install [Ollama](https://ollama.com/download) and pull a model: `ollama pull qwen2.5-coder:7b`.
-2. In `.env`: `AI_ENABLED=true`.
+2. In `.env`: `AI_ENABLED=true`. The `aiqa` commands read `.env` from the repository's root; a
+   variable already set in your shell wins, so `$env:AI_ENABLED="false"` (PowerShell) turns AI off for
+   one window.
 3. Try an agent: `npx pnpm aiqa agents triage` explains the last run's failures.
 
 Without a model every agent still answers from its rules; the model only adds to them. On a laptop
