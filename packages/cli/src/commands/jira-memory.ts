@@ -62,8 +62,14 @@ export function requirementRecord(story: Story, now: Date): RequirementRecord {
   };
 }
 
+/** Writes one story's file. The key comes from Jira's answer, so it must be a plain issue key. */
 export function writeRecord(root: string, record: RequirementRecord): string {
-  const relative = path.join(REQUIREMENTS_DIR, `${record.story.id}.json`);
+  const key = issueKeySchema.safeParse(record.story.id);
+  if (!key.success || key.data !== record.story.id)
+    throw new ConfigError(
+      `Jira returned a story key that is not an issue key: ${JSON.stringify(record.story.id)}`,
+    );
+  const relative = path.join(REQUIREMENTS_DIR, `${key.data}.json`);
   fs.mkdirSync(path.join(root, REQUIREMENTS_DIR), { recursive: true });
   fs.writeFileSync(path.join(root, relative), `${JSON.stringify(record, null, 2)}\n`);
   return relative;
