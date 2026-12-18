@@ -563,6 +563,9 @@ importers:
       '@aiqa/doc-compare':
         specifier: workspace:*
         version: link:../../packages/doc-compare
+      '@aiqa/integrations':
+        specifier: workspace:*
+        version: link:../../packages/integrations
       '@aiqa/ux':
         specifier: workspace:*
         version: link:../../packages/ux

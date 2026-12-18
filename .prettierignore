@@ -50,3 +50,6 @@ ai-kit/prompts/evals
 # Domain records: one JSON object per line, written by the knowledge scripts
 memories/repo/domain
 review-output
+
+# Reviewed e-mail baselines: compared line by line, so kept exactly as the notifier writes them
+apps/web/tests/e2e/baselines/notify-email.*

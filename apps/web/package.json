@@ -35,6 +35,7 @@
   },
   "devDependencies": {
     "@aiqa/doc-compare": "workspace:*",
+    "@aiqa/integrations": "workspace:*",
     "@aiqa/ux": "workspace:*",
     "@axe-core/playwright": "catalog:",
     "@playwright/test": "catalog:",
