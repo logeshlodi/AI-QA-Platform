@@ -18,6 +18,7 @@ import {
   REQUIREMENTS_DIR,
   setHook,
   stagedFromDiff,
+  writeRecord,
   type RequirementRecord,
 } from '../src/commands/jira-memory';
 
@@ -162,5 +163,15 @@ describe('the check', () => {
     expect(fs.existsSync(path.join(root, HOOK_MARKER))).toBe(true);
     setHook(root, false);
     expect(fs.existsSync(path.join(root, HOOK_MARKER))).toBe(false);
+  });
+});
+
+describe('writeRecord', () => {
+  it('writes only under a plain issue key, whatever Jira answered', () => {
+    const root = tmp();
+    const bad = { ...record(['x']), story: { ...record(['x']).story, id: '../../outside' } };
+    expect(() => writeRecord(root, bad)).toThrow(ConfigError);
+    expect(fs.existsSync(path.join(root, 'outside.json'))).toBe(false);
+    expect(writeRecord(root, record(['x']))).toBe(path.join(REQUIREMENTS_DIR, 'SHOP-12.json'));
   });
 });
