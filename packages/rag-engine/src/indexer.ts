@@ -6,10 +6,11 @@
 //
 // That keeps a re-index after a small edit to seconds on the laptop's CPU (R1 gate: under 30 s).
 import { chunkDocument, embeddingText } from './chunk';
-import { DECISIONS_FILE, REPO_ROOT } from './config';
+import { DECISIONS_FILE, KNOWLEDGE_DIR, REPO_ROOT } from './config';
 import type { EmbeddingProvider } from './embed/provider';
 import { contentHash } from './hash';
 import { readFileDocuments, type SkippedFile } from './sources/files';
+import { readKnowledgeDocuments, type KnowledgeSourceName } from './sources/knowledge';
 import { interviewDocuments, readDecisionDocuments, readRunFailureDocuments } from './sources/records';
 import type { DocumentRecord, VectorStore } from './store/store';
 import type { Chunk, SourceDocument, StoredChunk } from './types';
@@ -26,6 +27,13 @@ export interface CollectOptions {
   historyDir?: string;
   /** Told about each allowed file that could not be read (a broken PDF, a file over 20 MB). */
   onSkip?: (skipped: SkippedFile) => void;
+  /**
+   * The tracker sources to read from the sync folder (RAG_SOURCES). None by default, so the index
+   * the evaluation measures is the same until someone names one.
+   */
+  knowledge?: readonly KnowledgeSourceName[];
+  /** Where `aiqa rag sync` wrote them; defaults to the repository's. */
+  knowledgeDir?: string;
 }
 
 /** Every document the default sources produce. */
@@ -35,6 +43,10 @@ export async function collectDocuments(options: CollectOptions = {}): Promise<So
   if (options.runHistory !== false) docs.push(...readRunFailureDocuments(options.historyDir));
   if (options.decisions !== false)
     docs.push(...readDecisionDocuments(options.decisionsFile ?? DECISIONS_FILE));
+  if (options.knowledge?.length)
+    docs.push(
+      ...readKnowledgeDocuments(options.knowledgeDir ?? KNOWLEDGE_DIR, options.knowledge, options.onSkip),
+    );
   return docs;
 }
 

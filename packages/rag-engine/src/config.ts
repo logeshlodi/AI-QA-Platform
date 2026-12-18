@@ -17,6 +17,8 @@ export const RAG_DIR = path.join(REPO_ROOT, '.aiqa', 'rag');
 export const RAG_INDEX_FILE = path.join(RAG_DIR, 'index.db');
 /** The agents' decisions log (written by @aiqa/ai-agents). */
 export const DECISIONS_FILE = path.join(REPO_ROOT, '.aiqa', 'agents', 'decisions.jsonl');
+/** What `aiqa rag sync` fetched from Jira, Confluence and the GitHub Wiki (Phase 12, I2). */
+export const KNOWLEDGE_DIR = path.join(REPO_ROOT, '.aiqa', 'knowledge');
 
 export type EmbedderChoice = 'auto' | 'ollama' | 'fake' | 'none';
 

@@ -47,6 +47,7 @@ import {
   formatAnswerEval,
   formatRetrievalEval,
 } from './commands/rag';
+import { syncKnowledge } from './commands/knowledge';
 import {
   AB_EXCLUDED_SOURCES,
   abVerdict,
@@ -60,6 +61,7 @@ import {
   buildContext,
   chooseEmbedder,
   collectDocuments,
+  knowledgeSourcesFrom,
   DOCUMENT_KINDS,
   indexDocuments,
   indexStatus,
@@ -2235,7 +2237,7 @@ function withFilterFlags(command: Command): Command {
   return command
     .option(
       '--source <names>',
-      'only these sources, comma-separated: library,adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions',
+      'only these sources, comma-separated: library,adr,learning,docs,ai-kit,readme,domain,code,interview,run-history,decisions,jira,confluence,wiki',
     )
     .option('--kind <kinds>', `only these kinds, comma-separated: ${DOCUMENT_KINDS.join(',')}`)
     .option('--since <day>', 'only documents dated on or after this day (YYYY-MM-DD); undated ones drop out')
@@ -2273,6 +2275,7 @@ rag
       const documents = await collectDocuments({
         runHistory: opts.runHistory,
         decisions: opts.decisions,
+        knowledge: knowledgeSourcesFrom(env.RAG_SOURCES),
         onSkip: ({ path: file, reason }) => console.log(`  skipped ${file}: ${reason}`),
       });
       const report = await indexDocuments({
@@ -2292,17 +2295,33 @@ rag
   });
 
 rag
+  .command('sync')
+  .description(
+    'fetch Jira issues, Confluence pages or the GitHub Wiki for the index (reads only; RAG_SOURCES picks what rag index takes)',
+  )
+  .argument('[sources...]', 'jira, confluence, wiki (default: the ones in RAG_SOURCES)')
+  .option('--full', 'fetch everything again and drop what the service no longer has')
+  .action(async (sources: string[], opts: { full?: boolean }) => {
+    console.log(await syncKnowledge(sources, { full: opts.full }, loadEnv()));
+  });
+
+rag
   .command('status')
   .description('what is in the index, and which documents changed since it was built')
   .option('--no-run-history', 'leave past test failures out of the comparison')
   .option('--no-decisions', "leave people's decisions out of the comparison")
   .option('--strict', 'exit 1 when the index is missing or out of date')
   .action(async (opts: RagSourceOptions & { strict?: boolean }) => {
-    const store = openStore(loadEnv().RAG_STORE);
+    const env = loadEnv();
+    const store = openStore(env.RAG_STORE);
     try {
       const status = await indexStatus(
         store,
-        await collectDocuments({ runHistory: opts.runHistory, decisions: opts.decisions }),
+        await collectDocuments({
+          runHistory: opts.runHistory,
+          decisions: opts.decisions,
+          knowledge: knowledgeSourcesFrom(env.RAG_SOURCES),
+        }),
       );
       console.log(formatIndexStatus(status));
       if (opts.strict && !status.upToDate) process.exitCode = 1;

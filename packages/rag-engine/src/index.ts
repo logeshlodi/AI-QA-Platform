@@ -14,6 +14,7 @@ export { storeContract, type StoreCheck } from './store/contract';
 export * from './sources/files';
 export * from './sources/loaders';
 export * from './sources/records';
+export * from './sources/knowledge';
 export * from './config';
 export * from './indexer';
 export * from './search';
