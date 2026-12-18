@@ -28,6 +28,7 @@ describe('integrationSettings', () => {
     const half = { JIRA_BASE_URL: jira.JIRA_BASE_URL, JIRA_EMAIL: jira.JIRA_EMAIL };
     expect(() => integrationSettings(parseEnv(half))).toThrow(ConfigError);
     expect(() => integrationSettings(parseEnv(half))).toThrow(/JIRA_API_TOKEN/);
+    expect(() => integrationSettings(parseEnv(half))).toThrow(/aiqa jira login/);
   });
 
   it('refuses plain http except for the local replay server', () => {

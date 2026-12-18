@@ -55,6 +55,7 @@ import {
   REQUIREMENTS_DIR,
   setHook,
 } from './commands/jira-memory';
+import { jiraLogin, jiraLogout, readToken, useStoredJiraToken } from './commands/jira-login';
 import {
   AB_EXCLUDED_SOURCES,
   abVerdict,
@@ -238,7 +239,7 @@ import {
   type TaskScore,
 } from '@aiqa/ai-agents';
 import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-engine';
-import { loadEnv } from '@aiqa/shared';
+import { loadEnv, resetEnvCache } from '@aiqa/shared';
 import {
   formatCoverage,
   LEVELS,
@@ -3077,6 +3078,20 @@ const jiraCommand = program
   .description('pull Jira stories into the requirements memory, and check commits against them');
 
 jiraCommand
+  .command('login')
+  .description('keep your Jira API token in the OS secret store (Windows Credential Manager), not in .env')
+  .action(async () => {
+    console.log(await jiraLogin(await readToken(), loadEnv()));
+  });
+
+jiraCommand
+  .command('logout')
+  .description('remove the stored Jira token for this site and email')
+  .action(async () => {
+    console.log(await jiraLogout(loadEnv()));
+  });
+
+jiraCommand
   .command('pull')
   .description(`write a sprint's or an epic's stories to ${REQUIREMENTS_DIR} (git-ignored; reads only)`)
   .option('--sprint <id>', "the sprint's number")
@@ -3117,6 +3132,13 @@ jiraHook
   .command('uninstall')
   .description('stop running it')
   .action(() => console.log(setHook(REPO_ROOT, false)));
+
+// A Jira token kept by `aiqa jira login` stands in for JIRA_API_TOKEN when .env has none.
+// login and logout skip it, so login can tell a token in .env from the stored one.
+program.hook('preAction', async (_program, action) => {
+  if (action.parent?.name() === 'jira' && ['login', 'logout'].includes(action.name())) return;
+  if (await useStoredJiraToken(process.env)) resetEnvCache();
+});
 
 program.parseAsync().catch((error: unknown) => {
   console.error((error as Error).message);

@@ -61,6 +61,7 @@ const issueSchema = z.object({
 });
 
 const createdSchema = z.object({ id: z.string(), key: z.string() });
+const myselfSchema = z.object({ accountId: z.string(), displayName: z.string() });
 const keysSchema = z.object({
   issues: z.array(z.object({ key: z.string() })),
   nextPageToken: z.string().nullish(),
@@ -208,6 +209,13 @@ export class JiraTracker implements TrackerAdapter {
    * The keys of the issues a JQL query matches, in the query's order, at most `limit`. Reads only.
    * Callers build the query from checked values (a sprint number, an issue key), never raw text.
    */
+  /** Who the token signs in as (`GET /myself`): how `aiqa jira login` checks a token before keeping it. */
+  async whoAmI(): Promise<{ accountId: string; displayName: string }> {
+    const outcome = await this.client.request({ method: 'GET', path: `${API}/myself` }, myselfSchema);
+    if (!outcome.sent) throw new Error('jira: a read is always sent');
+    return outcome.data;
+  }
+
   async searchKeys(jql: string, limit = MAX_SEARCH_ISSUES): Promise<string[]> {
     const keys: string[] = [];
     let token: string | undefined;

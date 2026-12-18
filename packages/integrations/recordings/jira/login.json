@@ -1,0 +1,19 @@
+[
+  {
+    "name": "login: who the token signs in as",
+    "request": { "method": "GET", "path": "/rest/api/3/myself" },
+    "response": {
+      "status": 200,
+      "body": {
+        "self": "https://your-domain.atlassian.net/rest/api/3/user?accountId=5b10a2844c20165700ede21g",
+        "accountId": "5b10a2844c20165700ede21g",
+        "accountType": "atlassian",
+        "emailAddress": "mia@example.com",
+        "displayName": "Mia Krystof",
+        "active": true,
+        "timeZone": "Australia/Sydney",
+        "locale": "en_US"
+      }
+    }
+  }
+]

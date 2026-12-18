@@ -159,11 +159,20 @@ What a tracker holds was written by other people, so the index marks all of it u
 ## Jira requirements memory and the pre-commit check
 
 ```sh
+pnpm aiqa jira login                   # keep the API token in the OS secret store, not in .env
 pnpm aiqa jira pull --sprint 12        # or --epic SHOP-1; reads only
 pnpm aiqa jira hook install            # turn the pre-commit check on for this clone
 pnpm aiqa jira check --staged          # what the hook runs
 pnpm aiqa jira clear [SHOP-12]         # empty the memory, or drop one story
+pnpm aiqa jira logout                  # remove the stored token
 ```
+
+`jira login` reads the API token (typing hidden, or one line piped in), checks it with a read of
+`/rest/api/3/myself`, and only then keeps it in the OS secret store (Windows Credential Manager,
+macOS Keychain, libsecret) through `@napi-rs/keyring`, under `aiqa-jira` and the site and email from
+`.env`. Every command that reads Jira then uses it when `.env` sets `JIRA_BASE_URL` and `JIRA_EMAIL`
+but no `JIRA_API_TOKEN`; a token in `.env` or the shell still wins. The native module loads only
+when that lookup is needed, and a machine with no secret store (a CI runner) behaves as before.
 
 `jira pull` writes each story to `memories/requirements/<key>.json` (git-ignored, so a team's
 stories stay on the machine that pulled them) with its acceptance criteria numbered by the A0 story

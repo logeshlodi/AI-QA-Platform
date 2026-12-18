@@ -152,6 +152,9 @@ catalog:
   'cross-env': 10.1.0
   'tsx': 4.23.15
   'commander': 15.1.0
+  # aiqa jira login: the OS secret store (Windows Credential Manager, macOS Keychain, libsecret). MIT;
+  # prebuilt binaries only, no install script.
+  '@napi-rs/keyring': 2.1.3
 
   # Data and messaging suites, and the order service they test
   'pg': 8.23.1
