@@ -78,6 +78,24 @@ const outcome = await jira.createBug(draft); // a dry run until the tracker is m
 - **Resolved** means the state is Done, Closed, Resolved, Removed or Completed (`resolvedStates` for
   a process with other names).
 
+## Filing the Bug agent's reports
+
+```sh
+pnpm aiqa agents bug --file jira --story SHOP-12                    # dry run: prints the requests
+pnpm aiqa agents bug --file jira --story SHOP-12 --send             # files each report
+pnpm aiqa agents file-bug .aiqa/bugs/2026-12-18-cart-badge.md --file azure --send
+pnpm aiqa orchestrate --story docs/examples/sort-products.feature --file-bugs jira --project SHOP --send
+```
+
+Each report becomes a Bug with its steps, expected and actual results, the test, the run and the
+error, with personal data masked. The trace,
+screenshot and log that exist are attached; the Markdown report is not, since it is not masked. With
+`--story` the bug is linked to the story; for Jira the project comes from `--project` or the story's
+key. The issue key is written beside the report (`<report>.issue.json`), so filing the same report
+again prints the key instead of filing a second bug. In the orchestrated run the bug step asks for a
+yes before it files (`--approve bug` agrees up front); a report that cannot be filed stays written,
+and the run goes on with the reason in its log.
+
 ## Test results: TestRail, Xray and Zephyr Scale
 
 ```sh

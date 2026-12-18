@@ -211,6 +211,11 @@ describe('the run plan', () => {
     expect(plan.steps.filter((s) => s.risky).map((s) => s.id)).toEqual(['execute']);
   });
 
+  it('asks before the bug step only when it files reports in a tracker', () => {
+    const plan = orchestrationPlan({ story: STORY, filesBugs: true });
+    expect(plan.steps.filter((s) => s.risky).map((s) => s.id)).toEqual(['generate', 'execute', 'bug']);
+  });
+
   it('names a run after its story and the time', () => {
     expect(orchestrationRunId('Sort products by price!', fixedClock())).toBe(
       'story-sort-products-by-price-20261214130000',
@@ -261,6 +266,72 @@ describe('a run that cannot finish everything', () => {
     const again = await orchestrate({ resume: 'again' }, { runsDir, store, deps: {} });
     expect(again).toEqual(first);
     expect(readLog(path.join(runsDir, 'again'))).toHaveLength(9);
+  });
+});
+
+describe('filing bug reports from the run (Phase 12, I1)', () => {
+  const failing = () =>
+    fakeRunner([
+      { ...test('products sort by price, low to high', 'failed', 'Error: Expected ascending prices') },
+    ]);
+
+  it('files each report after a yes, and keeps the issue with the report', async () => {
+    const runsDir = tempRuns();
+    const filed: { title: string; artifact?: string }[] = [];
+    const approvals: string[] = [];
+    const state = await orchestrate(
+      { id: 'filed', story: { story: STORY, specs: [SPEC], writesSpecs: false, filesBugs: true } },
+      {
+        runsDir,
+        store: new MemoryCheckpointStore(),
+        approve: async ({ step }) => {
+          approvals.push(step.id);
+          return true;
+        },
+        deps: {
+          runner: failing().runner,
+          triageFailure: scriptedTriage,
+          fileBug: async (report, artifact) => {
+            filed.push({ title: report.title, ...(artifact ? { artifact } : {}) });
+            return { key: 'SHOP-7', url: 'https://example.atlassian.net/browse/SHOP-7' };
+          },
+        },
+      },
+    );
+    expect(state.status).toBe('done');
+    expect(approvals).toEqual(['execute', 'bug']);
+    expect(filed).toHaveLength(1);
+    expect(filed[0]?.artifact).toMatch(/^bugs\/.+\.md$/);
+    const results = new Map(state.results.map((r) => [r.stepId, r] as [string, StepResult]));
+    expect(stepOutput(results, 'bug').reports[0]?.issue).toEqual({
+      key: 'SHOP-7',
+      url: 'https://example.atlassian.net/browse/SHOP-7',
+    });
+    expect(summarizeStep(results.get('bug')!)).toBe('1 bug report written, 1 filed.');
+    const gate = stepOutput(results, 'release').gates.find((g) => g.name === 'No product bugs');
+    expect(gate?.detail).toContain('(SHOP-7)');
+  });
+
+  it('keeps going when a report cannot be filed, and says why', async () => {
+    const state = await orchestrate(
+      { id: 'not-filed', story: { story: STORY, specs: [SPEC], writesSpecs: false, filesBugs: true } },
+      {
+        runsDir: tempRuns(),
+        store: new MemoryCheckpointStore(),
+        approve: async () => true,
+        deps: {
+          runner: failing().runner,
+          triageFailure: scriptedTriage,
+          fileBug: async () => {
+            throw new Error('jira: 401 Unauthorized\nmore detail');
+          },
+        },
+      },
+    );
+    expect(state.status).toBe('done');
+    const results = new Map(state.results.map((r) => [r.stepId, r] as [string, StepResult]));
+    expect(stepOutput(results, 'bug').reports[0]?.notFiled).toBe('jira: 401 Unauthorized');
+    expect(summarizeStep(results.get('bug')!)).toBe('1 bug report written, 1 not filed.');
   });
 });
 

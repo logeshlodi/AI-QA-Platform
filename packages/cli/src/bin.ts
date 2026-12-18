@@ -6,6 +6,7 @@ import { changedTrackedFiles, commitHealBranch, writeHealPatches } from './comma
 import { formatPlanScore, HEAL_TASK, HEAL_TASK_FILE, scoreHeal, scorePlan } from './commands/compare';
 import { chromium } from '@playwright/test';
 import {
+  ConfigError,
   quarantineFile,
   readQuarantine,
   resolveTarget,
@@ -16,6 +17,14 @@ import {
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
 import { publishResults, RESULT_TARGETS, type PublishFlags } from './commands/results';
+import {
+  BUG_TRACKERS,
+  bugTracker,
+  fileBugReport,
+  readReportData,
+  runBugFiler,
+  saveReportData,
+} from './commands/file-bug';
 import {
   formatSavedRuns,
   formatWorkflowState,
@@ -584,49 +593,116 @@ agents
   .option('--suite <suite>', 'the suite whose latest run to read', 'ui')
   .option('--limit <n>', 'at most this many failures to triage', positiveInt, 10)
   .option('--out <dir>', 'the folder the reports go to, inside the repository', '.aiqa/bugs')
-  .action(async (opts: { run?: string; suite: string; limit: number; out: string }) => {
-    const outDir = insideDir(REPO_ROOT, opts.out);
-    const runs = loadRuns();
-    const latest = runs
-      .filter((r) => r.run.suite === opts.suite)
-      .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt))
-      .at(-1);
-    const runId = opts.run ?? latest?.run.id;
-    if (!runId) return console.log(`No recorded "${opts.suite}" run. Run "pnpm test:${opts.suite}" first.`);
-    const env = loadEnv();
-    const model = chooseModel(env);
-    const log = new JsonlRunLog();
-    const written: string[] = [];
-    for (const ctx of buildTriageContexts(runs, runId).slice(0, opts.limit)) {
-      if (ctx.tracePath && fs.existsSync(ctx.tracePath)) ctx.trace = readTraceSummary(ctx.tracePath);
-      const verdict = await triage(ctx, {
-        model,
-        log,
-        memory: new JsonlDecisionStore(),
-        retriever: agentRetriever('triage', env),
-        maxToolCalls: env.AGENT_MAX_TOOL_CALLS,
-        timeoutMs: env.AGENT_TIMEOUT_MS,
-      });
-      // Playwright saves the failure screenshot beside the trace, when the suite keeps one.
-      const screenshot = ctx.tracePath && path.join(path.dirname(ctx.tracePath), 'test-failed-1.png');
-      const input = bugInputOf(ctx, verdict, screenshot && fs.existsSync(screenshot) ? { screenshot } : {});
-      if (!input) {
-        console.log(`skip  ${ctx.title}: Triage says ${verdict.label}, not product`);
-        continue;
+  .addOption(
+    new Option('--file <tracker>', 'also file each report in a tracker, with its evidence attached').choices([
+      ...BUG_TRACKERS,
+    ]),
+  )
+  .option('--project <key>', 'with --file jira: the project bugs go to (SHOP)')
+  .option('--story <key>', 'with --file: the story the bugs are linked to (SHOP-12, or a work item id)')
+  .option('--send', 'with --file: file them; without this each request is printed and nothing is sent')
+  .action(
+    async (opts: {
+      run?: string;
+      suite: string;
+      limit: number;
+      out: string;
+      file?: string;
+      project?: string;
+      story?: string;
+      send?: boolean;
+    }) => {
+      const outDir = insideDir(REPO_ROOT, opts.out);
+      const runs = loadRuns();
+      const latest = runs
+        .filter((r) => r.run.suite === opts.suite)
+        .sort((a, b) => a.run.startedAt.localeCompare(b.run.startedAt))
+        .at(-1);
+      const runId = opts.run ?? latest?.run.id;
+      if (!runId) return console.log(`No recorded "${opts.suite}" run. Run "pnpm test:${opts.suite}" first.`);
+      const env = loadEnv();
+      // Checked before any model call, so a tracker that is not set up stops the run at once.
+      const tracker = opts.file
+        ? bugTracker({ tracker: opts.file, project: opts.project, story: opts.story, send: opts.send }, env)
+        : undefined;
+      const model = chooseModel(env);
+      const log = new JsonlRunLog();
+      const written: string[] = [];
+      for (const ctx of buildTriageContexts(runs, runId).slice(0, opts.limit)) {
+        if (ctx.tracePath && fs.existsSync(ctx.tracePath)) ctx.trace = readTraceSummary(ctx.tracePath);
+        const verdict = await triage(ctx, {
+          model,
+          log,
+          memory: new JsonlDecisionStore(),
+          retriever: agentRetriever('triage', env),
+          maxToolCalls: env.AGENT_MAX_TOOL_CALLS,
+          timeoutMs: env.AGENT_TIMEOUT_MS,
+        });
+        // Playwright saves the failure screenshot beside the trace, when the suite keeps one.
+        const screenshot = ctx.tracePath && path.join(path.dirname(ctx.tracePath), 'test-failed-1.png');
+        const input = bugInputOf(ctx, verdict, screenshot && fs.existsSync(screenshot) ? { screenshot } : {});
+        if (!input) {
+          console.log(`skip  ${ctx.title}: Triage says ${verdict.label}, not product`);
+          continue;
+        }
+        const report = await reportBug(input, { model, log, timeoutMs: env.AGENT_TIMEOUT_MS });
+        const file = writeBugReport(outDir, report);
+        saveReportData(file, report);
+        written.push(file);
+        console.log(
+          `bug   ${report.severity.padEnd(7)} ${report.title}\n      ${path.relative(REPO_ROOT, file)} (${report.source})`,
+        );
+        if (tracker) {
+          const filed = await fileBugReport(tracker, report, file, {
+            root: REPO_ROOT,
+            tracker: opts.file!,
+            story: opts.story,
+          });
+          console.log(filed.replace(/^/gm, '      '));
+        }
       }
-      const report = await reportBug(input, { model, log, timeoutMs: env.AGENT_TIMEOUT_MS });
-      const file = writeBugReport(outDir, report);
-      written.push(file);
-      console.log(
-        `bug   ${report.severity.padEnd(7)} ${report.title}\n      ${path.relative(REPO_ROOT, file)} (${report.source})`,
+      const where = path.relative(REPO_ROOT, outDir) || '.';
+      if (!written.length) console.log(`\nNo product failures in run ${runId}, so no bug reports.`);
+      else if (!tracker)
+        console.log(
+          `\n${written.length} bug report(s) in ${where}. File them with aiqa agents file-bug --file jira or --file azure.`,
+        );
+      else if (!opts.send)
+        console.log(
+          `\n${written.length} bug report(s) in ${where}; nothing was filed. Add --send to file them.`,
+        );
+      else console.log(`\n${written.length} bug report(s) in ${where}, filed in ${opts.file}.`);
+    },
+  );
+
+agents
+  .command('file-bug')
+  .description(
+    'file bug reports written earlier by aiqa agents bug in a tracker, with their evidence attached',
+  )
+  .argument('<reports...>', 'the reports, as aiqa agents bug wrote them (.aiqa/bugs/*.md)')
+  .addOption(new Option('--file <tracker>', 'the tracker').choices([...BUG_TRACKERS]).makeOptionMandatory())
+  .option('--project <key>', 'with --file jira: the project bugs go to (SHOP)')
+  .option('--story <key>', 'the story the bugs are linked to (SHOP-12, or a work item id)')
+  .option('--send', 'file them; without this each request is printed and nothing is sent')
+  .action(
+    async (reports: string[], opts: { file: string; project?: string; story?: string; send?: boolean }) => {
+      const tracker = bugTracker(
+        { tracker: opts.file, project: opts.project, story: opts.story, send: opts.send },
+        loadEnv(),
       );
-    }
-    console.log(
-      written.length
-        ? `\n${written.length} bug report(s) in ${path.relative(REPO_ROOT, outDir) || '.'}. Filing them in a tracker is yours.`
-        : `\nNo product failures in run ${runId}, so no bug reports.`,
-    );
-  });
+      for (const report of reports) {
+        const file = insideDir(REPO_ROOT, report);
+        const filed = await fileBugReport(tracker, readReportData(file), file, {
+          root: REPO_ROOT,
+          tracker: opts.file,
+          story: opts.story,
+        });
+        console.log(`${path.relative(REPO_ROOT, file)}\n${filed.replace(/^/gm, '  ')}`);
+      }
+      if (!opts.send) console.log('\nNothing was filed. Add --send to file them.');
+    },
+  );
 
 agents
   .command('release')
@@ -1935,7 +2011,15 @@ program
     '--specs <paths...>',
     'existing specs that test the story (repository-relative), run with the new ones',
   )
-  .option('--approve <steps...>', 'agree up front to the risky steps: generate, execute')
+  .option('--approve <steps...>', 'agree up front to the risky steps: generate, execute, bug')
+  .addOption(
+    new Option(
+      '--file-bugs <tracker>',
+      "file the bug step's reports in a tracker (dry run unless --send)",
+    ).choices(BUG_TRACKERS),
+  )
+  .option('--project <key>', 'with --file-bugs jira: the Jira project the bugs go to')
+  .option('--send', 'with --file-bugs: really file the reports (asked for a yes at the bug step)')
   .addOption(
     new Option('--target <target>', 'demo target the specs open').choices(targetNames).default('saucedemo'),
   )
@@ -1957,8 +2041,16 @@ program
       id?: string;
       resume?: string;
       list?: boolean;
+      fileBugs?: string;
+      project?: string;
+      send?: boolean;
     }) => {
       if (opts.list) return console.log(formatSavedRuns(listSavedRuns()));
+      // A saved run's plan says whether its bug step asks first, so filing is chosen when a run starts.
+      if (opts.resume && opts.fileBugs)
+        throw new ConfigError(
+          "--file-bugs starts with a new run. File a resumed run's reports with aiqa agents file-bug.",
+        );
       if (!opts.story && !opts.resume)
         return console.log(
           'Give --story <file>, --resume <id> or --list. See docs/architecture/ai-and-healing.md.',
@@ -2017,10 +2109,34 @@ program
       // The parser's title, so the run's id and goal name the story as the requirement step reads it.
       const title = story ? parseStory(story).story.title : (saved?.goal ?? 'story');
       const id = opts.resume ?? opts.id ?? orchestrationRunId(title);
+      // Built before the run, so a missing setting stops it before anything has run.
+      const planned: string[] = [];
+      const fileBug = opts.fileBugs
+        ? runBugFiler(
+            bugTracker(
+              {
+                tracker: opts.fileBugs,
+                ...(opts.project ? { project: opts.project } : {}),
+                ...(opts.send ? { send: true } : {}),
+              },
+              env,
+            ),
+            { folder: path.join(RUNS_DIR, id), root: REPO_ROOT, tracker: opts.fileBugs, planned },
+          )
+        : undefined;
       const state = await runOrchestration(
         opts.resume
           ? { resume: opts.resume }
-          : { id, story: { story, title, specs: opts.specs ?? [], writesSpecs: Boolean(model.model) } },
+          : {
+              id,
+              story: {
+                story,
+                title,
+                specs: opts.specs ?? [],
+                writesSpecs: Boolean(model.model),
+                filesBugs: Boolean(opts.fileBugs && opts.send),
+              },
+            },
         {
           store,
           approve,
@@ -2030,6 +2146,7 @@ program
             generate,
             runner: playwrightRunner(REPO_ROOT, () => loadRuns(undefined, 50)),
             proposeHeals,
+            ...(fileBug ? { fileBug } : {}),
             ...(opts.release ? { release: opts.release } : {}),
           },
           onStep: (result) => console.log(`  ${result.status.padEnd(7)} ${result.stepId}`),
@@ -2038,6 +2155,8 @@ program
       const folder = path.relative(process.cwd(), path.join(RUNS_DIR, state.id));
       const web = process.env.AIQA_WEB_URL ?? 'http://localhost:3200';
       console.log(`\n${formatOrchestration(state, folder, `${web}/workflows/${state.id}`)}`);
+      if (planned.length)
+        console.log(`\nNothing was filed. Add --send to file these:\n\n${planned.join('\n\n')}`);
       if (state.status !== 'done') process.exitCode = 1;
     },
   );

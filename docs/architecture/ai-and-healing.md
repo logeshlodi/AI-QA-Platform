@@ -194,6 +194,10 @@ npx pnpm aiqa orchestrate --story docs/examples/sort-products.feature \
 npx pnpm aiqa orchestrate --list
 ```
 
+`--file-bugs jira|azure` (Phase 12) files the bug step's reports in a tracker as well as writing
+them; with `--send` the bug step becomes a risky step that asks for a yes like generate and execute.
+See `packages/integrations/README.md`.
+
 The sprint's gate is the first test in `packages/ai-agents/tests/orchestrate.test.ts`: the example
 story goes through all nine steps with a fake runner, every step is logged in `steps.jsonl`, and the
 release note is written.

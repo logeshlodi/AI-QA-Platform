@@ -52,6 +52,11 @@ export interface OrchestrationInput {
    * writes nothing, so it needs no one's agreement and is not marked risky.
    */
   writesSpecs?: boolean;
+  /**
+   * Whether the bug step files each report in a tracker (Jira or Azure Boards). Default false: the
+   * step only writes Markdown in the run's folder. Filing reaches outside the run, so it is risky.
+   */
+  filesBugs?: boolean;
 }
 
 /** The plan for one story. Its steps run in order; the run's checkpoint holds the story itself. */
@@ -69,7 +74,9 @@ export function orchestrationPlan(input: OrchestrationInput): WorkflowPlan {
             ? { specs: input.specs ?? [] }
             : {},
       why: STEP_PURPOSE[kind],
-      risky: RISKY_STEPS.includes(kind) && (kind !== 'generate' || input.writesSpecs !== false),
+      risky:
+        (RISKY_STEPS.includes(kind) && (kind !== 'generate' || input.writesSpecs !== false)) ||
+        (kind === 'bug' && input.filesBugs === true),
     })),
   };
 }
