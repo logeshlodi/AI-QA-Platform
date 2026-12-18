@@ -690,6 +690,9 @@ importers:
       '@aiqa/doc-compare':
         specifier: workspace:*
         version: link:../doc-compare
+      '@aiqa/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       '@aiqa/interview-learning':
         specifier: workspace:*
         version: link:../interview-learning

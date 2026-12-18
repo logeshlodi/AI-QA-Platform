@@ -16,6 +16,11 @@ Azure Boards came first (Sprint I1).
 | `adfToText`, `textToAdf`              | Atlassian Document Format to plain text and back; text written back is never read as markup, so it cannot add links or mentions.                                      |
 | `AzureBoardsTracker`                  | Azure Boards (work item tracking REST API 7.1): the same five calls for User Story and Bug work items, with evidence uploaded and attached.                           |
 | `htmlToText`, `textToHtml`            | The HTML Azure Boards keeps, to plain text and back; text written back is escaped, so it cannot add links or scripts.                                                 |
+| `TestManagementAdapter`               | One interface for TestRail, Xray and Zephyr Scale: read a test case (in the shape the A4 readers produce), publish a run's results.                                   |
+| `resultsFromPlaywright`               | A run's results from Playwright's JSON report, one per case its tests name (title, tag or annotation); a case run in several browsers gets the worst result.          |
+| `TestRailAdapter`                     | TestRail (API v2): reads a case with its steps, adds results to a test run.                                                                                           |
+| `XrayAdapter`                         | Xray Cloud (API v2): signs in with the API key for a token, reads a test (GraphQL), imports results into a test execution.                                            |
+| `ZephyrAdapter`                       | Zephyr Scale Cloud (API v2): reads a test case and its steps, records an execution per result in a test cycle.                                                        |
 
 ## Rules
 
@@ -72,3 +77,24 @@ const outcome = await jira.createBug(draft); // a dry run until the tracker is m
   is uploaded and then attached; if that fails, the error names the work item already created.
 - **Resolved** means the state is Done, Closed, Resolved, Removed or Completed (`resolvedStates` for
   a process with other names).
+
+## Test results: TestRail, Xray and Zephyr Scale
+
+```sh
+pnpm aiqa results publish --to testrail --report results.json --run 12            # dry run
+pnpm aiqa results publish --to xray --report results.json --execution SHOP-40 --send
+pnpm aiqa results publish --to zephyr --report results.json --cycle SHOP-R4 --send
+```
+
+A test names its case in its title (`C12 adds an item`), a tag (`@C12`) or an annotation
+(`{ type: 'testrail', description: 'C12' }`; `xray`, `zephyr` or `case` work the same way).
+
+- **TestRail** (`TESTRAIL_URL`, `TESTRAIL_USER`, `TESTRAIL_API_KEY`): results go to the run named with
+  `--run` as Passed, Failed or Blocked, with the test's time; skipped tests send nothing, since
+  TestRail cannot set a result back to Untested.
+- **Xray Cloud** (`XRAY_CLIENT_ID`, `XRAY_CLIENT_SECRET`, an API key from Xray's settings): the key is
+  exchanged for a token only when something is sent; results go to `--execution`, or to a new
+  execution in `--project` (and `--plan`) as PASSED, FAILED, ABORTED or TODO.
+- **Zephyr Scale Cloud** (`ZEPHYR_API_TOKEN`): one test execution per result in `--cycle`, as Pass,
+  Fail, Blocked or Not Executed. If one is refused, the error says how many were already recorded.
+- Projects that renamed the statuses pass `statuses` to the adapter.

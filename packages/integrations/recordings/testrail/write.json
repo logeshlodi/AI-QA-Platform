@@ -1,0 +1,24 @@
+[
+  {
+    "name": "add results for cases",
+    "request": {
+      "method": "POST",
+      "path": "/index.php",
+      "query": { "/api/v2/add_results_for_cases/12": "" },
+      "bodyIncludes": ["\"case_id\":1", "\"status_id\":1"]
+    },
+    "response": {
+      "status": 200,
+      "body": [
+        { "id": 1001, "test_id": 101, "status_id": 1, "comment": "Add an item to the cart", "elapsed": "4s" },
+        {
+          "id": 1002,
+          "test_id": 102,
+          "status_id": 5,
+          "comment": "Remove the last item from the cart",
+          "elapsed": "2s"
+        }
+      ]
+    }
+  }
+]

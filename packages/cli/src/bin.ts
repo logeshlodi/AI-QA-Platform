@@ -15,6 +15,7 @@ import {
   type TargetName,
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
+import { publishResults, RESULT_TARGETS, type PublishFlags } from './commands/results';
 import {
   formatSavedRuns,
   formatWorkflowState,
@@ -2807,6 +2808,30 @@ program
         `\nCommitted on ${approval.branch}. Review it, then: git push -u origin ${approval.branch}  (and open the pull request with the text above).\nBack to where you were: git switch -`,
       );
     else console.log(`\nApply it when you are ready: git apply ${shown(approval.patchFile)}`);
+  });
+
+// Test-management results: Playwright's JSON report to TestRail, Xray or Zephyr Scale (Phase 12, I1).
+const results = program.command('results').description('send test results to a test-management tool');
+
+results
+  .command('publish')
+  .description(
+    "record a Playwright JSON report's results against the cases its tests name (a dry run unless --send)",
+  )
+  .addOption(new Option('--to <tool>', 'where they go').choices([...RESULT_TARGETS]).makeOptionMandatory())
+  .requiredOption('--report <file>', "Playwright's JSON report (reporter: [['json', { outputFile }]])")
+  .option('--name <name>', 'what the run was, shown where the tool has a summary')
+  .option('--run <id>', 'TestRail: the test run (12)')
+  .option('--execution <key>', 'Xray: the test execution (SHOP-40)')
+  .option(
+    '--project <key>',
+    'Xray or Zephyr: the project, for a new execution or a cycle key that does not name it',
+  )
+  .option('--plan <key>', 'Xray: the test plan a new execution joins')
+  .option('--cycle <key>', 'Zephyr Scale: the test cycle (SHOP-R4)')
+  .option('--send', 'send it; without this the request is printed and nothing is sent')
+  .action(async (opts: PublishFlags) => {
+    console.log(await publishResults(opts, loadEnv()));
   });
 
 program.parseAsync().catch((error: unknown) => {

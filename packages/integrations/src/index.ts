@@ -8,3 +8,7 @@ export * from './azure-boards';
 export * from './criteria';
 export * from './html';
 export * from './text';
+export * from './test-management';
+export * from './testrail';
+export * from './xray';
+export * from './zephyr';
