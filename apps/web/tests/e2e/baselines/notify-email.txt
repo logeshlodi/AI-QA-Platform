@@ -1,0 +1,17 @@
+ui failed on main: 7 of 120 tests failed
+120 tests: 112 passed, 7 failed, 1 flaky, in 4m 12s (GitHub Actions, abc1234)
+
+Failures:
+- [new] checkout › pays with a saved card [chromium] (checkout.spec.ts)
+  expected 200, got 500
+- cart › shows the badge <b> & count [chromium] (cart.spec.ts)
+  locator not found
+- login › locks after three tries [firefox] (login.spec.ts)
+- inventory › sorts by price [chromium] (inventory.spec.ts)
+- inventory › sorts by name [chromium] (inventory.spec.ts)
+and 2 more failures
+
+Since the last run: 1 newly failing, 1 fixed.
+Fixed: about › shows the version
+
+Report: https://example.test/runs/42
