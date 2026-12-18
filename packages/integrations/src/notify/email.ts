@@ -30,6 +30,19 @@ export interface EmailSettings {
 
 export type EmailEnv = Pick<Env, 'SMTP_URL' | 'MAIL_FROM' | 'NOTIFY_EMAIL_TO'>;
 
+/**
+ * name@domain.tld, checked without a regular expression: one @, no spaces, angle brackets or commas,
+ * and a dot inside the domain. A backtracking pattern here ran slow on long crafted strings (CodeQL).
+ */
+export function isAddress(address: string): boolean {
+  if (/[\s<>,]/.test(address)) return false;
+  const at = address.indexOf('@');
+  if (at < 1 || at !== address.lastIndexOf('@')) return false;
+  const domain = address.slice(at + 1);
+  const dot = domain.lastIndexOf('.');
+  return dot > 0 && dot < domain.length - 1 && !domain.startsWith('.');
+}
+
 /** The e-mail settings, or undefined when NOTIFY_EMAIL_TO is not set. */
 export function emailSettings(env: EmailEnv = loadEnv()): EmailSettings | undefined {
   if (!env.NOTIFY_EMAIL_TO) return undefined;
@@ -39,7 +52,7 @@ export function emailSettings(env: EmailEnv = loadEnv()): EmailSettings | undefi
   const to = env.NOTIFY_EMAIL_TO.split(',')
     .map((a) => a.trim())
     .filter(Boolean);
-  const bad = to.filter((a) => !/^[^\s@<>,]+@[^\s@<>,]+\.[^\s@<>,]+$/.test(a));
+  const bad = to.filter((a) => !isAddress(a));
   if (bad.length)
     throw new ConfigError(`email: NOTIFY_EMAIL_TO has addresses that are not valid: ${bad.join(', ')}.`);
   return {
