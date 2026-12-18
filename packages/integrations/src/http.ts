@@ -1,4 +1,6 @@
 import { AppError } from '@aiqa/shared';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import type { z } from 'zod';
 import { isLocalHost, type ServiceSettings } from './settings';
 
@@ -21,6 +23,8 @@ export interface IntegrationRequest {
   headers?: Record<string, string>;
   /** Sent as JSON. */
   body?: unknown;
+  /** Files sent as multipart/form-data instead of a JSON body (Jira's attachments). */
+  files?: { field: string; fileName: string; contentType: string; path: string }[];
 }
 
 /** A request as it would be sent, secrets masked: what a dry run prints. */
@@ -30,6 +34,10 @@ export interface PlannedRequest {
   url: string;
   headers: Record<string, string>;
   body?: unknown;
+  /** The files a multipart request would send, by name. */
+  files?: string[];
+  /** Requests that would follow this one (attachments, a link), when an adapter knows them. */
+  followedBy?: PlannedRequest[];
 }
 
 export type Outcome<T> = { sent: false; request: PlannedRequest } | { sent: true; status: number; data: T };
@@ -123,6 +131,7 @@ export class IntegrationClient {
         ]),
       ),
       ...(request.body === undefined ? {} : { body: maskValue(request.body, secrets) }),
+      ...(request.files ? { files: request.files.map((f) => f.fileName) } : {}),
     };
   }
 
@@ -135,7 +144,7 @@ export class IntegrationClient {
     const response = await doFetch(url, {
       method: request.method,
       headers: this.headers(request),
-      body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      body: await requestBody(request),
       redirect: 'manual',
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 30_000),
     });
@@ -167,21 +176,45 @@ export class IntegrationClient {
   private headers(request: IntegrationRequest): Record<string, string> {
     return {
       accept: 'application/json',
-      ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
+      // A multipart body sets its own content type, with the boundary.
+      ...(request.body === undefined || request.files ? {} : { 'content-type': 'application/json' }),
       ...this.service.headers,
       ...request.headers,
     };
   }
 }
 
+async function requestBody(request: IntegrationRequest): Promise<BodyInit | undefined> {
+  if (request.files) return formData(request.files);
+  return request.body === undefined ? undefined : JSON.stringify(request.body);
+}
+
+async function formData(files: NonNullable<IntegrationRequest['files']>): Promise<FormData> {
+  const form = new FormData();
+  for (const file of files) {
+    const bytes = await readFile(path.resolve(file.path));
+    form.append(file.field, new Blob([bytes], { type: file.contentType }), file.fileName);
+  }
+  return form;
+}
+
 /** What a dry run prints: the request, secrets masked, and how to send it. */
 export function formatDryRun(request: PlannedRequest): string {
-  const headers = Object.entries(request.headers).map(([k, v]) => `${k}: ${v}`);
-  const body = request.body === undefined ? [] : ['', JSON.stringify(request.body, null, 2)];
+  const following = (request.followedBy ?? []).flatMap((next) => [
+    '',
+    'Then:',
+    ...describe(next).map((line) => `  ${line}`),
+  ]);
   return [
     `Dry run, nothing sent to ${request.service} (add --send to send it):`,
-    `${request.method} ${request.url}`,
-    ...headers,
-    ...body,
+    ...describe(request),
+    ...following,
   ].join('\n');
+}
+
+function describe(request: Omit<PlannedRequest, 'followedBy'>): string[] {
+  const headers = Object.entries(request.headers).map(([k, v]) => `${k}: ${v}`);
+  const body = request.body === undefined ? [] : ['', JSON.stringify(request.body, null, 2)];
+  const files = request.files?.length ? ['', `Files: ${request.files.join(', ')}`] : [];
+  return [`${request.method} ${request.url}`, ...headers, ...body, ...files];
 }

@@ -1,0 +1,353 @@
+[
+  {
+    "name": "read a story with its criteria in the description",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-12",
+      "query": {
+        "fields": "summary,description,status"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "expand": "renderedFields,names,schema",
+        "id": "10012",
+        "self": "https://your-domain.atlassian.net/rest/api/3/issue/10012",
+        "key": "SHOP-12",
+        "fields": {
+          "summary": "Cart badge shows the number of items",
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "As a shopper I want the cart badge to count my items, so that I know what I am buying."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 2
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Acceptance criteria"
+                  }
+                ]
+              },
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Adding an item raises the badge by one"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Removing the last item hides the badge"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "status": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/status/3",
+            "name": "In Progress",
+            "id": "3",
+            "statusCategory": {
+              "id": 4,
+              "key": "indeterminate",
+              "name": "In Progress"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "read a story with Gherkin scenarios",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-14"
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "10014",
+        "key": "SHOP-14",
+        "fields": {
+          "summary": "Checkout asks for a postcode",
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Shoppers outside the UK have no postcode."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Acceptance criteria:"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Scenario: UK address"
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Given a UK shipping address"
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Then the postcode is required"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Scenario: address abroad"
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Given a shipping address in France"
+                  },
+                  {
+                    "type": "hardBreak"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Then the postcode is optional"
+                  }
+                ]
+              }
+            ]
+          },
+          "status": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/status/3",
+            "name": "In Progress",
+            "id": "3",
+            "statusCategory": {
+              "id": 4,
+              "key": "indeterminate",
+              "name": "In Progress"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "read a story with its criteria in a custom field",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-15",
+      "query": {
+        "fields": "summary,description,status,customfield_10035"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "10015",
+        "key": "SHOP-15",
+        "fields": {
+          "summary": "Sort products by price",
+          "description": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "The product list can be sorted."
+                  }
+                ]
+              }
+            ]
+          },
+          "customfield_10035": {
+            "type": "doc",
+            "version": 1,
+            "content": [
+              {
+                "type": "bulletList",
+                "content": [
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "Low to high puts the cheapest first"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "listItem",
+                    "content": [
+                      {
+                        "type": "paragraph",
+                        "content": [
+                          {
+                            "type": "text",
+                            "text": "High to low puts the dearest first"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "status": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/status/3",
+            "name": "In Progress",
+            "id": "3",
+            "statusCategory": {
+              "id": 4,
+              "key": "indeterminate",
+              "name": "In Progress"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "read the state of an open issue",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-12",
+      "query": {
+        "fields": "status,resolution"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "10012",
+        "key": "SHOP-12",
+        "fields": {
+          "status": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/status/3",
+            "name": "In Progress",
+            "id": "3",
+            "statusCategory": {
+              "id": 4,
+              "key": "indeterminate",
+              "name": "In Progress"
+            }
+          },
+          "resolution": null
+        }
+      }
+    }
+  },
+  {
+    "name": "read the state of a done issue",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-9",
+      "query": {
+        "fields": "status,resolution"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": "10009",
+        "key": "SHOP-9",
+        "fields": {
+          "status": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/status/10001",
+            "name": "Done",
+            "id": "10001",
+            "statusCategory": {
+              "id": 3,
+              "key": "done",
+              "name": "Done"
+            }
+          },
+          "resolution": {
+            "self": "https://your-domain.atlassian.net/rest/api/3/resolution/10000",
+            "id": "10000",
+            "name": "Done"
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "an issue that does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/rest/api/3/issue/SHOP-404"
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "errorMessages": ["Issue does not exist or you do not have permission to see it."],
+        "errors": {}
+      }
+    }
+  }
+]

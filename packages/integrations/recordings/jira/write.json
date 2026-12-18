@@ -1,0 +1,78 @@
+[
+  {
+    "name": "create a bug",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issue",
+      "bodyIncludes": ["\"issuetype\":{\"name\":\"Bug\"}", "\"project\":{\"key\":\"SHOP\"}"]
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "id": "10020",
+        "key": "SHOP-20",
+        "self": "https://your-domain.atlassian.net/rest/api/3/issue/10020"
+      }
+    }
+  },
+  {
+    "name": "attach evidence to the bug",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issue/SHOP-20/attachments"
+    },
+    "response": {
+      "status": 200,
+      "body": [
+        {
+          "self": "https://your-domain.atlassian.net/rest/api/3/attachments/10000",
+          "id": "10000",
+          "filename": "trace.zip",
+          "mimeType": "application/zip",
+          "size": 23123
+        }
+      ]
+    }
+  },
+  {
+    "name": "link the bug to its story",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issueLink",
+      "bodyIncludes": ["\"inwardIssue\":{\"key\":\"SHOP-20\"}", "\"outwardIssue\":{\"key\":\"SHOP-12\"}"]
+    },
+    "response": {
+      "status": 201
+    }
+  },
+  {
+    "name": "comment on an issue",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issue/SHOP-12/comment"
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "self": "https://your-domain.atlassian.net/rest/api/3/issue/10012/comment/10000",
+        "id": "10000",
+        "body": {
+          "type": "doc",
+          "version": 1,
+          "content": [
+            {
+              "type": "paragraph",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Run 41 passed on Chrome."
+                }
+              ]
+            }
+          ]
+        },
+        "created": "2026-12-18T10:30:00.000+0000"
+      }
+    }
+  }
+]
