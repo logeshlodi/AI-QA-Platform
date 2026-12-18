@@ -58,10 +58,13 @@ function requireAll(name: IntegrationName, vars: Record<string, string | undefin
   const set = Object.entries(vars).filter(([, v]) => v !== undefined);
   if (set.length === 0) return false;
   const missing = Object.keys(vars).filter((k) => vars[k] === undefined);
-  if (missing.length)
+  if (missing.length) {
+    // `aiqa jira login` keeps the Jira token in the OS secret store instead of .env.
+    const login = missing.includes('JIRA_API_TOKEN') ? ' (or run aiqa jira login)' : '';
     throw new ConfigError(
-      `${name}: set ${missing.join(' and ')} as well, or unset the others to turn it off.`,
+      `${name}: set ${missing.join(' and ')}${login} as well, or unset the others to turn it off.`,
     );
+  }
   return true;
 }
 

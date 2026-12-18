@@ -109,7 +109,9 @@ export async function pullRequirements(
   const jql = pullQuery(target);
   const settings = integrationSettings(env);
   if (!settings.jira)
-    throw new ConfigError('jira is not set up: set JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN in .env.');
+    throw new ConfigError(
+      'jira is not set up: set JIRA_BASE_URL and JIRA_EMAIL in .env, and JIRA_API_TOKEN or run aiqa jira login.',
+    );
   const jira = new JiraTracker(settings.jira, {
     allowedHosts: allowedHosts(settings),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),

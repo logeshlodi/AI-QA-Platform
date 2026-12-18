@@ -17,6 +17,7 @@
     "@aiqa/templates": "workspace:*",
     "@aiqa/test-data-engine": "workspace:*",
     "@axe-core/playwright": "catalog:",
+    "@napi-rs/keyring": "catalog:",
     "@playwright/test": "catalog:",
     "commander": "catalog:",
     "prettier": "catalog:"
