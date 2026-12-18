@@ -272,7 +272,7 @@ export function releaseGates(sources: ReleaseSources, options: ReleaseCheckOptio
   const ctx = { now: options.now ?? new Date(), maxAgeDays: options.maxAgeDays ?? 7 };
   const latest = latestBySuite(sources.runs);
   const isSuite = (suite: string) => suite !== AGENT_QUALITY_SUITE && !suite.endsWith(quarantineSuite(''));
-  const suites = [...latest.keys()].filter(isSuite).sort();
+  const suites = [...latest.keys()].filter(isSuite).sort((a, b) => a.localeCompare(b));
   const suiteGates = suites.length
     ? suites.map((s) => runGate(`suite:${s}`, `Suite ${s} passes`, latest.get(s)!, ctx))
     : [
