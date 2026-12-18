@@ -11,6 +11,7 @@ const PAGES = [
   '/runs/ui-08',
   '/trends',
   '/kpis',
+  '/release',
   '/flaky',
   '/heals',
   '/agents',

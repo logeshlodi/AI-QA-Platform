@@ -16,6 +16,8 @@ const ROOT = path.resolve(
 );
 
 export const config = {
+  /** The repository root: the release check reads its evidence files under it (/release). */
+  root: ROOT,
   /** Where the app is reached in a browser; redirect URIs are built from it, never from the Host header. */
   appUrl: env('APP_URL', 'http://localhost:3200').replace(/\/$/, ''),
   auth: {
@@ -62,6 +64,15 @@ export const config = {
     uxScorecard: env(
       'AIQA_UX_SCORECARD',
       path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'ux-scorecard.json'),
+    ),
+    /** The last load test's k6 summary and the last mutation report: release readiness (/release). */
+    k6Summary: env(
+      'AIQA_K6_SUMMARY',
+      path.join(/*turbopackIgnore: true*/ ROOT, 'packages', 'load-tests', 'results', 'summary.json'),
+    ),
+    mutationReport: env(
+      'AIQA_MUTATION_REPORT',
+      path.join(/*turbopackIgnore: true*/ ROOT, 'reports', 'mutation', 'mutation.json'),
     ),
     /** Feature flags and A/B variants (src/lib/flags.ts); missing means every flag is off. */
     flags: env('AIQA_WEB_FLAGS', path.join(/*turbopackIgnore: true*/ ROOT, '.aiqa', 'web-flags.json')),
