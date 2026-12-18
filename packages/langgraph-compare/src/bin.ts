@@ -1,6 +1,8 @@
 // `pnpm agents:compare`: our runtime against LangGraph.js on the failure-to-bug tasks.
 //   pnpm agents:compare            the oracle model: same answers for both, so only the runtimes differ
 //   pnpm agents:compare --model    the model from .env (AI_ENABLED or AGENT_PROVIDER), on the laptop
+// Read .env before anything else looks at process.env.
+import './load-env-file';
 import { chooseModel } from '@aiqa/ai-agents';
 import { loadEnv } from '@aiqa/shared';
 import { compareRuntimes, formatComparison } from './compare';

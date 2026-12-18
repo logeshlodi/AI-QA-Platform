@@ -1,3 +1,5 @@
+// Read .env before anything else looks at process.env.
+import './load-env-file';
 import path from 'node:path';
 import { PROJECT_KINDS, renderProject, writeProject, type ProjectKind } from '@aiqa/templates';
 import { changedTrackedFiles, commitHealBranch, writeHealPatches } from './commands/heal-branch';
