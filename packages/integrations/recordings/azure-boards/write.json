@@ -1,0 +1,108 @@
+[
+  {
+    "name": "create a bug linked to its story",
+    "request": {
+      "method": "POST",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/$Bug",
+      "query": {
+        "api-version": "7.1"
+      },
+      "bodyIncludes": ["\"path\":\"/fields/System.Title\"", "\"rel\":\"System.LinkTypes.Related\""]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 20,
+        "rev": 1,
+        "fields": {
+          "System.WorkItemType": "Bug",
+          "System.State": "New",
+          "System.Title": "Cart badge stays at 0 after adding an item"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/20"
+      }
+    }
+  },
+  {
+    "name": "upload evidence",
+    "request": {
+      "method": "POST",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/attachments",
+      "query": {
+        "fileName": "trace.zip",
+        "api-version": "7.1"
+      }
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "id": "a5cedde4-2dd5-4fcf-befe-fd0977dd3433",
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/attachments/a5cedde4-2dd5-4fcf-befe-fd0977dd3433?fileName=trace.zip"
+      }
+    }
+  },
+  {
+    "name": "attach the evidence to the bug",
+    "request": {
+      "method": "PATCH",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/20",
+      "query": {
+        "api-version": "7.1"
+      },
+      "bodyIncludes": ["\"rel\":\"AttachedFile\""]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 20,
+        "rev": 2,
+        "fields": {
+          "System.State": "New"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/20"
+      }
+    }
+  },
+  {
+    "name": "link a bug to a story",
+    "request": {
+      "method": "PATCH",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/21",
+      "query": {
+        "api-version": "7.1"
+      },
+      "bodyIncludes": ["\"rel\":\"System.LinkTypes.Related\""]
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 21,
+        "rev": 2,
+        "fields": {
+          "System.State": "New"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/21"
+      }
+    }
+  },
+  {
+    "name": "comment on a work item",
+    "request": {
+      "method": "POST",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workItems/12/comments",
+      "query": {
+        "api-version": "7.1-preview.4"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "workItemId": 12,
+        "id": 50,
+        "version": 1,
+        "text": "<p>Run 41 passed on Chrome.</p>",
+        "createdDate": "2026-12-18T10:30:00Z"
+      }
+    }
+  }
+]

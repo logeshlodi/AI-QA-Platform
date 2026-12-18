@@ -1,0 +1,114 @@
+[
+  {
+    "name": "read a user story with its acceptance criteria field",
+    "request": {
+      "method": "GET",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/12",
+      "query": {
+        "fields": "System.Title,System.Description,System.State,Microsoft.VSTS.Common.AcceptanceCriteria",
+        "api-version": "7.1"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 12,
+        "rev": 1,
+        "fields": {
+          "System.Title": "Cart badge shows the number of items",
+          "System.Description": "<div>As a shopper I want the cart badge to count my items,&nbsp;so that I know what I am buying.</div>",
+          "System.State": "Active",
+          "Microsoft.VSTS.Common.AcceptanceCriteria": "<ul><li><div>Adding an item raises the badge by one</div></li><li><div>Removing the last item hides the badge</div></li></ul>"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/12"
+      }
+    }
+  },
+  {
+    "name": "read a user story with Gherkin in its description",
+    "request": {
+      "method": "GET",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/14",
+      "query": {
+        "fields": "System.Title,System.Description,System.State,Microsoft.VSTS.Common.AcceptanceCriteria",
+        "api-version": "7.1"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 14,
+        "rev": 1,
+        "fields": {
+          "System.Title": "Checkout asks for a postcode",
+          "System.Description": "<div>Shoppers outside the UK have no postcode.</div><h2>Acceptance criteria</h2><p>Scenario: UK address<br>Given a UK shipping address<br>Then the postcode is required</p><p>Scenario: address abroad<br>Given a shipping address in France<br>Then the postcode is optional</p>",
+          "System.State": "New"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/14"
+      }
+    }
+  },
+  {
+    "name": "read the state of an active work item",
+    "request": {
+      "method": "GET",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/12",
+      "query": {
+        "fields": "System.State",
+        "api-version": "7.1"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 12,
+        "rev": 1,
+        "fields": {
+          "System.State": "Active"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/12"
+      }
+    }
+  },
+  {
+    "name": "read the state of a closed work item",
+    "request": {
+      "method": "GET",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/9",
+      "query": {
+        "fields": "System.State",
+        "api-version": "7.1"
+      }
+    },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 9,
+        "rev": 1,
+        "fields": {
+          "System.State": "Closed"
+        },
+        "url": "https://dev.azure.com/fabrikam/_apis/wit/workItems/9"
+      }
+    }
+  },
+  {
+    "name": "a work item that does not exist",
+    "request": {
+      "method": "GET",
+      "path": "/fabrikam/Fabrikam-Fiber-Git/_apis/wit/workitems/404"
+    },
+    "response": {
+      "status": 404,
+      "body": {
+        "$id": "1",
+        "innerException": null,
+        "message": "TF401232: Work item 404 does not exist, or you do not have permissions to read it.",
+        "typeName": "Microsoft.TeamFoundation.WorkItemTracking.Server.WorkItemUnauthorizedAccessException, Microsoft.TeamFoundation.WorkItemTracking.Server",
+        "typeKey": "WorkItemUnauthorizedAccessException",
+        "errorCode": 0,
+        "eventId": 3200
+      }
+    }
+  }
+]

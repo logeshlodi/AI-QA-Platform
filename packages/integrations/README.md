@@ -2,8 +2,8 @@
 
 How the platform reaches the tools a team already uses: Jira and Azure Boards for stories and bugs,
 Slack and Teams for messages (Phase 12, [integrations-plan.md](../../docs/integrations-plan.md)).
-Sprint I0 is the foundation every adapter builds on; the adapters come in Sprints I1 to I3. Jira is
-the first (Sprint I1).
+Sprint I0 is the foundation every adapter builds on; the adapters come in Sprints I1 to I3. Jira and
+Azure Boards came first (Sprint I1).
 
 | Piece                                 | What it does                                                                                                                                                          |
 | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -14,6 +14,8 @@ the first (Sprint I1).
 | `startReplay`, `loadRecordings`       | A local server that answers with recorded responses, so every adapter is tested in CI without an account.                                                             |
 | `JiraTracker`                         | Jira Cloud (REST API v3): reads a story and its acceptance criteria, files a bug with its evidence attached, links it to the story, comments, reads an issue's state. |
 | `adfToText`, `textToAdf`              | Atlassian Document Format to plain text and back; text written back is never read as markup, so it cannot add links or mentions.                                      |
+| `AzureBoardsTracker`                  | Azure Boards (work item tracking REST API 7.1): the same five calls for User Story and Bug work items, with evidence uploaded and attached.                           |
+| `htmlToText`, `textToHtml`            | The HTML Azure Boards keeps, to plain text and back; text written back is escaped, so it cannot add links or scripts.                                                 |
 
 ## Rules
 
@@ -56,3 +58,17 @@ const outcome = await jira.createBug(draft); // a dry run until the tracker is m
   linked to its story (`linkType`, Relates by default). If a later step fails, the error names the
   bug that was already created, so nobody files it twice.
 - **Resolved** means the status is in Jira's done category, or the issue has a resolution.
+
+## Azure Boards
+
+`AZURE_BOARDS_URL` is the project's URL (`https://dev.azure.com/your-org/your-project`) and
+`AZURE_BOARDS_TOKEN` a personal access token with Work Items read and write.
+
+- **Acceptance criteria** come from the work item's Acceptance Criteria field, otherwise from an
+  "Acceptance criteria" heading in its description, as for Jira.
+- **A bug** is a Bug work item (`bugType` for the Basic process's Issue) with its steps, expected and
+  actual result in Repro Steps, Severity and Priority from its severity (`severity: false` for
+  processes without them), the labels as tags, and the story link in the same request. Its evidence
+  is uploaded and then attached; if that fails, the error names the work item already created.
+- **Resolved** means the state is Done, Closed, Resolved, Removed or Completed (`resolvedStates` for
+  a process with other names).

@@ -25,6 +25,8 @@ export interface IntegrationRequest {
   body?: unknown;
   /** Files sent as multipart/form-data instead of a JSON body (Jira's attachments). */
   files?: { field: string; fileName: string; contentType: string; path: string }[];
+  /** One file sent as the raw body (Azure Boards' attachment upload). */
+  upload?: { fileName: string; contentType: string; path: string };
 }
 
 /** A request as it would be sent, secrets masked: what a dry run prints. */
@@ -132,6 +134,7 @@ export class IntegrationClient {
       ),
       ...(request.body === undefined ? {} : { body: maskValue(request.body, secrets) }),
       ...(request.files ? { files: request.files.map((f) => f.fileName) } : {}),
+      ...(request.upload ? { files: [request.upload.fileName] } : {}),
     };
   }
 
@@ -146,9 +149,11 @@ export class IntegrationClient {
       headers: this.headers(request),
       body: request.files
         ? await formData(request.files)
-        : request.body === undefined
-          ? undefined
-          : JSON.stringify(request.body),
+        : request.upload
+          ? new Uint8Array(await readFile(path.resolve(request.upload.path)))
+          : request.body === undefined
+            ? undefined
+            : JSON.stringify(request.body),
       redirect: 'manual',
       signal: AbortSignal.timeout(this.options.timeoutMs ?? 30_000),
     });
@@ -182,6 +187,7 @@ export class IntegrationClient {
       accept: 'application/json',
       // A multipart body sets its own content type, with the boundary.
       ...(request.body === undefined || request.files ? {} : { 'content-type': 'application/json' }),
+      ...(request.upload ? { 'content-type': request.upload.contentType } : {}),
       ...this.service.headers,
       ...request.headers,
     };
