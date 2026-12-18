@@ -261,7 +261,9 @@ const pageSchema = pageSummary.extend({
 /** The cursor in a `_links.next` such as `/wiki/api/v2/spaces/1/pages?cursor=abc&limit=50`. */
 export function nextCursor(next: string | undefined): string | undefined {
   if (!next) return undefined;
-  return new URL(next, 'http://next.invalid').searchParams.get('cursor') ?? undefined;
+  const query = next.indexOf('?');
+  if (query < 0) return undefined;
+  return new URLSearchParams(next.slice(query + 1)).get('cursor') ?? undefined;
 }
 
 async function listSpacePages(client: IntegrationClient, spaceKey: string) {

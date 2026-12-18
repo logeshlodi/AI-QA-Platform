@@ -74,6 +74,18 @@ function itemDocuments(dir: string, source: 'jira' | 'confluence', onSkip: (s: S
   return docs;
 }
 
+/** One page, size and date read from the same open file, so they describe what was read. */
+function readPage(file: string): { text: string; date: string } | undefined {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const stat = fs.fstatSync(fd);
+    if (stat.size > MAX_LOADED_BYTES) return undefined;
+    return { text: fs.readFileSync(fd, 'utf8'), date: stat.mtime.toISOString().slice(0, 10) };
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /** The wiki clone's Markdown pages; `.git` and anything over the loaders' size limit are left out. */
 function wikiDocuments(dir: string, onSkip: (s: SkippedFile) => void): SourceDocument[] {
   const root = path.join(dir, 'wiki');
@@ -85,9 +97,8 @@ function wikiDocuments(dir: string, onSkip: (s: SkippedFile) => void): SourceDoc
       const child = rel ? `${rel}/${entry.name}` : entry.name;
       if (entry.isDirectory()) walk(child);
       else if (entry.isFile() && /\.(md|markdown)$/i.test(entry.name)) {
-        const file = path.join(root, child);
-        const stat = fs.statSync(file);
-        if (stat.size > MAX_LOADED_BYTES) {
+        const page = readPage(path.join(root, child));
+        if (!page) {
           onSkip({ path: `wiki/${child}`, reason: 'over the 20 MB limit' });
           continue;
         }
@@ -96,8 +107,8 @@ function wikiDocuments(dir: string, onSkip: (s: SkippedFile) => void): SourceDoc
           source: 'wiki',
           kind: 'markdown',
           trust: 'untrusted',
-          text: fs.readFileSync(file, 'utf8'),
-          date: stat.mtime.toISOString().slice(0, 10),
+          text: page.text,
+          date: page.date,
         });
       }
     }
