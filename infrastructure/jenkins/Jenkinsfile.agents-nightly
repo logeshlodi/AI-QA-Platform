@@ -54,7 +54,8 @@
 //
 // Job: New Item > Pipeline "AI-QA-Platform-agents-nightly" > "Pipeline script from SCM" > Git > this
 // repository, branch main, Script Path infrastructure/jenkins/Jenkinsfile.agents-nightly.
-// Needs Ollama running on the machine with both models pulled (ollama pull qwen2.5-coder:7b,
+// Needs Ollama on the machine ("Model is up" starts `ollama serve` when it is not running; set
+// OLLAMA_EXE if it is installed elsewhere) with both models pulled (ollama pull qwen2.5-coder:7b,
 // ollama pull qwen3:8b) and the embedding model (ollama pull all-minilm, or RAG_EMBED_MODEL).
 
 pipeline {
@@ -138,8 +139,30 @@ pipeline {
 
     stage('Model is up') {
       steps {
+        // After a restart Ollama may not be running (build 25, 17 Dec, stopped here and skipped every
+        // stage), so the stage starts it and waits up to 2 minutes instead of failing at once.
+        // JENKINS_NODE_COOKIE and BUILD_ID set to dontKillMe keep Jenkins from killing the server when
+        // this step ends; it keeps running for the later stages and the next night.
         powershell '''
-          $tags = Invoke-RestMethod http://127.0.0.1:11434/api/tags -TimeoutSec 10
+          $url = 'http://127.0.0.1:11434/api/tags'
+          function Get-Tags { try { Invoke-RestMethod $url -TimeoutSec 10 } catch { $null } }
+          $tags = Get-Tags
+          if (-not $tags) {
+            # The installer's own folder too: the Jenkins service may not have the user's PATH.
+            $exe = @($env:OLLAMA_EXE, (Get-Command ollama -ErrorAction SilentlyContinue).Source,
+              (Join-Path $env:LOCALAPPDATA 'Programs/Ollama/ollama.exe')) |
+              Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+            if (-not $exe) { throw 'Ollama is not running and ollama.exe was not found: start the Ollama app, or set OLLAMA_EXE' }
+            Write-Host "Ollama is not answering; starting $exe serve"
+            $env:JENKINS_NODE_COOKIE = 'dontKillMe'
+            $env:BUILD_ID = 'dontKillMe'
+            $log = Join-Path $env:TEMP 'aiqa-ollama-serve.log'
+            Start-Process -FilePath $exe -ArgumentList 'serve' -RedirectStandardError $log
+            $deadline = (Get-Date).AddMinutes(2)
+            while (-not $tags -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5; $tags = Get-Tags }
+            if (-not $tags) { throw "Ollama did not answer within 2 minutes of starting (its log: $log)" }
+            Write-Host 'Ollama is up.'
+          }
           foreach ($m in @($env:AGENT_MODEL, $env:AGENT_JUDGE_MODEL)) {
             if (-not ($tags.models.name -contains $m)) { throw "Ollama has no $m (ollama pull $m)" }
           }
