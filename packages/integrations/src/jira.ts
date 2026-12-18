@@ -61,6 +61,14 @@ const issueSchema = z.object({
 });
 
 const createdSchema = z.object({ id: z.string(), key: z.string() });
+const keysSchema = z.object({
+  issues: z.array(z.object({ key: z.string() })),
+  nextPageToken: z.string().nullish(),
+  isLast: z.boolean().optional(),
+});
+
+/** The most issues one search returns, so a query that matches a whole site stops in time. */
+export const MAX_SEARCH_ISSUES = 200;
 const attachmentsSchema = z.array(z.object({ id: z.string(), filename: z.string() }));
 const nothing = z.unknown();
 
@@ -194,5 +202,29 @@ export class JiraTracker implements TrackerAdapter {
       status: status.name,
       resolved: status.statusCategory?.key === 'done' || Boolean(issue.fields.resolution),
     };
+  }
+
+  /**
+   * The keys of the issues a JQL query matches, in the query's order, at most `limit`. Reads only.
+   * Callers build the query from checked values (a sprint number, an issue key), never raw text.
+   */
+  async searchKeys(jql: string, limit = MAX_SEARCH_ISSUES): Promise<string[]> {
+    const keys: string[] = [];
+    let token: string | undefined;
+    while (keys.length < limit) {
+      const outcome = await this.client.request(
+        {
+          method: 'GET',
+          path: `${API}/search/jql`,
+          query: { jql, fields: 'summary', maxResults: '50', ...(token ? { nextPageToken: token } : {}) },
+        },
+        keysSchema,
+      );
+      if (!outcome.sent) throw new Error('jira: a read is always sent');
+      keys.push(...outcome.data.issues.map((i) => i.key));
+      token = outcome.data.nextPageToken ?? undefined;
+      if (!token || outcome.data.isLast) break;
+    }
+    return keys.slice(0, limit);
   }
 }

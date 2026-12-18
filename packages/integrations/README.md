@@ -155,3 +155,24 @@ pnpm aiqa rag index
   are taken, so a setting cannot make git run a command.
 
 What a tracker holds was written by other people, so the index marks all of it untrusted.
+
+## Jira requirements memory and the pre-commit check
+
+```sh
+pnpm aiqa jira pull --sprint 12        # or --epic SHOP-1; reads only
+pnpm aiqa jira hook install            # turn the pre-commit check on for this clone
+pnpm aiqa jira check --staged          # what the hook runs
+pnpm aiqa jira clear [SHOP-12]         # empty the memory, or drop one story
+```
+
+`jira pull` writes each story to `memories/requirements/<key>.json` (git-ignored, so a team's
+stories stay on the machine that pulled them) with its acceptance criteria numbered by the A0 story
+parser. The JQL is built from the sprint's number or the epic's key alone, both checked, so no other
+text reaches the query.
+
+`jira check` follows the `requirements-checker` skill's steps with rules only, no model: it takes each
+criterion's domain words, finds two of them in the lines a staged file adds (the criterion is
+touched), then looks for a test file holding them. It prints the touched criteria and which have no
+test found. It is a warning: the hook ignores its exit code and a failure inside it is reported, not
+raised, so a commit always goes ahead. The hook line in `.husky/pre-commit` runs only where
+`.aiqa/jira-hook` exists, so nobody gets it without `jira hook install`.

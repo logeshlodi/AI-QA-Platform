@@ -49,6 +49,13 @@ import {
 } from './commands/rag';
 import { syncKnowledge } from './commands/knowledge';
 import {
+  checkRepository,
+  clearRecords,
+  pullRequirements,
+  REQUIREMENTS_DIR,
+  setHook,
+} from './commands/jira-memory';
+import {
   AB_EXCLUDED_SOURCES,
   abVerdict,
   agentRetriever,
@@ -3062,6 +3069,54 @@ results
   .action(async (opts: PublishFlags) => {
     console.log(await publishResults(opts, loadEnv()));
   });
+
+// Jira requirements memory (Phase 12, I2): stories and their acceptance criteria on this machine,
+// and a pre-commit check that says which criteria a change touches and which have no test.
+const jiraCommand = program
+  .command('jira')
+  .description('pull Jira stories into the requirements memory, and check commits against them');
+
+jiraCommand
+  .command('pull')
+  .description(`write a sprint's or an epic's stories to ${REQUIREMENTS_DIR} (git-ignored; reads only)`)
+  .option('--sprint <id>', "the sprint's number")
+  .option('--epic <key>', "the epic's key (SHOP-1)")
+  .action(async (opts: { sprint?: string; epic?: string }) => {
+    console.log(await pullRequirements(opts, loadEnv(), REPO_ROOT));
+  });
+
+jiraCommand
+  .command('clear')
+  .description('empty the requirements memory, or remove one story from it')
+  .argument('[key]', 'one story (SHOP-12)')
+  .action((key: string | undefined) => {
+    const n = clearRecords(REPO_ROOT, key);
+    console.log(`Removed ${n} ${n === 1 ? 'story' : 'stories'} from ${REQUIREMENTS_DIR}.`);
+  });
+
+jiraCommand
+  .command('check')
+  .description("the staged change against the pulled stories' acceptance criteria (warns, never fails)")
+  .option('--staged', 'check the staged change (the only mode for now)')
+  .action(() => {
+    try {
+      const report = checkRepository(REPO_ROOT);
+      if (report) console.log(report);
+    } catch (error) {
+      // The check must never stop a commit.
+      console.log(`Jira requirements check skipped: ${(error as Error).message}`);
+    }
+  });
+
+const jiraHook = jiraCommand.command('hook').description('the pre-commit check for this clone');
+jiraHook
+  .command('install')
+  .description('run the check before each commit in this clone')
+  .action(() => console.log(setHook(REPO_ROOT, true)));
+jiraHook
+  .command('uninstall')
+  .description('stop running it')
+  .action(() => console.log(setHook(REPO_ROOT, false)));
 
 program.parseAsync().catch((error: unknown) => {
   console.error((error as Error).message);

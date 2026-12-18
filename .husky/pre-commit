@@ -1,1 +1,4 @@
 pnpm exec lint-staged
+# Jira requirements check (Phase 12): only in a clone where `pnpm aiqa jira hook install` was run.
+# It prints which acceptance criteria the change touches and which have no test; it never blocks.
+if [ -f .aiqa/jira-hook ]; then pnpm -s aiqa jira check --staged || true; fi

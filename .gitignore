@@ -31,3 +31,7 @@ review-output/
 # Documents from outside the repository for the knowledge index (pnpm aiqa rag index, source
 # "library"): a vendor's PDF or a team's Word document stays on the laptop that indexed it.
 docs/library/
+
+# Jira stories pulled with `pnpm aiqa jira pull`: a team's requirements stay on the machine that
+# pulled them.
+memories/requirements/
