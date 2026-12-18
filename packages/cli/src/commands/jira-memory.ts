@@ -247,6 +247,21 @@ export function pullWarnings(stories: readonly Story[]): string[] {
 const MAX_TEST_FILES = 3000;
 const MAX_TEST_BYTES = 512 * 1024;
 
+/** A file's text, or undefined when it is gone or too big; size and text come from one open file. */
+function readSmall(file: string): string | undefined {
+  let fd: number;
+  try {
+    fd = fs.openSync(file, 'r');
+  } catch {
+    return undefined; // deleted in the working tree but still tracked
+  }
+  try {
+    return fs.fstatSync(fd).size > MAX_TEST_BYTES ? undefined : fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 function git(root: string, args: string[]): string {
   const run = spawnSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (run.status !== 0) throw new Error(`git ${args[0]} failed: ${(run.stderr || '').trim()}`);
@@ -266,9 +281,8 @@ export function checkRepository(root: string): string {
     .split('\0')
     .filter((f) => TEST_FILE.test(f))) {
     if (tests.length >= MAX_TEST_FILES) break;
-    const full = path.join(root, file);
-    if (!fs.existsSync(full) || fs.statSync(full).size > MAX_TEST_BYTES) continue;
-    tests.push({ file, text: fs.readFileSync(full, 'utf8') });
+    const text = readSmall(path.join(root, file));
+    if (text !== undefined) tests.push({ file, text });
   }
   // A test staged in this commit counts too, as do its added lines.
   for (const s of staged)
