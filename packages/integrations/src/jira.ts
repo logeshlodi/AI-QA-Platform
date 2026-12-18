@@ -1,6 +1,7 @@
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { adfToText, textToAdf } from './adf';
+import { acceptanceCriteriaFrom, bugText, splitCriteria } from './criteria';
 import { IntegrationClient, type ClientOptions, type Outcome, type PlannedRequest } from './http';
 import type { ServiceSettings } from './settings';
 import {
@@ -62,54 +63,6 @@ const issueSchema = z.object({
 const createdSchema = z.object({ id: z.string(), key: z.string() });
 const attachmentsSchema = z.array(z.object({ id: z.string(), filename: z.string() }));
 const nothing = z.unknown();
-
-/** The criteria under an "Acceptance criteria" heading (or a line saying it), one entry each. */
-export function acceptanceCriteriaFrom(text: string): string[] {
-  const lines = text.replace(/\r\n/g, '\n').split('\n');
-  const start = lines.findIndex((l) => /^\s*(?:#{1,6}\s*)?acceptance criteria\s*:?\s*$/i.test(l));
-  if (start < 0) return [];
-  const section: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^#{1,6}\s/.test(line)) break;
-    section.push(line);
-  }
-  return splitCriteria(section.join('\n'));
-}
-
-const LIST_ITEM = /^\s*(?:[-*]|\d+[.)])\s+/;
-
-/**
- * Criteria as written: each list item is one; otherwise each paragraph is one, so a Gherkin scenario
- * (Scenario, Given, When, Then on consecutive lines) stays whole.
- */
-export function splitCriteria(text: string): string[] {
-  const items: string[] = [];
-  for (const paragraph of text.split(/\n\s*\n/)) {
-    const lines = paragraph.split('\n').filter((l) => l.trim());
-    if (!lines.length) continue;
-    if (LIST_ITEM.test(lines[0]!)) {
-      for (const line of lines) {
-        if (LIST_ITEM.test(line) || !items.length) items.push(line.replace(LIST_ITEM, '').trim());
-        else items[items.length - 1] += ` ${line.trim()}`;
-      }
-    } else items.push(lines.map((l) => l.trim()).join('\n'));
-  }
-  return items.filter(Boolean);
-}
-
-/** The bug's description as plain text: what the Bug agent found, in the order a developer reads it. */
-export function bugText(bug: z.output<typeof bugDraftSchema>): string {
-  return [
-    bug.description.trim(),
-    `## Steps to reproduce\n${bug.stepsToReproduce.map((s, i) => `${i + 1}. ${s}`).join('\n')}`,
-    `## Expected\n${bug.expected}`,
-    `## Actual\n${bug.actual}`,
-    `Severity: ${bug.severity}`,
-    bug.attachments.length ? `Evidence attached: ${bug.attachments.map((a) => a.fileName).join(', ')}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-}
 
 export class JiraTracker implements TrackerAdapter {
   readonly name = 'jira';
@@ -182,10 +135,13 @@ export class JiraTracker implements TrackerAdapter {
     });
 
     if (!this.options.send) {
-      const then: PlannedRequest[] = [];
-      if (bug.attachments.length) then.push(this.client.plan(attach('NEW')));
-      if (bug.storyKey) then.push(this.client.plan(this.link('NEW', bug.storyKey)));
-      return { sent: false, request: { ...this.client.plan(create), ...(then.length ? { then } : {}) } };
+      const followedBy: PlannedRequest[] = [];
+      if (bug.attachments.length) followedBy.push(this.client.plan(attach('NEW')));
+      if (bug.storyKey) followedBy.push(this.client.plan(this.link('NEW', bug.storyKey)));
+      return {
+        sent: false,
+        request: { ...this.client.plan(create), ...(followedBy.length ? { followedBy } : {}) },
+      };
     }
 
     const created = await this.client.request(create, createdSchema);
