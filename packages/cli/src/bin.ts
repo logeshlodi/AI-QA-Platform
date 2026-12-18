@@ -16,7 +16,7 @@ import {
   type TargetName,
 } from '@aiqa/shared';
 import { formatQuarantine } from './commands/quarantine';
-import { publishResults, RESULT_TARGETS, type PublishFlags } from './commands/results';
+import { publishResults, RESULT_TARGETS, resultsAdapter, type PublishFlags } from './commands/results';
 import {
   BUG_TRACKERS,
   bugTracker,
@@ -25,6 +25,13 @@ import {
   runBugFiler,
   saveReportData,
 } from './commands/file-bug';
+import {
+  fetchStory,
+  fetchTestCase,
+  isStoryId,
+  noTestCaseError,
+  STORY_TRACKERS,
+} from './commands/story-source';
 import {
   formatSavedRuns,
   formatWorkflowState,
@@ -2006,7 +2013,15 @@ program
   .description(
     'one story from requirement to release note: plan, generate, execute, triage, bug, heal, report and release in one logged run',
   )
-  .option('--story <file>', 'the story: Gherkin, Markdown or plain text, inside the repository')
+  .option(
+    '--story <file-or-id>',
+    'the story: a Gherkin, Markdown or text file inside the repository, or a story id (SHOP-12) to read from the tracker',
+  )
+  .addOption(
+    new Option('--tracker <tracker>', 'where a story id is read from')
+      .choices(STORY_TRACKERS)
+      .default('jira'),
+  )
   .option(
     '--specs <paths...>',
     'existing specs that test the story (repository-relative), run with the new ones',
@@ -2044,6 +2059,7 @@ program
       fileBugs?: string;
       project?: string;
       send?: boolean;
+      tracker: string;
     }) => {
       if (opts.list) return console.log(formatSavedRuns(listSavedRuns()));
       // A saved run's plan says whether its bug step asks first, so filing is chosen when a run starts.
@@ -2105,23 +2121,45 @@ program
         for (const e of evidence) console.log(`  ${e.stepId}: ${e.output.slice(0, 200)}`);
         return askOnTerminal('Run it?');
       };
-      const story = opts.story ? fs.readFileSync(insideDir(REPO_ROOT, opts.story), 'utf8') : '';
+      const fromTracker =
+        opts.story && !fs.existsSync(insideDir(REPO_ROOT, opts.story)) && isStoryId(opts.story, opts.tracker)
+          ? await fetchStory(
+              bugTracker({ tracker: opts.tracker, story: opts.story }, env),
+              opts.story,
+              REPO_ROOT,
+            )
+          : undefined;
+      if (fromTracker) {
+        console.log(`Story ${fromTracker.story.key}: ${fromTracker.story.title} (${fromTracker.story.url})`);
+        if (fromTracker.warning) console.log(fromTracker.warning);
+      }
+      const storyPath = fromTracker?.file ?? opts.story;
+      const story = storyPath ? fs.readFileSync(insideDir(REPO_ROOT, storyPath), 'utf8') : '';
       // The parser's title, so the run's id and goal name the story as the requirement step reads it.
       const title = story ? parseStory(story).story.title : (saved?.goal ?? 'story');
       const id = opts.resume ?? opts.id ?? orchestrationRunId(title);
       // Built before the run, so a missing setting stops it before anything has run.
       const planned: string[] = [];
+      // A story read from the same tracker is the one each bug is linked to.
+      const linkTo = fromTracker && opts.fileBugs === opts.tracker ? fromTracker.story.key : undefined;
       const fileBug = opts.fileBugs
         ? runBugFiler(
             bugTracker(
               {
                 tracker: opts.fileBugs,
                 ...(opts.project ? { project: opts.project } : {}),
+                ...(linkTo ? { story: linkTo } : {}),
                 ...(opts.send ? { send: true } : {}),
               },
               env,
             ),
-            { folder: path.join(RUNS_DIR, id), root: REPO_ROOT, tracker: opts.fileBugs, planned },
+            {
+              folder: path.join(RUNS_DIR, id),
+              root: REPO_ROOT,
+              tracker: opts.fileBugs,
+              planned,
+              ...(linkTo ? { story: linkTo } : {}),
+            },
           )
         : undefined;
       const state = await runOrchestration(
@@ -2857,7 +2895,21 @@ program
   .description(
     'test case to automation: read a test case (manual steps, Gherkin, CSV, Excel, TestRail or Xray), show it back, and with --generate write a checked spec for it',
   )
-  .argument('<file>', 'the test case file, inside the repository')
+  .argument(
+    '<file-or-story>',
+    'the test case file inside the repository, or a story id (SHOP-12) to read from the tracker',
+  )
+  .addOption(
+    new Option('--tracker <tracker>', 'where a story id is read from')
+      .choices(STORY_TRACKERS)
+      .default('jira'),
+  )
+  .option('--test-case <id>', "with a story id: read the story's test case from a test management tool")
+  .addOption(
+    new Option('--test-tool <tool>', 'with --test-case: TestRail, Xray or Zephyr Scale').choices(
+      RESULT_TARGETS,
+    ),
+  )
   .addOption(
     new Option('--format <format>', 'how the file is written').choices([...AUTOMATE_FORMATS]).default('auto'),
   )
@@ -2880,9 +2932,13 @@ program
         json?: boolean;
         generate?: boolean;
         run?: boolean;
+        tracker: string;
+        testCase?: string;
+        testTool?: string;
       },
     ) => {
-      const all = await readTestCaseFile(insideDir(REPO_ROOT, file), { format: opts.format });
+      const source = await automateSource(file, opts);
+      const all = await readTestCaseFile(insideDir(REPO_ROOT, source), { format: opts.format });
       const cases = opts.case ? all.filter((c) => c.id === opts.case) : all;
       if (cases.length === 0)
         throw new Error(
@@ -2908,6 +2964,41 @@ program
       }
     },
   );
+
+/**
+ * The file `aiqa automate` reads: the one given, or a story fetched from the tracker (its Gherkin
+ * scenarios, or the test case named with --test-case), written under .aiqa/stories/.
+ */
+async function automateSource(
+  given: string,
+  opts: { tracker: string; testCase?: string; testTool?: string },
+): Promise<string> {
+  const exists = fs.existsSync(insideDir(REPO_ROOT, given));
+  if (exists || !isStoryId(given, opts.tracker)) {
+    if (opts.testCase) throw new ConfigError('--test-case goes with a story id (SHOP-12), not a file.');
+    return given;
+  }
+  const env = loadEnv();
+  const fetched = await fetchStory(
+    bugTracker({ tracker: opts.tracker, story: given }, env),
+    given,
+    REPO_ROOT,
+  );
+  console.log(`Story ${fetched.story.key}: ${fetched.story.title} (${fetched.story.url})`);
+  if (fetched.warning) console.log(fetched.warning);
+  if (!opts.testCase) {
+    if (!fetched.gherkin) throw noTestCaseError(fetched.story);
+    return fetched.file;
+  }
+  if (!opts.testTool) throw new ConfigError('--test-case needs --test-tool testrail, xray or zephyr.');
+  const tc = await fetchTestCase(
+    resultsAdapter({ to: opts.testTool, report: '' }, env),
+    opts.testCase,
+    REPO_ROOT,
+  );
+  if (tc.warning) console.log(tc.warning);
+  return tc.file;
+}
 
 program
   .command('automate-approve')

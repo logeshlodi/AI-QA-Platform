@@ -78,6 +78,22 @@ const outcome = await jira.createBug(draft); // a dry run until the tracker is m
 - **Resolved** means the state is Done, Closed, Resolved, Removed or Completed (`resolvedStates` for
   a process with other names).
 
+## Story ids as input
+
+```sh
+pnpm aiqa orchestrate --story SHOP-12 --approve execute         # plans tests from the story's criteria
+pnpm aiqa automate SHOP-14 --generate                          # its Gherkin scenarios become specs
+pnpm aiqa automate SHOP-12 --test-case C1 --test-tool testrail # or the test case written for it
+pnpm aiqa orchestrate --story 123 --tracker azure
+```
+
+The story (or test case) is read through the adapter and written under `.aiqa/stories/`: a
+feature file when every criterion is a Gherkin scenario, Markdown with an "Acceptance criteria" list
+otherwise, and plain steps for a test case. The existing readers take it from there. Its text goes
+through the injection check first: when it holds text that looks like instructions to an agent, the
+command says so, and the agents' guardrails pass it to a model as quoted data with a warning. A path
+that exists in the repository is always read as a file.
+
 ## Filing the Bug agent's reports
 
 ```sh
