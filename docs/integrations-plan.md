@@ -1,6 +1,6 @@
 # Phase 12 plan: integrations, delivery and enterprise features
 
-Date: 17 Dec 2026. Status: proposed, waiting for your approval. Nothing is built yet.
+Date: 17 Dec 2026. Status: in progress. I0 is on `main` (18 Dec); I1 is being built, Jira first.
 
 Phase 11 made the agents work together, but everything they make stays on this machine: a bug report
 is a Markdown file, a test case arrives as a pasted file, a failed nightly is seen only by whoever

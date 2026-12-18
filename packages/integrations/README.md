@@ -2,15 +2,18 @@
 
 How the platform reaches the tools a team already uses: Jira and Azure Boards for stories and bugs,
 Slack and Teams for messages (Phase 12, [integrations-plan.md](../../docs/integrations-plan.md)).
-Sprint I0 is the foundation every adapter builds on; the adapters come in Sprints I1 to I3.
+Sprint I0 is the foundation every adapter builds on; the adapters come in Sprints I1 to I3. Jira is
+the first (Sprint I1).
 
-| Piece                                 | What it does                                                                                                                                           |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TrackerAdapter`, `checkedTracker`    | One interface for every tracker: read a story, create a bug with attachments, link it to a story, comment, read an issue's state. Checked with zod.    |
-| `MemoryTracker`                       | A tracker kept in memory: the reference the real adapters follow, and a stand-in for other packages' tests.                                            |
-| `integrationSettings`, `allowedHosts` | Which integrations are on, from the environment (`.env.example`). Half a configuration is an error that names what is missing.                         |
-| `IntegrationClient`                   | Every request: refused unless its host is configured, a dry run for any write unless sent, secrets masked when printed, every answer checked with zod. |
-| `startReplay`, `loadRecordings`       | A local server that answers with recorded responses, so every adapter is tested in CI without an account.                                              |
+| Piece                                 | What it does                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TrackerAdapter`, `checkedTracker`    | One interface for every tracker: read a story, create a bug with attachments, link it to a story, comment, read an issue's state. Checked with zod.                   |
+| `MemoryTracker`                       | A tracker kept in memory: the reference the real adapters follow, and a stand-in for other packages' tests.                                                           |
+| `integrationSettings`, `allowedHosts` | Which integrations are on, from the environment (`.env.example`). Half a configuration is an error that names what is missing.                                        |
+| `IntegrationClient`                   | Every request: refused unless its host is configured, a dry run for any write unless sent, secrets masked when printed, every answer checked with zod.                |
+| `startReplay`, `loadRecordings`       | A local server that answers with recorded responses, so every adapter is tested in CI without an account.                                                             |
+| `JiraTracker`                         | Jira Cloud (REST API v3): reads a story and its acceptance criteria, files a bug with its evidence attached, links it to the story, comments, reads an issue's state. |
+| `adfToText`, `textToAdf`              | Atlassian Document Format to plain text and back; text written back is never read as markup, so it cannot add links or mentions.                                      |
 
 ## Rules
 
@@ -32,3 +35,24 @@ Sprint I0 is the foundation every adapter builds on; the adapters come in Sprint
 pnpm --filter @aiqa/integrations replay packages/integrations/recordings/jira 4010
 JIRA_BASE_URL=http://127.0.0.1:4010 JIRA_EMAIL=you@example.com JIRA_API_TOKEN=fake pnpm aiqa ...
 ```
+
+## Jira
+
+```ts
+const settings = integrationSettings();
+const jira = checkedTracker(
+  new JiraTracker(settings.jira!, { allowedHosts: allowedHosts(settings), project: 'SHOP' }),
+);
+const story = await jira.readStory('SHOP-12');
+const outcome = await jira.createBug(draft); // a dry run until the tracker is made with send: true
+```
+
+- **Acceptance criteria** come from a custom field when `acceptanceCriteriaField` names one
+  (`customfield_10035`), otherwise from the list or paragraphs under an "Acceptance criteria"
+  heading in the description. A Gherkin scenario stays one criterion.
+- **A bug** is filed as the project's Bug type with its steps, expected and actual result in the
+  description, priority from its severity (critical Highest, major High, minor Low, trivial Lowest;
+  `priority: false` for projects that refuse the field), then its evidence is attached and it is
+  linked to its story (`linkType`, Relates by default). If a later step fails, the error names the
+  bug that was already created, so nobody files it twice.
+- **Resolved** means the status is in Jira's done category, or the issue has a resolution.
