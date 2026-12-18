@@ -4,5 +4,7 @@ export * from './tracker';
 export * from './replay';
 export * from './adf';
 export * from './jira';
+export * from './azure-boards';
 export * from './criteria';
+export * from './html';
 export * from './text';
