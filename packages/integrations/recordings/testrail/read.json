@@ -1,0 +1,57 @@
+[
+  {
+    "name": "read a case with separated steps",
+    "request": { "method": "GET", "path": "/index.php", "query": { "/api/v2/get_case/1": "" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 1,
+        "title": "Add an item to the cart",
+        "section_id": 1,
+        "template_id": 2,
+        "type_id": 2,
+        "priority_id": 2,
+        "milestone_id": null,
+        "refs": "SHOP-12",
+        "created_by": 1,
+        "created_on": 1646317844,
+        "estimate": null,
+        "suite_id": 1,
+        "custom_preconds": "Signed in as standard_user\nThe cart is empty",
+        "custom_steps_separated": [
+          {
+            "content": "Open the inventory page",
+            "expected": "Six products are listed",
+            "additional_info": null
+          },
+          {
+            "content": "Add the backpack to the cart",
+            "expected": "The cart badge shows 1",
+            "additional_info": "Sauce Labs Backpack"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "read a case with text steps",
+    "request": { "method": "GET", "path": "/index.php", "query": { "/api/v2/get_case/2": "" } },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 2,
+        "title": "Remove the last item from the cart",
+        "section_id": 1,
+        "template_id": 1,
+        "custom_preconds": null,
+        "custom_steps": "Add the backpack to the cart\nOpen the cart\nRemove the backpack",
+        "custom_expected": "The cart badge is hidden"
+      }
+    }
+  },
+  {
+    "name": "a case that does not exist",
+    "request": { "method": "GET", "path": "/index.php", "query": { "/api/v2/get_case/404": "" } },
+    "response": { "status": 400, "body": { "error": "Field :case_id is not a valid test case." } }
+  }
+]

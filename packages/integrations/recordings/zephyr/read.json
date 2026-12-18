@@ -1,0 +1,55 @@
+[
+  {
+    "name": "read a test case",
+    "request": { "method": "GET", "path": "/v2/testcases/SHOP-T1" },
+    "response": {
+      "status": 200,
+      "body": {
+        "id": 1,
+        "key": "SHOP-T1",
+        "name": "Add an item to the cart",
+        "project": { "id": 10005, "self": "https://api.zephyrscale.smartbear.com/v2/projects/10005" },
+        "objective": "<p>The cart badge counts items</p>",
+        "precondition": "<p>Signed in as standard_user</p><p>The cart is empty</p>",
+        "status": { "id": 10000, "self": "https://api.zephyrscale.smartbear.com/v2/statuses/10000" },
+        "testScript": { "self": "https://api.zephyrscale.smartbear.com/v2/testcases/SHOP-T1/teststeps" }
+      }
+    }
+  },
+  {
+    "name": "read a test case's steps",
+    "request": { "method": "GET", "path": "/v2/testcases/SHOP-T1/teststeps" },
+    "response": {
+      "status": 200,
+      "body": {
+        "next": null,
+        "startAt": 0,
+        "maxResults": 100,
+        "total": 2,
+        "isLast": true,
+        "values": [
+          {
+            "inline": {
+              "description": "Open the inventory page",
+              "testData": null,
+              "expectedResult": "Six products are listed",
+              "customFields": {},
+              "reflectRef": null
+            },
+            "testCase": null
+          },
+          {
+            "inline": {
+              "description": "<p>Add the <strong>backpack</strong> to the cart</p>",
+              "testData": "Sauce Labs Backpack",
+              "expectedResult": "<p>The cart badge shows 1</p>",
+              "customFields": {},
+              "reflectRef": null
+            },
+            "testCase": null
+          }
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,56 @@
+[
+  {
+    "name": "sign in with an API key",
+    "request": {
+      "method": "POST",
+      "path": "/api/v2/authenticate",
+      "bodyIncludes": ["\"client_id\":\"fake-xray-client-id\""]
+    },
+    "response": { "status": 200, "body": "fake-xray-token-eyJhbGciOiJIUzI1NiJ9" }
+  },
+  {
+    "name": "read a test with steps",
+    "request": { "method": "POST", "path": "/api/v2/graphql", "bodyIncludes": ["key = SHOP-30"] },
+    "response": {
+      "status": 200,
+      "body": {
+        "data": {
+          "getTests": {
+            "total": 1,
+            "start": 0,
+            "limit": 1,
+            "results": [
+              {
+                "issueId": "10030",
+                "jira": { "key": "SHOP-30", "summary": "Add an item to the cart" },
+                "steps": [
+                  {
+                    "id": "1",
+                    "action": "Open the inventory page",
+                    "data": "",
+                    "result": "Six products are listed"
+                  },
+                  {
+                    "id": "2",
+                    "action": "Add the backpack to the cart",
+                    "data": "Sauce Labs Backpack",
+                    "result": "The cart badge shows 1"
+                  }
+                ],
+                "preconditions": { "results": [{ "definition": "Signed in as standard_user" }] }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "read a test that does not exist",
+    "request": { "method": "POST", "path": "/api/v2/graphql", "bodyIncludes": ["key = SHOP-404"] },
+    "response": {
+      "status": 200,
+      "body": { "data": { "getTests": { "total": 0, "start": 0, "limit": 1, "results": [] } } }
+    }
+  }
+]

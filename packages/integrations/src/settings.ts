@@ -5,7 +5,7 @@ import { ConfigError, loadEnv, type Env } from '@aiqa/shared';
  * on only when all of its variables are set; half a configuration is an error that names what is
  * missing, so a typo does not quietly turn an integration off.
  */
-export const INTEGRATIONS = ['jira', 'azure-boards', 'slack', 'teams'] as const;
+export const INTEGRATIONS = ['jira', 'azure-boards', 'testrail', 'xray', 'zephyr', 'slack', 'teams'] as const;
 export type IntegrationName = (typeof INTEGRATIONS)[number];
 
 export interface ServiceSettings {
@@ -16,6 +16,8 @@ export interface ServiceSettings {
   headers: Record<string, string>;
   /** Strings that must never be printed: tokens, and a webhook's secret path. */
   secrets: string[];
+  /** What a service exchanges for a token before its first request (Xray's API key id and secret). */
+  signIn?: Record<string, string>;
 }
 
 export type IntegrationEnv = Pick<
@@ -25,6 +27,14 @@ export type IntegrationEnv = Pick<
   | 'JIRA_API_TOKEN'
   | 'AZURE_BOARDS_URL'
   | 'AZURE_BOARDS_TOKEN'
+  | 'TESTRAIL_URL'
+  | 'TESTRAIL_USER'
+  | 'TESTRAIL_API_KEY'
+  | 'XRAY_CLIENT_ID'
+  | 'XRAY_CLIENT_SECRET'
+  | 'XRAY_URL'
+  | 'ZEPHYR_API_TOKEN'
+  | 'ZEPHYR_URL'
   | 'SLACK_WEBHOOK_URL'
   | 'TEAMS_WEBHOOK_URL'
 >;
@@ -86,6 +96,8 @@ export function integrationSettings(
     };
   }
 
+  Object.assign(out, testManagementSettings(env));
+
   for (const [name, value, variable] of [
     ['slack', env.SLACK_WEBHOOK_URL, 'SLACK_WEBHOOK_URL'],
     ['teams', env.TEAMS_WEBHOOK_URL, 'TEAMS_WEBHOOK_URL'],
@@ -100,6 +112,46 @@ export function integrationSettings(
     };
   }
 
+  return out;
+}
+
+export const XRAY_CLOUD = 'https://xray.cloud.getxray.app';
+export const ZEPHYR_CLOUD = 'https://api.zephyrscale.smartbear.com/v2';
+
+function testManagementSettings(env: IntegrationEnv): Partial<Record<IntegrationName, ServiceSettings>> {
+  const out: Partial<Record<IntegrationName, ServiceSettings>> = {};
+  const testrail = {
+    TESTRAIL_URL: env.TESTRAIL_URL,
+    TESTRAIL_USER: env.TESTRAIL_USER,
+    TESTRAIL_API_KEY: env.TESTRAIL_API_KEY,
+  };
+  if (requireAll('testrail', testrail)) {
+    out.testrail = {
+      name: 'testrail',
+      baseUrl: serviceUrl('testrail', 'TESTRAIL_URL', testrail.TESTRAIL_URL!),
+      headers: { authorization: basic(testrail.TESTRAIL_USER!, testrail.TESTRAIL_API_KEY!) },
+      secrets: [testrail.TESTRAIL_API_KEY!],
+    };
+  }
+  // Xray signs in with the id and secret for a token that lasts a day; the adapter asks for it.
+  const xray = { XRAY_CLIENT_ID: env.XRAY_CLIENT_ID, XRAY_CLIENT_SECRET: env.XRAY_CLIENT_SECRET };
+  if (requireAll('xray', xray)) {
+    out.xray = {
+      name: 'xray',
+      baseUrl: serviceUrl('xray', 'XRAY_URL', env.XRAY_URL ?? XRAY_CLOUD),
+      headers: {},
+      secrets: [xray.XRAY_CLIENT_SECRET!],
+      signIn: { client_id: xray.XRAY_CLIENT_ID!, client_secret: xray.XRAY_CLIENT_SECRET! },
+    };
+  }
+  if (env.ZEPHYR_API_TOKEN) {
+    out.zephyr = {
+      name: 'zephyr',
+      baseUrl: serviceUrl('zephyr', 'ZEPHYR_URL', env.ZEPHYR_URL ?? ZEPHYR_CLOUD),
+      headers: { authorization: `Bearer ${env.ZEPHYR_API_TOKEN}` },
+      secrets: [env.ZEPHYR_API_TOKEN],
+    };
+  }
   return out;
 }
 

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "record a test execution",
+    "request": {
+      "method": "POST",
+      "path": "/v2/testexecutions",
+      "bodyIncludes": ["\"testCycleKey\":\"SHOP-R4\""]
+    },
+    "response": {
+      "status": 201,
+      "body": { "id": 10001, "self": "https://api.zephyrscale.smartbear.com/v2/testexecutions/10001" }
+    }
+  }
+]

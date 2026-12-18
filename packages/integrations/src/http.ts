@@ -25,6 +25,8 @@ export interface IntegrationRequest {
   body?: unknown;
   /** Files sent as multipart/form-data instead of a JSON body (Jira's attachments). */
   files?: { field: string; fileName: string; contentType: string; path: string }[];
+  /** A POST that only reads (a GraphQL query, a sign-in): sent like a GET, never a dry run. */
+  readOnly?: boolean;
   /** One file sent as the raw body (Azure Boards' attachment upload). */
   upload?: { fileName: string; contentType: string; path: string };
 }
@@ -141,7 +143,8 @@ export class IntegrationClient {
   /** Sends a read, or a write when send is on; otherwise returns the write as a dry run. */
   async request<S extends z.ZodType>(request: IntegrationRequest, schema: S): Promise<Outcome<z.output<S>>> {
     const url = this.url(request);
-    if (request.method !== 'GET' && !this.options.send) return { sent: false, request: this.plan(request) };
+    if (request.method !== 'GET' && !request.readOnly && !this.options.send)
+      return { sent: false, request: this.plan(request) };
 
     const doFetch = this.options.fetch ?? fetch;
     const response = await doFetch(url, {

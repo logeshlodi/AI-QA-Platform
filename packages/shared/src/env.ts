@@ -78,6 +78,19 @@ export const envSchema = z.object({
   // personal access token with Work Items read and write.
   AZURE_BOARDS_URL: z.url().optional(),
   AZURE_BOARDS_TOKEN: z.string().min(1).optional(),
+  // TestRail: the instance (https://your-company.testrail.io), the user's e-mail and an API key.
+  TESTRAIL_URL: z.url().optional(),
+  TESTRAIL_USER: z.email().optional(),
+  TESTRAIL_API_KEY: z.string().min(1).optional(),
+  // Xray Cloud: an API key's client id and secret (Jira > Apps > Xray > API Keys). The URL is for the
+  // replay server and Xray's regional endpoints; it defaults to https://xray.cloud.getxray.app.
+  XRAY_CLIENT_ID: z.string().min(1).optional(),
+  XRAY_CLIENT_SECRET: z.string().min(1).optional(),
+  XRAY_URL: z.url().optional(),
+  // Zephyr Scale Cloud: an API access token. The URL defaults to
+  // https://api.zephyrscale.smartbear.com/v2 (the EU instance is https://eu.api.zephyrscale.smartbear.com/v2).
+  ZEPHYR_API_TOKEN: z.string().min(1).optional(),
+  ZEPHYR_URL: z.url().optional(),
   // Incoming webhooks. The URL is the secret: anyone holding it can post to the channel.
   SLACK_WEBHOOK_URL: z.url().optional(),
   TEAMS_WEBHOOK_URL: z.url().optional(),
