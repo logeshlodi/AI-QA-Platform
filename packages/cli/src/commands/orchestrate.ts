@@ -112,12 +112,15 @@ export function healProposer(o: {
   };
 }
 
-/** Parses `--approve generate execute`: the risky steps a person agrees to before the run starts. */
+/**
+ * Parses `--approve generate execute bug`: the risky steps a person agrees to before the run starts.
+ * The bug step is risky only when the run files reports in a tracker (`--file-bugs ... --send`).
+ */
 export function preApproved(kinds: readonly string[] | undefined): Set<string> {
-  const allowed = new Set(['generate', 'execute']);
+  const allowed = new Set(['generate', 'execute', 'bug']);
   const out = new Set<string>();
   for (const k of kinds ?? []) {
-    if (!allowed.has(k)) throw new Error(`--approve takes generate and execute only, not "${k}".`);
+    if (!allowed.has(k)) throw new Error(`--approve takes generate, execute and bug only, not "${k}".`);
     out.add(k);
   }
   return out;
@@ -137,6 +140,8 @@ export function formatOrchestration(state: WorkflowState, folder: string, page?:
   if (page) lines.push(`Run page: ${page}`);
   if (state.status === 'running') lines.push(`Carry on with: pnpm aiqa orchestrate --resume ${state.id}`);
   if (state.status === 'denied')
-    lines.push('A risky step was declined. Start again with --approve generate execute to agree up front.');
+    lines.push(
+      'A risky step was declined. Start again with --approve and the steps to agree to (generate, execute, bug).',
+    );
   return lines.join('\n');
 }

@@ -6,7 +6,7 @@
 // tests pass fakes, and every step has a rules-only path when no model is set.
 import { z } from 'zod';
 import type { AgentCallOptions } from '../agent-call';
-import { reportBug, renderBugReport, bugSlug } from '../bug/agent';
+import { reportBug, renderBugReport, bugSlug, type BugReport } from '../bug/agent';
 import {
   defaultTriage,
   executePlan,
@@ -47,6 +47,12 @@ export interface OrchestrationDeps extends AgentCallOptions {
   triageFailure?: FailureTriage;
   /** Finds locator fixes for failures the tests caused, as proposals only. */
   proposeHeals?: (failures: RunTriage[]) => Promise<HealingReview[]>;
+  /**
+   * Files a bug report in a tracker and returns the issue, or nothing when it only planned the
+   * request (a dry run). Given the report and the name its Markdown was written under. Without it
+   * the bug step only writes Markdown.
+   */
+  fileBug?: (report: BugReport, artifact?: string) => Promise<{ key: string; url: string } | undefined>;
   /** Writes one of the run's Markdown files and returns its name; without it nothing is written. */
   writeArtifact?: (name: string, text: string) => string | undefined;
   /** The release the note is for. Default: the story's title. */
@@ -184,6 +190,18 @@ export function orchestrationHandlers(deps: OrchestrationDeps = {}): Record<Orch
     return { verdicts };
   };
 
+  // A report that could not be filed stays written: the run goes on, and the reason is kept so the
+  // report can be filed later with `aiqa agents file-bug`.
+  const fileOne = async (report: BugReport, artifact?: string) => {
+    if (!deps.fileBug) return {};
+    try {
+      const issue = await deps.fileBug(report, artifact);
+      return issue ? { issue } : {};
+    } catch (err) {
+      return { notFiled: firstLine(err instanceof Error ? err.message : String(err)).slice(0, 300) };
+    }
+  };
+
   const bug: StepHandler = async ({ results }): Promise<StepOutput<'bug'>> => {
     const reports: StepOutput<'bug'>['reports'] = [];
     const names = new Set<string>();
@@ -193,11 +211,13 @@ export function orchestrationHandlers(deps: OrchestrationDeps = {}): Record<Orch
       let name = `bugs/${bugSlug(report.title)}.md`;
       for (let n = 2; names.has(name); n++) name = `bugs/${bugSlug(report.title)}-${n}.md`;
       names.add(name);
+      const artifact = write(name, renderBugReport(report));
       reports.push({
         title: report.title,
         severity: report.severity,
         test: v.failure.test.title,
-        artifact: write(name, renderBugReport(report)),
+        artifact,
+        ...(await fileOne(report, artifact)),
       });
     }
     return { reports };

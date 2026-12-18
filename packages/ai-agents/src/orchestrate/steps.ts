@@ -71,7 +71,18 @@ export const triageStepSchema = z.object({
 });
 
 export const bugStepSchema = z.object({
-  reports: z.array(z.object({ title: z.string(), severity: z.string(), test: z.string(), artifact })),
+  reports: z.array(
+    z.object({
+      title: z.string(),
+      severity: z.string(),
+      test: z.string(),
+      artifact,
+      /** The tracker issue, when the report was filed. */
+      issue: z.object({ key: z.string(), url: z.string() }).optional(),
+      /** Why filing failed, when it was tried and did. */
+      notFiled: z.string().optional(),
+    }),
+  ),
 });
 
 export const healStepSchema = z.object({
@@ -183,7 +194,14 @@ const SUMMARIES: { [S in OrchestrationStep]: (o: StepOutput<S>) => string } = {
     o.verdicts.length
       ? o.verdicts.map((v) => `${v.failure.test.title}: ${v.next?.label ?? 'undecided'}`).join('; ')
       : 'No failures to triage.',
-  bug: (o) => (o.reports.length ? `${plural(o.reports.length, 'bug report')} written.` : 'No product bugs.'),
+  bug: (o) => {
+    if (!o.reports.length) return 'No product bugs.';
+    const filed = o.reports.filter((r) => r.issue).length;
+    const failed = o.reports.filter((r) => r.notFiled).length;
+    const extra = [filed ? `${filed} filed` : '', failed ? `${failed} not filed` : ''].filter(Boolean);
+    const tail = extra.length ? `, ${extra.join(', ')}` : '';
+    return `${plural(o.reports.length, 'bug report')} written${tail}.`;
+  },
   heal: (o) =>
     o.proposals.length
       ? `${plural(o.proposals.length, 'locator fix', 'locator fixes')} proposed for review.`

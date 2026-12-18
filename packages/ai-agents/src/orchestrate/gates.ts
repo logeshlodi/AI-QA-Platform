@@ -92,12 +92,14 @@ export function orchestrationGates(f: GateFacts): Gate[] {
           detail: `${t.passed + t.flaky} of ${plural(t.total, 'test')} passed`,
         };
 
+  const bugName = (b: { title: string; issue?: { key: string } }) =>
+    b.issue ? `${b.title} (${b.issue.key})` : b.title;
   const bugs: Gate = f.bug.reports.length
     ? {
         name: 'No product bugs',
         status: 'fail',
         detail: clip(
-          `${plural(f.bug.reports.length, 'bug')} found: ${f.bug.reports.map((b) => b.title).join('; ')}`,
+          `${plural(f.bug.reports.length, 'bug')} found: ${f.bug.reports.map(bugName).join('; ')}`,
           300,
         ),
         owner: 'developers',

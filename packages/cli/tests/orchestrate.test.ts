@@ -125,10 +125,10 @@ describe('healProposer', () => {
 });
 
 describe('preApproved', () => {
-  it('takes generate and execute only', () => {
-    expect([...preApproved(['execute', 'generate'])]).toEqual(['execute', 'generate']);
+  it('takes generate, execute and bug only', () => {
+    expect([...preApproved(['execute', 'generate', 'bug'])]).toEqual(['execute', 'generate', 'bug']);
     expect(preApproved(undefined).size).toBe(0);
-    expect(() => preApproved(['release'])).toThrow('--approve takes generate and execute only');
+    expect(() => preApproved(['release'])).toThrow('--approve takes generate, execute and bug only');
   });
 });
 
