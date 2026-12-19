@@ -1,6 +1,7 @@
 export class LoginPage {
-  constructor(
-    private readonly page: { locator(s: string): unknown; getByRole(r: string, o: object): unknown },
-  ) {}
+  constructor(private readonly page: Page) {}
   readonly submit = this.page.locator('#login-button');
 }
+
+// Line 3 above is the one the stand-in MCP server's heal patches: keep it there.
+type Page = { locator(selector: string): unknown };
