@@ -10,6 +10,7 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**',
+      '.pnpm-store/**',
       '**/playwright-report/**',
       '**/test-results/**',
       '**/allure-*/**',

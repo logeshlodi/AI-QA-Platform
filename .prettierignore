@@ -50,3 +50,6 @@ ai-kit/prompts/evals
 # Domain records: one JSON object per line, written by the knowledge scripts
 memories/repo/domain
 review-output
+
+# GitLab CI keeps pnpm's store in the project folder, where its cache can save it
+.pnpm-store

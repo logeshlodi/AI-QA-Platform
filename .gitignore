@@ -35,3 +35,6 @@ docs/library/
 # Jira stories pulled with `pnpm aiqa jira pull`: a team's requirements stay on the machine that
 # pulled them.
 memories/requirements/
+
+# GitLab CI keeps pnpm's store in the project folder, where its cache can save it
+.pnpm-store/

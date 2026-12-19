@@ -1,0 +1,59 @@
+# GitLab CI: the quality gate and the API suite, as a team on GitLab would run them (Phase 12, I4).
+# GitHub Actions stays the main CI; this file is kept green against the same commands. How to run it
+# on gitlab.com is in infrastructure/gitlab/README.md, and what it taught is in docs/ci-lessons.md.
+default:
+  image: node:24
+  interruptible: true
+  # pnpm at the version the repository pins, without lifecycle scripts; its store is cached per lockfile.
+  before_script:
+    - npm install -g --ignore-scripts "pnpm@$(node -p "require('./package.json').devDependencies.pnpm")"
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+  cache:
+    key: { files: [pnpm-lock.yaml] }
+    paths: [.pnpm-store]
+    policy: pull
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+stages: [quality, test]
+
+lint:
+  stage: quality
+  # The one job that writes the store cache, so parallel jobs never race to save it.
+  cache:
+    key: { files: [pnpm-lock.yaml] }
+    paths: [.pnpm-store]
+    policy: pull-push
+  script:
+    - pnpm lint
+    - pnpm exec prettier --check .
+
+typecheck:
+  stage: quality
+  script:
+    - pnpm typecheck
+
+unit:
+  stage: quality
+  script:
+    - pnpm exec vitest run --reporter=default --reporter=junit --outputFile.junit=reports/unit-junit.xml
+  artifacts:
+    when: always
+    reports: { junit: reports/unit-junit.xml }
+    expire_in: 1 week
+
+api:
+  stage: test
+  needs: [lint, typecheck, unit]
+  script:
+    - pnpm test:api
+  artifacts:
+    when: always
+    reports: { junit: packages/api-framework/test-results/junit.xml }
+    paths: [packages/api-framework/playwright-report/]
+    expire_in: 2 weeks
