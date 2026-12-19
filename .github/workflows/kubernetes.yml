@@ -3,7 +3,18 @@ name: Kubernetes
 # Kubernetes Job. Nightly and on request only: it takes about 30 minutes and needs no secrets.
 # Weekly (Sunday) it runs the long load profiles instead: breakpoint, a 2-hour soak, and the load
 # profile spread over three runner pods by the k6 operator.
+# On a pull request that changes the services, their images or the chart, a preview instead: the stack
+# in a namespace named for the pull request, the data suite and the UI smoke tests in it, then deleted.
 on:
+  pull_request:
+    paths:
+      - 'apps/order-service/**'
+      - 'apps/web/**'
+      - 'infrastructure/kubernetes/**'
+      - 'infrastructure/docker/**'
+      - 'scripts/k8s.mjs'
+      - 'scripts/k8s-preview.mjs'
+      - '.github/workflows/kubernetes.yml'
   schedule:
     - cron: '0 21 * * *' # nightly, 02:30 IST, after the nightly CI run has had its turn
     - cron: '30 18 * * 6' # weekly, Sunday 00:00 IST
@@ -13,7 +24,10 @@ on:
         description: 'Suites to run, space-separated (data ui load browser scale chaos weekly)'
         default: 'data ui load browser scale chaos'
 
-concurrency: { group: kubernetes, cancel-in-progress: false }
+# The nightly and weekly runs queue behind each other; a pull request's preview replaces its older run.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('kubernetes-pr-{0}', github.event.number) || 'kubernetes' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions: { contents: read }
 
 env:
@@ -25,6 +39,7 @@ env:
 jobs:
   cluster:
     name: Stack and suites on kind
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # The weekly soak alone is two hours.
     timeout-minutes: ${{ contains(inputs.suites || (github.event.schedule == '30 18 * * 6' && 'weekly') || '', 'weekly') && 240 || 60 }}
@@ -113,3 +128,50 @@ jobs:
             .aiqa/history/
           retention-days: 14
           if-no-files-found: ignore
+
+  preview:
+    name: Preview of the pull request (namespace, suites, torn down)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PR: ${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Install kind and Helm
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl --proto '=https' --tlsv1.2 -fsSLo "$HOME/.local/bin/kind" "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          chmod +x "$HOME/.local/bin/kind"
+          curl --proto '=https' --tlsv1.2 -fsSL "https://get.helm.sh/helm-${HELM_VERSION}-linux-amd64.tar.gz" | tar -xz -C "$RUNNER_TEMP"
+          mv "$RUNNER_TEMP/linux-amd64/helm" "$HOME/.local/bin/helm"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      # Creates the cluster, builds and loads the images, installs the chart in aiqa-pr-<number> with
+      # that pull request's block of node ports, and waits for every pod.
+      - run: pnpm k8s:preview up "$PR"
+      - name: Data suite in the preview
+        run: pnpm k8s:preview test "$PR" data
+      - name: UI smoke tests in the preview
+        if: success() || failure()
+        run: pnpm k8s:preview test "$PR" ui --project=chromium --grep @smoke
+      - name: What was running
+        if: failure()
+        run: |
+          kubectl --context kind-aiqa -n "aiqa-pr-$PR" get pods,jobs,services -o wide
+          kubectl --context kind-aiqa -n "aiqa-pr-$PR" get events --sort-by=.lastTimestamp | tail -50
+      - name: Tear the preview down
+        if: always()
+        run: pnpm k8s:preview down "$PR"
+      - name: Give the runner back what the Jobs wrote
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" .aiqa
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          {
+            name: 'preview-${{ github.event.number }}',
+            path: .aiqa/k8s/,
+            retention-days: 7,
+            if-no-files-found: ignore,
+          }
