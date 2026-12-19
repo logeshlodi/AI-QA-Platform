@@ -89,26 +89,23 @@ export async function initAnswers(name: string, flags: InitFlags, ask?: Ask): Pr
     if (p) throw new Error(`${label} "${v}": ${p}.`);
     return v;
   };
-  const uiUrl = !needsUiUrl(type)
-    ? undefined
-    : flags.uiUrl !== undefined
-      ? address('--ui-url', DEFAULT_UI_URL)(flags.uiUrl)
-      : await question(
-          '--ui-url',
-          `Where is the web app? [${DEFAULT_UI_URL}] `,
-          address('UI address', DEFAULT_UI_URL),
-          DEFAULT_UI_URL,
-        );
-  const apiUrl = !needsApiUrl(type)
-    ? undefined
-    : flags.apiUrl !== undefined
-      ? address('--api-url', DEFAULT_API_URL)(flags.apiUrl)
-      : await question(
-          '--api-url',
-          `Where is the API? [${DEFAULT_API_URL}] `,
-          address('API address', DEFAULT_API_URL),
-          DEFAULT_API_URL,
-        );
+  // A flag is checked as it is; a typed answer is asked again until it is an address.
+  const askAddress = (
+    flag: string,
+    value: string | undefined,
+    label: string,
+    where: string,
+    fallback: string,
+  ) =>
+    value === undefined
+      ? question(flag, `Where is ${where}? [${fallback}] `, address(label, fallback), fallback)
+      : address(flag, fallback)(value);
+  const uiUrl = needsUiUrl(type)
+    ? await askAddress('--ui-url', flags.uiUrl, 'UI address', 'the web app', DEFAULT_UI_URL)
+    : undefined;
+  const apiUrl = needsApiUrl(type)
+    ? await askAddress('--api-url', flags.apiUrl, 'API address', 'the API', DEFAULT_API_URL)
+    : undefined;
   const ci =
     flags.ci !== undefined
       ? oneOf('--ci', flags.ci, CI_SYSTEMS)
@@ -119,14 +116,13 @@ export async function initAnswers(name: string, flags: InitFlags, ask?: Ask): Pr
           DEFAULTS.ci,
         );
   const agents =
-    flags.agents !== undefined
-      ? flags.agents
-      : await question(
-          '--agents',
-          "Should the platform's agents read its results (JSON report and product name)? [y/N] ",
-          (a) => yesNo(a, DEFAULTS.agents),
-          DEFAULTS.agents,
-        );
+    flags.agents ??
+    (await question(
+      '--agents',
+      "Should the platform's agents read its results (JSON report and product name)? [y/N] ",
+      (a) => yesNo(a, DEFAULTS.agents),
+      DEFAULTS.agents,
+    ));
   if (missing.length)
     throw new Error(
       `No terminal to ask on, so these answers need flags: ${missing.join(', ')} (or --yes for the defaults).`,

@@ -27,6 +27,9 @@ export interface InitAnswers {
 /** What each type scaffolds: mobile is the UI suite on an emulated phone (mobile web), not a native app. */
 const KIND: Record<InitType, ProjectKind> = { web: 'ui', api: 'api', mobile: 'ui', mixed: 'both' };
 
+/** Whether a phone project runs the UI suite: alone (mobile) or beside desktop (mixed). */
+const PHONE: Partial<Record<InitType, 'only' | 'also'>> = { mobile: 'only', mixed: 'also' };
+
 export const needsUiUrl = (type: InitType) => type !== 'api';
 export const needsApiUrl = (type: InitType) => type === 'api' || type === 'mixed';
 
@@ -224,7 +227,7 @@ export function renderInit(answers: InitAnswers): ProjectFile[] {
   const files = renderProject(
     { name: answers.name, kind: KIND[answers.type], date: answers.date },
     {
-      mobile: answers.type === 'mobile' ? 'only' : answers.type === 'mixed' ? 'also' : undefined,
+      mobile: PHONE[answers.type],
       uiBaseUrl: needsUiUrl(answers.type) ? answers.uiUrl : undefined,
       apiBaseUrl: needsApiUrl(answers.type) ? answers.apiUrl : undefined,
       jsonReport: answers.agents,
