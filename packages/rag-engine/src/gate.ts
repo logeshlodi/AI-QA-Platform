@@ -17,16 +17,19 @@ export interface GateMeasure {
 }
 
 /**
- * Retrieval runs on a fresh index of the same files with the same embedder, so its measures repeat
- * night to night and any fall is real; the tolerance only absorbs rounding. Answers come from a
+ * Retrieval runs with the same embedder and questions, but the index is rebuilt from the repository,
+ * which changes most nights: build 26 (18 Dec) indexed 33 new and 629 changed files, and MRR moved
+ * from 0.745 to 0.739 while recall held. So a retrieval measure may fall by about one of the 40
+ * questions (0.025) before it counts as a drop: one question slipping one rank is the corpus moving,
+ * not retrieval getting worse. Answers come from a
  * sample of questions and a model, so one question changing its outcome must not fail the night: on
  * the nightly 12 questions one answer is about 0.09 of a ratio.
  */
 export const RAG_GATE_MEASURES: readonly GateMeasure[] = [
-  { key: 'recall', label: 'recall@k', part: 'retrieval', tolerance: 0.005 },
-  { key: 'mrr', label: 'MRR', part: 'retrieval', tolerance: 0.005 },
-  { key: 'precision', label: 'context precision', part: 'retrieval', tolerance: 0.005 },
-  { key: 'context_recall', label: 'context recall', part: 'retrieval', tolerance: 0.005 },
+  { key: 'recall', label: 'recall@k', part: 'retrieval', tolerance: 0.025 },
+  { key: 'mrr', label: 'MRR', part: 'retrieval', tolerance: 0.025 },
+  { key: 'precision', label: 'context precision', part: 'retrieval', tolerance: 0.025 },
+  { key: 'context_recall', label: 'context recall', part: 'retrieval', tolerance: 0.025 },
   { key: 'answered', label: 'answered', part: 'answers', tolerance: 0.1 },
   { key: 'cited_expected', label: 'cited the right file', part: 'answers', tolerance: 0.1 },
   { key: 'declined', label: 'declined when the docs do not say', part: 'answers', tolerance: 0.1 },

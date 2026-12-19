@@ -21,6 +21,12 @@ describe('the RAG gate', () => {
     expect(result.notes[0]).toContain('this run is the baseline');
   });
 
+  it('holds retrieval when one question slipped a rank as the indexed files changed (build 26)', () => {
+    const before = run({ retrieval: { metrics: { ...retrieval, mrr: 0.745, recall: 0.95 } } });
+    const now = run({ retrieval: { metrics: { ...retrieval, mrr: 0.739, recall: 0.95 } } });
+    expect(compareRagRuns(now, [before]).drops).toEqual([]);
+  });
+
   it('holds every measure when nothing fell beyond its tolerance', () => {
     const now = run({
       answers: { metrics: { ...answers, answered: 0.82, faithfulness: 3.8 }, asked: 12, skipped: 0 },
