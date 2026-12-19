@@ -36,6 +36,24 @@ jobs:
           --notes-file release-notes.md
           "ai-qa-platform-$GITHUB_REF_NAME.cdx.json"
 
+  packages:
+    name: Framework packages on GitHub Packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: The tag matches package.json's version
+        run: node scripts/release/notes.mjs "$GITHUB_REF_NAME" > /dev/null
+      - run: node scripts/release/packages.mjs pack
+      # The workflow's own token publishes to this repository owner's registry; no secret to keep.
+      - name: Publish
+        env: { NODE_AUTH_TOKEN: '${{ github.token }}' }
+        run: |
+          echo "//npm.pkg.github.com/:_authToken=\${NODE_AUTH_TOKEN}" > "$HOME/.npmrc"
+          node scripts/release/packages.mjs publish --send
+
   images:
     name: Images on GHCR, signed, with the SBOM
     runs-on: ubuntu-latest

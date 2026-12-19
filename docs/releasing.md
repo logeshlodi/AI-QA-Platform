@@ -68,3 +68,26 @@ listed. Change a label in the same pull request that changes the feature's matur
   meaning.
 - **Minor**: a new command, agent, suite or option.
 - **Patch**: a fix, a docs change worth announcing, a dependency update with no visible effect.
+
+## Packages on GitHub Packages
+
+The framework packages another team would use (`playwright-framework`, `api-framework`, `expect`,
+`shared`, `reporting-engine`) are published to GitHub Packages by the same tag, under the owner's
+scope: `@logeshlodi/playwright-framework` and so on, at the versions Changesets keeps. The workspace
+packages they use (`ai-engine`, `doc-compare`, `self-healing-engine`, `test-data-engine`, `ux`) are
+published with them, so a consumer needs one registry. `scripts/release/packages.mjs` compiles each
+to CommonJS with its type declarations, turns its workspace and catalog dependencies into version
+ranges, and makes `@playwright/test` a peer dependency, because a run refuses two copies of it.
+
+```bash
+node scripts/release/packages.mjs pack             # build and pack into .aiqa/packages/tarballs
+node scripts/release/packages.mjs publish          # what would be published (add --send to publish)
+```
+
+[`examples/package-consumer`](../examples/package-consumer/README.md) is another team's test project
+using them: one UI test and one API test. CI installs it from the packed tarballs on every pull
+request, so a change that breaks the published packages fails before it is released. Copied into a
+repository of its own, it installs the released versions from GitHub Packages.
+
+Installed from a registry, the packages keep their run-time files (`.aiqa/`: run history, target
+status, saved logins) in the project that runs the suites, not in `node_modules`.

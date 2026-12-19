@@ -589,6 +589,33 @@ jobs:
             retention-days: 7,
           }
 
+  packages:
+    name: Published packages work outside the monorepo
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # The framework packages as GitHub Packages would get them (compiled, renamed, packed), installed
+      # by the sample consumer from the tarballs instead of the registry: a standalone npm project.
+      - run: node scripts/release/packages.mjs pack
+      - run: node scripts/release/packages.mjs consumer "$RUNNER_TEMP/consumer"
+      - name: Install and test the consumer
+        working-directory: ${{ runner.temp }}/consumer
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          {
+            name: package-consumer-report,
+            path: '${{ runner.temp }}/consumer/playwright-report',
+            retention-days: 7,
+          }
+
   labs:
     name: Lab solutions
     needs: quality

@@ -1,8 +1,13 @@
 import path from 'node:path';
 import type { HistoryReporterOptions } from './playwright-reporter';
 
-/** Repository root: packages/reporting-engine/src -> ../../.. */
-const ROOT = path.resolve(__dirname, '..', '..', '..');
+/**
+ * Where .aiqa/ goes: the repository root (packages/reporting-engine/src -> ../../..) in this monorepo,
+ * and the project that runs the suites when the package is installed from a registry.
+ */
+const ROOT = __dirname.split(path.sep).includes('node_modules')
+  ? process.cwd()
+  : path.resolve(__dirname, '..', '..', '..');
 
 /** Where every suite keeps its history and where the combined dashboard is written. */
 /** The CI system running this process, from the variables each one sets; "local" outside CI. */
@@ -15,7 +20,8 @@ export function pipelineName(env: NodeJS.ProcessEnv = process.env): string {
 
 export const HISTORY_DIR = path.join(ROOT, '.aiqa', 'history');
 export const DASHBOARD_DIR = path.join(ROOT, '.aiqa', 'dashboard');
-export const HISTORY_REPORTER = path.join(__dirname, 'playwright-reporter.ts');
+// .ts in the monorepo, .js in the published package.
+export const HISTORY_REPORTER = path.join(__dirname, `playwright-reporter${path.extname(__filename)}`);
 
 /**
  * The reporter entry for a Playwright config, or nothing.
