@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { FullConfig, Reporter, TestCase, TestResult } from '@playwright/test/reporter';
 import { classifyByRules } from '@aiqa/ai-engine';
 import { pipelineName } from './config';
+import { DEFAULT_PRODUCT, productName } from './products';
 import { renderDashboard } from './dashboard';
 import { pushRunMetrics } from './push';
 import { createRunRepository, type RunStoreKind } from './store/factory';
@@ -22,6 +23,8 @@ export interface HistoryReporterOptions {
   store?: RunStoreKind;
   /** Pushgateway to send the run's metrics to. Default: the AIQA_PUSHGATEWAY environment variable. */
   pushgateway?: string;
+  /** The product the run tested. Default: the AIQA_PRODUCT environment variable, else DEFAULT_PRODUCT. */
+  product?: string;
 }
 
 const ANSI = /\u001b\[[0-9;]*m/g;
@@ -116,6 +119,7 @@ export default class HistoryReporter implements Reporter {
             gitSha: process.env.GITHUB_SHA ?? git('rev-parse', 'HEAD'),
             branch: process.env.GITHUB_REF_NAME ?? git('rev-parse', '--abbrev-ref', 'HEAD'),
             pipeline: pipelineName(),
+            product: productName(this.options.product ?? process.env.AIQA_PRODUCT) ?? DEFAULT_PRODUCT,
           },
           results: this.results,
         };

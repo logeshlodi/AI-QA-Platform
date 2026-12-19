@@ -5,7 +5,9 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createRunRepository,
+  DEFAULT_PRODUCT,
   openRunHistory,
+  productOf,
   JsonRunRepository,
   MemoryRunRepository,
   SqliteRunRepository,
@@ -45,8 +47,17 @@ describe.each(stores)('%s run repository', (_name, make, available) => {
     const stored = run({ a: ['failed', 'passed'], b: ['skipped'] });
     stored.run.gitSha = 'abc123';
     stored.run.pipeline = 'Jenkins';
+    stored.run.product = 'storefront';
     repo.saveRun(stored);
     expect(repo.listRuns()).toEqual([stored]);
+    repo.close();
+  });
+
+  it.skipIf(!available)('puts a run that names no product in the default one', () => {
+    const repo = make();
+    repo.saveRun(run({ a: ['passed'] }));
+    const [loaded] = repo.listRuns();
+    expect(productOf(loaded!)).toBe(DEFAULT_PRODUCT);
     repo.close();
   });
 
@@ -196,6 +207,10 @@ describe('SqliteRunRepository upgrades', () => {
       expect(runs[0]?.run.pipeline).toBeUndefined();
       repo.saveRun({ ...fresh, run: { ...fresh.run, id: 'ci-run', pipeline: 'Azure DevOps' } });
       expect(repo.listRuns().find((r) => r.run.id === 'ci-run')?.run.pipeline).toBe('Azure DevOps');
+      // ...and the product column: runs from before products are the default product's.
+      expect(runs[0]?.run.product).toBe(DEFAULT_PRODUCT);
+      repo.saveRun({ ...fresh, run: { ...fresh.run, id: 'shop-run', product: 'storefront' } });
+      expect(repo.listRuns().find((r) => r.run.id === 'shop-run')?.run.product).toBe('storefront');
       repo.close();
     },
   );
