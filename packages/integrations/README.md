@@ -153,6 +153,8 @@ is `--report-url`, or the CI run's page on GitHub Actions, Jenkins and Azure Dev
   are the web app's; `SMTP_URL` defaults to the stack's Mailpit (`smtp://localhost:1025`), which
   keeps the message and delivers nothing onward. Any other server must take TLS (`smtps://`, or
   STARTTLS, which is required), and its password is masked when printed.
+  The web app's `notify-email` test sends a fixed run to Mailpit and compares the text and HTML
+  it reads back with reviewed baselines in `apps/web/tests/e2e/baselines`.
 - A channel that is not configured is skipped and named, so the same step in a fork or a pull
   request without the secrets sends nothing and passes.
 - In CI it runs in three places: GitHub Actions' API, UI and data jobs on failure (`main` and the
