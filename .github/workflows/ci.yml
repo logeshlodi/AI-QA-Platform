@@ -95,12 +95,25 @@ jobs:
           restore-keys: |
             aiqa-history-api-${{ github.ref_name }}-
             aiqa-history-api-main-
+      # When this job started: the notification below sends only a run recorded since then.
+      - run: echo "AIQA_JOB_START=$(date +%s%3N)" >> "$GITHUB_ENV"
       - run: pnpm test:api
       - name: Summary
         if: always()
         continue-on-error: true # a reporting glitch must never fail the tests' job
         run: |
           { echo '### API runs'; echo '```'; pnpm -s aiqa history --suite api --limit 5; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Phase 12, I3: a red api run on main or the nightly goes to Slack, Teams and e-mail, whichever
+      # secrets are set. Pull requests and forks send nothing, and a notification never fails the job.
+      - name: Notify on failure
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: pnpm -s aiqa notify --suite api --only-failures --since "$AIQA_JOB_START" --send
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: api-report, path: packages/api-framework/playwright-report, retention-days: 14 }
@@ -134,6 +147,8 @@ jobs:
           restore-keys: |
             aiqa-history-data-${{ github.ref_name }}-
             aiqa-history-data-main-
+      # When this job started: the notification below sends only a run recorded since then.
+      - run: echo "AIQA_JOB_START=$(date +%s%3N)" >> "$GITHUB_ENV"
       # One command: build the order service, start Postgres, MongoDB, Kafka, run the suites in a container.
       - run: pnpm stack:test
         env: { AIQA_DEMO_FAILURE: "${{ inputs.demo_failure && '1' || '' }}" }
@@ -166,6 +181,17 @@ jobs:
         continue-on-error: true # a reporting glitch must never fail the tests' job
         run: |
           { echo '### Data suite runs'; echo '```'; pnpm -s aiqa history --suite data --limit 5; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Phase 12, I3: a red data run on main or the nightly goes to Slack, Teams and e-mail, whichever
+      # secrets are set. Pull requests and forks send nothing, and a notification never fails the job.
+      - name: Notify on failure
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: pnpm -s aiqa notify --suite data --only-failures --since "$AIQA_JOB_START" --send
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: data-report, path: packages/data-framework/playwright-report, retention-days: 14 }
@@ -719,6 +745,8 @@ jobs:
           restore-keys: |
             aiqa-history-ui-${{ github.ref_name }}-
             aiqa-history-ui-main-
+      # When this job started: the notification below sends only a run recorded since then.
+      - run: echo "AIQA_JOB_START=$(date +%s%3N)" >> "$GITHUB_ENV"
       # merge.config.ts adds the history reporter, so the three shards are recorded as one run.
       - run: pnpm --filter @aiqa/playwright-framework exec playwright merge-reports --config merge.config.ts ../../all-blob-reports
       - name: Summary
@@ -729,6 +757,17 @@ jobs:
             echo '### UI runs'; echo '```'; pnpm -s aiqa history --suite ui --limit 5; echo '```'
             echo '### Flaky tests'; echo '```'; pnpm -s aiqa flaky; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # Phase 12, I3: a red ui run on main or the nightly goes to Slack, Teams and e-mail, whichever
+      # secrets are set. Pull requests and forks send nothing, and a notification never fails the job.
+      - name: Notify on failure
+        if: always() && github.event_name != 'pull_request'
+        continue-on-error: true
+        run: pnpm -s aiqa notify --suite ui --only-failures --since "$AIQA_JOB_START" --send
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TEAMS_WEBHOOK_URL: ${{ secrets.TEAMS_WEBHOOK_URL }}
+          NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+          SMTP_URL: ${{ secrets.SMTP_URL }}
       - uses: actions/upload-artifact@v7
         with:
           { name: ui-html-report, path: packages/playwright-framework/playwright-report, retention-days: 14 }

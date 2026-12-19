@@ -26,3 +26,11 @@ Two Azure Pipelines definitions, mirroring the GitHub Actions workflow:
 3. **Pipelines:** Pipelines > New pipeline > GitHub > this repository > Existing Azure Pipelines YAML
    file, once for `/azure-pipelines.yml` and once for
    `/infrastructure/azure-devops/azure-pipelines.windows.yml`.
+
+## Nightly summary
+
+The Windows pipeline's last steps send each suite it ran (api, ui, perf, data, mobile) as one message
+with `aiqa notify` (Phase 12, Sprint I3). Add the variables under Pipelines > the pipeline > Edit >
+Variables, as secrets: `SLACK_WEBHOOK_URL`, `TEAMS_WEBHOOK_URL`, or `NOTIFY_EMAIL_TO` with
+`SMTP_URL`. A variable that is not added reaches the step as `$(NAME)`, which `aiqa notify` reads as
+not set, so that channel is skipped. The step never fails the build.

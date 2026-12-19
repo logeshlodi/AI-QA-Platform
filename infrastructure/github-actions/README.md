@@ -10,3 +10,19 @@ The GitHub Actions workflows live where GitHub reads them, in [`.github/workflow
   pull request uses. Run it by hand for a dry-run list first.
 
 Every job uses the shared setup action in [`.github/actions/setup`](../../.github/actions/setup).
+
+## Notifications on failure
+
+When the API, UI or data suite fails on `main` or in the nightly, the job sends one message with
+`aiqa notify --only-failures` (Phase 12, Sprint I3): what ran, the top five failures with a link to
+the run, and what changed since the run before. Add any of these repository secrets (Settings >
+Secrets and variables > Actions) to turn a channel on:
+
+| Secret              | Channel                                                    |
+| ------------------- | ---------------------------------------------------------- |
+| `SLACK_WEBHOOK_URL` | Slack, an incoming webhook                                 |
+| `TEAMS_WEBHOOK_URL` | Microsoft Teams, a Workflows or connector webhook          |
+| `NOTIFY_EMAIL_TO`   | E-mail, comma separated; with `SMTP_URL` (smtps:// or TLS) |
+
+With none set, the step prints "not configured" and sends nothing. Pull requests, forks among them,
+never send, and the step can never fail a job.

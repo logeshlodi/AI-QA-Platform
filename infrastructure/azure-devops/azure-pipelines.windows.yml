@@ -85,6 +85,9 @@ jobs:
 
       - script: node -v && git --version
         displayName: Tool versions
+      # When the build started, for the summary at the end: only runs recorded since then are sent.
+      - script: node -e "console.log('##vso[task.setvariable variable=AIQA_BUILD_START]' + Date.now())"
+        displayName: Note the start time
 
       # Jenkins on this machine builds the same pushes and uses the same Docker stack. One build at a
       # time: wait here until it is done (scripts/ci-lock.mjs, released in the last step).
@@ -261,6 +264,19 @@ jobs:
         displayName: Run history and performance trends
         condition: always()
         continueOnError: true
+
+      # Phase 12, I3: each suite this build ran, as one message to Slack, Teams and e-mail. Set the
+      # variables (secret: Pipelines > this pipeline > Edit > Variables) to turn a channel on; unset,
+      # Azure passes $(NAME) and aiqa notify reads it as not configured. Never fails the build.
+      - script: $(PNPM) -s aiqa notify --suite api,ui,perf,data,mobile --since $(AIQA_BUILD_START) --send
+        displayName: Summary to Slack, Teams and e-mail
+        condition: always()
+        continueOnError: true
+        env:
+          SLACK_WEBHOOK_URL: $(SLACK_WEBHOOK_URL)
+          TEAMS_WEBHOOK_URL: $(TEAMS_WEBHOOK_URL)
+          NOTIFY_EMAIL_TO: $(NOTIFY_EMAIL_TO)
+          SMTP_URL: $(SMTP_URL)
 
       - publish: packages/api-framework/playwright-report
         artifact: api-html-report
