@@ -1,0 +1,12 @@
+{
+  // Type-checks everything in the package, the vitest unit tests and the packaging script included.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "module": "Preserve",
+    "moduleResolution": "Bundler"
+  },
+  "include": ["src", "test/integration", "test/unit", "scripts"]
+}

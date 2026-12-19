@@ -94,7 +94,7 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 };
 
 describe('aiqa MCP server', () => {
-  it('lists its ten tools, each with an input schema', async () => {
+  it('lists its eleven tools, each with an input schema', async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
       'diagnose_flaky',
@@ -105,10 +105,62 @@ describe('aiqa MCP server', () => {
       'make_test_data',
       'parse_story',
       'perf_trends',
+      'propose_heal',
       'run_failures',
       'triage_failures',
     ]);
     for (const t of tools) expect(t.inputSchema.type).toBe('object');
+  });
+
+  it('propose_heal: the patch that makes a heal permanent, or why there is none; writes nothing', async () => {
+    const sources = [
+      {
+        path: 'packages/playwright-framework/src/pages/login.page.ts',
+        text: "export class LoginPage {\n  readonly button = this.page.locator('#login');\n}",
+      },
+    ];
+    const client = await connect({
+      sources: () => sources,
+      heals: () => [
+        ...HEALS.map((h) =>
+          h.locatorKey === 'login.button'
+            ? {
+                ...h,
+                suggestion: "page.getByRole('button', { name: 'Login' })",
+                failedSelector: "locator('#login')",
+              }
+            : h,
+        ),
+        // An older heal of the same locator is superseded by the newer one.
+        {
+          ...HEALS[0]!,
+          createdAt: '2026-11-01T10:00:00Z',
+          failedSelector: "locator('#old')",
+          suggestion: "page.getByText('x')",
+        },
+        {
+          ...HEALS[0]!,
+          locatorKey: 'menu.logout',
+          failedSelector: "locator('#gone')",
+          suggestion: "page.getByRole('link')",
+        },
+      ],
+    });
+    const { proposals, note } = await call(client, 'propose_heal');
+    expect(note).toContain('approved');
+    expect(proposals.map((p: { locatorKey: string; status: string }) => [p.locatorKey, p.status])).toEqual([
+      ['login.button', 'ready'],
+      ['menu.logout', 'refused'],
+    ]);
+    expect(proposals[0].patch).toMatchObject({
+      file: 'packages/playwright-framework/src/pages/login.page.ts',
+      line: 2,
+      after: "  readonly button = this.page.getByRole('button', { name: 'Login' });",
+    });
+    expect(proposals[1].reason).toContain('was not found');
+    // The refused heal of the fixtures has no proposal at all; one locator can be asked for.
+    expect((await call(client, 'propose_heal', { locatorKey: 'menu.logout' })).proposals).toHaveLength(1);
+    expect(sources[0]!.text).toContain("locator('#login')");
   });
 
   it('list_runs: newest first, filtered by suite', async () => {
