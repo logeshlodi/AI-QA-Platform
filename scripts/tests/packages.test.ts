@@ -133,6 +133,18 @@ describe('framework packages for GitHub Packages', () => {
     });
   });
 
+  it('reads a scope as text, never as a pattern', () => {
+    const manifest = consumerManifest(
+      { name: 'c', dependencies: {} },
+      ['/t/a.b-shared-1.0.0.tgz', '/t/aXb-shared-1.0.0.tgz', '/t/a.b-ai-engine-2.0.0-beta.1.tgz'],
+      '@a.b',
+    );
+    expect(manifest.overrides).toEqual({
+      '@a.b/shared': 'file:/t/a.b-shared-1.0.0.tgz',
+      '@a.b/ai-engine': 'file:/t/a.b-ai-engine-2.0.0-beta.1.tgz',
+    });
+  });
+
   it("scopes the packages to the repository's owner, in lower case", () => {
     expect(defaultScope({ GITHUB_REPOSITORY_OWNER: 'LogeshLodi' })).toBe('@logeshlodi');
     expect(defaultScope({ AIQA_PACKAGE_SCOPE: '@acme' })).toBe('@acme');

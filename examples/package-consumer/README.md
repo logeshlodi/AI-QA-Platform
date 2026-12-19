@@ -14,6 +14,9 @@ installs the released versions from GitHub Packages:
    access", add the repository; or store a token with `read:packages` as the `PACKAGES_TOKEN` secret.
 3. Push. The workflow installs the packages and runs `npx playwright test`.
 
+The framework's page objects find SauceDemo's elements by its `data-test` attribute, so the
+Playwright config sets `testIdAttribute: 'data-test'`, as the monorepo's own config does.
+
 To run it on your machine, set `NODE_AUTH_TOKEN` to a token with `read:packages`, then:
 
 ```bash

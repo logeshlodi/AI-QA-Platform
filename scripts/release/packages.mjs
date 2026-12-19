@@ -207,11 +207,14 @@ function pack(scope) {
 /** The consumer example, set to install the tarballs: its own dependencies and every transitive one. */
 export function consumerManifest(pkg, tarballFiles, scope) {
   const local = {};
+  // npm pack names a tarball <scope>-<name>-<version>.tgz; the name ends before the first "-<digit>".
+  const prefix = `${scope.slice(1)}-`;
   for (const file of tarballFiles) {
-    const name = path
-      .basename(file)
-      .match(new RegExp(`^${scope.slice(1)}-(.+)-\\d+\\.\\d+\\.\\d+.*\\.tgz$`))?.[1];
-    if (name) local[`${scope}/${name}`] = `file:${file}`;
+    const base = path.basename(file);
+    if (!base.startsWith(prefix) || !base.endsWith('.tgz')) continue;
+    const rest = base.slice(prefix.length);
+    const end = rest.search(/-\d/);
+    if (end > 0) local[`${scope}/${rest.slice(0, end)}`] = `file:${file}`;
   }
   const dependencies = Object.fromEntries(
     Object.entries(pkg.dependencies ?? {}).map(([dep, range]) => [dep, local[dep] ?? range]),
