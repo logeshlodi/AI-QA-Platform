@@ -21,6 +21,7 @@ Azure Boards came first (Sprint I1).
 | `TestRailAdapter`                     | TestRail (API v2): reads a case with its steps, adds results to a test run.                                                                                           |
 | `XrayAdapter`                         | Xray Cloud (API v2): signs in with the API key for a token, reads a test (GraphQL), imports results into a test execution.                                            |
 | `ZephyrAdapter`                       | Zephyr Scale Cloud (API v2): reads a test case and its steps, records an execution per result in a test cycle.                                                        |
+| `notify`, `NotifyRun`                 | One run's message (what ran, the top five failures, what changed since the last run) to Slack (Block Kit), Teams (an Adaptive Card) and e-mail (nodemailer).          |
 
 ## Rules
 
@@ -132,6 +133,28 @@ A test names its case in its title (`C12 adds an item`), a tag (`@C12`) or an an
 - **Zephyr Scale Cloud** (`ZEPHYR_API_TOKEN`): one test execution per result in `--cycle`, as Pass,
   Fail, Blocked or Not Executed. If one is refused, the error says how many were already recorded.
 - Projects that renamed the statuses pass `statuses` to the adapter.
+
+## Run notifications: Slack, Teams and e-mail
+
+```sh
+pnpm aiqa notify --suite ui                                   # dry run: prints each message
+pnpm aiqa notify --suite ui --to slack --only-failures --send # what CI runs when a suite fails
+```
+
+One message for every channel, built from the run history: the suite, branch and commit, the
+counts, the top five failures (new ones first, each with the first line of its error and a link to
+the report), and what changed since the suite's run before (newly failing and fixed tests). The link
+is `--report-url`, or the CI run's page on GitHub Actions, Jenkins and Azure DevOps.
+
+- **Slack** (`SLACK_WEBHOOK_URL`, an incoming webhook): Block Kit sections, with plain text for
+  notifications. Slack's reason for a refusal (`invalid_payload`, `no_service`) is in the error.
+- **Teams** (`TEAMS_WEBHOOK_URL`): an Adaptive Card, to a Workflows webhook or a classic connector.
+- **E-mail** (`NOTIFY_EMAIL_TO`, comma separated): text and HTML over SMTP. `SMTP_URL` and `MAIL_FROM`
+  are the web app's; `SMTP_URL` defaults to the stack's Mailpit (`smtp://localhost:1025`), which
+  keeps the message and delivers nothing onward. Any other server must take TLS (`smtps://`, or
+  STARTTLS, which is required), and its password is masked when printed.
+- A channel that is not configured is skipped and named, so the same step in a fork or a pull
+  request without the secrets sends nothing and passes.
 
 ## Knowledge for the index: Jira, Confluence and the GitHub Wiki
 

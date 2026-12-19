@@ -1,0 +1,20 @@
+[
+  {
+    "name": "post a run card to a Workflows webhook",
+    "request": {
+      "method": "POST",
+      "path": "/workflows/*/triggers/manual/paths/invoke",
+      "bodyIncludes": ["application/vnd.microsoft.card.adaptive"]
+    },
+    "response": { "status": 202 }
+  },
+  {
+    "name": "post a run card to a connector webhook",
+    "request": {
+      "method": "POST",
+      "path": "/webhookb2/*/IncomingWebhook/*/*",
+      "bodyIncludes": ["application/vnd.microsoft.card.adaptive"]
+    },
+    "response": { "status": 200, "body": "1" }
+  }
+]
