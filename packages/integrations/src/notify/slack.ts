@@ -20,7 +20,7 @@ import {
 
 /** Slack's mrkdwn needs &, < and > escaped; nothing else is special in plain text. */
 export const slackEscape = (text: string): string =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 const link = (url: string, label: string) => `<${url}|${slackEscape(label)}>`;
 const MAX_SECTION = 2900; // Slack refuses a section's text over 3000 characters.

@@ -53,8 +53,9 @@ export function buildNotifyRun(
   const latest = options.suite ? ofSuite(options.suite).at(-1) : runs.at(-1);
   if (!latest) return undefined;
   const sameSuite = ofSuite(latest.run.suite);
-  const previous = sameSuite.at(sameSuite.indexOf(latest) - 1);
-  const before = sameSuite.indexOf(latest) > 0 && previous ? outcomesOf(previous.results) : undefined;
+  // The run just before the latest one of its suite; the first run has none.
+  const at = sameSuite.indexOf(latest);
+  const before = at >= 1 ? outcomesOf(sameSuite[at - 1]!.results) : undefined;
 
   const outcomes = outcomesOf(latest.results);
   const failedBefore = new Set(before?.filter((o) => o.outcome === 'failed').map((o) => o.testId));

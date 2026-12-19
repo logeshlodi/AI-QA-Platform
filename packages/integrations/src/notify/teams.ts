@@ -7,7 +7,9 @@ import {
   headline,
   moreFailures,
   runFailed,
+  titleWithFile,
   topFailures,
+  type NotifyFailure,
   type NotifyRun,
 } from './message';
 
@@ -27,6 +29,13 @@ const text = (value: string, extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+/** A failure's title, and its error under it when there is one. */
+function failureBlocks(f: NotifyFailure): unknown[] {
+  const title = text(`${f.isNew ? '**New:** ' : ''}${titleWithFile(f)}`, { spacing: 'Small' });
+  if (!f.error) return [title];
+  return [title, text(f.error, { isSubtle: true, spacing: 'None', fontType: 'Monospace' })];
+}
+
 export function teamsCard(run: NotifyRun): Record<string, unknown> {
   const failures = topFailures(run);
   const more = moreFailures(run);
@@ -36,11 +45,7 @@ export function teamsCard(run: NotifyRun): Record<string, unknown> {
   ];
   if (failures.length) {
     body.push(text('Failures', { weight: 'Bolder', spacing: 'Medium' }));
-    for (const f of failures)
-      body.push(
-        text(`${f.isNew ? '**New:** ' : ''}${f.title}${f.file ? ` (${f.file})` : ''}`, { spacing: 'Small' }),
-        ...(f.error ? [text(f.error, { isSubtle: true, spacing: 'None', fontType: 'Monospace' })] : []),
-      );
+    body.push(...failures.flatMap(failureBlocks));
     if (more) body.push(text(more, { isSubtle: true }));
   }
   body.push(text(changesLine(run), { spacing: 'Medium' }));
@@ -48,7 +53,7 @@ export function teamsCard(run: NotifyRun): Record<string, unknown> {
     body.push(text(`Fixed: ${run.changes.fixed.slice(0, 5).join('; ')}`, { spacing: 'None' }));
 
   return {
-    $schema: 'http://adaptivecards.io/schemas/adaptive-card.json',
+    $schema: 'https://adaptivecards.io/schemas/adaptive-card.json',
     type: 'AdaptiveCard',
     version: '1.4',
     msteams: { width: 'Full' },
