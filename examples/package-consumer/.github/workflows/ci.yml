@@ -1,0 +1,29 @@
+name: CI
+# Installs the AI-QA Platform framework packages from GitHub Packages and runs one UI and one API test,
+# proving the published packages work outside the monorepo they come from.
+on:
+  push: { branches: [main] }
+  pull_request:
+  workflow_dispatch:
+  # Once a week, so a newly published version is tried even when nothing changes here.
+  schedule: [{ cron: '0 6 * * 1' }]
+
+permissions: { contents: read, packages: read }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      # The packages are in another repository's registry: a token with read:packages, stored as
+      # the PACKAGES_TOKEN secret, unless that repository grants this one access to each package.
+      - run: npm install
+        env: { NODE_AUTH_TOKEN: '${{ secrets.PACKAGES_TOKEN || github.token }}' }
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with: { name: playwright-report, path: playwright-report }

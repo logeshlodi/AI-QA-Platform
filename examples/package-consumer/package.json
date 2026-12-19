@@ -1,0 +1,16 @@
+{
+  "name": "aiqa-package-consumer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A team's own test project using the AI-QA Platform framework packages from GitHub Packages.",
+  "license": "MIT",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@logeshlodi/api-framework": "^1.0.0",
+    "@logeshlodi/playwright-framework": "^1.0.0",
+    "@logeshlodi/shared": "^1.0.0",
+    "@playwright/test": "1.66.0"
+  }
+}
