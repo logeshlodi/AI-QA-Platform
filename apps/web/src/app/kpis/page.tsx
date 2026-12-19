@@ -43,6 +43,10 @@ export default async function Kpis() {
           </>
         }
       />
+      {/* Its own line: two inline links on one wrapping line can be drawn over each other (ux checks). */}
+      <p className="aiqa-page-lede">
+        Each product that records runs here, side by side: <a href="/products">products</a>.
+      </p>
       <NextNightly />
       {k.runs === 0 ? (
         <EmptyState title="No runs recorded yet" />

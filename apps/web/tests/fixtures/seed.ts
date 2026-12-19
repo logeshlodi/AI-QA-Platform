@@ -191,6 +191,8 @@ function storefrontRun(): StoredRun {
       startedAt,
       finishedAt: new Date(Date.parse(startedAt) + 60_000).toISOString(),
       environment: 'chromium',
+      // A second product beside the platform's own runs (which name none), for /products.
+      product: 'storefront',
     },
     results: [
       {

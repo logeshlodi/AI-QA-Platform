@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
+import { runsOfProduct } from '@aiqa/reporting-engine';
 import { requireViewer } from '@/lib/auth';
 import { loadRuns, toRunRow } from '@/lib/data';
 import { CONTENT_TYPES, exportFileName, runsCsv, runsWorkbook } from '@/lib/exports';
@@ -12,6 +13,10 @@ const Query = z.object({
     .string()
     .regex(/^[a-z0-9-]+$/i)
     .optional(),
+  product: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9._-]{0,63}$/i)
+    .optional(),
 });
 
 /** GET /runs/export?format=csv|xlsx[&suite=ui]: the runs list as a download, for viewers only. */
@@ -21,11 +26,11 @@ export async function GET(request: NextRequest) {
   await requireViewer(`/runs${query.success && query.data.suite ? `?suite=${query.data.suite}` : ''}`);
   if (!query.success)
     return NextResponse.json(
-      { error: 'format must be csv or xlsx; suite, if given, a suite name' },
+      { error: 'format must be csv or xlsx; suite and product, if given, a suite and a product name' },
       { status: 400 },
     );
-  const { format, suite } = query.data;
-  const rows = loadRuns()
+  const { format, suite, product } = query.data;
+  const rows = runsOfProduct(loadRuns(), product)
     .filter((r) => !suite || r.run.suite === suite)
     .map(toRunRow);
   const body = format === 'csv' ? runsCsv(rows) : await runsWorkbook(rows, { suite, exportedAt: new Date() });
