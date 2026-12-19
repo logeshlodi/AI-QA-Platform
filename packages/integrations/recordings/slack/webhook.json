@@ -1,0 +1,21 @@
+[
+  {
+    "name": "post a run message",
+    "request": {
+      "method": "POST",
+      "path": "/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      "bodyIncludes": ["\"blocks\""]
+    },
+    "response": { "status": 200, "body": "ok" }
+  },
+  {
+    "name": "a message Slack cannot read",
+    "request": { "method": "POST", "path": "/services/T00000000/B00000000/INVALIDPAYLOAD000000000" },
+    "response": { "status": 400, "body": "invalid_payload" }
+  },
+  {
+    "name": "a webhook that was removed",
+    "request": { "method": "POST", "path": "/services/T00000000/B00000000/*" },
+    "response": { "status": 404, "body": "no_service" }
+  }
+]

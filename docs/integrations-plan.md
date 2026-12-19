@@ -1,6 +1,6 @@
 # Phase 12 plan: integrations, delivery and enterprise features
 
-Date: 17 Dec 2026. Status: in progress. I0 and I1 are on `main` (18 Dec): the Jira and Azure Boards adapters, TestRail, Xray and Zephyr Scale results, the Bug agent filing its reports, and story ids as input. I1's laptop gate needs your Jira and Azure Boards accounts. I2 is in progress: the Jira, Confluence and Wiki loaders (`aiqa rag sync`) and the requirements memory (`aiqa jira pull`, `clear`, `check` and the opt-in hook) are built, and so are `aiqa jira login` and `logout` (the token in the OS secret store, through `@napi-rs/keyring`). I2's laptop gate needs your Jira site.
+Date: 17 Dec 2026. Status: in progress. I0 and I1 are on `main` (18 Dec): the Jira and Azure Boards adapters, TestRail, Xray and Zephyr Scale results, the Bug agent filing its reports, and story ids as input. I1's laptop gate needs your Jira and Azure Boards accounts. I2 is in progress: the Jira, Confluence and Wiki loaders (`aiqa rag sync`) and the requirements memory (`aiqa jira pull`, `clear`, `check` and the opt-in hook) are built, and so are `aiqa jira login` and `logout` (the token in the OS secret store, through `@napi-rs/keyring`). I2's laptop gate needs your Jira site. I3 is in progress: `aiqa notify` sends a run's summary to Slack, Teams and e-mail.
 
 Phase 11 made the agents work together, but everything they make stays on this machine: a bug report
 is a Markdown file, a test case arrives as a pasted file, a failed nightly is seen only by whoever

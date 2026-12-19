@@ -104,6 +104,14 @@ export const envSchema = z.object({
   // Incoming webhooks. The URL is the secret: anyone holding it can post to the channel.
   SLACK_WEBHOOK_URL: z.url().optional(),
   TEAMS_WEBHOOK_URL: z.url().optional(),
+  // Run notifications by e-mail (`aiqa notify`): on when NOTIFY_EMAIL_TO is set (addresses, comma
+  // separated). SMTP_URL and MAIL_FROM are the web app's; SMTP_URL defaults to the stack's Mailpit.
+  NOTIFY_EMAIL_TO: z.string().min(3).optional(),
+  SMTP_URL: z
+    .string()
+    .regex(/^smtps?:\/\//, 'must be an smtp:// or smtps:// URL')
+    .optional(),
+  MAIL_FROM: z.string().min(3).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
