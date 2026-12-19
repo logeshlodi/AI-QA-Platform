@@ -68,7 +68,9 @@ export async function syncWiki(options: WikiSyncOptions): Promise<WikiSyncReport
   if (!existsSync(path.join(dir, '.git'))) {
     mkdirSync(path.dirname(dir), { recursive: true });
     try {
-      await git(['clone', '--depth', '1', '--', url, dir]);
+      // Pages exactly as committed: Git for Windows' core.autocrlf=true would turn them into CRLF,
+      // so the same wiki would index differently on the laptop's Jenkins than on Linux CI.
+      await git(['clone', '--depth', '1', '-c', 'core.autocrlf=false', '--', url, dir]);
     } catch (error) {
       throw new ConfigError(
         `Could not clone the wiki from ${url}. Turn the wiki on in the repository's settings and add one page. (${firstLine(error)})`,
@@ -76,6 +78,8 @@ export async function syncWiki(options: WikiSyncOptions): Promise<WikiSyncReport
     }
     return { source: 'wiki', dir, commit: await git(['rev-parse', 'HEAD'], dir) };
   }
+  // A clone made before the setting above gets it now, before reset rewrites its pages.
+  await git(['config', 'core.autocrlf', 'false'], dir);
   const before = await git(['rev-parse', 'HEAD'], dir);
   await git(['fetch', '--depth', '1', '--', url], dir);
   // The clone is ours alone (git-ignored, never edited), so moving it to what was fetched is safe.
