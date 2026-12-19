@@ -49,6 +49,7 @@ role again itself (`requireViewer`), so a matcher change cannot expose a page.
 | `AUTH_ROLE`                                           | `dashboard-viewer`                                                                          |
 | `AIQA_HISTORY_DIR`, `AIQA_HEAL_DIR`, `AIQA_AGENT_LOG` | the repository's own `.aiqa` folders                                                        |
 | `AIQA_RUNS_DIR`                                       | `.aiqa/runs` (orchestrated runs)                                                            |
+| `AIQA_K6_SUMMARY`, `AIQA_MUTATION_REPORT`             | the last load and mutation reports (`/release`)                                             |
 | `RAG_ENABLED`, `AIQA_RAG_INDEX`                       | `false`, `.aiqa/rag/index.db` (Ask the docs; `RAG_STORE=pgvector` reads `RAG_DATABASE_URL`) |
 
 ## Tests

@@ -36,7 +36,12 @@ export default async function Kpis() {
     <Frame current="/kpis">
       <PageHead
         title="KPIs"
-        lede={`Pass rate by pipeline, run time by suite, why tests fail, and flaky tests, over the ${WINDOW_DAYS} days up to the newest run.`}
+        lede={
+          <>
+            Pass rate by pipeline, run time by suite, why tests fail, and flaky tests, over the {WINDOW_DAYS}{' '}
+            days up to the newest run. Whether this build can ship: <a href="/release">release readiness</a>.
+          </>
+        }
       />
       <NextNightly />
       {k.runs === 0 ? (

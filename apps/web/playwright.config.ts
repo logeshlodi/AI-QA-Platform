@@ -22,6 +22,9 @@ const appEnv = {
   AIQA_QUARANTINE_FILE: path.join(DATA, 'quarantine.json'),
   AIQA_REQUESTS_FILE: path.join(DATA, 'change-requests.json'),
   AIQA_UX_SCORECARD: path.join(DATA, 'ux-scorecard.json'),
+  // Release readiness: no load run or mutation report in the fixture set, so both read "not measured".
+  AIQA_K6_SUMMARY: path.join(DATA, 'k6-summary.json'),
+  AIQA_MUTATION_REPORT: path.join(DATA, 'mutation.json'),
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
   AIQA_WEB_FLAGS: path.join(DATA, 'web-flags.json'),
   AIQA_RUNS_DIR: path.join(DATA, 'runs'),

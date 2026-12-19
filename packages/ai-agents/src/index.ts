@@ -108,6 +108,7 @@ export * from './retrieve';
 export * from './prompt-versions';
 export * from './prompt-library';
 export * from './release/agent';
+export * from './release/check';
 export * from './guardrails';
 export * from './workflow';
 export * from './bug/agent';
