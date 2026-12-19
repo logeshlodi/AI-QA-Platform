@@ -81,7 +81,9 @@ export function topFailures(run: NotifyRun, count = TOP_FAILURES): NotifyFailure
 /** "and 7 more failures" when there are more than the message shows. */
 export function moreFailures(run: NotifyRun, count = TOP_FAILURES): string | undefined {
   const more = run.failures.length - Math.min(count, run.failures.length);
-  return more > 0 ? `and ${more} more failure${more === 1 ? '' : 's'}` : undefined;
+  if (more <= 0) return undefined;
+  const noun = more === 1 ? 'failure' : 'failures';
+  return `and ${more} more ${noun}`;
 }
 
 /** "Since the last run: 2 newly failing, 1 fixed." or "No change since the last run." */
@@ -95,12 +97,19 @@ export function changesLine(run: NotifyRun): string {
   return `Since the last run: ${parts.join(', ')}.`;
 }
 
+/** A failure's title with its file: "checkout fails (cart.spec.ts)". */
+export function titleWithFile(f: NotifyFailure): string {
+  return f.file ? `${f.title} (${f.file})` : f.title;
+}
+
+function failureText(f: NotifyFailure): string {
+  const line = `- ${f.isNew ? '[new] ' : ''}${titleWithFile(f)}`;
+  return f.error ? `${line}\n  ${f.error}` : line;
+}
+
 /** The message as plain text: the console's dry run, and the email's text part. */
 export function formatNotification(run: NotifyRun): string {
-  const failures = topFailures(run).map(
-    (f) =>
-      `- ${f.isNew ? '[new] ' : ''}${f.title}${f.file ? ` (${f.file})` : ''}${f.error ? `\n  ${f.error}` : ''}`,
-  );
+  const failures = topFailures(run).map(failureText);
   const more = moreFailures(run);
   return [
     headline(run),

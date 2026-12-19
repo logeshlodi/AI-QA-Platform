@@ -140,13 +140,13 @@ export async function notifyByEmail(
   const server = smtpServer(settings);
   if (!options.send) return { sent: false, email, server };
   const local = isLocalHost(settings.smtpUrl.hostname);
-  const transport =
-    options.transport ??
-    // A server other than the local Mailpit must encrypt: smtps://, or STARTTLS before the password.
-    nodemailer.createTransport({
-      url: settings.smtpUrl.toString(),
-      ...(local || settings.smtpUrl.protocol === 'smtps:' ? {} : { requireTLS: true }),
-    }); // NOSONAR the URL is SMTP_URL; plain SMTP only for localhost
+  // A server other than the local Mailpit must encrypt: smtps://, or STARTTLS before the password.
+  // Sonar reports the call as unencrypted because it can't see that; its NOSONAR sits on that line.
+  const smtp = {
+    url: settings.smtpUrl.toString(),
+    ...(local || settings.smtpUrl.protocol === 'smtps:' ? {} : { requireTLS: true }),
+  };
+  const transport = options.transport ?? nodemailer.createTransport(smtp); // NOSONAR plain SMTP only for localhost
   try {
     const info = (await transport.sendMail({ ...email, to: email.to.join(', ') })) as { messageId?: string };
     return { sent: true, messageId: info.messageId ?? '', server };

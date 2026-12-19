@@ -46,36 +46,36 @@ export async function notify(run: NotifyRun, options: NotifyOptions = {}): Promi
     fetch: options.fetch,
   };
   const results: ChannelResult[] = [];
-
   for (const channel of channels) {
     const configured = channel === 'email' ? email : settings[channel];
-    if (!configured) {
-      results.push({ channel, status: 'not-configured' });
-      continue;
-    }
-    if (options.onlyFailures && !runFailed(run)) {
+    if (!configured) results.push({ channel, status: 'not-configured' });
+    else if (options.onlyFailures && !runFailed(run))
       results.push({ channel, status: 'skipped', reason: 'the run passed and --only-failures is set' });
-      continue;
-    }
-    if (channel === 'email') {
-      const outcome = await notifyByEmail(email!, run, {
-        send: options.send,
-        transport: options.emailTransport,
-      });
-      results.push(
-        outcome.sent
-          ? { channel, status: 'sent', detail: `to ${email!.to.join(', ')} via ${outcome.server}` }
-          : { channel, status: 'dry-run', preview: formatEmailDryRun(outcome) },
-      );
-      continue;
-    }
-    const post = channel === 'slack' ? notifySlack : notifyTeams;
-    const outcome = await post(settings[channel]!, run, client);
-    results.push(
-      outcome.sent
-        ? { channel, status: 'sent', detail: `${channel} answered ${outcome.status}` }
-        : { channel, status: 'dry-run', preview: formatDryRun(outcome.request) },
-    );
+    else if (channel === 'email') results.push(await sendEmail(email!, run, options));
+    else results.push(await post(channel, settings[channel]!, run, client));
   }
   return results;
+}
+
+async function sendEmail(
+  email: NonNullable<ReturnType<typeof emailSettings>>,
+  run: NotifyRun,
+  options: NotifyOptions,
+): Promise<ChannelResult> {
+  const outcome = await notifyByEmail(email, run, { send: options.send, transport: options.emailTransport });
+  return outcome.sent
+    ? { channel: 'email', status: 'sent', detail: `to ${email.to.join(', ')} via ${outcome.server}` }
+    : { channel: 'email', status: 'dry-run', preview: formatEmailDryRun(outcome) };
+}
+
+async function post(
+  channel: 'slack' | 'teams',
+  service: Parameters<typeof notifySlack>[0],
+  run: NotifyRun,
+  client: ClientOptions,
+): Promise<ChannelResult> {
+  const outcome = await (channel === 'slack' ? notifySlack : notifyTeams)(service, run, client);
+  return outcome.sent
+    ? { channel, status: 'sent', detail: `${channel} answered ${outcome.status}` }
+    : { channel, status: 'dry-run', preview: formatDryRun(outcome.request) };
 }
