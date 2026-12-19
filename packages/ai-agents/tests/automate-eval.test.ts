@@ -19,6 +19,7 @@ import {
   SPEC_REVIEW_GATE,
   specCalibrationCase,
   summariseAutomateEval,
+  timeForAnotherCase,
   type TargetRef,
   TokenCountingLog,
 } from '../src';
@@ -172,5 +173,19 @@ describe('the nightly numbers', () => {
     expect(log.read()).toHaveLength(2);
     log.reset();
     expect(log.tokens).toBe(0);
+  });
+});
+
+describe('the automate eval budget', () => {
+  it('starts a case only when the longest case so far still fits (build 26 started one at 79 of 80)', () => {
+    expect(timeForAnotherCase(0, 80, 0)).toBe(true);
+    expect(timeForAnotherCase(60, 80, 12)).toBe(true);
+    expect(timeForAnotherCase(70, 80, 12)).toBe(false);
+    expect(timeForAnotherCase(55, 80, 30)).toBe(false);
+  });
+
+  it('keeps a reserve for one slow generation before any case has been timed', () => {
+    expect(timeForAnotherCase(66, 80, 0)).toBe(false);
+    expect(timeForAnotherCase(65, 80, 0)).toBe(true);
   });
 });

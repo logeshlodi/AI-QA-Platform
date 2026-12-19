@@ -48,6 +48,12 @@
 // and asks the model only what changed: a new case, a changed prompt, or a newly pulled model, which
 // starts a new cache folder. The full run deletes the cache and asks everything afresh.
 //
+// Why build 26 (18 Dec) aborted: the test case to automation eval started a case at 79 of its 80
+// budgeted minutes and was killed at the stage's 90, and the build with it. It also calibrated and
+// reviewed specs with the agent model instead of the judge model, and its spec calls hit the 5-minute
+// limit. A case now starts only if it fits, the judge model reviews, and spec calls get 10 minutes.
+// The RAG gate failed on MRR moving 0.006 as the indexed files changed; it now allows one question.
+//
 // Both runs land in this job's run history, so `aiqa perf` shows each agent's trend and the web
 // app's dashboard shows the suites. A score below its gate marks the build unstable, not failed:
 // a model having a bad night is news, not a broken build.
@@ -261,11 +267,18 @@ pipeline {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
           script {
             // Each case generates up to three times and runs up to three times in Chromium, so the first
-            // night with an empty answer cache cannot reach all 20. The budget stops new cases 10 minutes
-            // before the stage limit, so the eval records what it measured instead of being killed.
+            // night with an empty answer cache cannot reach all 20. The budget ends 10 minutes before the stage
+            // limit, and a case starts only if the longest case so far still fits in it, so the eval records
+            // what it measured instead of being killed (build 26 started one at 79 of 80 minutes and aborted).
             def limit = env.FULL == 'true' ? 90 : 60
-            timeout(time: limit, unit: 'MINUTES') {
-              aiqa "agents eval automate --record --budget ${limit - 10}"
+            // A spec is the longest answer the agents write: with the page's accessibility tree in the
+            // prompt it can take more than the 5 minutes other calls get (build 26: 7 of 12 cases timed
+            // out). A call that times out is never kept in the answer cache, so it would time out again
+            // every night; 10 minutes lets it finish once and be kept.
+            withEnv(['AGENT_TIMEOUT_MS=600000']) {
+              timeout(time: limit, unit: 'MINUTES') {
+                aiqa "agents eval automate --record --budget ${limit - 10}"
+              }
             }
           }
         }

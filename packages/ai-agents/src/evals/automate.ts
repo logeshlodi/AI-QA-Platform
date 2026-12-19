@@ -64,6 +64,22 @@ export interface AutomateEvalSummary {
 const round = (n: number, places = 2) => Math.round(n * 10 ** places) / 10 ** places;
 
 /** The nightly numbers and the gate, from each case's outcome. */
+/**
+ * Minutes a case needs at least, before any case has been timed: one generation that runs to the
+ * nightly's 10-minute call limit, then its checks and runs in Chromium.
+ */
+export const AUTOMATE_CASE_RESERVE_MIN = 15;
+
+/**
+ * Whether there is time to start another case. The budget is checked only between cases, so a case
+ * started just before it ran out could outlast the stage (build 26, 18 Dec: started at 79 of 80
+ * minutes, killed at 90, and the build aborted). So a case starts only if the longest case so far, or
+ * the reserve when that is longer, still fits.
+ */
+export function timeForAnotherCase(elapsedMin: number, budgetMin: number, longestCaseMin: number): boolean {
+  return elapsedMin + Math.max(longestCaseMin, AUTOMATE_CASE_RESERVE_MIN) <= budgetMin;
+}
+
 export function summariseAutomateEval(
   outcomes: readonly AutomateEvalOutcome[],
   options: { gate?: number; judgeTrusted?: boolean } = {},

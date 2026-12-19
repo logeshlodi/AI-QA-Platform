@@ -230,6 +230,7 @@ import {
   readTestCases,
   type RunLog,
   summariseAutomateEval,
+  timeForAnotherCase,
   type TestCase,
   TokenCountingLog,
   FAILURE_TO_BUG_TASKS,
@@ -1000,7 +1001,10 @@ async function automateEval(opts: { record?: boolean; budget?: string }): Promis
   const folders = saveTestCases(cases, path.join(REPO_ROOT, '.aiqa', 'automate-eval'));
   const log = new TokenCountingLog(new JsonlRunLog());
   const timeoutMs = env.AGENT_TIMEOUT_MS;
-  const calibration = await calibrateSpecJudge({ model, log, timeoutMs });
+  // The spec judge is the judge model (AGENT_JUDGE_MODEL), as in `aiqa agents judge`: build 26
+  // calibrated the agent model instead, which skipped criteria, so no review score counted.
+  const judgeModel = chooseJudge(env);
+  const calibration = await calibrateSpecJudge({ model: judgeModel, log, timeoutMs });
   console.log(
     calibration.trusted
       ? `Judge calibration: the good spec scored ${calibration.good}, the poor one ${calibration.poor}: trusted.`
@@ -1010,15 +1014,16 @@ async function automateEval(opts: { record?: boolean; budget?: string }): Promis
   const started = new Date().toISOString();
   const began = Date.now();
   const outcomes: AutomateEvalOutcome[] = [];
+  let longestCaseMin = 0;
   for (const [i, tc] of cases.entries()) {
-    if (budget !== undefined && (Date.now() - began) / 60000 >= budget) {
+    if (budget !== undefined && !timeForAnotherCase((Date.now() - began) / 60000, budget, longestCaseMin)) {
       outcomes.push({
         id: tc.id,
         stage: 'not started',
         runs: 0,
         minutes: 0,
         tokens: 0,
-        reason: `The ${budget}-minute budget ran out first.`,
+        reason: `The ${budget}-minute budget had no room left for another case.`,
       });
       continue;
     }
@@ -1030,6 +1035,7 @@ async function automateEval(opts: { record?: boolean; budget?: string }): Promis
       const { id, stage, runs, runStatus, score, scoredBy, reason } = await automateCase(tc, folders[i]!, {
         targetList,
         model,
+        judge: judgeModel,
         run: true,
         log,
       });
@@ -1040,6 +1046,7 @@ async function automateEval(opts: { record?: boolean; budget?: string }): Promis
       console.log(`  Stopped with an error: ${message}`);
       outcome = { id: tc.id, stage: 'error', runs: 0, reason: `Stopped with an error: ${message}` };
     }
+    longestCaseMin = Math.max(longestCaseMin, (Date.now() - caseBegan) / 60000);
     outcomes.push({
       ...outcome,
       minutes: Math.round((Date.now() - caseBegan) / 6000) / 10,
@@ -2750,6 +2757,8 @@ rag
 interface AutomateContext {
   targetList: { name: string; baseUrl: string }[];
   model: ReturnType<typeof chooseModel>;
+  /** Who reviews the spec; the agent model when not set. The eval passes the calibrated judge. */
+  judge?: ReturnType<typeof chooseModel>;
   run: boolean;
   log: RunLog;
 }
@@ -2867,7 +2876,7 @@ async function automateCase(
     }
     // The review and the evidence pack: what a person reads before approving (or not).
     const review = await reviewGeneratedSpec(tc, specFile, finalCode, {
-      model,
+      model: ctx.judge ?? model,
       log,
       timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
     });
