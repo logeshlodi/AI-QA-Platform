@@ -123,7 +123,8 @@ export function publishedManifest(pkg, { scope, catalog, versions, repository })
     peerDependencies: Object.keys(peerDependencies).length ? peerDependencies : undefined,
     publishConfig: { registry: REGISTRY },
   };
-  return JSON.parse(JSON.stringify(out));
+  // Leave out the fields this package has no value for (a description, peer dependencies).
+  return Object.fromEntries(Object.entries(out).filter(([, value]) => value !== undefined));
 }
 
 /** Compiled code and declarations name the published packages, not the workspace ones. */
