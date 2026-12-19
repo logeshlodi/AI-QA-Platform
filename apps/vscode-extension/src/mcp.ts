@@ -58,7 +58,7 @@ export class McpClient {
     child.on('exit', (code) =>
       failAll(
         new Error(
-          `The MCP server stopped (exit code ${code}).${this.stderr ? `\n${this.stderr.trim()}` : ''}`,
+          [`The MCP server stopped (exit code ${code}).`, this.stderr.trim()].filter(Boolean).join('\n'),
         ),
       ),
     );

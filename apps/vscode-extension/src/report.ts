@@ -47,6 +47,11 @@ export function lastFailedRun(runs: RunSummary[]): RunSummary | undefined {
   return runs.find((r) => r.failed > 0);
 }
 
+const verdict = (r: TriageResult) =>
+  [`**${r.label ?? 'unknown'}**`, r.confidence && `${r.confidence} confidence`, r.source && `by ${r.source}`]
+    .filter(Boolean)
+    .join(', ');
+
 export function triageMarkdown(run: RunSummary, model: string, results: TriageResult[]): string {
   const lines = [
     `# Triage of ${code(run.suite)} run ${code(run.runId)}`,
@@ -60,7 +65,7 @@ export function triageMarkdown(run: RunSummary, model: string, results: TriageRe
       '',
       `## ${code(r.title)}`,
       '',
-      `- Verdict: **${r.label ?? 'unknown'}**${r.confidence ? `, ${r.confidence} confidence` : ''}${r.source ? `, by ${r.source}` : ''}`,
+      `- Verdict: ${verdict(r)}`,
       ...(r.reason ? [`- Why: ${code(r.reason)}`] : []),
       ...(r.error ? [`- Error: ${code(r.error)}`] : []),
       ...(r.evidence ?? []).map((e) => `- Evidence: ${code(String(e))}`),
@@ -82,5 +87,5 @@ export function proposalLabel(p: HealProposal): { label: string; description: st
 
 /** Whether the line in the editor is still the one the patch was proposed for. */
 export function patchStillApplies(currentLine: string | undefined, before: string): boolean {
-  return currentLine !== undefined && currentLine.replace(/\r$/, '') === before;
+  return currentLine?.replace(/\r$/, '') === before;
 }

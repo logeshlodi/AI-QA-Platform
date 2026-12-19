@@ -19,7 +19,10 @@ export function shippedManifest(m) {
   return shipped;
 }
 
-const xml = (s) => String(s).replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/** Byte order of names: the same on every machine, unlike a locale compare. */
+const byName = (a, b) => (a < b ? -1 : Number(a > b));
+
+const xml = (s) => String(s).replace(/[<>&"']/g, (c) => `&#${c.codePointAt(0)};`);
 
 export function vsixManifest(m) {
   return `<?xml version="1.0" encoding="utf-8"?>
@@ -64,7 +67,7 @@ const CONTENT_TYPES = {
 };
 
 export function contentTypes(paths) {
-  const exts = [...new Set(paths.map((p) => path.extname(p)))].filter((e) => CONTENT_TYPES[e]).sort();
+  const exts = [...new Set(paths.map((p) => path.extname(p)))].filter((e) => CONTENT_TYPES[e]).sort(byName);
   return `<?xml version="1.0" encoding="utf-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${exts
     .map((e) => `<Default Extension="${e}" ContentType="${CONTENT_TYPES[e]}" />`)
@@ -139,7 +142,7 @@ export function vsixFiles(root = ROOT, m = manifest) {
     { name: 'extension/README.md', data: fs.readFileSync(path.join(root, 'README.md')) },
     { name: 'extension/LICENSE.txt', data: fs.readFileSync(path.join(root, '..', '..', 'LICENSE')) },
     ...compiled(out)
-      .sort()
+      .sort(byName)
       .map((f) => ({ name: `extension/out/src/${f}`, data: fs.readFileSync(path.join(out, f)) })),
   ];
   const names = ['extension.vsixmanifest', ...extension.map((f) => f.name)];

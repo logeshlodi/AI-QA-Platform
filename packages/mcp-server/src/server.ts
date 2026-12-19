@@ -245,7 +245,7 @@ export function createPlatformServer(data: PlatformData): McpServer {
         limit: z.number().int().min(1).max(20).default(5),
       }),
     },
-    async ({ locatorKey, limit }) => {
+    ({ locatorKey, limit }) => {
       const sources = data.sources?.() ?? [];
       // The newest healed event of each locator: an older heal of the same locator is superseded.
       const latest = new Map<string, HealEvent>();

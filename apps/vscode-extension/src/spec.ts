@@ -66,5 +66,6 @@ export function testRunFor(
       problem: `The path ${rel} has characters the terminal would need quoted; run it from the Testing view.`,
     };
   const line = testLineAt(text, cursorLine);
-  return { cwd, commandLine: `${command.trim()} ${line ? `${rel}:${line}` : rel}` };
+  const target = line ? `${rel}:${line}` : rel;
+  return { cwd, commandLine: `${command.trim()} ${target}` };
 }

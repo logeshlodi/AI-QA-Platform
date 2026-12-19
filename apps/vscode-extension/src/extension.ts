@@ -58,7 +58,7 @@ export function activate(context: vscode.ExtensionContext): AiqaApi {
   context.subscriptions.push(output);
 
   /** The command line run, or undefined; with { dryRun: true } nothing is started (tests). */
-  const runTestAtCursor = async (options?: { dryRun?: boolean }) => {
+  const runTestAtCursor = (options?: { dryRun?: boolean }) => {
     const editor = vscode.window.activeTextEditor;
     if (!editor) return void vscode.window.showInformationMessage('Open a spec file first.');
     const folder = workspaceFolder(editor.document.uri);
@@ -178,5 +178,3 @@ export function activate(context: vscode.ExtensionContext): AiqaApi {
     },
   };
 }
-
-export function deactivate(): void {}

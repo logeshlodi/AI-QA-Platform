@@ -8,9 +8,9 @@ const checks: [string, () => Promise<void>][] = [];
 const check = (name: string, fn: () => Promise<void>) => checks.push([name, fn]);
 
 const root = () => vscode.workspace.workspaceFolders![0]!.uri;
-const open = async (rel: string) => vscode.window.showTextDocument(vscode.Uri.joinPath(root(), rel));
+const open = (rel: string) => vscode.window.showTextDocument(vscode.Uri.joinPath(root(), rel));
 
-async function api(): Promise<AiqaApi> {
+function api(): Thenable<AiqaApi> {
   const ext = vscode.extensions.getExtension<AiqaApi>('logeshlodi.aiqa-vscode');
   assert.ok(ext, 'the extension is installed');
   return ext.activate();
