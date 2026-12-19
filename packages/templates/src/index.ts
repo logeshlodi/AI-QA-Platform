@@ -42,29 +42,55 @@ function walk(dir: string, prefix = ''): string[] {
     );
 }
 
-function playwrightConfig(kind: ProjectKind): string {
-  const ui = `    {
-      name: 'ui',
+/** What `aiqa init` adds on top of a template; `aiqa new project` passes none of it. */
+export interface ProjectExtras {
+  /** A Playwright project on an emulated phone (Pixel 7, Chromium) running the UI suite: alone or beside desktop. */
+  mobile?: 'only' | 'also';
+  /** The default UI_BASE_URL and API_BASE_URL in the config (the starter specs are written for the demo sites). */
+  uiBaseUrl?: string;
+  apiBaseUrl?: string;
+  /** Playwright's JSON report as well, at test-results/results.json, for the platform's tools to read. */
+  jsonReport?: boolean;
+}
+
+export const DEFAULT_UI_URL = 'https://www.saucedemo.com';
+export const DEFAULT_API_URL = 'https://restful-booker.herokuapp.com';
+
+function playwrightConfig(kind: ProjectKind, extras: ProjectExtras = {}): string {
+  const uiUrl = JSON.stringify(extras.uiBaseUrl ?? DEFAULT_UI_URL).replaceAll('"', "'");
+  const apiUrl = JSON.stringify(extras.apiBaseUrl ?? DEFAULT_API_URL).replaceAll('"', "'");
+  const uiProject = (name: string, device: string) => `    {
+      name: '${name}',
       testDir: './tests/ui',
       use: {
-        ...devices['Desktop Chrome'],
-        baseURL: process.env.UI_BASE_URL ?? 'https://www.saucedemo.com',
+        ...devices['${device}'],
+        baseURL: process.env.UI_BASE_URL ?? ${uiUrl},
         testIdAttribute: 'data-test', // SauceDemo marks its elements with data-test
       },
     },`;
   const api = `    {
       name: 'api',
       testDir: './tests/api',
-      use: { baseURL: process.env.API_BASE_URL ?? 'https://restful-booker.herokuapp.com' },
+      use: { baseURL: process.env.API_BASE_URL ?? ${apiUrl} },
     },`;
-  const projects = [kind !== 'api' ? ui : '', kind !== 'ui' ? api : ''].filter(Boolean).join('\n');
+  const hasUi = kind !== 'api';
+  const projects = [
+    hasUi && extras.mobile !== 'only' ? uiProject('ui', 'Desktop Chrome') : '',
+    hasUi && extras.mobile ? uiProject('mobile', 'Pixel 7') : '',
+    kind !== 'ui' ? api : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const reporter = extras.jsonReport
+    ? "[['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]]"
+    : "[['list'], ['html', { open: 'never' }]]";
   return `import { defineConfig${kind === 'api' ? '' : ', devices'} } from '@playwright/test';
 
 export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  reporter: [['list'], ['html', { open: 'never' }]],
+  reporter: ${reporter},
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
 ${projects}
@@ -79,7 +105,10 @@ const SUITES: Record<ProjectKind, string> = {
   both: '',
 };
 
-export function renderProject(options: { name: string; kind: ProjectKind; date?: Date }): ProjectFile[] {
+export function renderProject(
+  options: { name: string; kind: ProjectKind; date?: Date },
+  extras: ProjectExtras = {},
+): ProjectFile[] {
   const problem = projectNameProblem(options.name);
   if (problem) throw new Error(`Project name "${options.name}": ${problem}.`);
   const values: Record<string, string> = {
@@ -104,9 +133,11 @@ export function renderProject(options: { name: string; kind: ProjectKind; date?:
       files.set(target, content);
     }
   }
-  files.set('playwright.config.ts', playwrightConfig(options.kind));
+  files.set('playwright.config.ts', playwrightConfig(options.kind, extras));
   return [...files].map(([p, content]) => ({ path: p, content })).sort((a, b) => (a.path < b.path ? -1 : 1)); // byte order: the same on every machine
 }
+
+export * from './init';
 
 /** Writes the files into `dir`, which must not exist or be empty (unless `force`). */
 export function writeProject(dir: string, files: ProjectFile[], options: { force?: boolean } = {}): void {

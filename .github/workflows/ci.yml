@@ -589,6 +589,41 @@ jobs:
             retention-days: 7,
           }
 
+  init:
+    name: aiqa init ${{ matrix.type }} project passes its smoke tests
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { type: [web, api, mobile, mixed] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      # Every answer as a flag, with no terminal: what a pipeline does. The agents are on, so the
+      # JSON report and the pipeline file come with it.
+      - run: >-
+          pnpm aiqa init init-${{ matrix.type }} --type ${{ matrix.type }} --ci github --agents --yes
+          --dir "$RUNNER_TEMP/init" < /dev/null
+      - name: Install, typecheck and run the smoke tests of the scaffolded project
+        working-directory: ${{ runner.temp }}/init
+        run: |
+          test -f .github/workflows/tests.yml
+          npm install --no-audit --no-fund --ignore-scripts
+          npm run typecheck
+          npx --no-install playwright install chromium
+          npm run test:smoke
+          test -s test-results/results.json
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          {
+            name: 'init-${{ matrix.type }}-report',
+            path: '${{ runner.temp }}/init/playwright-report',
+            retention-days: 7,
+          }
+
   packages:
     name: Published packages work outside the monorepo
     needs: quality
