@@ -40,10 +40,13 @@ export default async function Kpis() {
           <>
             Pass rate by pipeline, run time by suite, why tests fail, and flaky tests, over the {WINDOW_DAYS}{' '}
             days up to the newest run. Whether this build can ship: <a href="/release">release readiness</a>.
-            Each product side by side: <a href="/products">products</a>.
           </>
         }
       />
+      {/* Its own line: two inline links on one wrapping line can be drawn over each other (ux checks). */}
+      <p className="aiqa-page-lede">
+        Each product that records runs here, side by side: <a href="/products">products</a>.
+      </p>
       <NextNightly />
       {k.runs === 0 ? (
         <EmptyState title="No runs recorded yet" />
