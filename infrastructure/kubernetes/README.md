@@ -87,6 +87,27 @@ write into `.aiqa` as root, so on a Linux host the workflow hands the folder bac
 (`chown`) before recording the load summary; on Linux, run `sudo chown -R $USER .aiqa` after the
 suites if `pnpm k8s:test load` reports a read-only database.
 
+## Preview environments
+
+A pull request that changes the order service, the web app, their images or the chart gets a stack
+of its own: `kubernetes.yml` installs the chart in the namespace `aiqa-pr-<number>`, runs the data
+suite and the UI smoke tests there as Jobs, and deletes the namespace at the end, whatever happened.
+The same commands work on the laptop's cluster, where a preview stays beside the main stack:
+
+```bash
+pnpm k8s:preview up 148              # the stack in aiqa-pr-148 (the cluster is made if needed)
+pnpm k8s:preview test 148 data       # any suite, as pnpm k8s:test runs it
+pnpm k8s:preview down 148            # delete aiqa-pr-148
+pnpm k8s:preview prune               # delete the previews whose pull request is merged or closed (gh CLI)
+```
+
+Node ports belong to the whole cluster, so each preview takes its own block of eleven, 50 apart from
+30500 on, picked by the pull request's number (`scripts/k8s-preview.mjs`); two previews whose numbers
+share a block are refused rather than clashing. Inside the cluster a preview reaches its ports as
+the main stack does; only the main stack's are also published on the laptop's `localhost`. The
+weekly branch clean-up runs on GitHub's runners and cannot reach the laptop, so `prune` is the
+laptop's clean-up: run it after merging, or from a nightly pipeline.
+
 ## How it fits together
 
 - **`aiqa-stack/`** is the Helm chart. Prometheus and Grafana read their configuration and dashboards

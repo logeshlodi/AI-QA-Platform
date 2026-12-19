@@ -125,6 +125,7 @@ import {
 } from './commands/automate';
 import { approveAutomation, writeEvidence } from './commands/automate-approve';
 import { chromiumRunner } from './commands/automate-run';
+import { runReleaseCheck } from './commands/release';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
@@ -3071,6 +3072,35 @@ results
   .action(async (opts: PublishFlags) => {
     console.log(await publishResults(opts, loadEnv()));
   });
+
+// Release readiness (Phase 12, I3): every gate's latest result and the release agent's note by its
+// rules alone, so a pipeline step can stop a release. The web app's /release page shows the same.
+program
+  .command('release')
+  .description('release readiness')
+  .command('check')
+  .description(
+    "every gate's latest result (suites, quarantine, load SLOs, UX scorecard, mutation score, agent quality) and a go or no-go note; exit code 1 on no-go",
+  )
+  .option('--release <name>', 'what is being released, for the headline (default: the CI branch or tag)')
+  .option('--history <dir>', 'run history folder', HISTORY_DIR)
+  .option('--strict', 'count a gate with no result yet as open, so it blocks the release')
+  .option('--max-age-days <days>', "a suite's newest run older than this is open, not passed", '7')
+  .option('--json', 'print the gates and the note as JSON')
+  .action(
+    (opts: { release?: string; history: string; strict?: boolean; maxAgeDays: string; json?: boolean }) => {
+      const { text, check } = runReleaseCheck({
+        root: REPO_ROOT,
+        historyDir: opts.history,
+        release: opts.release,
+        strict: opts.strict,
+        maxAgeDays: opts.maxAgeDays,
+        json: opts.json,
+      });
+      console.log(text);
+      process.exitCode = check.exitCode;
+    },
+  );
 
 // Run notifications (Phase 12, I3): the latest run to Slack, Teams and e-mail, a dry run unless --send.
 program

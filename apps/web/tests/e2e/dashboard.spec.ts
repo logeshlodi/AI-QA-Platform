@@ -76,6 +76,20 @@ test('KPIs: pass rate by pipeline, run time by suite, failure categories by day,
   await expect(page.getByRole('table', { name: 'Web app: 100% of UX checks passed' })).toBeVisible();
 });
 
+test('release readiness: the go or no-go, and every gate with its result and evidence', async ({ page }) => {
+  await page.goto('/kpis');
+  await page.getByRole('link', { name: 'release readiness' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Release readiness');
+  // The newest ui run has a failed test, so the rules say no-go, whatever else passed.
+  await expect(page.getByRole('region', { name: 'No-go' })).toContainText('No-go for this build');
+  const gates = page.getByRole('table', { name: 'Gates, as of now' });
+  const ui = gates.getByRole('row', { name: /^Suite ui passes/ });
+  await expect(ui).toContainText('Fail');
+  await expect(ui.getByRole('link', { name: /^run ui-/ })).toBeVisible();
+  await expect(gates.getByRole('row', { name: /^Load test meets its SLOs/ })).toContainText('Not measured');
+  await expect(gates.getByRole('row', { name: /^Mutation score/ })).toContainText('Not measured');
+});
+
 test('flaky tests, heal audit and agent runs come from their own stores', async ({ page }) => {
   await page.goto('/flaky');
   const flaky = page.getByRole('table', { name: 'Flaky tests, worst first' });

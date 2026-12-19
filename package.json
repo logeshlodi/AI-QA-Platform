@@ -70,6 +70,7 @@
     "k8s:status": "node scripts/k8s.mjs status",
     "k8s:stop": "node scripts/k8s.mjs stop",
     "k8s:down": "node scripts/k8s.mjs down",
+    "k8s:preview": "node scripts/k8s.mjs preview",
     "k8s:trace": "node scripts/k8s-trace.mjs",
     "k8s:scale": "node scripts/k8s-scale.mjs",
     "k8s:chaos": "node scripts/k8s-chaos.mjs",

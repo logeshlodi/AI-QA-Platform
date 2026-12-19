@@ -1,7 +1,8 @@
 # CI/CD set-up
 
 The same suites run in three CI systems, because most teams use one of them and each has its own
-habits. This page says what runs where and when, and where each system's own set-up guide is.
+habits; GitLab CI runs the quality gate and the API suite as a fourth. This page says what runs
+where and when, and where each system's own set-up guide is.
 
 ## What runs where
 
@@ -25,6 +26,7 @@ flowchart LR
 | Azure DevOps   | `azure-pipelines.yml` (repository root)                   | disabled: needs Azure billing for hosted jobs | Microsoft-hosted Linux        |
 | Jenkins        | `infrastructure/jenkins/Jenkinsfile.windows`              | every push (polling)                          | a Windows machine             |
 | Jenkins        | `infrastructure/jenkins/Jenkinsfile.agents-nightly`       | nightly at 03:00, by hand                     | the same machine, with Ollama |
+| GitLab CI      | `.gitlab-ci.yml` (repository root)                        | merge requests, the default branch, by hand   | gitlab.com's shared runners   |
 
 ## The pieces every pipeline shares
 
@@ -49,5 +51,7 @@ flowchart LR
   `schedules:` or `trigger:` block, open its **Scheduled runs** and select **Sync schedules** once.
 - **Jenkins:** a Pipeline job per Jenkinsfile, "Pipeline script from SCM", this repository, branch
   `main`: [step by step](../../infrastructure/jenkins/README.md).
+- **GitLab CI:** a gitlab.com project that mirrors this repository runs the quality gate and the API
+  suite: [step by step](../../infrastructure/gitlab/README.md).
 
 Next: [enterprise deployment](../enterprise-deployment.md), running it for a team.

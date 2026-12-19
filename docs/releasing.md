@@ -30,6 +30,31 @@ The tag starts `.github/workflows/release.yml`, which:
 2. takes that version's section of `CHANGELOG.md` as the release notes;
 3. builds a CycloneDX SBOM of the whole workspace (`ai-qa-platform-<tag>.cdx.json`);
 4. creates the GitHub release with the notes and the SBOM attached.
+5. builds the order service and web app images, pushes them to GitHub Container Registry as
+   `ghcr.io/logeshlodi/aiqa-order-service:<version>` and `ghcr.io/logeshlodi/aiqa-web:<version>`,
+   signs each by its digest with cosign and attaches the SBOM to it as a signed attestation.
+
+## Checking an image's signature
+
+The images are signed keyless: the signature names the workflow run that made it, through GitHub's
+OIDC token, so there is no key to keep or rotate. With [cosign](https://docs.sigstore.dev/cosign/system_config/installation/)
+installed:
+
+```bash
+cosign verify ghcr.io/logeshlodi/aiqa-order-service:1.2.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/logeshlodi/AI-QA-Platform/\.github/workflows/release\.yml@refs/tags/v'
+
+# The SBOM attached to the same image
+cosign verify-attestation --type cyclonedx ghcr.io/logeshlodi/aiqa-order-service:1.2.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/logeshlodi/AI-QA-Platform/\.github/workflows/release\.yml@refs/tags/v' \
+  | jq -r '.payload | @base64d | fromjson | .predicate.components | length'
+```
+
+`cosign verify` fails unless the image was signed by this repository's release workflow on a version
+tag. After the first push, check each package's visibility in its settings on GitHub, and make it
+public if others should pull it without signing in.
 
 ## Stable or experimental
 

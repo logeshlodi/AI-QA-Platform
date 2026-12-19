@@ -9,16 +9,26 @@
 //                                    --distributed: n runner pods through the k6 operator
 //   pnpm k8s:status                  what is running
 //   pnpm k8s:down                    delete the cluster
+//   pnpm k8s:preview up|test|down <pr>, pnpm k8s:preview prune   a pull request's own stack (k8s-preview.mjs)
 //
 // Needs Docker, kind, kubectl and Helm on PATH. Results (HTML reports, run history, k6 summaries)
 // land in this repository's .aiqa folder, which the cluster mounts.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  portClash,
+  previewNamespace,
+  previewSetArgs,
+  previewsIn,
+  pullRequestNumber,
+} from './k8s-preview.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CLUSTER = 'aiqa';
-const NAMESPACE = 'aiqa';
+// A preview (pnpm k8s:preview) swaps in its own namespace and node ports.
+let NAMESPACE = 'aiqa';
+let releaseSet = [];
 const RELEASE = 'aiqa';
 const CHART = path.join(ROOT, 'infrastructure', 'kubernetes', 'aiqa-stack');
 const DATA = path.join(ROOT, '.aiqa');
@@ -131,6 +141,7 @@ const imageArgs = (tags) => [
   // One realm file for Compose and Kubernetes; forward slashes because Helm reads backslashes as escapes.
   '--set-file',
   `keycloak.realm=${path.join(ROOT, 'infrastructure', 'docker', 'keycloak', 'aiqa-realm.json').replaceAll('\\', '/')}`,
+  ...releaseSet,
 ];
 
 /**
@@ -431,10 +442,79 @@ function down() {
   fs.rmSync(STATE, { force: true });
 }
 
+/** Points every command at a pull request's namespace and its block of node ports. */
+function usePreview(pr) {
+  NAMESPACE = previewNamespace(pr);
+  releaseSet = previewSetArgs(pr);
+}
+
+function previewNamespaces() {
+  if (!clusterExists()) return [];
+  return previewsIn(
+    run('kubectl', ['--context', `kind-${CLUSTER}`, 'get', 'namespaces', '-o', 'name'], { capture: true }),
+  );
+}
+
+function previewDown(pr) {
+  const namespace = previewNamespace(pr);
+  if (!clusterExists()) return console.log(`> no cluster, so no ${namespace}`);
+  console.log(`> deleting ${namespace}`);
+  run('kubectl', [
+    '--context',
+    `kind-${CLUSTER}`,
+    'delete',
+    'namespace',
+    namespace,
+    '--ignore-not-found',
+    '--wait=true',
+  ]);
+}
+
+/** Deletes the previews of pull requests that are merged or closed; asks GitHub through the gh CLI. */
+function previewPrune() {
+  const previews = previewNamespaces();
+  if (previews.length === 0) return console.log('> no previews in the cluster');
+  for (const { pr } of previews) {
+    const state = run('gh', ['pr', 'view', String(pr), '--json', 'state', '--jq', '.state'], {
+      capture: true,
+      allowFail: true,
+    });
+    if (state === 'OPEN') console.log(`> keeping aiqa-pr-${pr}: pull request #${pr} is open`);
+    else if (state) previewDown(pr);
+    else console.log(`> keeping aiqa-pr-${pr}: could not read pull request #${pr} (is gh signed in?)`);
+  }
+}
+
+async function preview(action, prArg, extra) {
+  if (action === 'prune') return previewPrune();
+  const pr = pullRequestNumber(prArg);
+  if (action === 'down') return previewDown(pr);
+  usePreview(pr);
+  if (action === 'up') {
+    const clash = clusterExists() ? portClash(pr, previewNamespaces()) : undefined;
+    if (clash)
+      throw new Error(
+        `${clash.name} holds the node ports pull request #${pr} would use. Delete it first: pnpm k8s:preview down ${clash.pr}`,
+      );
+    return up();
+  }
+  if (action === 'test') return test(extra[0], extra.slice(1));
+  throw new Error('Usage: node scripts/k8s.mjs preview up|test|down <pr> [suite args], or preview prune');
+}
+
 const [command, ...rest] = process.argv.slice(2);
-const commands = { up, test: () => test(rest[0], rest.slice(1)), status, stop, down };
+const commands = {
+  up,
+  test: () => test(rest[0], rest.slice(1)),
+  status,
+  stop,
+  down,
+  preview: () => preview(rest[0], rest[1], rest.slice(2)),
+};
 if (!commands[command]) {
-  console.error('Usage: node scripts/k8s.mjs up | test <data|ui|load> [args] | status | stop | down');
+  console.error(
+    'Usage: node scripts/k8s.mjs up | test <data|ui|load> [args] | status | stop | down | preview <up|test|down> <pr> | preview prune',
+  );
   process.exit(2);
 }
 try {
