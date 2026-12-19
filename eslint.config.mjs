@@ -19,6 +19,9 @@ export default tseslint.config(
       'apps/documentation/dist/**',
       'apps/documentation/.astro/**',
       '**/next-env.d.ts',
+      'apps/vscode-extension/out/**',
+      'apps/vscode-extension/dist/**',
+      'apps/vscode-extension/.vscode-test/**',
       'reports/mutation/**',
       'reports/coverage/**',
       // load-test results and the Gatling and JMeter HTML reports (generated, git-ignored)

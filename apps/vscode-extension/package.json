@@ -1,0 +1,96 @@
+{
+  "name": "aiqa-vscode",
+  "displayName": "AI-QA-Platform",
+  "description": "Run the Playwright test under the cursor, triage the last failure and propose a heal, through the platform's MCP server",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "logeshlodi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/logeshlodi/AI-QA-Platform"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Testing"
+  ],
+  "main": "./out/src/extension.js",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "The extension starts the workspace's MCP server and Playwright, which run the workspace's code."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "aiqa.runTestAtCursor",
+        "title": "Run the test under the cursor",
+        "category": "AI-QA"
+      },
+      {
+        "command": "aiqa.triageLastFailure",
+        "title": "Triage the last failed run",
+        "category": "AI-QA"
+      },
+      {
+        "command": "aiqa.proposeHeal",
+        "title": "Propose a heal for a healed locator",
+        "category": "AI-QA"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "aiqa.runTestAtCursor",
+          "when": "resourceFilename =~ /\\.(spec|test)\\.[cm]?[jt]s$/",
+          "group": "aiqa"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "AI-QA-Platform",
+      "properties": {
+        "aiqa.mcp.command": {
+          "type": "string",
+          "default": "pnpm",
+          "description": "The program that starts the platform's MCP server, run in the workspace folder.",
+          "scope": "machine"
+        },
+        "aiqa.mcp.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "-s",
+            "mcp"
+          ],
+          "description": "Its arguments: by default `pnpm -s mcp`, the repository's own script.",
+          "scope": "machine"
+        },
+        "aiqa.test.command": {
+          "type": "string",
+          "default": "npx playwright test",
+          "description": "How a test is run, from the folder of the nearest playwright.config file; the file and line are added after it.",
+          "scope": "machine"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "package": "pnpm build && node scripts/package-vsix.mjs",
+    "test:integration": "pnpm build && node out/test/integration/run.js"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@types/vscode": "catalog:",
+    "@vscode/test-electron": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -53,3 +53,8 @@ review-output
 
 # GitLab CI keeps pnpm's store in the project folder, where its cache can save it
 .pnpm-store
+
+# The VS Code extension's build output and downloaded VS Code
+apps/vscode-extension/out
+apps/vscode-extension/dist
+apps/vscode-extension/.vscode-test

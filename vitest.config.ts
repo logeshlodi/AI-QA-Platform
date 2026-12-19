@@ -32,6 +32,7 @@ export default defineConfig({
       // The data framework's own helpers; its specs need the stack and run in Playwright.
       'packages/data-framework/tests/unit/**/*.test.ts',
       'apps/web/tests/**/*.test.ts',
+      'apps/vscode-extension/test/unit/**/*.test.ts',
       'apps/documentation/tests/**/*.test.ts',
       'scripts/tests/**/*.test.ts',
     ],

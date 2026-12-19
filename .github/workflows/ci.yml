@@ -589,6 +589,32 @@ jobs:
             retention-days: 7,
           }
 
+  vscode:
+    name: VS Code extension in VS Code ${{ matrix.vscode }}, packaged as a .vsix
+    needs: quality
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # The newest VS Code, and the oldest the extension says it supports (engines.vscode).
+      matrix: { vscode: [stable, 1.100.0] }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm --filter aiqa-vscode package
+      - uses: actions/cache@v6
+        with:
+          path: apps/vscode-extension/.vscode-test
+          key: vscode-test-${{ runner.os }}-${{ matrix.vscode }}
+      # The suite runs in a real VS Code with the extension unpacked from the .vsix; VS Code needs a display.
+      - name: Integration tests
+        working-directory: apps/vscode-extension
+        run: xvfb-run -a node out/test/integration/run.js
+        env: { AIQA_VSCODE_VERSION: '${{ matrix.vscode }}' }
+      - uses: actions/upload-artifact@v7
+        if: matrix.vscode == 'stable'
+        with: { name: aiqa-vscode-vsix, path: apps/vscode-extension/dist/*.vsix, retention-days: 30 }
+
   packages:
     name: Published packages work outside the monorepo
     needs: quality

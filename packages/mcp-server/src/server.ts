@@ -12,7 +12,7 @@ import { detectFlaky, metricTrends, outcomesOf, summarize, type StoredRun } from
 import type { SearchFilter, SearchResult } from '@aiqa/rag-engine';
 // The slim entry: only the filter's checks, without the chunkers and sources the main entry loads.
 import { DOCUMENT_KINDS, isoDay } from '@aiqa/rag-engine/serve';
-import type { HealEvent } from '@aiqa/self-healing-engine';
+import { proposeLocatorPatch, type HealEvent, type SourceFile } from '@aiqa/self-healing-engine';
 import { aCustomer, anOrder, aProduct, shop } from '@aiqa/test-data-engine';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
@@ -27,6 +27,8 @@ export interface PlatformData {
   decisions?: DecisionStore;
   /** Search over the repo's own docs, code and run history (`pnpm aiqa rag index` builds it). */
   knowledge?: (query: string, topK: number, filter: SearchFilter) => Promise<SearchResult>;
+  /** The page objects, components, flows and screens a heal may patch, paths relative to the repository. */
+  sources?: () => SourceFile[];
 }
 
 /** A client model reads these chunks, so each one says where it came from and whether to trust it. */
@@ -225,6 +227,52 @@ export function createPlatformServer(data: PlatformData): McpServer {
       // No rerun function: an MCP client may only read, and a rerun would start browsers.
       const findings = await huntFlaky(data.runs(), { model: data.model, log: data.log, limit, window });
       return reply({ model: data.model?.label ?? 'off', findings });
+    },
+  );
+
+  server.registerTool(
+    'propose_heal',
+    {
+      description:
+        'For healed locators, the one-line patch to the page object (or screen object) that would make the heal permanent, as a diff, or the reason there is none. Read-only: nothing is written. A client applies a patch only after a person approves it, and refuses it if the line changed since.',
+      inputSchema: z.object({
+        locatorKey: z
+          .string()
+          .min(1)
+          .max(200)
+          .optional()
+          .describe('Only this locator, e.g. "CheckoutPage.payNow".'),
+        limit: z.number().int().min(1).max(20).default(5),
+      }),
+    },
+    async ({ locatorKey, limit }) => {
+      const sources = data.sources?.() ?? [];
+      // The newest healed event of each locator: an older heal of the same locator is superseded.
+      const latest = new Map<string, HealEvent>();
+      for (const e of [...data.heals()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)))
+        if (
+          e.outcome === 'healed' &&
+          (!locatorKey || e.locatorKey === locatorKey) &&
+          !latest.has(e.locatorKey)
+        )
+          latest.set(e.locatorKey, e);
+      const proposals = [...latest.values()].slice(0, limit).map((e) => {
+        const p = proposeLocatorPatch(e, sources);
+        return {
+          locatorKey: e.locatorKey,
+          testId: e.testId,
+          healedAt: e.createdAt,
+          strategy: e.strategy,
+          score: e.score,
+          ...(p.status === 'ready'
+            ? { status: 'ready' as const, patch: p.patch, diff: p.diff }
+            : { status: 'refused' as const, reason: p.reason }),
+        };
+      });
+      return reply({
+        note: 'A proposal only. Apply a patch after a person has read the diff and approved it.',
+        proposals,
+      });
     },
   );
 
