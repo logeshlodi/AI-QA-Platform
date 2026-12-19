@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   KnowledgeCache,
   allowedHosts,
@@ -230,6 +230,42 @@ describe('the wiki', () => {
 
     const third = await syncWiki({ url: bare, dir, repoRoot: root });
     expect(formatWikiReport(third)).toMatch(/^wiki: unchanged at/);
+  });
+
+  it('keeps the pages as committed where git turns LF into CRLF (Windows)', async () => {
+    const root = tmp('wiki');
+    const work = path.join(root, 'work');
+    mkdirSync(work);
+    const git = (args: string[], cwd = work) =>
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+        cwd,
+        encoding: 'utf8',
+      });
+    git(['init', '-q', '-b', 'main']);
+    writeFileSync(path.join(work, 'Home.md'), '# Home\n');
+    git(['add', '.']);
+    git(['commit', '-q', '-m', 'first']);
+    const bare = path.join(root, 'shop.wiki.git');
+    git(['clone', '-q', '--bare', work, bare], root);
+
+    // Git for Windows installs with core.autocrlf=true in its global settings; the same setting
+    // converts on Linux too.
+    const globalConfig = path.join(root, 'gitconfig');
+    writeFileSync(globalConfig, '[core]\n\tautocrlf = true\n');
+    vi.stubEnv('GIT_CONFIG_GLOBAL', globalConfig);
+    try {
+      const dir = path.join(root, 'knowledge', 'wiki');
+      await syncWiki({ url: bare, dir, repoRoot: root });
+      expect(readFileSync(path.join(dir, 'Home.md'), 'utf8')).toBe('# Home\n');
+
+      writeFileSync(path.join(work, 'Home.md'), '# Home\n\nMore.\n');
+      git(['commit', '-q', '-am', 'second']);
+      git(['push', '-q', bare, 'main']);
+      await syncWiki({ url: bare, dir, repoRoot: root });
+      expect(readFileSync(path.join(dir, 'Home.md'), 'utf8')).toBe('# Home\n\nMore.\n');
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('says how to turn the wiki on when there is none', async () => {
