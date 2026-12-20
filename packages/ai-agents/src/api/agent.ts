@@ -202,6 +202,7 @@ export async function planApiTests(document: unknown, options: AgentCallOptions 
       {
         system: API_SYSTEM,
         promptRef: promptRef('api'),
+        grounding: false, // test values for the API are new by design
         prompt: apiCasePrompt(op),
         output: opCasesSchema(op),
         logInput: { operation: operationId },

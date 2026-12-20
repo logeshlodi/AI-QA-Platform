@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { AgentRunRow, FlakyRow, HealRow, RunRow, TestRow, TrendPoint } from '@aiqa/dashboard';
+import type { UsageRecord } from '@aiqa/ai-agents';
 import {
   detectFlaky,
   openRunHistory,
@@ -138,6 +139,22 @@ interface LoggedAgentRun {
   source: 'model' | 'rules';
   fallbackReason?: string;
   toolCalls?: unknown[];
+}
+
+/** Every model call in the agent run log that recorded its tokens, for the cost section (I7). */
+export function loadAgentUsage(): UsageRecord[] {
+  if (!fs.existsSync(config.data.agentLog)) return [];
+  const records: UsageRecord[] = [];
+  for (const line of fs.readFileSync(config.data.agentLog, 'utf8').split('\n')) {
+    if (!line.trim()) continue;
+    try {
+      const r = JSON.parse(line) as UsageRecord;
+      if (r.tokens) records.push(r);
+    } catch {
+      // a run killed mid-write
+    }
+  }
+  return records;
 }
 
 /** The agent run log (JSON lines), newest first. A torn last line is skipped. */

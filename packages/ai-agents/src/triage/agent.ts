@@ -198,6 +198,7 @@ export async function triage(ctx: TriageContext, options: TriageOptions = {}): P
           tokens: run.tokens,
           steps: run.steps,
           guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
+          ungrounded: run.ungrounded,
         }),
       );
       return verdict;
