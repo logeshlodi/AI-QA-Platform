@@ -101,8 +101,12 @@ export function readOnlyProblem(sql: string): string | undefined {
   if (word) return `uses ${word.toUpperCase()}`;
   if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/i.test(code))
     return 'locks rows (FOR UPDATE/SHARE)';
-  for (const call of code.toLowerCase().matchAll(/([a-z_][a-z0-9_]*) ?\(/g))
-    if (isSideEffect(call[1]!)) return `calls ${call[1]}()`;
+  const lower = code.toLowerCase();
+  for (const m of lower.matchAll(/[a-z_][a-z0-9_]*/g)) {
+    let next = m.index + m[0].length;
+    if (lower[next] === ' ') next++;
+    if (lower[next] === '(' && isSideEffect(m[0])) return `calls ${m[0]}()`;
+  }
   return undefined;
 }
 
@@ -282,48 +286,55 @@ function parseWhere(text: string): { whereColumn: string; whereValue: string } |
   return a && !a.value.includes(' ') ? { whereColumn: a.column, whereValue: a.value } : undefined;
 }
 
-export function parseWrite(sql: string): ParsedWrite | undefined {
+function parseInsert(sql: string): ParsedWrite | undefined {
   const insert = /^insert into (\w+) ?/i.exec(sql);
-  if (insert) {
-    let rest = sql.slice(insert[0].length);
-    let columns: string[] | undefined;
-    if (rest.startsWith('(')) {
-      const close = rest.indexOf(')');
-      if (close < 0) return undefined;
-      columns = rest
-        .slice(1, close)
-        .split(',')
-        .map((c) => c.trim().toLowerCase());
-      rest = rest.slice(close + 1).trimStart();
-    }
-    if (!/^values ?\(/i.test(rest)) return undefined;
-    const open = rest.indexOf('(');
-    const close = closingParen(rest, open);
-    const after =
-      close < 0
-        ? ''
-        : rest
-            .slice(close + 1)
-            .trim()
-            .toLowerCase();
-    if (close < 0 || (after && !after.startsWith('on conflict'))) return undefined;
-    return {
-      kind: 'insert',
-      table: insert[1]!,
-      ...(columns ? { columns } : {}),
-      values: rest.slice(open + 1, close),
-    };
+  if (!insert) return undefined;
+  let rest = sql.slice(insert[0].length);
+  let columns: string[] | undefined;
+  if (rest.startsWith('(')) {
+    const close = rest.indexOf(')');
+    if (close < 0) return undefined;
+    columns = rest
+      .slice(1, close)
+      .split(',')
+      .map((c) => c.trim().toLowerCase());
+    rest = rest.slice(close + 1).trimStart();
   }
+  if (!/^values ?\(/i.test(rest)) return undefined;
+  const open = rest.indexOf('(');
+  const close = closingParen(rest, open);
+  if (close < 0) return undefined;
+  const after = rest
+    .slice(close + 1)
+    .trim()
+    .toLowerCase();
+  if (after && !after.startsWith('on conflict')) return undefined;
+  return {
+    kind: 'insert',
+    table: insert[1]!,
+    ...(columns ? { columns } : {}),
+    values: rest.slice(open + 1, close),
+  };
+}
+
+function parseUpdate(sql: string): ParsedWrite | undefined {
   const update = /^update (\w+) set /i.exec(sql);
-  if (update) {
-    const rest = sql.slice(update[0].length);
-    const at = rest.toLowerCase().lastIndexOf(' where ');
-    const where = at < 0 ? undefined : parseWhere(rest.slice(at + 7));
-    return where ? { kind: 'update', table: update[1]!, sets: rest.slice(0, at), ...where } : undefined;
-  }
+  if (!update) return undefined;
+  const rest = sql.slice(update[0].length);
+  const at = rest.toLowerCase().lastIndexOf(' where ');
+  const where = at < 0 ? undefined : parseWhere(rest.slice(at + 7));
+  return where ? { kind: 'update', table: update[1]!, sets: rest.slice(0, at), ...where } : undefined;
+}
+
+function parseDelete(sql: string): ParsedWrite | undefined {
   const del = /^delete from (\w+) where /i.exec(sql);
   const where = del ? parseWhere(sql.slice(del[0].length)) : undefined;
   return del && where ? { kind: 'delete', table: del[1]!, ...where } : undefined;
+}
+
+/** A single-row write's parts, read with plain string steps (the SQL has single spaces); undefined otherwise. */
+export function parseWrite(sql: string): ParsedWrite | undefined {
+  return parseInsert(sql) ?? parseUpdate(sql) ?? parseDelete(sql);
 }
 
 type Built = { check: Omit<SqlCheck, 'id'> } | { reason: string };
@@ -540,7 +551,7 @@ export interface SqlCheckResult {
   rows: Record<string, unknown>[];
 }
 
-const asText = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+const asText = (v: unknown): string => (typeof v === 'string' ? v : (JSON.stringify(v) ?? ''));
 const same = (a: unknown, b: SqlValue) => (a === null || b === null ? a === b : asText(a) === String(b));
 
 /**
@@ -611,7 +622,7 @@ export function formatSqlChecks(report: SqlCheckReport): string {
   ];
   for (const c of report.checks) {
     out.push('', `## ${c.id} (${c.source}): ${c.why}`, '', '```sql', c.sql, '```');
-    if (c.params.length) out.push(`Parameters: ${c.params.map(paramNote).join(', ')}`);
+    if (c.params.length) out.push(`Parameters: ${c.params.map((p, i) => paramNote(p, i)).join(', ')}`);
     out.push(
       c.expect.count !== undefined
         ? `Expects ${c.expect.count} row(s).`
