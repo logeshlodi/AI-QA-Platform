@@ -15,6 +15,7 @@ import { type PromptId, PROMPT_VERSIONS } from './prompt-versions';
 import { RELEASE_SYSTEM } from './release/agent';
 import { REPORTER_SYSTEM } from './reporter/agent';
 import { REQUIREMENT_SYSTEM } from './requirement/agent';
+import { SQL_SYSTEM } from './sql/agent';
 import { RETRIEVE_HINT } from './retrieve';
 import { REVIEW_SYSTEM } from './review/agent';
 import { SELECTION_SYSTEM } from './selection/agent';
@@ -48,6 +49,7 @@ const TEXTS: Record<PromptId, string> = {
   retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,
+  sql: SQL_SYSTEM,
   triage: TRIAGE_SYSTEM,
   usability: USABILITY_SYSTEM,
 };

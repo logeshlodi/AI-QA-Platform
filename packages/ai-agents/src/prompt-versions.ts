@@ -26,6 +26,8 @@ export const PROMPT_VERSIONS = {
   retrieve: 1,
   review: 1,
   selection: 1,
+  /** SQL validation generator (Phase 12, I6): checks for writes the rules cannot read. */
+  sql: 1,
   triage: 1,
   usability: 1,
 } as const;

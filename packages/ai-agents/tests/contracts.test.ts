@@ -170,6 +170,27 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { questions: [{ gap: 0, question: 'fast?' }] },
     ],
   },
+  sql: {
+    valid: {
+      checks: [
+        {
+          table: 'orders',
+          sql: 'SELECT status FROM orders WHERE id = $1',
+          params: [{ name: 'the order id' }],
+          expectCount: 1,
+          why: 'the order the test placed',
+        },
+      ],
+    },
+    invalid: [
+      { checks: [{ table: 'orders', sql: 'x', params: [], expectCount: 1, why: 'short' }] },
+      {
+        checks: [
+          { table: 'orders', sql: 'SELECT 1 FROM orders', params: [], expectCount: -1, why: 'the order' },
+        ],
+      },
+    ],
+  },
   review: {
     valid: {
       findings: [
