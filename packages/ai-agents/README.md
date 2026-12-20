@@ -135,6 +135,15 @@ scored by the same cases.
 npx pnpm aiqa agents eval tasks --record
 ```
 
+## Comparing two models
+
+`aiqa agents compare-models <a> <b> [--agents triage,flaky] [--out reports/compare-models.md]` runs
+the labelled evals on two models, named as the run log labels them (`ollama:qwen2.5-coder:7b`,
+`ollama:qwen3:8b`, `openai:gpt-6-luna`), and writes one Markdown report: each agent's score on both
+against its gate, the minutes each took and which did better. A model that is down or refuses its
+key is reported as not run, and the other still is (`src/evals/compare.ts`). It needs the models, so
+it runs on the laptop, not in CI.
+
 ## Judged quality (LLM as judge)
 
 The labelled evals check what can be checked exactly: every number in a run summary comes from the

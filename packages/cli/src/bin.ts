@@ -195,6 +195,9 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  compareModels,
+  formatModelComparison,
+  modelEnv,
   fileKind,
   formatReviewMarkdown,
   readImpactMap,
@@ -1728,6 +1731,51 @@ agents
       timeoutMs: env.AGENT_TIMEOUT_MS,
     });
     console.log(opts.json ? JSON.stringify(report, null, 2) : formatSqlChecks(report));
+  });
+
+agents
+  .command('compare-models')
+  .description(
+    'the labelled agent evals on two models side by side, in one Markdown report (needs both models)',
+  )
+  .argument('<a>', 'the first model, as provider:model (ollama:qwen2.5-coder:7b)')
+  .argument('<b>', 'the second model (ollama:qwen3:8b, openai:gpt-6-luna)')
+  .option('--agents <names>', 'only these evals, comma separated (triage,flaky)')
+  .option('--out <file>', 'write the report there, inside the repository', 'reports/compare-models.md')
+  .action(async (a: string, b: string, opts: { agents?: string; out: string }) => {
+    const env = loadEnv();
+    const first = chooseModel(modelEnv(a, env));
+    const second = chooseModel(modelEnv(b, env));
+    const wanted = opts.agents
+      ?.split(',')
+      .map((n) => n.trim())
+      .filter(Boolean);
+    const unknown = wanted?.filter((n) => !AGENT_EVALS.some((e) => e.agent === n)) ?? [];
+    if (unknown.length) throw new ConfigError(`No eval for ${unknown.join(', ')}.`);
+    let evals = AGENT_EVALS.filter((e) => !wanted || wanted.includes(e.agent));
+    let openApi: unknown;
+    if (evals.some((e) => e.agent === 'api-tester')) {
+      try {
+        openApi = await (
+          await fetch(`${process.env.ORDER_SERVICE_URL ?? 'http://localhost:8088'}/openapi.json`)
+        ).json();
+      } catch {
+        console.log('api-tester: skipped, the order service is not running ("pnpm stack:up").');
+        evals = evals.filter((e) => e.agent !== 'api-tester');
+      }
+    }
+    const rows = await compareModels(
+      evals,
+      first,
+      second,
+      { log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS, openApi },
+      (line) => console.log(line),
+    );
+    const report = formatModelComparison(rows, first.label, second.label);
+    const out = insideDir(REPO_ROOT, opts.out);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(out, `${report}\n`);
+    console.log(`\n${report}\n\nWritten to ${path.relative(REPO_ROOT, out)}.`);
   });
 
 agents

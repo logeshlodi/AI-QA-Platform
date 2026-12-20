@@ -31,6 +31,7 @@ export * from './evals/quality';
 export * from './evals/automate';
 export * from './evals/automate-cases';
 export * from './evals/tasks';
+export * from './evals/compare';
 export * from './judge';
 export * from './reflect';
 export * from './selection/graph';
