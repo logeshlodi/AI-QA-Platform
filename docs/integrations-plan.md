@@ -63,7 +63,8 @@ the ones not built, or built only in part:
 | `aiqa rag ingest` and `aiqa rag query` as the roadmap names them (today index, ask)  | 11            | I8     |
 
 Every row above is built (Sprints I3 and I6 to I8; the pull requests are listed in
-[STATUS.md](STATUS.md)); what is left of each is a laptop run, not code.
+[STATUS.md](STATUS.md)) except the notification e-mail baseline, which was merged into an I3 branch
+and not into `main`; what is left of the others is a laptop run, not code.
 
 Already built and not repeated: from Phase 10, the story parser, prompt versioning, the prompt
 library, the guardrails and the thinking-off switch (Sprint A0), and risk prediction (`aiqa select`
