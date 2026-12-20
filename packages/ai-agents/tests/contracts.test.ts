@@ -170,6 +170,18 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { questions: [{ gap: 0, question: 'fast?' }] },
     ],
   },
+  storygen: {
+    valid: {
+      title: 'Sort products by price',
+      asA: 'shopper',
+      iWant: 'to sort the products by price',
+      soThat: 'I find the cheapest item quickly',
+    },
+    invalid: [
+      { title: 'Sort', asA: 'shopper', iWant: 'to sort the products', soThat: 'I find it' },
+      { title: 'Sort products by price', asA: 'shopper', iWant: 'to sort' },
+    ],
+  },
   review: {
     valid: {
       findings: [

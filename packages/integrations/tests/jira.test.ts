@@ -7,6 +7,7 @@ import {
   IntegrationHttpError,
   JiraTracker,
   acceptanceCriteriaFrom,
+  adfToText,
   allowedHosts,
   checkedTracker,
   formatDryRun,
@@ -112,6 +113,64 @@ describe('JiraTracker reads', () => {
     const read = (await jira()).readStory('SHOP-404');
     await expect(read).rejects.toThrow(IntegrationHttpError);
     await expect(read).rejects.toThrow(/jira: GET \/rest\/api\/3\/issue\/SHOP-404 answered 404/);
+  });
+});
+
+describe('JiraTracker stories', () => {
+  const story = {
+    title: 'Cart badge keeps the old count after removing an item',
+    description: 'As a user, I want the badge fixed, so that it matches the cart.',
+    acceptanceCriteria: [
+      'Scenario: Cart badge keeps the old count\n  When I remove the backpack from the cart\n  Then the cart badge is gone',
+    ],
+    labels: ['aiqa', 'from-bug'],
+    linkTo: 'SHOP-20',
+  };
+
+  it('returns a story as a dry run, with its criteria under the heading readStory reads', async () => {
+    const outcome = await (await jira()).createStory(story);
+    expect(outcome.sent).toBe(false);
+    if (outcome.sent) return;
+    expect(server!.received).toEqual([]);
+    const fields = (outcome.request.body as { fields: Record<string, unknown> }).fields;
+    expect(fields).toMatchObject({
+      issuetype: { name: 'Story' },
+      project: { key: 'SHOP' },
+      labels: story.labels,
+    });
+    expect(outcome.request.followedBy?.map((r) => r.url)).toEqual([`${server!.url}/rest/api/3/issueLink`]);
+    const text = adfToText(fields.description);
+    // Jira keeps the lines; readStory trims their indentation.
+    expect(acceptanceCriteriaFrom(text)).toEqual(
+      story.acceptanceCriteria.map((c) => c.replace(/\n\s+/g, '\n')),
+    );
+  });
+
+  it('puts the criteria in the acceptance-criteria field when the site has one', async () => {
+    const outcome = await (await jira({ acceptanceCriteriaField: 'customfield_10035' })).createStory(story);
+    const fields = outcome.sent ? {} : (outcome.request.body as { fields: Record<string, unknown> }).fields;
+    expect(adfToText(fields.customfield_10035)).toContain('Then the cart badge is gone');
+    expect(adfToText(fields.description)).not.toContain('Acceptance criteria');
+  });
+
+  it('files the story and links it to the bug it came from when sent', async () => {
+    const outcome = await (await jira({ send: true })).createStory(story);
+    expect(outcome).toEqual({
+      sent: true,
+      status: 201,
+      data: { key: 'SHOP-21', url: `${server!.url}/browse/SHOP-21` },
+    });
+    expect(server!.received.map((r) => r.recording)).toEqual([
+      'create a story',
+      'link the story to the bug it came from',
+    ]);
+  });
+
+  it('refuses a story with no criteria before anything is sent', async () => {
+    await expect(
+      (await jira({ send: true })).createStory({ ...story, acceptanceCriteria: [] }),
+    ).rejects.toThrow();
+    expect(server!.received).toEqual([]);
   });
 });
 

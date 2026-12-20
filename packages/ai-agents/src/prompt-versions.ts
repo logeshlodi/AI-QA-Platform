@@ -26,6 +26,7 @@ export const PROMPT_VERSIONS = {
   retrieve: 1,
   review: 1,
   selection: 1,
+  storygen: 1,
   triage: 1,
   usability: 1,
 } as const;

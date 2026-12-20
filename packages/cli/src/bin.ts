@@ -31,10 +31,12 @@ import {
   BUG_TRACKERS,
   bugTracker,
   fileBugReport,
+  filedIssue,
   readReportData,
   runBugFiler,
   saveReportData,
 } from './commands/file-bug';
+import { fileStory, storyTracker } from './commands/jira-story';
 import {
   fetchStory,
   fetchTestCase,
@@ -217,6 +219,11 @@ import {
   checkHandoff,
   runFacts,
   analyseStory,
+  formatDraftStory,
+  renderDraftStory,
+  storyFromBug,
+  storyFromGap,
+  wordStory,
   renderRequirement,
   parsePlan,
   planPage,
@@ -765,6 +772,88 @@ agents
         console.log(`${path.relative(REPO_ROOT, file)}\n${filed.replace(/^/gm, '  ')}`);
       }
       if (!opts.send) console.log('\nNothing was filed. Add --send to file them.');
+    },
+  );
+
+agents
+  .command('jira-story')
+  .description(
+    'a bug report or a coverage gap written as a story with acceptance criteria in Gherkin; --file jira files it',
+  )
+  .option('--bug <report>', 'a report written by aiqa agents bug (.aiqa/bugs/*.md)')
+  .option('--gap <story>', 'a story file whose conditions nothing in the repository checks')
+  .option(
+    '--condition <ids...>',
+    'with --gap: the conditions to write (AC2); without it, the ones the search finds uncovered',
+  )
+  .option('--out <file>', 'also write the story as Markdown to this file, inside the repository')
+  .addOption(new Option('--file <tracker>', 'file the story in a tracker').choices(['jira']))
+  .option('--project <key>', 'with --file jira: the project the story goes to (SHOP)')
+  .option(
+    '--link <key>',
+    'with --file jira: the issue it came from (SHOP-12); a filed bug is linked by itself',
+  )
+  .option('--send', 'with --file: file it; without this the request is printed and nothing is sent')
+  .option('--json', 'print the story as JSON')
+  .action(
+    async (opts: {
+      bug?: string;
+      gap?: string;
+      condition?: string[];
+      out?: string;
+      file?: string;
+      project?: string;
+      link?: string;
+      send?: boolean;
+      json?: boolean;
+    }) => {
+      if (Boolean(opts.bug) === Boolean(opts.gap))
+        throw new ConfigError('Give one of --bug <report> or --gap <story>.');
+      const env = loadEnv();
+      const call = { model: chooseModel(env), log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS };
+      let link = opts.link;
+      let rules: ReturnType<typeof storyFromBug>;
+      let context: string;
+      if (opts.bug) {
+        const file = insideDir(REPO_ROOT, opts.bug);
+        const report = readReportData(file);
+        rules = storyFromBug(report);
+        context = JSON.stringify({
+          title: report.title,
+          steps: report.steps,
+          expected: report.expected,
+          actual: report.actual,
+        });
+        const filed = filedIssue(file);
+        if (filed?.tracker === 'jira') link ??= filed.key;
+      } else {
+        const text = fs.readFileSync(insideDir(REPO_ROOT, opts.gap!), 'utf8');
+        let ids = opts.condition ?? [];
+        if (!ids.length) {
+          const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
+          if (!found?.retriever)
+            throw new ConfigError(
+              'Name the conditions to write (--condition AC2): without a search index, what the repository covers is unknown.',
+            );
+          ids = (await analyseStory(text, { retriever: found.retriever })).uncovered;
+          if (!ids.length) return console.log('The search finds every condition covered: no story to write.');
+        }
+        rules = storyFromGap(parseStory(text), ids);
+        context = text;
+      }
+      const story = await wordStory(rules, context, call);
+      if (opts.json) console.log(JSON.stringify(story, null, 2));
+      else console.log(formatDraftStory(story));
+      if (opts.out) {
+        const out = insideDir(REPO_ROOT, opts.out);
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(out, renderDraftStory(story));
+        console.error(`\nWritten to ${path.relative(REPO_ROOT, out)}.`);
+      }
+      if (!opts.file) return;
+      const tracker = storyTracker({ project: opts.project, link, send: opts.send }, env);
+      console.log(`\n${await fileStory(tracker, story, link)}`);
+      if (!opts.send) console.log('\nNothing was filed. Add --send to file it.');
     },
   );
 

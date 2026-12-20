@@ -6,10 +6,13 @@ import { IntegrationClient, type ClientOptions, type Outcome, type PlannedReques
 import type { ServiceSettings } from './settings';
 import {
   bugDraftSchema,
+  issueRefSchema,
+  storyDraftSchema,
   type BugDraft,
   type IssueRef,
   type IssueState,
   type Story,
+  type StoryDraft,
   type TrackerAdapter,
 } from './tracker';
 
@@ -25,6 +28,8 @@ export interface JiraOptions extends Omit<ClientOptions, 'send'> {
   send?: boolean;
   /** The issue type a bug is filed as. */
   bugType?: string;
+  /** The issue type a generated story is filed as. */
+  storyType?: string;
   /** The link type between a bug and its story; Jira's default "Relates" exists on every site. */
   linkType?: string;
   /**
@@ -164,6 +169,58 @@ export class JiraTracker implements TrackerAdapter {
       throw new Error(`jira: created ${key}, but ${(error as Error).message}`, { cause: error });
     }
     return { sent: true, status: created.status, data: { key, url: this.browse(key) } };
+  }
+
+  /**
+   * Files a story from the story generator: its criteria in the acceptance-criteria field when the
+   * site has one, under an "Acceptance criteria" heading in the description otherwise, so readStory
+   * reads the same criteria back. Linked to the issue it came from. A dry run unless send is on.
+   */
+  async createStory(draft: StoryDraft): Promise<Outcome<IssueRef>> {
+    const story = storyDraftSchema.parse(draft);
+    const project = this.options.project;
+    if (!project) throw new ConfigError('jira: name the project to file the story in (its key, like SHOP).');
+    const field = this.options.acceptanceCriteriaField;
+    const criteria = story.acceptanceCriteria.join('\n\n');
+    const description = field
+      ? story.description
+      : [story.description.trim(), `## Acceptance criteria\n\n${criteria}`].filter(Boolean).join('\n\n');
+    const create = {
+      method: 'POST' as const,
+      path: `${API}/issue`,
+      body: {
+        fields: {
+          project: { key: project },
+          issuetype: { name: this.options.storyType ?? 'Story' },
+          summary: story.title,
+          description: textToAdf(description),
+          labels: story.labels,
+          ...(field ? { [field]: textToAdf(criteria) } : {}),
+        },
+      },
+    };
+    if (!this.options.send) {
+      const plan = this.client.plan(create);
+      return {
+        sent: false,
+        request: story.linkTo
+          ? { ...plan, followedBy: [this.client.plan(this.link('NEW', story.linkTo))] }
+          : plan,
+      };
+    }
+    const created = await this.client.request(create, createdSchema);
+    if (!created.sent) throw new Error('jira: the story was not sent');
+    const key = created.data.key;
+    try {
+      if (story.linkTo) await this.client.request(this.link(key, story.linkTo), nothing);
+    } catch (error) {
+      throw new Error(`jira: created ${key}, but ${(error as Error).message}`, { cause: error });
+    }
+    return {
+      sent: true,
+      status: created.status,
+      data: issueRefSchema.parse({ key, url: this.browse(key) }),
+    };
   }
 
   private link(bugKey: string, storyKey: string) {

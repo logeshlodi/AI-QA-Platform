@@ -52,6 +52,18 @@ export const bugDraftSchema = z.object({
 });
 export type BugDraft = z.input<typeof bugDraftSchema>;
 
+/** A story to file: the story generator's draft. Its criteria go under "Acceptance criteria". */
+export const storyDraftSchema = z.object({
+  title: z.string().trim().min(1).max(255),
+  description: z.string().default(''),
+  /** One entry per criterion; a Gherkin scenario stays whole. */
+  acceptanceCriteria: z.array(z.string().trim().min(1).max(4000)).min(1).max(50),
+  labels: z.array(z.string().regex(/^\S+$/, 'a label without spaces')).default([]),
+  /** The issue it came from (the bug, or the story with the gap); linked after it is created. */
+  linkTo: issueKeySchema.optional(),
+});
+export type StoryDraft = z.input<typeof storyDraftSchema>;
+
 export const issueRefSchema = z.object({ key: issueKeySchema, url: z.url() });
 export type IssueRef = z.infer<typeof issueRefSchema>;
 
