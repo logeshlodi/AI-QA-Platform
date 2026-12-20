@@ -25,28 +25,36 @@ export interface StoryTestCases {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** The words after a short prefix ("I am "), trimmed; undefined when the prefix or the rest is missing. */
+function after(text: string, prefix: RegExp): string | undefined {
+  const m = prefix.exec(text);
+  if (!m) return undefined;
+  return text.slice(m[0].length).trim() || undefined;
+}
+
 /** "I am logged in" → "The user is logged in": a precondition is a state, not something the tester says. */
 export function asPrecondition(text: string): string {
   const t = text.trim();
-  const m = /^I(?:'m| am)\s+(.+)$/i.exec(t) ?? undefined;
-  if (m) return `The user is ${m[1]}`;
-  const has = /^I have\s+(.+)$/i.exec(t);
-  if (has) return `The user has ${has[1]}`;
+  const is = after(t, /^I(?:'m| am)\s/i);
+  if (is) return `The user is ${is}`;
+  const has = after(t, /^I have\s/i);
+  if (has) return `The user has ${has}`;
   return cap(t);
 }
 
 /** "I sort the products" → "Sort the products": a step is an instruction to the tester. */
 export function asAction(text: string): string {
   const t = text.trim();
-  const m = /^I\s+(?!am\b|have\b)(.+)$/i.exec(t);
-  return cap(m ? m[1]! : t);
+  const rest = after(t, /^I\s/i);
+  return cap(rest && !/^(?:am|have)\b/i.test(rest) ? rest : t);
 }
 
 /** "I should see the total" → "The total": an expected result is what the tester then sees. */
 export function asExpected(text: string): string {
   const t = text.trim();
-  const m = /^I\s+(?:should\s+)?see\s+(.+)$/i.exec(t);
-  return cap(m ? m[1]! : t);
+  const rest = after(t, /^I\s/i);
+  const seen = rest ? (after(rest, /^should\s/i) ?? rest) : undefined;
+  return cap((seen && after(seen, /^see\s/i)) ?? t);
 }
 
 /** Whether a value is inside a limit: allowed by the story's own words. */
