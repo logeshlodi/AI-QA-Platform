@@ -194,3 +194,10 @@ npx pnpm aiqa agents judge all --record   # run reporter, planner and requiremen
   and the same request is answered from the folder (logged with `cached: true`). The nightly sets it,
   in a folder named after the Ollama models' versions, so a night where nothing changed takes minutes
   and a changed prompt or case is still asked; the weekly full run clears it and asks everything.
+
+### The fast judge
+
+`aiqa agents judge all --fast` scores with thinking off and a shorter prompt (`judge-fast@1`), and
+ends with the run's minutes against the goal of 20 and the number of rubrics on which the judge
+still told the good sample from the poor one. It stays off in the nightly (`JUDGE_FAST`) until both
+hold on the laptop; then it becomes the default.

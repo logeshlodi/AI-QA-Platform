@@ -91,6 +91,7 @@ pipeline {
     booleanParam(name: 'RUN_ORCHESTRATE', defaultValue: true, description: 'One story from requirement to release note (aiqa orchestrate)')
     booleanParam(name: 'RUN_COMPARE', defaultValue: true, description: 'On the full run: our runtime against LangGraph.js with the model (pnpm agents:compare --model)')
     booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
+    booleanParam(name: 'JUDGE_FAST', defaultValue: false, description: 'Judge with the fast judge (thinking off, shorter prompt; aiqa agents judge --fast); the default once its calibration holds on the laptop')
     booleanParam(name: 'PROMPT_REGRESSION', defaultValue: false, description: 'Fail the build when a new prompt version scores more than 5 points below the version before (aiqa agents prompt-regression); on once Phase 11 is closed')
     booleanParam(name: 'FULL_RUN', defaultValue: false, description: 'Run what the weekly run does (every Sunday anyway): the --ab comparison and every RAG question')
   }
@@ -284,7 +285,7 @@ pipeline {
           // kept (the full run, a new model) it asks about 28 agent answers and 40 scores, which took 44 minutes
           // on 16 Dec: 60 leaves room for a slow night.
           timeout(time: 60, unit: 'MINUTES') {
-            aiqa 'agents judge all --record'
+            aiqa "agents judge all --record${params.JUDGE_FAST == true ? ' --fast' : ''}"
           }
         }
       }

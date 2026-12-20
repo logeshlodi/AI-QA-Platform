@@ -18,6 +18,8 @@ export const PROMPT_VERSIONS = {
   generator: 1,
   healing: 1,
   judge: 1,
+  /** The fast judge's shorter prompt, behind `aiqa agents judge --fast` (Phase 12, I7). */
+  'judge-fast': 1,
   planner: 1,
   release: 1,
   reporter: 1,
