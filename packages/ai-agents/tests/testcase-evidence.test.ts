@@ -183,4 +183,26 @@ describe('the patch and the evidence pack', () => {
     expect(md).toContain('Not ready to approve. The spec has not been run');
     expect(md).not.toContain('To approve:');
   });
+
+  it('is not ready when another browser failed after Chromium passed, and shows each browser', async () => {
+    const browsers: EvidencePack['browsers'] = [
+      { browser: 'firefox', status: 'passed', evidence: { trace: 'runs/firefox/trace.zip' } },
+      {
+        browser: 'webkit',
+        status: 'failed',
+        error: 'Timed out 5000ms waiting for the cart badge\nmore',
+        evidence: {},
+      },
+    ];
+    const withBrowsers = { ...(await pack(passedRun)), browsers };
+    expect(approvalVerdict(withBrowsers)).toEqual({
+      ready: false,
+      reason: 'It passed in Chromium but failed in webkit: Timed out 5000ms waiting for the cart badge',
+    });
+    const md = formatEvidencePack(withBrowsers);
+    expect(md).toContain('## Other browsers');
+    expect(md).toContain('| firefox | passed | runs/firefox/trace.zip |');
+    expect(md).toContain('| webkit | failed: Timed out 5000ms waiting for the cart badge more | - |');
+    expect(approvalVerdict({ ...withBrowsers, browsers: [browsers[0]!] }).ready).toBe(true);
+  });
 });
