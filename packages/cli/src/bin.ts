@@ -195,6 +195,7 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  formatJudgeTiming,
   fileKind,
   formatReviewMarkdown,
   readImpactMap,
@@ -1441,17 +1442,25 @@ agents
   .description("score agents' writing with a judge model against a rubric (exit code 1 below a gate)")
   .argument('<agent>', `one of: all, ${QUALITY_EVALS.map((q) => q.agent).join(', ')}`)
   .option('--record', 'save the scores to the run history as suite "agents-quality"')
-  .action(async (which: string, opts: { record?: boolean }) => {
+  .option(
+    '--fast',
+    'the fast judge: thinking off and a shorter prompt, timed against the 20-minute goal; counts once its calibration holds',
+  )
+  .action(async (which: string, opts: { record?: boolean; fast?: boolean }) => {
     const env = loadEnv();
     const model = chooseModel(env);
-    const judgeModel = chooseJudge(env);
+    const judgeModel = chooseJudge(opts.fast ? { ...env, AGENT_JUDGE_THINK: false } : env);
+    const judgingStarted = Date.now();
+    let trustedRubrics = 0;
     if (!model.model || !judgeModel.model)
       throw new Error(
         'Quality evals need a model: set AI_ENABLED=true or AGENT_PROVIDER (see .env.example).',
       );
     const picked = which === 'all' ? QUALITY_EVALS : QUALITY_EVALS.filter((q) => q.agent === which);
     if (!picked.length) throw new Error(`No quality eval for ${which}.`);
-    console.log(`Agents on ${model.label}, judged by ${judgeModel.label}.`);
+    console.log(
+      `Agents on ${model.label}, judged by ${judgeModel.label}${opts.fast ? ' (fast judge)' : ''}.`,
+    );
     if (judgeModel.label === model.label)
       console.log('  (the same model judges its own writing; AGENT_JUDGE_MODEL picks another)');
     const log = new JsonlRunLog();
@@ -1467,9 +1476,11 @@ agents
         judge: judgeModel,
         log,
         timeoutMs: env.AGENT_TIMEOUT_MS,
+        fast: opts.fast,
       });
       console.log(formatQuality(report));
       if (!report.passed) failed++;
+      if (report.judgeTrusted) trustedRubrics++;
       for (const c of report.cases)
         results.push({
           runId,
@@ -1507,9 +1518,14 @@ agents
           quality_score: report.mean ?? 1,
           judge_good_sample: report.calibration.good ?? 0,
           judge_poor_sample: report.calibration.poor ?? 0,
+          minutes: Math.round(((Date.now() - began) / 60000) * 10) / 10,
         },
       });
     }
+    const minutes = (Date.now() - judgingStarted) / 60000;
+    console.log(
+      `\n${formatJudgeTiming({ minutes, trusted: trustedRubrics, rubrics: picked.length, fast: Boolean(opts.fast) })}`,
+    );
     if (opts.record) {
       const repo = createRunRepository(HISTORY_DIR);
       repo.saveRun({
@@ -1519,7 +1535,7 @@ agents
           pipeline: pipelineName(),
           startedAt: started,
           finishedAt: new Date().toISOString(),
-          environment: `${model.label}, judged by ${judgeModel.label}`,
+          environment: `${model.label}, judged by ${judgeModel.label}${opts.fast ? ' (fast judge)' : ''}`,
         },
         results,
       });

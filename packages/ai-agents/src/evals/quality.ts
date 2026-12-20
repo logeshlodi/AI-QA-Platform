@@ -32,6 +32,8 @@ export interface QualityContext {
   judge: ModelChoice;
   log?: RunLog;
   timeoutMs?: number;
+  /** Score with the fast judge's shorter prompt (judge.ts); the caller also turns its thinking off. */
+  fast?: boolean;
 }
 
 export interface QualityCase {
@@ -454,7 +456,7 @@ const mean = (xs: number[]) =>
 
 /** Runs one quality eval: the judge's calibration first, then every case. */
 export async function runQualityEval(q: QualityEval, ctx: QualityContext): Promise<QualityReport> {
-  const opts = { model: ctx.judge, log: ctx.log, timeoutMs: ctx.timeoutMs };
+  const opts = { model: ctx.judge, log: ctx.log, timeoutMs: ctx.timeoutMs, fast: ctx.fast };
   const good = await judge(q.calibration.task, q.calibration.good, q.rubric, opts);
   const poor = await judge(q.calibration.task, q.calibration.poor, q.rubric, opts);
   const judgeTrusted =
@@ -498,4 +500,23 @@ export function formatQuality(r: QualityReport): string {
     );
   }
   return lines.join('\n');
+}
+
+/**
+ * The judged run's last line: how long it took, against the fast judge's goal of 20 minutes, and on
+ * how many rubrics the judge told the good sample from the poor one. The fast judge becomes the
+ * default only when both hold on the laptop.
+ */
+export function formatJudgeTiming(t: {
+  minutes: number;
+  trusted: number;
+  rubrics: number;
+  fast: boolean;
+}): string {
+  const took = `Judged in ${t.minutes.toFixed(1)} minutes`;
+  const calibration = `the judge told good from poor on ${t.trusted} of ${t.rubrics} rubrics`;
+  if (!t.fast) return `${took}; ${calibration}.`;
+  const inTime = t.minutes < 20 ? 'under the 20-minute goal' : 'over the 20-minute goal';
+  const ready = t.minutes < 20 && t.trusted === t.rubrics;
+  return `${took} with the fast judge, ${inTime}; ${calibration}. ${ready ? 'Both hold: the fast judge can become the default.' : 'Keep the full judge as the default for now.'}`;
 }
