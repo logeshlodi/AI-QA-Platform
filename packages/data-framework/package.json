@@ -11,6 +11,7 @@
     "test:matrix": "cross-env AIQA_MATRIX=1 AIQA_HISTORY=matrix playwright test --project=env-*"
   },
   "dependencies": {
+    "@aiqa/ai-agents": "workspace:*",
     "@aiqa/reporting-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",
     "@aiqa/test-data-engine": "workspace:*",
