@@ -43,6 +43,13 @@ export type HostedEnv = Partial<
   >
 >;
 
+/** A URL without the slashes at its end, read from the end (no backtracking regex). */
+function withoutEndSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') end--;
+  return url.slice(0, end);
+}
+
 interface ProviderSpec {
   /** The setting that holds the key, for the error that names it. */
   keyName: keyof HostedEnv;
@@ -75,7 +82,7 @@ export const PROVIDER_SPECS: Readonly<Record<HostedProvider, ProviderSpec>> = {
     key: (env) => env.AZURE_OPENAI_API_KEY ?? env.AGENT_API_KEY,
     // Azure's v1 API: the same chat completions path under the resource, the deployment as the model.
     baseURL: (env) =>
-      env.AZURE_OPENAI_ENDPOINT ? `${env.AZURE_OPENAI_ENDPOINT.replace(/\/+$/, '')}/openai/v1` : undefined,
+      env.AZURE_OPENAI_ENDPOINT ? `${withoutEndSlashes(env.AZURE_OPENAI_ENDPOINT)}/openai/v1` : undefined,
     keyHeader: 'api-key',
   },
   anthropic: {
@@ -116,7 +123,7 @@ export const PROVIDER_SPECS: Readonly<Record<HostedProvider, ProviderSpec>> = {
   qwen: {
     keyName: 'DASHSCOPE_API_KEY',
     key: (env) => env.DASHSCOPE_API_KEY ?? env.AGENT_API_KEY,
-    baseURL: (env) => env.DASHSCOPE_BASE_URL?.replace(/\/+$/, ''),
+    baseURL: (env) => (env.DASHSCOPE_BASE_URL ? withoutEndSlashes(env.DASHSCOPE_BASE_URL) : undefined),
     baseURLName: 'DASHSCOPE_BASE_URL',
     schemaInPrompt: true,
   },
