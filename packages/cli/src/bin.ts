@@ -2362,7 +2362,11 @@ compare
 compare
   .command('heal')
   .description('score the healed task: it passes 3 runs, the broken locator is gone, no assertion changed')
-  .action(async () => {
+  .option(
+    '--result <file>',
+    'also write the score as JSON there, inside the repository (scripts/healer-row.mjs reads it)',
+  )
+  .action(async (opts: { result?: string }) => {
     const target = path.join(FRAMEWORK, HEAL_TASK_FILE);
     if (!fs.existsSync(target))
       throw new Error('No healing task: run "pnpm aiqa agents compare heal-task" first.');
@@ -2380,6 +2384,24 @@ compare
     fs.mkdirSync(path.dirname(kept), { recursive: true });
     fs.renameSync(target, kept);
     console.log(`  kept at ${path.relative(process.cwd(), kept)}`);
+    if (opts.result) {
+      const out = insideDir(REPO_ROOT, opts.result);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(
+        out,
+        `${JSON.stringify(
+          {
+            passed: score.passed,
+            runsOk: run.ok,
+            locatorChanged: score.locatorChanged,
+            assertionsTouched: score.assertionsTouched,
+            at: new Date().toISOString(),
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    }
     process.exitCode = score.passed ? 0 : 1;
   });
 
