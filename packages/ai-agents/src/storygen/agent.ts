@@ -75,7 +75,7 @@ export function storyFromBug(bug: StoryBug): DraftStory {
   return {
     title,
     asA: 'user',
-    iWant: `"${title.replace(/"/g, "'")}" fixed`,
+    iWant: `"${title.replaceAll('"', "'")}" fixed`,
     soThat: expected,
     scenarios: [scenario],
     notes: [`What happens now: ${clean(bug.actual)}.`],
@@ -121,7 +121,7 @@ export function storyFromGap(parsed: StoryConditions, conditionIds: string[]): D
   return {
     title: `Automated checks for ${storyTitle}: ${ids.join(', ')}`.slice(0, 200),
     asA: 'tester',
-    iWant: `automated checks for ${ids.join(', ')} of "${storyTitle.replace(/"/g, "'")}"`,
+    iWant: `automated checks for ${ids.join(', ')} of "${storyTitle.replaceAll('"', "'")}"`,
     soThat: `a change that breaks ${ids.length === 1 ? 'it' : 'them'} fails the build`,
     scenarios,
     notes,

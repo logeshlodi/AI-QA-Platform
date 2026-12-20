@@ -775,6 +775,39 @@ agents
     },
   );
 
+/** A bug report written by aiqa agents bug, as the rules' story, the model's input and a filed issue. */
+function storyOfBug(report: string) {
+  const file = insideDir(REPO_ROOT, report);
+  const data = readReportData(file);
+  const filed = filedIssue(file);
+  return {
+    rules: storyFromBug(data),
+    context: JSON.stringify({
+      title: data.title,
+      steps: data.steps,
+      expected: data.expected,
+      actual: data.actual,
+    }),
+    link: filed?.tracker === 'jira' ? filed.key : undefined,
+  };
+}
+
+/** A story's conditions as the rules' story: the named ones, or the ones the search finds uncovered. */
+async function storyOfGap(storyFile: string, named: string[], env: ReturnType<typeof loadEnv>) {
+  const text = fs.readFileSync(insideDir(REPO_ROOT, storyFile), 'utf8');
+  let ids = named;
+  if (!ids.length) {
+    const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
+    if (!found?.retriever)
+      throw new ConfigError(
+        'Name the conditions to write (--condition AC2): without a search index, what the repository covers is unknown.',
+      );
+    ids = (await analyseStory(text, { retriever: found.retriever })).uncovered;
+    if (!ids.length) return undefined;
+  }
+  return { rules: storyFromGap(parseStory(text), ids), context: text, link: undefined };
+}
+
 agents
   .command('jira-story')
   .description(
@@ -811,36 +844,12 @@ agents
         throw new ConfigError('Give one of --bug <report> or --gap <story>.');
       const env = loadEnv();
       const call = { model: chooseModel(env), log: new JsonlRunLog(), timeoutMs: env.AGENT_TIMEOUT_MS };
-      let link = opts.link;
-      let rules: ReturnType<typeof storyFromBug>;
-      let context: string;
-      if (opts.bug) {
-        const file = insideDir(REPO_ROOT, opts.bug);
-        const report = readReportData(file);
-        rules = storyFromBug(report);
-        context = JSON.stringify({
-          title: report.title,
-          steps: report.steps,
-          expected: report.expected,
-          actual: report.actual,
-        });
-        const filed = filedIssue(file);
-        if (filed?.tracker === 'jira') link ??= filed.key;
-      } else {
-        const text = fs.readFileSync(insideDir(REPO_ROOT, opts.gap!), 'utf8');
-        let ids = opts.condition ?? [];
-        if (!ids.length) {
-          const found = env.RAG_ENABLED ? knowledgeRetriever(env) : undefined;
-          if (!found?.retriever)
-            throw new ConfigError(
-              'Name the conditions to write (--condition AC2): without a search index, what the repository covers is unknown.',
-            );
-          ids = (await analyseStory(text, { retriever: found.retriever })).uncovered;
-          if (!ids.length) return console.log('The search finds every condition covered: no story to write.');
-        }
-        rules = storyFromGap(parseStory(text), ids);
-        context = text;
-      }
+      const drafted = opts.bug
+        ? storyOfBug(opts.bug)
+        : await storyOfGap(opts.gap!, opts.condition ?? [], env);
+      if (!drafted) return console.log('The search finds every condition covered: no story to write.');
+      const { rules, context } = drafted;
+      const link = opts.link ?? drafted.link;
       const story = await wordStory(rules, context, call);
       if (opts.json) console.log(JSON.stringify(story, null, 2));
       else console.log(formatDraftStory(story));
