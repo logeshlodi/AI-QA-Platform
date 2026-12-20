@@ -217,6 +217,9 @@ import {
   checkHandoff,
   runFacts,
   analyseStory,
+  formatStoryTestCases,
+  renderPlainTestCases,
+  storyTestCases,
   renderRequirement,
   parsePlan,
   planPage,
@@ -1575,6 +1578,33 @@ agents
     console.log(renderRequirement(report));
     if (report.reason) console.error(`\n(rule-written questions: ${report.reason})`);
     if (env.RAG_ENABLED && !found?.retriever) console.error(`(no search: ${found?.reason ?? 'no index'})`);
+  });
+
+agents
+  .command('testcases')
+  .description(
+    'test cases from a story: one per acceptance condition and one per number limit, in the shape `aiqa automate` reads',
+  )
+  .argument('<story>', 'the story: Gherkin, Markdown or plain text, inside the repository')
+  .option('--out <file>', 'write the cases there (inside the repository), for `pnpm aiqa automate <file>`')
+  .option('--json', 'print the checked test cases as JSON')
+  .action(async (storyFile: string, opts: { out?: string; json?: boolean }) => {
+    const env = loadEnv();
+    const story = fs.readFileSync(insideDir(REPO_ROOT, storyFile), 'utf8');
+    const result = await storyTestCases(story, {
+      source: path.relative(REPO_ROOT, insideDir(REPO_ROOT, storyFile)).split(path.sep).join('/'),
+      model: chooseModel(env),
+      log: new JsonlRunLog(),
+      timeoutMs: env.AGENT_TIMEOUT_MS,
+    });
+    const text = renderPlainTestCases(result.cases);
+    if (opts.out) {
+      const out = insideDir(REPO_ROOT, opts.out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, text);
+    }
+    console.log(opts.json ? JSON.stringify(result, null, 2) : formatStoryTestCases(result, text, opts.out));
+    if (result.reason) console.error(`\n(rule-written cases: ${result.reason})`);
   });
 
 agents
