@@ -22,6 +22,7 @@ Azure Boards came first (Sprint I1).
 | `XrayAdapter`                         | Xray Cloud (API v2): signs in with the API key for a token, reads a test (GraphQL), imports results into a test execution.                                            |
 | `ZephyrAdapter`                       | Zephyr Scale Cloud (API v2): reads a test case and its steps, records an execution per result in a test cycle.                                                        |
 | `notify`, `NotifyRun`                 | One run's message (what ran, the top five failures, what changed since the last run) to Slack (Block Kit), Teams (an Adaptive Card) and e-mail (nodemailer).          |
+| `GitHubPulls`, `githubRepoOf`         | Pull requests on github.com for `aiqa automate-approve --pr`: the repository from the origin remote, the request a dry run unless sent, the token masked.             |
 
 ## Rules
 

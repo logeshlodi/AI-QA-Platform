@@ -424,7 +424,8 @@ and the three-browser automate run (I8).
 1. **Start beside Phase 11's laptop runs?** The plan starts I0 now and keeps every Phase 11 measure
    untouched, as Phase 11 did beside Phase 10. The other choice is to finish the laptop runs first.
 2. **Approval opening a pull request (I8).** Phase 11 kept local branches and patches with no token in
-   the agents. Should `--pr` be built, off by default, or left out?
+   the agents. Should `--pr` be built, off by default, or left out? Answered on 20 Dec: built, off by
+   default, and a dry run without `--send`.
 3. **Which accounts you have:** a Jira Cloud site, a Slack workspace, a Microsoft 365 account for
    Teams, a gitlab.com account, and any hosted model key you want to try (none is needed). Anything you do not have stays on recorded responses.
 4. **The consumer repository and image visibility:** a new private repository under your account for

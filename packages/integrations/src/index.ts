@@ -15,3 +15,4 @@ export * from './zephyr';
 export * from './knowledge';
 export * from './wiki';
 export * from './notify';
+export * from './github';

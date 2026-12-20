@@ -142,7 +142,12 @@ import {
   saveGeneration,
   saveTestCases,
 } from './commands/automate';
-import { approveAutomation, writeEvidence } from './commands/automate-approve';
+import {
+  approvalBranch,
+  approveAutomation,
+  openApprovalPullRequest,
+  writeEvidence,
+} from './commands/automate-approve';
 import { chromiumRunner } from './commands/automate-run';
 import { runReleaseCheck } from './commands/release';
 import { spawnSync } from 'node:child_process';
@@ -3427,12 +3432,41 @@ program
   )
   .argument('<id>', 'the test case id, as aiqa automate showed it')
   .option('--patch-only', 'write the patch and the pull-request text only, with no branch')
-  .action((id: string, opts: { patchOnly?: boolean }) => {
+  .option(
+    '--pr',
+    'also push the branch to origin and open a pull request on github.com with the evidence pack (GITHUB_TOKEN); a dry run without --send',
+  )
+  .option('--base <branch>', 'with --pr: the branch the pull request goes into', 'main')
+  .option('--send', 'with --pr: push and open it; without this both are printed and nothing is done')
+  .action(async (id: string, opts: { patchOnly?: boolean; pr?: boolean; base: string; send?: boolean }) => {
+    if (opts.pr && opts.patchOnly)
+      throw new ConfigError('--pr needs the branch, so it does not go with --patch-only.');
+    if (opts.send && !opts.pr) throw new ConfigError('--send goes with --pr.');
     const folder = insideDir(path.join(REPO_ROOT, '.aiqa', 'automate'), id);
-    const approval = approveAutomation(REPO_ROOT, folder, { branch: !opts.patchOnly });
+    // A dry run of --pr makes no branch either, so running it again with --send still works.
+    const approval = approveAutomation(REPO_ROOT, folder, {
+      branch: !opts.patchOnly && !(opts.pr && !opts.send),
+    });
     const shown = (f: string) => path.relative(REPO_ROOT, f);
     console.log(`Patch: ${shown(approval.patchFile)}`);
     console.log(`Pull-request text: ${shown(approval.descriptionFile)}`);
+    if (opts.pr) {
+      const branch = approval.branch ?? approvalBranch(id);
+      if (!opts.send) console.log(`\nWould commit the spec on a new local branch ${branch}.`);
+      const pr = await openApprovalPullRequest(
+        REPO_ROOT,
+        folder,
+        { subject: approval.subject, branch },
+        {
+          base: opts.base,
+          send: Boolean(opts.send),
+          token: process.env.GITHUB_TOKEN,
+        },
+      );
+      console.log(`\n${pr.lines.join('\n')}`);
+      if (pr.url) console.log('Back to where you were: git switch -');
+      return;
+    }
     if (approval.branch)
       console.log(
         `\nCommitted on ${approval.branch}. Review it, then: git push -u origin ${approval.branch}  (and open the pull request with the text above).\nBack to where you were: git switch -`,
