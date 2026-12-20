@@ -280,6 +280,11 @@ With `--run` as well, a spec that passed its checks runs in Chromium (`runAndFix
 npx pnpm aiqa automate docs/examples/testcases/add-to-cart.md --generate --run
 ```
 
+With `--browsers all` (or `firefox,webkit`), a spec that passed in Chromium is run once more in Firefox
+and in WebKit (`testcase/browsers.ts`, the runs in `packages/cli/src/commands/automate-run.ts`). These
+runs fix nothing: each browser's result and its trace go into the evidence pack, and a failure in
+either keeps the spec from being approved, with that browser's error as the reason.
+
 After that, every spec that passed its checks is reviewed and an evidence pack is written
 (`testcase/evidence.ts`, the writing and approval in `packages/cli/src/commands/automate-approve.ts`):
 

@@ -183,6 +183,9 @@ pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to 
 RAG_ENABLED=true pnpm aiqa agents eval all --ab   # the agents with and without the retrieve tool
 ```
 
+`rag ingest` and `rag query` are the roadmap's names for `rag index` and `rag ask`, and take the same
+options.
+
 For vectors: `AI_ENABLED=true`, Ollama running, and `ollama pull all-minilm` once. Without
 them the index is keyword-only, and adding vectors later needs no `--rebuild`.
 

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatDuration, formatTime, StatTile } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../../_components/Frame';
+import { LiveUpdates } from '../../_components/LiveUpdates';
 import { config } from '@/lib/config';
 import { loadWorkflowRun, RUN_STATUS_LABEL, STANDING_LABEL, stepTitle } from '@/lib/workflows';
 
@@ -37,6 +38,12 @@ export default async function WorkflowRun({ params }: { params: Promise<{ id: st
 
       <section aria-labelledby="steps-heading">
         <h2 id="steps-heading">Steps</h2>
+        {state.status === 'running' ? (
+          <LiveUpdates
+            src={`/workflows/${encodeURIComponent(state.id)}/events`}
+            label="the steps update as each one finishes."
+          />
+        ) : null}
         <ol className="aiqa-tests" aria-labelledby="steps-heading">
           {steps.map((s) => (
             <li key={s.id} className="aiqa-test">

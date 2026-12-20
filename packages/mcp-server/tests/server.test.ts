@@ -94,18 +94,26 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 };
 
 describe('aiqa MCP server', () => {
-  it('lists its eleven tools, each with an input schema', async () => {
+  it('lists its nineteen tools, each with an input schema', async () => {
     const { tools } = await (await connect()).listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
+      'analyse_story',
+      'automate_test_case',
       'diagnose_flaky',
+      'draft_bugs',
       'flaky_tests',
+      'generate_spec',
       'heal_events',
       'knowledge_search',
       'list_runs',
       'make_test_data',
       'parse_story',
       'perf_trends',
+      'plan_page',
       'propose_heal',
+      'release_note',
+      'review_heals',
+      'review_spec',
       'run_failures',
       'triage_failures',
     ]);
