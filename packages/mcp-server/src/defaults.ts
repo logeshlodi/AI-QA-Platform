@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { chooseModel, JsonlDecisionStore, JsonlRunLog } from '@aiqa/ai-agents';
 import { chooseEmbedder, knowledgeRetriever, openStore, search, type SearchFilter } from '@aiqa/rag-engine';
@@ -20,6 +21,21 @@ export function repoSources(root = REPO): SourceFile[] {
   );
 }
 
+/** The specs and page object the generator copies the style of, as `aiqa agents generate` shows them. */
+const EXAMPLES = [
+  'tests/seed.spec.ts',
+  'tests/journeys/checkout.spec.ts',
+  'src/pages/saucedemo/inventory.page.ts',
+];
+
+export function frameworkExamples(root = REPO): { path: string; code: string }[] {
+  const framework = path.join(root, 'packages', 'playwright-framework');
+  return EXAMPLES.filter((p) => fs.existsSync(path.join(framework, p))).map((p) => ({
+    path: p,
+    code: fs.readFileSync(path.join(framework, p), 'utf8'),
+  }));
+}
+
 /** The laptop's own data: run history, heal audit, the configured model, the agent run log. */
 export function localData(): PlatformData {
   return {
@@ -40,6 +56,9 @@ export function localData(): PlatformData {
       }
     },
     sources: () => repoSources(),
+    root: REPO,
+    examples: () => frameworkExamples(),
+    timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
     model: chooseModel(loadEnv()),
     log: new JsonlRunLog(),
     decisions: new JsonlDecisionStore(),

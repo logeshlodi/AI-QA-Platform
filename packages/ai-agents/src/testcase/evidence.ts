@@ -9,6 +9,7 @@ import { type Criterion, type CriterionScore, judge, type Judgement } from '../j
 import { type FileReview, reviewSpec, type ReviewOptions } from '../review/agent';
 import type { ReviewFinding, ReviewSection } from '../review/rules';
 import { type AssertionMap, assertionMap, formatAssertionMap } from './assertions';
+import { type BrowserRun, failedBrowser } from './browsers';
 import type { RunFixResult } from './run-fix';
 import type { TestCase } from './schema';
 
@@ -179,18 +180,26 @@ export interface EvidencePack {
   map: AssertionMap;
   /** What the run and fix loop did; absent when the spec was not run. */
   run?: Pick<RunFixResult, 'status' | 'reason' | 'tries'>;
+  /** The runs in Firefox and WebKit after Chromium passed (`--browsers`); absent when none was asked for. */
+  browsers?: BrowserRun[];
   review: SpecReview;
   diff: string;
 }
 
 /** Whether the pack may be approved, and if not, why, in one sentence. */
-export function approvalVerdict(pack: Pick<EvidencePack, 'run' | 'review' | 'map'>): {
+export function approvalVerdict(pack: Pick<EvidencePack, 'run' | 'review' | 'map' | 'browsers'>): {
   ready: boolean;
   reason: string;
 } {
   if (!pack.run) return { ready: false, reason: 'The spec has not been run: run it with --run first.' };
   if (pack.run.status !== 'passed')
     return { ready: false, reason: `The run did not pass. ${pack.run.reason}` };
+  const other = failedBrowser(pack.browsers);
+  if (other)
+    return {
+      ready: false,
+      reason: `It passed in Chromium but failed in ${other.browser}: ${(other.error ?? 'no error was reported').split('\n')[0]}`,
+    };
   if (!pack.map.complete)
     return {
       ready: false,
@@ -232,6 +241,21 @@ export function formatEvidencePack(pack: EvidencePack, approveCommand?: string):
     }
     const trace = pack.run.tries.at(-1)?.evidence.trace;
     if (trace) out.push('', `Open the last trace with: \`pnpm exec playwright show-trace ${trace}\``);
+  }
+  if (pack.browsers?.length) {
+    out.push(
+      '',
+      '## Other browsers',
+      '',
+      '| Browser | Result | Evidence |',
+      '| ------- | ------ | -------- |',
+    );
+    for (const b of pack.browsers) {
+      const files = [b.evidence.trace, b.evidence.video, b.evidence.screenshot].filter(Boolean).join('<br>');
+      out.push(
+        `| ${b.browser} | ${b.status}${b.error ? `: ${cell(b.error)}` : ''} | ${cell(files) || '-'} |`,
+      );
+    }
   }
 
   const r = pack.review;
