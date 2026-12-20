@@ -26,6 +26,8 @@ export async function askModel<O>(
     logOutput?: (o: O) => unknown;
     /** The run log's label for the system prompt, from promptRef(): `flaky@1`. */
     promptRef?: string;
+    /** The hallucination check on the answer (grounding.ts); false for agents that make new values. */
+    grounding?: boolean;
   },
   options: AgentCallOptions,
 ): Promise<{ output?: O; reason?: string }> {
@@ -73,6 +75,7 @@ export async function askModel<O>(
       maxToolCalls: 0,
       timeoutMs: options.timeoutMs,
       guardrails: options.guardrails,
+      grounding: call.grounding,
     });
     options.log?.write(
       runRecord({
@@ -84,6 +87,7 @@ export async function askModel<O>(
         tokens: run.tokens,
         steps: run.steps,
         guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
+        ungrounded: run.ungrounded,
       }),
     );
     cache?.set(key, run.output);
