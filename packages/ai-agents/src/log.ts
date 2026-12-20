@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import type { Ungrounded } from './grounding';
 import type { GuardrailReport } from './guardrails';
 import path from 'node:path';
 
@@ -39,8 +40,11 @@ export interface AgentRunRecord {
   /** Model round trips (each tool round plus the answer); absent when no model answered. */
   steps?: number;
   /** What the guardrails masked or flagged on the way to the model; absent when nothing. */
-  guardrails?: GuardrailReport; /** True when the answer was read from the answer cache (answer-cache.ts) instead of asked again. */
+  guardrails?: GuardrailReport;
+  /** True when the answer was read from the answer cache (answer-cache.ts) instead of asked again. */
   cached?: boolean;
+  /** Names, numbers and selectors in the answer that are in none of its input (grounding.ts). */
+  ungrounded?: Ungrounded;
 }
 
 export interface RunLog {
