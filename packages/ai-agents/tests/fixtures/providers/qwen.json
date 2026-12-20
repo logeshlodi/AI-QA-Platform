@@ -1,0 +1,83 @@
+{
+  "note": "An answer in the shape the vendor's OpenAI-compatible chat completions API returns, written for these tests; not a recording of a real call.",
+  "model": "qwen-plus",
+  "response": {
+    "id": "chatcmpl-qwen-1",
+    "object": "chat.completion",
+    "created": 1797760000,
+    "model": "qwen-plus",
+    "choices": [
+      {
+        "index": 0,
+        "message": {
+          "role": "assistant",
+          "content": "{\"label\": \"product-bug\", \"reason\": \"The cart badge shows 0 after an item is added.\"}"
+        },
+        "finish_reason": "stop"
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 1200,
+      "completion_tokens": 80,
+      "total_tokens": 1280
+    }
+  },
+  "stream": [
+    {
+      "id": "chatcmpl-qwen-2",
+      "object": "chat.completion.chunk",
+      "created": 1797760000,
+      "model": "qwen-plus",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {
+            "role": "assistant",
+            "content": "The cart "
+          },
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "id": "chatcmpl-qwen-2",
+      "object": "chat.completion.chunk",
+      "created": 1797760000,
+      "model": "qwen-plus",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {
+            "content": "badge is wrong."
+          },
+          "finish_reason": null
+        }
+      ]
+    },
+    {
+      "id": "chatcmpl-qwen-2",
+      "object": "chat.completion.chunk",
+      "created": 1797760000,
+      "model": "qwen-plus",
+      "choices": [
+        {
+          "index": 0,
+          "delta": {},
+          "finish_reason": "stop"
+        }
+      ]
+    },
+    {
+      "id": "chatcmpl-qwen-2",
+      "object": "chat.completion.chunk",
+      "created": 1797760000,
+      "model": "qwen-plus",
+      "choices": [],
+      "usage": {
+        "prompt_tokens": 40,
+        "completion_tokens": 6,
+        "total_tokens": 46
+      }
+    }
+  ]
+}
