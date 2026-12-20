@@ -5,6 +5,10 @@ of the Phase 5 plan: one app):
 
 - **Dashboard**: run history, a run's tests, trends, flaky tests, the heal audit, the agent run log.
   Read-only: nothing is created when a store is missing.
+- **Products** (`/products`, Phase 12 Sprint I5): every product that records runs here side by side
+  (runs, pass rate, green runs, flaky tests, heals, top failure), as `pnpm aiqa products` prints them.
+  A pipeline names its product with `AIQA_PRODUCT`; each name opens `/runs?product=<name>`, whose
+  exports keep the filter. Linked from `/kpis`, not in the main navigation.
 - **Orchestrated runs** (`/workflows`, Phase 11 Sprint A3): each `pnpm aiqa orchestrate` run, its nine
   steps from requirement to release note with where each stands, and the evidence the steps wrote
   (shown as text). Not in the main navigation yet; the command prints the run's link.

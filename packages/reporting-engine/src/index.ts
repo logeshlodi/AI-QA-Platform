@@ -1,4 +1,5 @@
 export * from './types';
+export * from './products';
 export * from './analysis';
 export * from './dashboard';
 export * from './push';

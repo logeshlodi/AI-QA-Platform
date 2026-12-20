@@ -1,7 +1,8 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { requireViewer } from '@/lib/auth';
-import { loadRuns, toRunRow } from '@/lib/data';
+import { runsOfProduct } from '@aiqa/reporting-engine';
+import { loadRuns, productParam, toRunRow } from '@/lib/data';
 import { CONTENT_TYPES, exportFileName, runsCsv, runsWorkbook } from '@/lib/exports';
 import { exportMail, sendMail } from '@/lib/mail';
 
@@ -13,10 +14,12 @@ import { exportMail, sendMail } from '@/lib/mail';
 export async function emailExport(form: FormData) {
   const raw = String(form.get('suite') ?? '');
   const suite = /^[a-z0-9-]+$/i.test(raw) ? raw : undefined;
-  const back = `/runs${suite ? `?suite=${suite}&` : '?'}`;
+  const product = productParam(String(form.get('product') ?? '') || undefined);
+  const filters = [suite ? `suite=${suite}` : '', product ? `product=${product}` : ''].filter(Boolean);
+  const back = `/runs?${filters.map((f) => `${f}&`).join('')}`;
   const session = await requireViewer(back.slice(0, -1));
   if (!session.email) redirect(`${back}emailed=no-address`);
-  const rows = loadRuns()
+  const rows = runsOfProduct(loadRuns(), product)
     .filter((r) => !suite || r.run.suite === suite)
     .map(toRunRow);
   let sent = true;
