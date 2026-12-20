@@ -195,6 +195,8 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  tokenUsage,
+  formatCost,
   evalPromptVersion,
   promptScores,
   promptRegression,
@@ -1741,6 +1743,21 @@ agents
       timeoutMs: env.AGENT_TIMEOUT_MS,
     });
     console.log(opts.json ? JSON.stringify(report, null, 2) : formatSqlChecks(report));
+  });
+
+agents
+  .command('cost')
+  .description(
+    "one day's tokens by agent from the run log, and what they would cost on each hosted model of the price list",
+  )
+  .option('--day <YYYY-MM-DD>', 'the UTC day to show; the latest day with tokens by default')
+  .action((opts: { day?: string }) => {
+    if (opts.day && !/^\d{4}-\d{2}-\d{2}$/.test(opts.day))
+      throw new ConfigError('--day takes a date such as 2026-12-20.');
+    const days = tokenUsage(new JsonlRunLog().read(Number.MAX_SAFE_INTEGER), Number.MAX_SAFE_INTEGER);
+    const day = opts.day ? days.find((d) => d.day === opts.day) : days.at(-1);
+    if (opts.day && !day) return console.log(`No model calls with tokens on ${opts.day}.`);
+    console.log(formatCost(day));
   });
 
 agents
