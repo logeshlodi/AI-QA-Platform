@@ -4,7 +4,8 @@ import { computeKpis, readUxScorecard } from '@aiqa/reporting-engine';
 import { Frame, PageHead } from '../_components/Frame';
 import { NextNightly } from '../_components/NextNightly';
 import { config } from '@/lib/config';
-import { loadRuns } from '@/lib/data';
+import { benchmarks, benchmarkTiles } from '@/lib/benchmarks';
+import { loadAgentRuns, loadHealEvents, loadRuns } from '@/lib/data';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'KPIs' };
@@ -32,6 +33,7 @@ export default async function Kpis() {
   const k = computeKpis(runs, { now: newest ? new Date(newest) : new Date(), windowDays: WINDOW_DAYS });
   const failures = k.failuresByDay.reduce((n, d) => n + d.total, 0);
   const ux = readUxScorecard(config.data.uxScorecard);
+  const tiles = benchmarkTiles(benchmarks(runs, loadHealEvents(), loadAgentRuns(5000)));
   return (
     <Frame current="/kpis">
       <PageHead
@@ -65,6 +67,13 @@ export default async function Kpis() {
               hint="once per test per run, after retries"
             />
             <StatTile label="Flaky tests" value={String(k.flakyTests)} hint="passed on a retry, or flipped" />
+          </section>
+
+          {/* Phase 12, I7: what the healing, triage and quarantine features have done, from what is recorded. */}
+          <section aria-label="Benchmarks" className="aiqa-tiles">
+            {tiles.map((t) => (
+              <StatTile key={t.label} label={t.label} value={t.value} hint={t.hint} />
+            ))}
           </section>
 
           <div className="aiqa-table-wrap">
