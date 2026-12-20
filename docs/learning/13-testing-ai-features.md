@@ -1,4 +1,4 @@
-# Testing AI features: streaming, answers that vary, and prompt injection
+# Testing AI features: streaming, answers that vary, prompt injection, and measuring the model
 
 The chat (`apps/web/src/app/chat`, `src/app/api/chat`) is the platform's AI feature that people use
 directly. Three things make it different from the pages before it.
@@ -37,6 +37,35 @@ cannot tell it from a real model: the route, the MCP tools, the stream parsing a
 for real. What it cannot tell you is how well a real model resists injection; that belongs in an eval
 set (`pnpm aiqa agents eval`), measured, not asserted.
 
+## 4. Measure the model, every night, the same way
+
+The chat is one AI feature; the agents are fifteen more, and a model change touches them all. Phase
+12 adds the measurements that make such a change safe to try (Sprints I6 and I7):
+
+- **Grounding.** Each agent's answer is checked for names, numbers and selectors that appear in
+  nothing it was given: not the prompt, not a tool result (`packages/ai-agents/src/grounding.ts`).
+  The count per agent is in every `aiqa agents eval`, so a model that starts inventing shows up the
+  next night, without anyone reading answers.
+- **Prompt regression.** Every eval record names the prompt version it measured. `aiqa agents
+prompt-regression` compares each prompt's latest score with the version before it and calls a drop
+  of more than five points a regression (`src/evals/regression.ts`); a test plants one.
+- **The judge is checked before it is trusted.** It must pass a good hand-written sample and fail a
+  poor one, or its scores do not count. The fast judge (thinking off, a shorter prompt) is timed and
+  checked the same way, and `aiqa agents quality-trend` leaves out nights the judge failed.
+- **Two models, one table.** `aiqa agents compare-models <a> <b>` runs the labelled evals on both and
+  reports each agent's score against its gate and the minutes it took. The cost dashboard prices a
+  night of tokens on every hosted model of a dated list (`src/providers/usage.ts`). Hosted providers
+  sit behind the same switch as the local model, keys optional, personal data masked before anything
+  leaves ([ADR 0023](../adr/0023-hosted-providers-behind-the-switch.md)).
+- **Rules first, the model words it.** Test cases from a story and the Jira story are built by
+  rules; a model may only reword them, and a check refuses wording that changes a number or drops a
+  condition (`src/story/testcases.ts`, `src/storygen/agent.ts`). A SQL check a model proposes must
+  pass the same read-only rule as the rules' own, and runs in a transaction that is rolled back
+  (`src/sql/agent.ts`).
+
+None of these asserts what a model says. Each one measures it and fails on a change, which is the only
+honest way to test something that answers differently every run.
+
 ## Run
 
 ```bash
@@ -50,3 +79,4 @@ AI_ENABLED=true pnpm web                # then ask the real local model at http:
 2. What would you assert about an answer from a real model, given it changes every run?
 3. Which layer of the injection defence does the stub model bypass on purpose, and why?
 4. Why is approving a sealed token safer than approving by resending the conversation?
+5. A new model scores higher on the evals but invents more selectors. Which do you trust, and why?

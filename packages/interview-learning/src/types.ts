@@ -13,6 +13,7 @@ export const TOPICS = [
   'platform',
   'rag',
   'agents',
+  'integrations',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 
