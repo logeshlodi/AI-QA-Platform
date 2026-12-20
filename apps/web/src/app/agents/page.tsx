@@ -2,13 +2,16 @@ import type { Metadata } from 'next';
 import { AgentRunTable, TrendChart } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';
 import { loadAgentRuns, loadRuns } from '@/lib/data';
+import { agentQualityCharts } from '@/lib/agent-quality';
 import { agentTaskTrends } from '@/lib/agent-tasks';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Agent runs' };
 
 export default async function Agents() {
-  const tasks = agentTaskTrends(loadRuns());
+  const runs = loadRuns();
+  const tasks = agentTaskTrends(runs);
+  const quality = agentQualityCharts(runs).filter((c) => c.points.length);
   return (
     <Frame current="/agents">
       <PageHead
@@ -25,6 +28,18 @@ export default async function Agents() {
             <TrendChart title="Tool-call accuracy" unit="%" points={tasks.toolAccuracy} min={0} max={100} />
             <TrendChart title="Model steps per task" points={tasks.steps} min={0} />
             <TrendChart title="Minutes per task" unit=" min" points={tasks.minutes} min={0} />
+          </div>
+        </section>
+      ) : null}
+      {/* Judged quality appears once a judged night is recorded (the nightly's `aiqa agents judge all
+          --record`): one chart per agent, its gate drawn as a dashed line. */}
+      {quality.length ? (
+        <section aria-labelledby="agent-quality">
+          <h2 id="agent-quality">Judged quality per agent, 1 to 5</h2>
+          <div className="aiqa-grid-2">
+            {quality.map((c) => (
+              <TrendChart key={c.agent} title={c.agent} points={c.points} min={1} max={5} gate={c.gate} />
+            ))}
           </div>
         </section>
       ) : null}

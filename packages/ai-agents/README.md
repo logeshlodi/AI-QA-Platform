@@ -164,3 +164,12 @@ npx pnpm aiqa agents judge all --record   # run reporter, planner and requiremen
   and the same request is answered from the folder (logged with `cached: true`). The nightly sets it,
   in a folder named after the Ollama models' versions, so a night where nothing changed takes minutes
   and a changed prompt or case is still asked; the weekly full run clears it and asks everything.
+
+### Quality per agent over time
+
+`aiqa agents quality-trend [--max-drop 0.5] [--strict]` reads the judged nights from the run history
+(suite `agents-quality`) and prints each agent's last two scores with its gate; a fall of more than
+0.5 since the night before is a drop, and `--strict` exits 1 on one. Nights the judge was not trusted
+are skipped. The Jenkins agents nightly and the Azure DevOps nightly run it after the judged stage
+and mark the build unstable on a drop. The web app's agents page charts the judged score per agent
+per night with its gate as a dashed line (`src/evals/quality-trend.ts`).

@@ -445,6 +445,12 @@ h2 {
   stroke: var(--surface-1);
   stroke-width: 2;
 }
+.aiqa-chart__gate {
+  stroke: var(--status-warning);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
 .aiqa-chart__crosshair {
   stroke: var(--axis);
   stroke-width: 1;

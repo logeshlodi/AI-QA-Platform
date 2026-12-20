@@ -262,6 +262,14 @@ jobs:
         condition: always()
         continueOnError: true
 
+      # The agents' judged scores come from the Jenkins agents nightly on this machine (same run
+      # history). A drop of more than 0.5 since the night before leaves this run partially succeeded,
+      # Azure DevOps' unstable; with no judged nights yet it passes (Phase 12, I7).
+      - script: $(PNPM) -s aiqa agents quality-trend --strict
+        displayName: Agent quality trend
+        condition: always()
+        continueOnError: true
+
       - publish: packages/api-framework/playwright-report
         artifact: api-html-report
         condition: always()
