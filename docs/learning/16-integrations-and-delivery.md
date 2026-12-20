@@ -57,8 +57,10 @@ markup so it can never add a link, a mention or a script. Tokens stay out of `.e
 the last run) to Slack as Block Kit, to Teams as an Adaptive Card, and by e-mail
 (`src/notify/`). The message is built once from the run (`message.ts`) and then rendered three ways,
 so the facts are tested once and each rendering is tested for what its format can break: an escaped
-`<` in Slack, a card that Teams accepts, a mail server's password masked in the dry run. A message
-nobody reads is noise: it says what changed, not every result.
+`<` in Slack, a card that Teams accepts, a mail server's password masked in the dry run. The e-mail is
+also sent to the stack's Mailpit and compared with a reviewed baseline
+(`apps/web/tests/e2e/notify-email.spec.ts`), the same way the PDF report is. A message nobody reads
+is noise: it says what changed, not every result.
 
 The same thinking gives `aiqa release check` and the `/release` page: every gate's latest result and a
 go or no-go by rules (`packages/ai-agents/src/release/check.ts`). A gate that was never measured says
