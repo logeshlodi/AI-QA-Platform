@@ -3,6 +3,8 @@ import type { Env } from '@aiqa/shared';
 import type { LanguageModel } from 'ai';
 import { createOllama } from 'ai-sdk-ollama';
 import { AnswerCache } from './answer-cache';
+import { hostedModel, isHostedProvider, type HostedEnv } from './providers/hosted';
+import { setModelPrice } from './providers/prices';
 
 export type AgentModelEnv = Pick<
   Env,
@@ -17,7 +19,9 @@ export type AgentModelEnv = Pick<
   | 'AGENT_JUDGE_MODEL'
   | 'AGENT_JUDGE_THINK'
   | 'AGENT_ANSWER_CACHE'
->;
+> &
+  HostedEnv &
+  Partial<Pick<Env, 'AGENT_PRICE_PER_MTOK'>>;
 
 /** The model an agent runs on, with a name for the run log. `undefined` model = rules only. */
 export interface ModelChoice {
@@ -32,16 +36,18 @@ export interface ModelChoice {
  * Factory: the one place that decides which model agents use (ADR 0014).
  * Off unless asked for: AI_ENABLED=true or an explicit AGENT_PROVIDER.
  */
-export function chooseModel(env: AgentModelEnv): ModelChoice {
-  const choice = providerModel(env);
+export function chooseModel(env: AgentModelEnv, options: { fetch?: typeof fetch } = {}): ModelChoice {
+  const choice = providerModel(env, options);
+  if (choice.model && env.AGENT_PRICE_PER_MTOK) setModelPrice(choice.label, env.AGENT_PRICE_PER_MTOK);
   return choice.model && env.AGENT_ANSWER_CACHE
     ? { ...choice, cache: new AnswerCache(env.AGENT_ANSWER_CACHE) }
     : choice;
 }
 
-function providerModel(env: AgentModelEnv): ModelChoice {
+function providerModel(env: AgentModelEnv, options: { fetch?: typeof fetch }): ModelChoice {
   const provider = env.AGENT_PROVIDER === 'auto' ? (env.AI_ENABLED ? 'ollama' : 'off') : env.AGENT_PROVIDER;
   if (provider === 'off') return { label: 'off' };
+  if (isHostedProvider(provider)) return hostedModel(provider, env, options);
   if (provider === 'ollama') {
     const name = env.AGENT_MODEL ?? env.OLLAMA_MODEL;
     const ollama = createOllama({ baseURL: env.OLLAMA_URL });
