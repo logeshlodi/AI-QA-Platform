@@ -1091,10 +1091,10 @@ agents
           durationMs: Date.now() - began,
           metrics: {
             accuracy_pct: Math.round(accuracy * 1000) / 10,
+            ungrounded: counted.tally.ungrounded,
             // The prompt version this score was measured with, for aiqa agents prompt-regression.
             ...(evalPromptVersion(name) === undefined ? {} : { prompt_version: evalPromptVersion(name)! }),
           },
-          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10, ungrounded: counted.tally.ungrounded },
         });
         console.log(`${name}${tag}: ${formatTally(counted.tally)}`);
         return { total, correct, gate, ...(attempts === undefined ? {} : { attempts }) };
