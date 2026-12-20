@@ -198,6 +198,10 @@ catalog:
   # typescript-eslint supports TypeScript up to 6.0; 7.0 also has no programmatic API yet.
   # Dependabot skips TypeScript majors until that changes (.github/dependabot.yml).
   'typescript': 6.0.3
+  # The VS Code extension (apps/vscode-extension): the oldest VS Code it supports, and the runner its
+  # integration tests use (it downloads VS Code itself; the .vsix is zipped by our own script).
+  '@types/vscode': 1.100.0
+  '@vscode/test-electron': 4.0.0
   # Types match the oldest Node the project runs on (22, as in CI), so code cannot use newer APIs by mistake.
   '@types/node': ^22.20.8
   'vitest': 5.1.2
