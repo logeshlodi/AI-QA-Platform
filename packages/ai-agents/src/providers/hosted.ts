@@ -1,5 +1,5 @@
 // Hosted model providers behind the agents' switch (Phase 12, Sprint I6, ADR 0014): OpenAI, Azure
-// OpenAI, Anthropic and Gemini. Each is reached over its own HTTP API's OpenAI-compatible chat
+// OpenAI, Anthropic and Gemini, and OpenRouter, Groq, Hugging Face, DeepSeek and Qwen. Each is reached over its own HTTP API's OpenAI-compatible chat
 // endpoint, through the openai-compatible adapter the repository already uses (no vendor SDK, no new
 // package), with structured output (a JSON schema the vendor enforces), streaming, the AI SDK's
 // retries with backoff, and a time limit on every request. A provider is used only when AGENT_PROVIDER
@@ -9,7 +9,17 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { Env } from '@aiqa/shared';
 import type { LanguageModel } from 'ai';
 
-export const HOSTED_PROVIDERS = ['openai', 'azure-openai', 'anthropic', 'gemini'] as const;
+export const HOSTED_PROVIDERS = [
+  'openai',
+  'azure-openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'groq',
+  'huggingface',
+  'deepseek',
+  'qwen',
+] as const;
 export type HostedProvider = (typeof HOSTED_PROVIDERS)[number];
 
 export type HostedEnv = Partial<
@@ -23,6 +33,12 @@ export type HostedEnv = Partial<
     | 'AZURE_OPENAI_API_KEY'
     | 'ANTHROPIC_API_KEY'
     | 'GEMINI_API_KEY'
+    | 'OPENROUTER_API_KEY'
+    | 'GROQ_API_KEY'
+    | 'HF_TOKEN'
+    | 'DEEPSEEK_API_KEY'
+    | 'DASHSCOPE_API_KEY'
+    | 'DASHSCOPE_BASE_URL'
     | 'AGENT_REQUEST_TIMEOUT_MS'
   >
 >;
@@ -39,6 +55,13 @@ interface ProviderSpec {
    * below 1 on Claude 4.7 and later): left out of the request rather than refused.
    */
   drop?: string[];
+  /**
+   * The vendor takes JSON mode but not a JSON schema: the schema goes into the prompt instead, and the
+   * answer is still checked against it after it comes back.
+   */
+  schemaInPrompt?: boolean;
+  /** The setting that holds the endpoint, when the vendor has no fixed one. */
+  baseURLName?: keyof HostedEnv;
 }
 
 export const PROVIDER_SPECS: Readonly<Record<HostedProvider, ProviderSpec>> = {
@@ -66,6 +89,37 @@ export const PROVIDER_SPECS: Readonly<Record<HostedProvider, ProviderSpec>> = {
     key: (env) => env.GEMINI_API_KEY ?? env.AGENT_API_KEY,
     baseURL: () => 'https://generativelanguage.googleapis.com/v1beta/openai',
   },
+  // One key for many vendors' models (AGENT_MODEL like openai/gpt-6-luna); structured output where
+  // the routed model supports it.
+  openrouter: {
+    keyName: 'OPENROUTER_API_KEY',
+    key: (env) => env.OPENROUTER_API_KEY ?? env.AGENT_API_KEY,
+    baseURL: () => 'https://openrouter.ai/api/v1',
+  },
+  groq: {
+    keyName: 'GROQ_API_KEY',
+    key: (env) => env.GROQ_API_KEY ?? env.AGENT_API_KEY,
+    baseURL: () => 'https://api.groq.com/openai/v1',
+  },
+  // Hugging Face's router to its inference providers (AGENT_MODEL like deepseek-ai/DeepSeek-V4.1-Flash).
+  huggingface: {
+    keyName: 'HF_TOKEN',
+    key: (env) => env.HF_TOKEN ?? env.AGENT_API_KEY,
+    baseURL: () => 'https://router.huggingface.co/v1',
+  },
+  deepseek: {
+    keyName: 'DEEPSEEK_API_KEY',
+    key: (env) => env.DEEPSEEK_API_KEY ?? env.AGENT_API_KEY,
+    baseURL: () => 'https://api.deepseek.com',
+    schemaInPrompt: true,
+  },
+  qwen: {
+    keyName: 'DASHSCOPE_API_KEY',
+    key: (env) => env.DASHSCOPE_API_KEY ?? env.AGENT_API_KEY,
+    baseURL: (env) => env.DASHSCOPE_BASE_URL?.replace(/\/+$/, ''),
+    baseURLName: 'DASHSCOPE_BASE_URL',
+    schemaInPrompt: true,
+  },
 };
 
 export const isHostedProvider = (value: string): value is HostedProvider =>
@@ -78,20 +132,41 @@ export const isHostedProvider = (value: string): value is HostedProvider =>
 export function hostedFetch(options: {
   timeoutMs: number;
   drop?: string[];
+  schemaInPrompt?: boolean;
   fetch?: typeof fetch;
 }): typeof fetch {
   const base = options.fetch ?? fetch;
   return async (input, init) => {
     let body = init?.body;
-    if (options.drop?.length && typeof body === 'string') {
+    if ((options.drop?.length || options.schemaInPrompt) && typeof body === 'string') {
       const json = JSON.parse(body) as Record<string, unknown>;
-      for (const field of options.drop) delete json[field];
+      for (const field of options.drop ?? []) delete json[field];
+      if (options.schemaInPrompt) schemaToPrompt(json);
       body = JSON.stringify(json);
     }
     const limit = AbortSignal.timeout(options.timeoutMs);
     const signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
     return base(input, { ...init, body, signal });
   };
+}
+
+interface ChatBody {
+  response_format?: { type?: string; json_schema?: { schema?: unknown } };
+  messages?: { role: string; content: unknown }[];
+}
+
+/** A JSON-schema request as JSON mode with the schema in a system message (JSON mode needs "JSON" said). */
+function schemaToPrompt(json: Record<string, unknown>): void {
+  const body = json as ChatBody;
+  const schema =
+    body.response_format?.type === 'json_schema' ? body.response_format.json_schema?.schema : undefined;
+  if (!schema) return;
+  body.response_format = { type: 'json_object' };
+  const note = {
+    role: 'system',
+    content: `Answer with one JSON object, and nothing else, that matches this JSON schema:\n${JSON.stringify(schema)}`,
+  };
+  body.messages = [...(body.messages ?? []), note];
 }
 
 /** The language model for a hosted provider, with its label. Throws on a missing key, endpoint or model. */
@@ -104,7 +179,10 @@ export function hostedModel(
   const key = spec.key(env);
   if (!key) throw new Error(`AGENT_PROVIDER=${provider} needs ${spec.keyName} in .env.`);
   const baseURL = spec.baseURL(env);
-  if (!baseURL) throw new Error(`AGENT_PROVIDER=${provider} needs AZURE_OPENAI_ENDPOINT in .env.`);
+  if (!baseURL)
+    throw new Error(
+      `AGENT_PROVIDER=${provider} needs ${spec.baseURLName ?? 'AZURE_OPENAI_ENDPOINT'} in .env.`,
+    );
   if (!env.AGENT_MODEL)
     throw new Error(
       `AGENT_PROVIDER=${provider} needs AGENT_MODEL${provider === 'azure-openai' ? ' (the deployment name)' : ''}.`,
@@ -118,6 +196,7 @@ export function hostedModel(
     fetch: hostedFetch({
       timeoutMs: env.AGENT_REQUEST_TIMEOUT_MS ?? 120_000,
       ...(spec.drop ? { drop: spec.drop } : {}),
+      ...(spec.schemaInPrompt ? { schemaInPrompt: true } : {}),
       ...(options.fetch ? { fetch: options.fetch } : {}),
     }),
   });

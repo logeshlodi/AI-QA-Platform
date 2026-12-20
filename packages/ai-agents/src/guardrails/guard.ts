@@ -29,7 +29,9 @@ export interface GuardrailReport {
 export const emptyReport = (): GuardrailReport => ({ masked: {}, injection: [] });
 
 export const isHostedModel = (modelLabel: string) =>
-  /^(?:openai-compatible|openai|azure-openai|anthropic|gemini):/.test(modelLabel);
+  /^(?:openai-compatible|openai|azure-openai|anthropic|gemini|openrouter|groq|huggingface|deepseek|qwen):/.test(
+    modelLabel,
+  );
 
 export function resolveGuardrails(
   modelLabel: string,

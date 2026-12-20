@@ -62,6 +62,14 @@ const ENV: Record<HostedProvider, Partial<AgentModelEnv>> = {
   },
   anthropic: { ANTHROPIC_API_KEY: 'test-anthropic-key' },
   gemini: { GEMINI_API_KEY: 'test-gemini-key' },
+  openrouter: { OPENROUTER_API_KEY: 'test-openrouter-key' },
+  groq: { GROQ_API_KEY: 'test-groq-key' },
+  huggingface: { HF_TOKEN: 'test-hf-token' },
+  deepseek: { DEEPSEEK_API_KEY: 'test-deepseek-key' },
+  qwen: {
+    DASHSCOPE_API_KEY: 'test-dashscope-key',
+    DASHSCOPE_BASE_URL: 'https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1',
+  },
 };
 
 const URLS: Record<HostedProvider, string> = {
@@ -69,6 +77,11 @@ const URLS: Record<HostedProvider, string> = {
   'azure-openai': 'https://qa-res.openai.azure.com/openai/v1/chat/completions',
   anthropic: 'https://api.anthropic.com/v1/chat/completions',
   gemini: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
+  openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+  groq: 'https://api.groq.com/openai/v1/chat/completions',
+  huggingface: 'https://router.huggingface.co/v1/chat/completions',
+  deepseek: 'https://api.deepseek.com/chat/completions',
+  qwen: 'https://ws-test.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
 };
 
 const env = (p: HostedProvider, extra: Partial<AgentModelEnv> = {}): AgentModelEnv => ({
@@ -110,10 +123,17 @@ describe.each(HOSTED_PROVIDERS)('hosted provider %s', (p) => {
       expect(sent!.headers['api-key']).toBe('test-azure-key');
       expect(sent!.headers.authorization).toBeUndefined();
     } else expect(sent!.headers.authorization).toBe(`Bearer ${String(Object.values(ENV[p])[0])}`);
-    expect(sent!.body).toMatchObject({
-      model: fixture(p).model,
-      response_format: { type: 'json_schema', json_schema: { strict: true } },
-    });
+    if (p === 'deepseek' || p === 'qwen') {
+      // JSON mode only: the schema goes in a system message, and the answer is checked against it.
+      expect(sent!.body).toMatchObject({ model: fixture(p).model, response_format: { type: 'json_object' } });
+      const messages = sent!.body.messages as { role: string; content: string }[];
+      expect(messages.at(-1)).toMatchObject({ role: 'system' });
+      expect(messages.at(-1)!.content).toContain('"label"');
+    } else
+      expect(sent!.body).toMatchObject({
+        model: fixture(p).model,
+        response_format: { type: 'json_schema', json_schema: { strict: true } },
+      });
     // Anthropic refuses a temperature below 1 on its newer models: it is left out for it alone.
     if (p === 'anthropic') expect(sent!.body).not.toHaveProperty('temperature');
     else expect(sent!.body.temperature).toBe(0);
@@ -152,7 +172,7 @@ describe.each(HOSTED_PROVIDERS)('hosted provider %s', (p) => {
 
   it('is never chosen without its key, and names the setting', () => {
     const keyless = Object.fromEntries(Object.keys(ENV[p]).map((k) => [k, undefined]));
-    expect(() => chooseModel(env(p, keyless))).toThrow(/needs (OPENAI|AZURE_OPENAI|ANTHROPIC|GEMINI)_/);
+    expect(() => chooseModel(env(p, keyless))).toThrow(/needs [A-Z_]+ in \.env/);
     expect(() => chooseModel(env(p, { AGENT_MODEL: undefined }))).toThrow(/needs AGENT_MODEL/);
   });
 });

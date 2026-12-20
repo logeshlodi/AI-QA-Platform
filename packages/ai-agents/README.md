@@ -88,8 +88,9 @@ a case its answer. So the A/B measures grounding in the docs and code, not recal
 - `chooseModel` (`src/model.ts`) is the one place that picks the model: off by default,
   `AI_ENABLED=true` for Ollama, `AGENT_PROVIDER=openai-compatible` with `AGENT_BASE_URL`,
   `AGENT_MODEL` and `AGENT_API_KEY` for a hosted one.
-- Hosted providers by name (`src/providers/hosted.ts`): `AGENT_PROVIDER=openai`, `azure-openai`,
-  `anthropic` or `gemini`, with `AGENT_MODEL` and that vendor's key (`OPENAI_API_KEY`,
+- Hosted providers by name (`src/providers/hosted.ts`, all listed in [docs/models.md](../../docs/models.md)):
+  `AGENT_PROVIDER=openai`, `azure-openai`, `anthropic`, `gemini`, `openrouter`, `groq`, `huggingface`,
+  `deepseek` or `qwen`, with `AGENT_MODEL` and that vendor's key (`OPENAI_API_KEY`,
   `AZURE_OPENAI_ENDPOINT` and `AZURE_OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`). Each goes
   to its vendor's OpenAI-compatible chat API with a JSON schema for the answer, streaming, the AI SDK's
   retries with backoff and a time limit per request (`AGENT_REQUEST_TIMEOUT_MS`). `auto` never picks
