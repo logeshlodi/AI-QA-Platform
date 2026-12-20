@@ -14,3 +14,11 @@ A root `Jenkinsfile` for a Linux Jenkins with Docker was removed on 2 Dec 2026 (
 run, had fallen behind the Windows pipeline, and GitHub Actions already runs the same Linux pipeline
 (`.github/workflows/ci.yml`). To run Jenkins on Linux, start from `Jenkinsfile.windows`: replace `bat`
 with `sh` and the `node_modules\.bin\pnpm.cmd` calls with `pnpm`.
+
+## Nightly summary
+
+After the evals, `Jenkinsfile.agents-nightly` sends each eval suite the build recorded (agents,
+agents-quality, kit-evals, rag) as one message with `aiqa notify` (Phase 12, Sprint I3). Add Secret
+text credentials under Manage Jenkins > Credentials: `aiqa-slack-webhook` (the Slack webhook URL)
+and `aiqa-teams-webhook` (the Teams one). A missing credential leaves that channel out; e-mail needs
+`NOTIFY_EMAIL_TO` and `SMTP_URL` in the agent's environment. The step never fails the build.
