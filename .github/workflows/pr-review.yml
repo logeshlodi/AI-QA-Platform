@@ -1,0 +1,38 @@
+name: PR review
+# The spec review agent on every pull request (Phase 12, Sprint I6): `aiqa agents review` reads the
+# specs and page objects the pull request changes against CONTRIBUTING's coding standards, by rules
+# only (CI never calls a model, ADR 0014), and keeps one comment on the pull request up to date.
+# Pull requests from forks and from Dependabot get no comment: their token cannot write.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency: { group: 'pr-review-${{ github.event.pull_request.number }}', cancel-in-progress: true }
+
+permissions: { contents: read }
+
+jobs:
+  review:
+    name: Spec review comment
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: { contents: read, pull-requests: write }
+    steps:
+      # The whole history, so the review can compare with the base branch.
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+      # A must-fix finding makes the review exit 1; the comment says so, and the job stays green so a
+      # finding never blocks a merge on its own.
+      - name: Review the changed specs
+        env: { BASE_REF: '${{ github.base_ref }}' }
+        run: |
+          rm -f reports/pr-review.md
+          pnpm -s aiqa agents review --base "origin/$BASE_REF" --no-model --markdown reports/pr-review.md || echo "The review has must-fix findings."
+      - name: Update the pull request comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/pr-review-comment.mjs reports/pr-review.md

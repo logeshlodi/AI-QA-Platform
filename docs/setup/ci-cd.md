@@ -21,6 +21,7 @@ flowchart LR
 | -------------- | --------------------------------------------------------- | --------------------------------------------- | ----------------------------- |
 | GitHub Actions | `.github/workflows/ci.yml`                                | every push and pull request, nightly, by hand | GitHub's Linux runners        |
 | GitHub Actions | `android.yml`, `kubernetes.yml`                           | nightly, by hand                              | GitHub's Linux runners        |
+| GitHub Actions | `pr-review.yml` (spec review comment)                     | every pull request from this repository       | GitHub's Linux runners        |
 | GitHub Actions | `mobile-fake.yml`, `docs.yml`, `mutation.yml`             | push (docs: when docs change), weekly         | GitHub's Linux runners        |
 | Azure DevOps   | `infrastructure/azure-devops/azure-pipelines.windows.yml` | nightly at 02:00 IST, by hand                 | a self-hosted Windows agent   |
 | Azure DevOps   | `azure-pipelines.yml` (repository root)                   | disabled: needs Azure billing for hosted jobs | Microsoft-hosted Linux        |
