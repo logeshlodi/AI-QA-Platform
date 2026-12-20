@@ -103,8 +103,9 @@ Keycloak (realm aiqa) ─► sign-in for the web app (dashboard-viewer, platform
 
 Each of the fifteen agents answers from rules when no model is set, and with a model it may call only its
 own tools, a few times per run ([ADR 0014](adr/0014-agents-rules-first-on-the-ai-sdk.md)). The MCP
-server (`packages/mcp-server`) offers the same read-only tools to any MCP client, and the web app's
-chat calls them in process; the one tool that writes (quarantining a test) waits for a platform admin
+server (`packages/mcp-server`) offers the same read-only tools to any MCP client, and every other
+agent as a tool that gives a dry run and writes inside the repository only with `approve: true`; the
+web app's chat calls the read-only tools in process; the one tool that writes (quarantining a test) waits for a platform admin
 to approve it ([ADR 0016](adr/0016-chat-over-mcp-with-approval-and-a-stub-model.md)). The web app is
 one Next.js app that only reads data the engines already keep; it has no database of its own
 ([ADR 0015](adr/0015-one-nextjs-app-and-stories-for-components.md)).
