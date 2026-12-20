@@ -291,6 +291,17 @@ pipeline {
       }
     }
 
+    stage('Quality trend') {
+      // Phase 12, I7: each agent's judged score against the night before. A drop of more than 0.5
+      // marks the build unstable, like a score below its gate: a model's bad night is news.
+      when { expression { params.RUN_JUDGE != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
+          aiqa 'agents quality-trend --strict'
+        }
+      }
+    }
+
     stage('Test case to automation evals') {
       when { expression { params.RUN_AUTOMATE != false } }
       steps {

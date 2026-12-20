@@ -195,6 +195,9 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  qualityTrends,
+  qualityDrops,
+  formatQualityTrend,
   formatJudgeTiming,
   compareModels,
   formatModelComparison,
@@ -1762,6 +1765,21 @@ agents
       timeoutMs: env.AGENT_TIMEOUT_MS,
     });
     console.log(opts.json ? JSON.stringify(report, null, 2) : formatSqlChecks(report));
+  });
+
+agents
+  .command('quality-trend')
+  .description(
+    "each agent's judged score over the last nights, with its gate; a drop of more than 0.5 since the night before is flagged",
+  )
+  .option('--max-drop <points>', 'how far a score may fall since the night before', Number, 0.5)
+  .option('--strict', 'exit with code 1 on a drop (the nightlies mark the build unstable)')
+  .action((opts: { maxDrop: number; strict?: boolean }) => {
+    if (!Number.isFinite(opts.maxDrop) || opts.maxDrop < 0)
+      throw new ConfigError('--max-drop takes a number, 0 or more.');
+    const trends = qualityTrends(loadRuns());
+    console.log(formatQualityTrend(trends, opts.maxDrop));
+    if (opts.strict && qualityDrops(trends, opts.maxDrop).length) process.exitCode = 1;
   });
 
 agents

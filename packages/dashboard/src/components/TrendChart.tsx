@@ -11,6 +11,8 @@ export interface TrendChartProps {
   /** Fix the y range, e.g. 0 to 100 for a pass rate. */
   min?: number;
   max?: number;
+  /** A level the values should stay at or above, drawn as a dashed line, e.g. an eval's gate. */
+  gate?: number;
 }
 
 const W = 640;
@@ -32,14 +34,15 @@ function niceTicks(lo: number, hi: number, count = 4): number[] {
  * One metric over recorded runs: a single line on one axis, a crosshair and tooltip on hover or
  * keyboard focus, and the same numbers as a table for screen readers and anyone who prefers it.
  */
-export function TrendChart({ title, unit = '', points, min, max }: TrendChartProps) {
+export function TrendChart({ title, unit = '', points, min, max, gate }: TrendChartProps) {
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
   if (!points.length) return <EmptyState title={`No data for ${title.toLowerCase()} yet`} />;
 
   const values = points.map((p) => p.value);
-  const lo = min ?? Math.min(...values);
-  const hi = max ?? Math.max(...values);
+  const withGate = gate === undefined ? values : [...values, gate];
+  const lo = min ?? Math.min(...withGate);
+  const hi = max ?? Math.max(...withGate);
   const span = hi - lo || 1;
   const innerW = W - PAD.left - PAD.right;
   const innerH = H - PAD.top - PAD.bottom;
@@ -64,7 +67,7 @@ export function TrendChart({ title, unit = '', points, min, max }: TrendChartPro
       <figcaption className="aiqa-chart__title" id={`${id}-title`}>
         {title}
         <span className="aiqa-chart__latest">
-          Latest {fmt(last.value)} ({last.label})
+          Latest {fmt(last.value)} ({last.label}){gate === undefined ? null : `, gate ${fmt(gate)}`}
         </span>
       </figcaption>
       <div className="aiqa-chart__plot">
@@ -97,6 +100,14 @@ export function TrendChart({ title, unit = '', points, min, max }: TrendChartPro
                 {p.label}
               </text>
             ) : null,
+          )}
+          {gate === undefined ? null : (
+            <g>
+              <line className="aiqa-chart__gate" x1={PAD.left} x2={W - PAD.right} y1={y(gate)} y2={y(gate)} />
+              <text className="aiqa-chart__tick" x={W - PAD.right} y={y(gate) - 6} textAnchor="end">
+                gate {fmt(gate)}
+              </text>
+            </g>
           )}
           <path className="aiqa-chart__line" d={path} />
           {points.map((p, i) => (
