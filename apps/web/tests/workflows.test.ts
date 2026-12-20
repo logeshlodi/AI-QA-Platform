@@ -9,6 +9,7 @@ import {
   readStepLog,
   stepRows,
   stepTitle,
+  workflowProgress,
 } from '../src/lib/workflows';
 
 // The read-only loader behind /workflows (Phase 11, Sprint A3): which runs show, how the plan lines
@@ -177,5 +178,22 @@ describe('the run id and the evidence files', () => {
   it('names the orchestrated steps plainly and leaves other kinds as they are', () => {
     expect(stepTitle('execute')).toBe('Run the tests');
     expect(stepTitle('run-specs')).toBe('run-specs');
+  });
+});
+
+describe('workflowProgress', () => {
+  it("is the status and each step's standing, what the live stream compares", () => {
+    write('live', state('live', 'running', [['requirement', 'ok']]));
+    expect(workflowProgress(dir, 'live')).toEqual({
+      status: 'running',
+      steps: [
+        { id: 'requirement', standing: 'ok' },
+        { id: 'plan', standing: 'waiting' },
+        { id: 'generate', standing: 'not-reached' },
+        { id: 'execute', standing: 'not-reached' },
+      ],
+    });
+    expect(workflowProgress(dir, 'missing')).toBeUndefined();
+    expect(workflowProgress(dir, '../escape')).toBeUndefined();
   });
 });

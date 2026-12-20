@@ -11,11 +11,15 @@ of the Phase 5 plan: one app):
   exports keep the filter. Linked from `/kpis`, not in the main navigation.
 - **Orchestrated runs** (`/workflows`, Phase 11 Sprint A3): each `pnpm aiqa orchestrate` run, its nine
   steps from requirement to release note with where each stands, and the evidence the steps wrote
-  (shown as text). Not in the main navigation yet; the command prints the run's link.
+  (shown as text). While a run is going, the page updates as each step finishes (server-sent events
+  from `/workflows/<id>/events`, which reads the run's own files). Not in the main navigation yet; the
+  command prints the run's link.
 - **Automate a test case** (`/automate`, Phase 11 Sprint A4): paste a test case (manual steps,
   Gherkin, CSV, a TestRail or Xray export) and it is read back step by step, the way
   `pnpm aiqa automate` reads it. Nothing is saved: the page offers the paste as a file and the command
-  that generates, runs and reviews the spec on your own machine. Not in the main navigation yet.
+  that generates, runs and reviews the spec on your own machine. Below the box, the cases
+  `aiqa automate` has read on this machine show where each stands (read, mapped, written, running,
+  reviewed), updating live while one is going (`/automate/events`). Not in the main navigation yet.
 - **Chat** (`/chat`): questions answered from the platform's MCP tools, streamed. A change the
   assistant asks for (`quarantine_test`) becomes an approval card; only a `platform-admin` can approve
   it, anyone can refuse it (ADR 0016).

@@ -204,3 +204,11 @@ export function loadWorkflowRun(dir: string, id: string): WorkflowRunView | unde
   if (!state) return undefined;
   return { state, steps: stepRows(state, readStepLog(dir, id)), artifacts: readArtifacts(dir, id) };
 }
+
+/** What the live stream of a run compares: its status and where each step stands. */
+export function workflowProgress(dir: string, id: string) {
+  const state = readState(dir, id);
+  if (!state) return undefined;
+  const steps = stepRows(state, readStepLog(dir, id));
+  return { status: state.status, steps: steps.map((s) => ({ id: s.id, standing: s.standing })) };
+}

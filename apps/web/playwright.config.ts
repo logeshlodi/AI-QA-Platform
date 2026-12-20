@@ -28,6 +28,8 @@ const appEnv = {
   AIQA_WEB_SETTINGS: path.join(DATA, 'web-settings.json'),
   AIQA_WEB_FLAGS: path.join(DATA, 'web-flags.json'),
   AIQA_RUNS_DIR: path.join(DATA, 'runs'),
+  // No aiqa automate requests in the fixture set, so /automate shows the paste box alone.
+  AIQA_AUTOMATE_DIR: path.join(DATA, 'automate'),
   // "Ask the docs" on the seeded keyword-only index (tests/fixtures/seed.ts).
   RAG_ENABLED: 'true',
   AIQA_RAG_INDEX: path.join(DATA, 'rag', 'index.db'),
