@@ -9,6 +9,7 @@
 // Reads GITHUB_TOKEN, GITHUB_REPOSITORY (owner/name), PR_NUMBER and HEAD_SHA from the environment.
 // With no review file (no spec or page object changed), the comment says so.
 import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const MARKER = '<!-- aiqa-pr-review -->';
@@ -56,6 +57,15 @@ export async function findComment({ repo, pr, token, fetch: fetchImpl = fetch })
   return undefined;
 }
 
+/** The review file's path, only when it is a Markdown file inside `root` (the checkout); else undefined. */
+export function reviewFile(arg, root = process.cwd()) {
+  if (!arg) return undefined;
+  const base = path.resolve(root);
+  const full = path.resolve(base, arg);
+  const inside = full.startsWith(base + path.sep);
+  return inside && full.endsWith('.md') ? full : undefined;
+}
+
 /** Edits the review comment, or writes it when there is none; returns what it did. */
 export async function upsertComment({ repo, pr, token, body, fetch: fetchImpl = fetch }) {
   if (!/^[A-Za-z0-9][\w-]*\/[A-Za-z0-9_][\w.-]*$/.test(repo ?? ''))
@@ -75,7 +85,8 @@ export async function upsertComment({ repo, pr, token, body, fetch: fetchImpl = 
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const file = process.argv[2];
+  const file = reviewFile(process.argv[2]);
+  if (process.argv[2] && !file) console.error('The review file must be a .md file inside the checkout.');
   const markdown = file && existsSync(file) ? readFileSync(file, 'utf8') : undefined;
   const { GITHUB_TOKEN, GITHUB_REPOSITORY, PR_NUMBER, HEAD_SHA } = process.env;
   upsertComment({
@@ -84,7 +95,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     token: GITHUB_TOKEN,
     body: commentBody(markdown, HEAD_SHA),
   }).then(
-    (r) => console.log(`review comment ${r.action} (${r.id})`),
+    (r) => console.log(`review comment ${r.action} (${Number(r.id)})`),
     (error) => {
       console.error(error.message);
       process.exitCode = 1;
