@@ -2,13 +2,15 @@
 // reviewed, its evidence pack is written beside the test case under .aiqa/automate/<id>/, which the
 // agents may write without asking (ADR 0014). Approval is a separate command a person runs after
 // reading the pack: it writes the spec as a patch and, unless asked not to, commits it on a new local
-// branch. Pushing and opening the pull request stay with the person, as with the healer's branches.
+// branch. Pushing and opening the pull request stay with the person, as with the healer's branches,
+// unless they ask for --pr --send (Phase 12, I8), which pushes the branch and opens it on github.com.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { approvalVerdict, type EvidencePack, formatEvidencePack } from '@aiqa/ai-agents';
+import { formatDryRun, GitHubPulls, githubRepoOf } from '@aiqa/integrations';
 import { slug } from './heal-branch';
 
 /** What approval reads back from evidence.json: enough to decide, and to know the spec is unchanged. */
@@ -90,6 +92,8 @@ const git = (cwd: string, args: string[]) =>
 export interface Approval {
   patchFile: string;
   descriptionFile: string;
+  /** The commit subject, which is also the pull request's title. */
+  subject: string;
   /** The local branch the spec was committed on, when one was made. */
   branch?: string;
 }
@@ -118,7 +122,7 @@ export function approveAutomation(repoRoot: string, folder: string, options: { b
     `is .aiqa/automate/${record.id}/evidence.md.`,
   ].join('\n');
   fs.writeFileSync(descriptionFile, `# ${subject}\n\n${body}\n`);
-  if (!options.branch) return { patchFile, descriptionFile };
+  if (!options.branch) return { patchFile, descriptionFile, subject };
 
   const target = path.join(repoRoot, record.file);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -131,7 +135,7 @@ export function approveAutomation(repoRoot: string, folder: string, options: { b
       throw new Error(`${record.file} already exists: approve would overwrite it, so nothing was committed.`);
     throw error;
   }
-  const branch = `automate/${slug(record.id)}`;
+  const branch = approvalBranch(record.id);
   try {
     git(repoRoot, ['switch', '-c', branch]);
   } catch (error) {
@@ -142,5 +146,78 @@ export function approveAutomation(repoRoot: string, folder: string, options: { b
   // Only the new spec is added, so nothing else in the working tree is swept into the commit.
   git(repoRoot, ['add', '--', record.file]);
   git(repoRoot, ['commit', '-m', subject, '-m', body]);
-  return { patchFile, descriptionFile, branch };
+  return { patchFile, descriptionFile, subject, branch };
+}
+
+/** The local branch an approved case is committed on. */
+export const approvalBranch = (id: string) => `automate/${slug(id)}`;
+
+export interface PullRequestOptions {
+  base: string;
+  /** Push the branch and open the pull request; without it both are printed, and nothing is done. */
+  send: boolean;
+  token?: string;
+  /** For tests: stand-ins for git push and fetch. */
+  push?: (branch: string) => void;
+  fetch?: typeof fetch;
+}
+
+export interface PullRequestResult {
+  /** What was done, or would be done, line by line, for the person to read. */
+  lines: string[];
+  url?: string;
+}
+
+/**
+ * `aiqa automate-approve <id> --pr` (Phase 12, I8; off by default): after approval made the branch,
+ * pushes it to origin and opens a pull request on github.com with the evidence pack as its body.
+ * Without `send` it pushes nothing and prints the push and the request instead.
+ */
+export async function openApprovalPullRequest(
+  repoRoot: string,
+  folder: string,
+  approval: Pick<Approval, 'subject' | 'branch'> & { branch: string },
+  options: PullRequestOptions,
+): Promise<PullRequestResult> {
+  const target = githubRepoOf(git(repoRoot, ['remote', 'get-url', 'origin']));
+  const evidence = path.join(folder, 'evidence.md');
+  const body = fs.existsSync(evidence)
+    ? fs.readFileSync(evidence, 'utf8')
+    : fs.readFileSync(path.join(folder, 'approved.md'), 'utf8');
+  // Checked before the push, so a missing token stops before anything leaves the machine.
+  const pulls = new GitHubPulls(options.token, { send: options.send, fetch: options.fetch });
+  const push = `git push -u origin ${approval.branch}`;
+  if (!options.send) {
+    const planned = await pulls.open({
+      ...target,
+      head: approval.branch,
+      base: options.base,
+      title: approval.subject,
+      body,
+    });
+    const request = planned.sent ? undefined : planned.request;
+    return {
+      lines: [
+        `Dry run: nothing pushed and no pull request opened (add --send to do both).`,
+        `Would run: ${push}`,
+        ...(request ? ['', formatDryRun(request).split('\n').slice(1).join('\n')] : []),
+      ],
+    };
+  }
+  (options.push ?? ((b) => git(repoRoot, ['push', '-u', 'origin', b])))(approval.branch);
+  const opened = await pulls.open({
+    ...target,
+    head: approval.branch,
+    base: options.base,
+    title: approval.subject,
+    body,
+  });
+  if (!opened.sent) throw new Error('The pull request was not sent.');
+  return {
+    lines: [
+      `Pushed ${approval.branch} to origin.`,
+      `Opened pull request #${opened.data.number}: ${opened.data.html_url}`,
+    ],
+    url: opened.data.html_url,
+  };
 }

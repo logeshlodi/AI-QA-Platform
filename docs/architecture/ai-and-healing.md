@@ -310,9 +310,16 @@ After that, every spec that passed its checks is reviewed and an evidence pack i
   `approved.md` (the pull-request text), then commits the spec alone on a new local `automate/<id>`
   branch. It refuses a spec edited by hand after its review, and a file already at the spec's place.
   Pushing and the pull request stay with the person; `--patch-only` writes no branch.
+- **Or approval opens the pull request (Phase 12, off by default):** `--pr` pushes the branch to
+  `origin` and opens a pull request on github.com with the evidence pack as its body, using
+  `GITHUB_TOKEN` (`@aiqa/integrations`' `GitHubPulls`). Without `--send` it is a dry run: it makes no
+  branch, pushes nothing and prints the push and the request, the token masked. `--base` names the
+  branch it goes into (main).
 
 ```bash
 npx pnpm aiqa automate-approve SD-101
+npx pnpm aiqa automate-approve SD-101 --pr          # what --send would push and open
+npx pnpm aiqa automate-approve SD-101 --pr --send   # push automate/sd-101 and open the pull request
 ```
 
 In the web app, **Automate a test case** (`/automate`) is the paste box for people who would rather not

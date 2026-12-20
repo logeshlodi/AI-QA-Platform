@@ -14,7 +14,12 @@ import {
   readTestCases,
   reviewGeneratedSpec,
 } from '@aiqa/ai-agents';
-import { approveAutomation, readForApproval, writeEvidence } from '../src/commands/automate-approve';
+import {
+  approveAutomation,
+  openApprovalPullRequest,
+  readForApproval,
+  writeEvidence,
+} from '../src/commands/automate-approve';
 
 const CASE = readTestCases(`Title: Add a backpack to the cart
 ID: SD-101
@@ -143,5 +148,83 @@ describe('the evidence pack and approval', { timeout: 30_000 }, () => {
   it('names the command to run when there is no reviewed spec', () => {
     const folder = path.join(repo(), '.aiqa/automate/NOPE');
     expect(() => readForApproval(folder)).toThrow('There is no reviewed spec for NOPE');
+  });
+
+  it('--pr without --send pushes nothing and prints the push and the request, token masked', async () => {
+    const dir = repo();
+    git(dir, 'remote', 'add', 'origin', 'git@github.com:someone/shop-tests.git');
+    const { folder } = await reviewedCase(dir, passed);
+    const approval = approveAutomation(dir, folder, { branch: false });
+    const pushed: string[] = [];
+    const pr = await openApprovalPullRequest(
+      dir,
+      folder,
+      { subject: approval.subject, branch: 'automate/sd-101' },
+      { base: 'main', send: false, token: 'test-only-github-token', push: (b) => pushed.push(b) },
+    );
+    expect(pushed).toEqual([]);
+    const text = pr.lines.join('\n');
+    expect(text).toContain('Would run: git push -u origin automate/sd-101');
+    expect(text).toContain('POST https://api.github.com/repos/someone/shop-tests/pulls');
+    expect(text).toContain('"head": "automate/sd-101"');
+    expect(text).toContain('# Evidence for SD-101');
+    expect(text).not.toContain('test-only-github-token');
+    expect(pr.url).toBeUndefined();
+  });
+
+  it('--pr --send pushes the branch, then opens the pull request with the evidence pack', async () => {
+    const dir = repo();
+    git(dir, 'remote', 'add', 'origin', 'https://github.com/someone/shop-tests.git');
+    const { folder } = await reviewedCase(dir, passed);
+    const approval = approveAutomation(dir, folder, { branch: true });
+    const order: string[] = [];
+    const sent: { url: string; init: RequestInit }[] = [];
+    const fakeFetch = (async (url: URL, init: RequestInit) => {
+      order.push('open');
+      sent.push({ url: url.toString(), init });
+      return new Response(
+        JSON.stringify({ number: 7, html_url: 'https://github.com/someone/shop-tests/pull/7' }),
+        {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        },
+      );
+    }) as unknown as typeof fetch;
+    const pr = await openApprovalPullRequest(
+      dir,
+      folder,
+      { subject: approval.subject, branch: approval.branch! },
+      {
+        base: 'main',
+        send: true,
+        token: 'test-only-github-token',
+        push: () => order.push('push'),
+        fetch: fakeFetch,
+      },
+    );
+    expect(order).toEqual(['push', 'open']);
+    expect(pr.url).toBe('https://github.com/someone/shop-tests/pull/7');
+    const body = JSON.parse(sent[0]!.init.body as string);
+    expect(body).toMatchObject({ title: approval.subject, head: 'automate/sd-101', base: 'main' });
+    expect(body.body).toContain('# Evidence for SD-101');
+    expect((sent[0]!.init.headers as Record<string, string>).authorization).toBe(
+      'Bearer test-only-github-token',
+    );
+  });
+
+  it('--pr --send without GITHUB_TOKEN stops before pushing', async () => {
+    const dir = repo();
+    git(dir, 'remote', 'add', 'origin', 'https://github.com/someone/shop-tests.git');
+    const { folder } = await reviewedCase(dir, passed);
+    const pushed: string[] = [];
+    await expect(
+      openApprovalPullRequest(
+        dir,
+        folder,
+        { subject: 'x', branch: 'automate/sd-101' },
+        { base: 'main', send: true, push: (b) => pushed.push(b) },
+      ),
+    ).rejects.toThrow(/needs GITHUB_TOKEN/);
+    expect(pushed).toEqual([]);
   });
 });

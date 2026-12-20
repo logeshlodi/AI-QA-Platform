@@ -5,7 +5,16 @@ import { ConfigError, loadEnv, type Env } from '@aiqa/shared';
  * on only when all of its variables are set; half a configuration is an error that names what is
  * missing, so a typo does not quietly turn an integration off.
  */
-export const INTEGRATIONS = ['jira', 'azure-boards', 'testrail', 'xray', 'zephyr', 'slack', 'teams'] as const;
+export const INTEGRATIONS = [
+  'jira',
+  'azure-boards',
+  'testrail',
+  'xray',
+  'zephyr',
+  'slack',
+  'teams',
+  'github',
+] as const;
 export type IntegrationName = (typeof INTEGRATIONS)[number];
 
 export interface ServiceSettings {
