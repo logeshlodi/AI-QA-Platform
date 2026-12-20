@@ -46,10 +46,34 @@ export interface SqlCheckReport {
 // ---------------------------------------------------------------------------------------------------
 // The read-only rule
 
-const WRITE_WORDS =
-  /\b(insert|update|delete|merge|upsert|drop|alter|create|truncate|grant|revoke|copy|call|do|lock|vacuum|analyze|cluster|reindex|refresh|comment|security|set|reset|discard|listen|notify|prepare|execute|begin|commit|rollback|savepoint|into)\b/i;
-const SIDE_EFFECT_FUNCTIONS =
-  /\b(pg_sleep\w*|pg_terminate_backend|pg_cancel_backend|pg_reload_conf|pg_rotate_logfile|set_config|nextval|setval|lo_\w+|dblink\w*|pg_read_\w+|pg_ls_\w+|pg_stat_file|pg_advisory\w*|txid_\w+|pg_notify|query_to_xml|pg_logical\w*|pg_create\w*|pg_drop\w*|pg_switch_wal)\s*\(/i;
+const WRITE_WORDS = new Set(
+  (
+    'insert update delete merge upsert drop alter create truncate grant revoke copy call do lock vacuum ' +
+    'analyze cluster reindex refresh comment security set reset discard listen notify prepare execute ' +
+    'begin commit rollback savepoint into'
+  ).split(' '),
+);
+const SIDE_EFFECT_NAMES = new Set(
+  (
+    'pg_terminate_backend pg_cancel_backend pg_reload_conf pg_rotate_logfile set_config nextval setval ' +
+    'pg_stat_file pg_notify query_to_xml pg_switch_wal'
+  ).split(' '),
+);
+const SIDE_EFFECT_PREFIXES = [
+  'pg_sleep',
+  'lo_',
+  'dblink',
+  'pg_read_',
+  'pg_ls_',
+  'pg_advisory',
+  'txid_',
+  'pg_logical',
+  'pg_create',
+  'pg_drop',
+];
+
+const isSideEffect = (name: string) =>
+  SIDE_EFFECT_NAMES.has(name) || SIDE_EFFECT_PREFIXES.some((p) => name.startsWith(p));
 
 /** The query with its string literals, quoted names and comments blanked, so only its code is checked. */
 function codeOf(sql: string): string {
@@ -72,12 +96,13 @@ export function readOnlyProblem(sql: string): string | undefined {
   if (!code) return 'empty';
   if (code.includes(';')) return 'more than one statement';
   if (!/^select\b/i.test(code)) return 'does not start with SELECT';
-  const word = WRITE_WORDS.exec(code);
-  if (word) return `uses ${word[1]!.toUpperCase()}`;
+  const words = code.toLowerCase().match(/[a-z_][a-z0-9_$]*/g) ?? [];
+  const word = words.find((w) => WRITE_WORDS.has(w));
+  if (word) return `uses ${word.toUpperCase()}`;
   if (/\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b/i.test(code))
     return 'locks rows (FOR UPDATE/SHARE)';
-  const fn = SIDE_EFFECT_FUNCTIONS.exec(code);
-  if (fn) return `calls ${fn[1]}()`;
+  for (const call of code.toLowerCase().matchAll(/([a-z_][a-z0-9_]*) ?\(/g))
+    if (isSideEffect(call[1]!)) return `calls ${call[1]}()`;
   return undefined;
 }
 
@@ -91,18 +116,21 @@ export function readOnlyProblem(sql: string): string | undefined {
 function createTables(text: string): { name: string; body: string; statement: string }[] {
   const lines = text.split('\n');
   const out: { name: string; body: string; statement: string }[] = [];
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  while (i < lines.length) {
     const head = /create table (?:if not exists )?(\w+) ?\(/i.exec(lines[i]!.replace(/\s+/g, ' '));
-    if (!head) continue;
-    const close = lines.findIndex((l, j) => j > i && l.trim() === ');');
-    if (close < 0) break;
+    const close = head ? lines.findIndex((l, j) => j > i && l.trim() === ');') : -1;
+    if (!head || close < 0) {
+      i++;
+      continue;
+    }
     const statement = [lines[i]!.slice(lines[i]!.search(/create/i)), ...lines.slice(i + 1, close + 1)];
     out.push({
       name: head[1]!,
       body: lines.slice(i + 1, close).join('\n'),
       statement: statement.join('\n').trim(),
     });
-    i = close;
+    i = close + 1;
   }
   return out;
 }
@@ -210,7 +238,7 @@ function valueOf(token: string, args?: (SqlValue | undefined)[]): { value?: SqlV
   if (/^(true|false)$/i.test(t)) return { value: t.toLowerCase() === 'true' };
   if (/^null$/i.test(t)) return { value: null };
   const q = /^'((?:[^']|'')*)'$/.exec(t);
-  if (q) return { value: q[1]!.replace(/''/g, "'") };
+  if (q) return { value: q[1]!.replaceAll("''", "'") };
   return {};
 }
 
@@ -219,98 +247,187 @@ const sqlSplit = (s: string) =>
     x.replaceAll('\u0000', ','),
   );
 
+/** The index of the ")" that closes the "(" at `open`, skipping quoted text; -1 when there is none. */
+function closingParen(src: string, open: number): number {
+  let depth = 0;
+  let quote: string | undefined;
+  for (let i = open; i < src.length; i++) {
+    const ch = src[i]!;
+    if (quote) {
+      if (ch === quote) quote = undefined;
+    } else if (ch === "'" || ch === '"') quote = ch;
+    else if (ch === '(') depth++;
+    else if (ch === ')' && --depth === 0) return i;
+  }
+  return -1;
+}
+
+/** "col = value" as its two sides, or undefined. */
+function assignment(text: string): { column: string; value: string } | undefined {
+  const eq = text.indexOf('=');
+  if (eq < 0) return undefined;
+  const column = text.slice(0, eq).trim();
+  const value = text.slice(eq + 1).trim();
+  return /^\w+$/.test(column) && value ? { column, value } : undefined;
+}
+
+/** The parts of a single-row write, read with plain string steps (the SQL has single spaces). */
+type ParsedWrite =
+  | { kind: 'insert'; table: string; columns?: string[]; values: string }
+  | { kind: 'update'; table: string; sets: string; whereColumn: string; whereValue: string }
+  | { kind: 'delete'; table: string; whereColumn: string; whereValue: string };
+
+function parseWhere(text: string): { whereColumn: string; whereValue: string } | undefined {
+  const a = assignment(text);
+  return a && !a.value.includes(' ') ? { whereColumn: a.column, whereValue: a.value } : undefined;
+}
+
+export function parseWrite(sql: string): ParsedWrite | undefined {
+  const insert = /^insert into (\w+) ?/i.exec(sql);
+  if (insert) {
+    let rest = sql.slice(insert[0].length);
+    let columns: string[] | undefined;
+    if (rest.startsWith('(')) {
+      const close = rest.indexOf(')');
+      if (close < 0) return undefined;
+      columns = rest
+        .slice(1, close)
+        .split(',')
+        .map((c) => c.trim().toLowerCase());
+      rest = rest.slice(close + 1).trimStart();
+    }
+    if (!/^values ?\(/i.test(rest)) return undefined;
+    const open = rest.indexOf('(');
+    const close = closingParen(rest, open);
+    const after =
+      close < 0
+        ? ''
+        : rest
+            .slice(close + 1)
+            .trim()
+            .toLowerCase();
+    if (close < 0 || (after && !after.startsWith('on conflict'))) return undefined;
+    return {
+      kind: 'insert',
+      table: insert[1]!,
+      ...(columns ? { columns } : {}),
+      values: rest.slice(open + 1, close),
+    };
+  }
+  const update = /^update (\w+) set /i.exec(sql);
+  if (update) {
+    const rest = sql.slice(update[0].length);
+    const at = rest.toLowerCase().lastIndexOf(' where ');
+    const where = at < 0 ? undefined : parseWhere(rest.slice(at + 7));
+    return where ? { kind: 'update', table: update[1]!, sets: rest.slice(0, at), ...where } : undefined;
+  }
+  const del = /^delete from (\w+) where /i.exec(sql);
+  const where = del ? parseWhere(sql.slice(del[0].length)) : undefined;
+  return del && where ? { kind: 'delete', table: del[1]!, ...where } : undefined;
+}
+
+type Built = { check: Omit<SqlCheck, 'id'> } | { reason: string };
+
+function insertCheck(
+  p: Extract<ParsedWrite, { kind: 'insert' }>,
+  w: Write,
+  known: Map<string, string[]>,
+): Built {
+  const table = p.table.toLowerCase();
+  if (!known.has(table)) return { reason: `${table} is not a table of the service` };
+  const parts = sqlSplit(p.values);
+  // With no column list, the values are in the table's own column order.
+  const cols = p.columns ?? (known.get(table) ?? []).slice(0, parts.length);
+  const vals = parts.map((v) => valueOf(v, w.args));
+  if (vals.length !== cols.length || vals.some((v) => v.value === undefined))
+    return { reason: 'a value is only known at run time' };
+  const key = keyColumn(table, cols, known);
+  if (!key) return { reason: 'no column names one row' };
+  const row = Object.fromEntries(cols.map((c, i) => [c, vals[i]!.value!]));
+  return {
+    check: {
+      table,
+      sql: `SELECT ${cols.join(', ')} FROM ${table} WHERE ${key} = $1`,
+      params: [{ name: key, value: row[key]! }],
+      expect: { rows: [row] },
+      why: `the row line ${w.line} inserts into ${table}, right after it`,
+      line: w.line,
+      source: 'rules',
+    },
+  };
+}
+
+function updateCheck(
+  p: Extract<ParsedWrite, { kind: 'update' }>,
+  w: Write,
+  known: Map<string, string[]>,
+): Built {
+  const table = p.table.toLowerCase();
+  const sets = sqlSplit(p.sets).map(assignment);
+  const where = valueOf(p.whereValue, w.args);
+  if (!known.has(table) || sets.some((a) => !a) || where.value === undefined)
+    return { reason: 'its new values or its row are only known at run time' };
+  const row: Record<string, SqlValue> = {};
+  for (const a of sets) {
+    const v = valueOf(a!.value, w.args);
+    if (v.value === undefined)
+      return { reason: 'a new value is computed (stock + 1), so only the test knows it' };
+    row[a!.column.toLowerCase()] = v.value;
+  }
+  const column = p.whereColumn.toLowerCase();
+  return {
+    check: {
+      table,
+      sql: `SELECT ${Object.keys(row).join(', ')} FROM ${table} WHERE ${column} = $1`,
+      params: [{ name: column, value: where.value }],
+      expect: { rows: [row] },
+      why: `the update on line ${w.line}, right after it`,
+      line: w.line,
+      source: 'rules',
+    },
+  };
+}
+
+function deleteCheck(
+  p: Extract<ParsedWrite, { kind: 'delete' }>,
+  w: Write,
+  known: Map<string, string[]>,
+): Built {
+  const table = p.table.toLowerCase();
+  const where = valueOf(p.whereValue, w.args);
+  if (!known.has(table) || where.value === undefined)
+    return { reason: 'the row it deletes is only known at run time' };
+  const column = p.whereColumn.toLowerCase();
+  return {
+    check: {
+      table,
+      sql: `SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`,
+      params: [{ name: column, value: where.value }],
+      expect: { count: 0 },
+      why: `the row line ${w.line} deletes is gone`,
+      line: w.line,
+      source: 'rules',
+    },
+  };
+}
+
+function checkFor(w: Write, known: Map<string, string[]>): Built {
+  const p = parseWrite(w.sql);
+  if (p?.kind === 'insert') return insertCheck(p, w, known);
+  if (p?.kind === 'update') return updateCheck(p, w, known);
+  if (p?.kind === 'delete') return deleteCheck(p, w, known);
+  return { reason: 'a write the rules do not read (several rows, a subquery or a computed WHERE)' };
+}
+
 /** The rules' checks for the writes they can read. */
 export function rulesSqlChecks(text: string, schema: string): Pick<SqlCheckReport, 'checks' | 'unread'> {
   const known = tablesOf(schema);
   const { writes, unread } = findWrites(text);
   const checks: SqlCheck[] = [];
-  const skip = (w: Write, reason: string) => unread.push({ line: w.line, sql: w.sql, reason });
   for (const w of writes) {
-    const insert =
-      /^insert\s+into\s+(\w+)\s*(?:\(([^)]+)\)\s*)?values\s*\((.+)\)\s*(?:on\s+conflict[\s\S]*)?$/i.exec(
-        w.sql,
-      );
-    const update = /^update\s+(\w+)\s+set\s+(.+?)\s+where\s+(\w+)\s*=\s*(\S+)\s*$/i.exec(w.sql);
-    const del = /^delete\s+from\s+(\w+)\s+where\s+(\w+)\s*=\s*(\S+)\s*$/i.exec(w.sql);
-    if (insert) {
-      const table = insert[1]!.toLowerCase();
-      if (!known.has(table)) {
-        skip(w, `${table} is not a table of the service`);
-        continue;
-      }
-      // With no column list, the values are in the table's own column order.
-      const cols = insert[2]
-        ? insert[2].split(',').map((c) => c.trim().toLowerCase())
-        : (known.get(table) ?? []).slice(0, sqlSplit(insert[3]!).length);
-      const vals = sqlSplit(insert[3]!).map((v) => valueOf(v, w.args));
-      if (vals.length !== cols.length || vals.some((v) => v.value === undefined)) {
-        skip(w, 'a value is only known at run time');
-        continue;
-      }
-      const key = keyColumn(table, cols, known);
-      if (!key) {
-        skip(w, 'no column names one row');
-        continue;
-      }
-      const row = Object.fromEntries(cols.map((c, i) => [c, vals[i]!.value!]));
-      checks.push({
-        id: `${table}-${checks.length + 1}`,
-        table,
-        sql: `SELECT ${cols.join(', ')} FROM ${table} WHERE ${key} = $1`,
-        params: [{ name: key, value: row[key]! }],
-        expect: { rows: [row] },
-        why: `the row line ${w.line} inserts into ${table}, right after it`,
-        line: w.line,
-        source: 'rules',
-      });
-    } else if (update) {
-      const table = update[1]!.toLowerCase();
-      const sets = sqlSplit(update[2]!).map((s) => /^(\w+)\s*=\s*(.+)$/.exec(s));
-      const where = valueOf(update[4]!, w.args);
-      if (!known.has(table) || sets.some((s) => !s) || where.value === undefined) {
-        skip(w, 'its new values or its row are only known at run time');
-        continue;
-      }
-      const row: Record<string, SqlValue> = {};
-      let readable = true;
-      for (const s of sets) {
-        const v = valueOf(s![2]!, w.args);
-        if (v.value === undefined) readable = false;
-        else row[s![1]!.toLowerCase()] = v.value;
-      }
-      if (!readable) {
-        skip(w, 'a new value is computed (stock + 1), so only the test knows it');
-        continue;
-      }
-      const cols = Object.keys(row);
-      checks.push({
-        id: `${table}-${checks.length + 1}`,
-        table,
-        sql: `SELECT ${cols.join(', ')} FROM ${table} WHERE ${update[3]!.toLowerCase()} = $1`,
-        params: [{ name: update[3]!.toLowerCase(), value: where.value }],
-        expect: { rows: [row] },
-        why: `the update on line ${w.line}, right after it`,
-        line: w.line,
-        source: 'rules',
-      });
-    } else if (del) {
-      const table = del[1]!.toLowerCase();
-      const where = valueOf(del[3]!, w.args);
-      if (!known.has(table) || where.value === undefined) {
-        skip(w, 'the row it deletes is only known at run time');
-        continue;
-      }
-      checks.push({
-        id: `${table}-${checks.length + 1}`,
-        table,
-        sql: `SELECT count(*)::int AS n FROM ${table} WHERE ${del[2]!.toLowerCase()} = $1`,
-        params: [{ name: del[2]!.toLowerCase(), value: where.value }],
-        expect: { count: 0 },
-        why: `the row line ${w.line} deletes is gone`,
-        line: w.line,
-        source: 'rules',
-      });
-    } else skip(w, 'a write the rules do not read (several rows, a subquery or a computed WHERE)');
+    const built = checkFor(w, known);
+    if ('reason' in built) unread.push({ line: w.line, sql: w.sql, reason: built.reason });
+    else checks.push({ id: `${built.check.table}-${checks.length + 1}`, ...built.check });
   }
   unread.sort((a, b) => a.line - b.line);
   return { checks, unread };
@@ -349,7 +466,7 @@ export function modelCheckProblem(
   if (ro) return ro;
   const table = check.table.toLowerCase();
   if (!known.has(table)) return `${check.table} is not a table of the service`;
-  if (!new RegExp(`\\b${table}\\b`, 'i').test(check.sql)) return `does not read ${check.table}`;
+  if (!new RegExp(String.raw`\b${table}\b`, 'i').test(check.sql)) return `does not read ${check.table}`;
   const placeholders = new Set(codeOf(check.sql).match(/\$\d+/g) ?? []);
   if (placeholders.size !== check.params.length)
     return `${placeholders.size} placeholders for ${check.params.length} params`;
@@ -423,7 +540,8 @@ export interface SqlCheckResult {
   rows: Record<string, unknown>[];
 }
 
-const same = (a: unknown, b: SqlValue) => (a === null || b === null ? a === b : String(a) === String(b));
+const asText = (v: unknown) => (typeof v === 'object' ? JSON.stringify(v) : String(v));
+const same = (a: unknown, b: SqlValue) => (a === null || b === null ? a === b : asText(a) === String(b));
 
 /**
  * Runs one check in a read-only transaction that is always rolled back, with a statement timeout.
@@ -476,19 +594,24 @@ export async function runSqlCheck(
   return { id: check.id, ok: true, rows };
 }
 
+const modelNote = (report: SqlCheckReport) =>
+  report.source === 'model' ? 'used' : `off (${report.reason ?? 'rules only'})`;
+
+const paramNote = (p: SqlParam, i: number) => {
+  const value = p.value === undefined ? ' (from the test at run time)' : ' = ' + JSON.stringify(p.value);
+  return `$${i + 1} ${p.name}${value}`;
+};
+
 /** The report as Markdown: each check with its query, its parameters and what it expects. */
 export function formatSqlChecks(report: SqlCheckReport): string {
   const out = [
     `# SQL checks for ${report.file}`,
     '',
-    `${report.checks.length} check(s); model: ${report.source === 'model' ? 'used' : `off (${report.reason ?? 'rules only'})`}.`,
+    `${report.checks.length} check(s); model: ${modelNote(report)}.`,
   ];
   for (const c of report.checks) {
     out.push('', `## ${c.id} (${c.source}): ${c.why}`, '', '```sql', c.sql, '```');
-    if (c.params.length)
-      out.push(
-        `Parameters: ${c.params.map((p, i) => `$${i + 1} ${p.name}${p.value === undefined ? ' (from the test at run time)' : ` = ${JSON.stringify(p.value)}`}`).join(', ')}`,
-      );
+    if (c.params.length) out.push(`Parameters: ${c.params.map(paramNote).join(', ')}`);
     out.push(
       c.expect.count !== undefined
         ? `Expects ${c.expect.count} row(s).`
