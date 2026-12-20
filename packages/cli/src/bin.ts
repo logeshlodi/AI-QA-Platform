@@ -148,8 +148,6 @@ import {
   openApprovalPullRequest,
   writeEvidence,
 } from './commands/automate-approve';
-import { chromiumRunner } from './commands/automate-run';
-import { approveAutomation, writeEvidence } from './commands/automate-approve';
 import { browserRunner, chromiumRunner } from './commands/automate-run';
 import { runReleaseCheck } from './commands/release';
 import { spawnSync } from 'node:child_process';
