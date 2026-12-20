@@ -195,6 +195,10 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  evalPromptVersion,
+  promptScores,
+  promptRegression,
+  formatPromptRegression,
   fileKind,
   formatReviewMarkdown,
   readImpactMap,
@@ -1082,7 +1086,11 @@ agents
           project,
           status: ok ? 'passed' : 'failed',
           durationMs: Date.now() - began,
-          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
+          metrics: {
+            accuracy_pct: Math.round(accuracy * 1000) / 10,
+            // The prompt version this score was measured with, for aiqa agents prompt-regression.
+            ...(evalPromptVersion(name) === undefined ? {} : { prompt_version: evalPromptVersion(name)! }),
+          },
         });
         return { total, correct, gate, ...(attempts === undefined ? {} : { attempts }) };
       };
@@ -1728,6 +1736,29 @@ agents
       timeoutMs: env.AGENT_TIMEOUT_MS,
     });
     console.log(opts.json ? JSON.stringify(report, null, 2) : formatSqlChecks(report));
+  });
+
+agents
+  .command('prompt-regression')
+  .description(
+    "each agent's score on its current prompt version against the last score of the version before, from the run history",
+  )
+  .option('--suite <name>', 'the suite the evals are recorded in', 'agents')
+  .option('--max-drop <points>', 'points a new version may lose before it counts as a regression', Number, 5)
+  .option('--strict', 'exit with code 1 when a prompt regressed (the nightly, once PROMPT_REGRESSION=true)')
+  .option('--out <file>', 'also write the table to this file, inside the repository')
+  .action((opts: { suite: string; maxDrop: number; strict?: boolean; out?: string }) => {
+    if (!Number.isFinite(opts.maxDrop) || opts.maxDrop < 0)
+      throw new ConfigError('--max-drop takes a number of points, 0 or more.');
+    const rows = promptRegression(promptScores(loadRuns(), opts.suite), opts.maxDrop);
+    const table = formatPromptRegression(rows, opts.maxDrop);
+    console.log(table);
+    if (opts.out) {
+      const out = insideDir(REPO_ROOT, opts.out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `${table}\n`);
+    }
+    if (opts.strict && rows.some((r) => r.verdict === 'regressed')) process.exitCode = 1;
   });
 
 agents
