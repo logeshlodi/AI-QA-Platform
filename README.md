@@ -378,7 +378,9 @@ npx pnpm mcp                                     # the platform's MCP server on 
 
 Agents answer from rules when no model is configured. Set `AI_ENABLED=true` for the local Ollama model,
 or `AGENT_PROVIDER=openai-compatible` with `AGENT_BASE_URL`, `AGENT_MODEL` and `AGENT_API_KEY` in `.env`
-for a hosted one. Claude Code picks up the MCP server from `.mcp.json` as `aiqa`.
+for a hosted one, or `AGENT_PROVIDER=openai`, `azure-openai`, `anthropic` or `gemini` with `AGENT_MODEL`
+and that vendor's key (see `.env.example`). OpenRouter, Groq, Hugging Face, DeepSeek and Qwen work the same
+way; [docs/models.md](docs/models.md) lists which part uses which model and how to change it. Claude Code picks up the MCP server from `.mcp.json` as `aiqa`.
 
 ## Web app
 

@@ -2,6 +2,8 @@ export * from './tools';
 export * from './log';
 export * from './memory';
 export * from './model';
+export * from './providers/hosted';
+export * from './providers/prices';
 export * from './answer-cache';
 export * from './runtime';
 export * from './eval';

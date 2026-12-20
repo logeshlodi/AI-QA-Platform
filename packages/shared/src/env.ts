@@ -22,8 +22,49 @@ export const envSchema = z.object({
   // Generous by default: the first call loads the model into memory, which is slow on a CPU.
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
   // Agents (packages/ai-agents). "auto" = Ollama when AI_ENABLED, otherwise rules only.
-  // "openai-compatible" reaches any hosted or local server that speaks the OpenAI chat API.
-  AGENT_PROVIDER: z.enum(['auto', 'off', 'ollama', 'openai-compatible']).default('auto'),
+  // "openai-compatible" reaches any hosted or local server that speaks the OpenAI chat API. openai,
+  // azure-openai, anthropic, gemini, openrouter, groq, huggingface, deepseek and qwen are the hosted providers (Phase 12, I6): each needs its own key
+  // below and AGENT_MODEL, and is never chosen by "auto". CI never sets one.
+  AGENT_PROVIDER: z
+    .enum([
+      'auto',
+      'off',
+      'ollama',
+      'openai-compatible',
+      'openai',
+      'azure-openai',
+      'anthropic',
+      'gemini',
+      'openrouter',
+      'groq',
+      'huggingface',
+      'deepseek',
+      'qwen',
+    ])
+    .default('auto'),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  // Azure OpenAI: the resource's endpoint (https://<resource>.openai.azure.com) and its key; AGENT_MODEL
+  // is the deployment's name.
+  AZURE_OPENAI_ENDPOINT: z.url().optional(),
+  AZURE_OPENAI_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  GROQ_API_KEY: z.string().min(1).optional(),
+  // Hugging Face Inference Providers (a user access token with the inference permission).
+  HF_TOKEN: z.string().min(1).optional(),
+  DEEPSEEK_API_KEY: z.string().min(1).optional(),
+  // Qwen through Alibaba Cloud Model Studio: the key and the region's compatible-mode URL, which holds
+  // the workspace id (https://<workspace>.<region>.maas.aliyuncs.com/compatible-mode/v1).
+  DASHSCOPE_API_KEY: z.string().min(1).optional(),
+  DASHSCOPE_BASE_URL: z.url().optional(),
+  // How long one request to a hosted provider may take before it is cut off (and retried).
+  AGENT_REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(120_000),
+  // The price of a model the price list does not have, in USD per million tokens: "input,output".
+  AGENT_PRICE_PER_MTOK: z
+    .string()
+    .regex(/^\d+(?:\.\d+)?,\d+(?:\.\d+)?$/, 'two numbers, input and output: 2.5,10')
+    .optional(),
   AGENT_MODEL: z.string().min(1).optional(),
   // The model that scores agents' prose in `aiqa agents judge`; default AGENT_MODEL. A different one
   // from the model under test avoids a model grading its own writing.

@@ -34,6 +34,8 @@ export interface AgentRunRecord {
   output: unknown;
   toolCalls: ToolCallRecord[];
   tokens?: { input: number; output: number };
+  /** What the call cost in USD, from the price list (providers/prices.ts); absent when not known. */
+  costUsd?: number;
   /** Model round trips (each tool round plus the answer); absent when no model answered. */
   steps?: number;
   /** What the guardrails masked or flagged on the way to the model; absent when nothing. */
