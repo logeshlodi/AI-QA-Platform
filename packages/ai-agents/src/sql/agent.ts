@@ -84,16 +84,39 @@ export function readOnlyProblem(sql: string): string | undefined {
 // ---------------------------------------------------------------------------------------------------
 // Reading the test's writes
 
+/**
+ * The CREATE TABLE statements of a text, each with its table name and the lines between its "(" and
+ * the line that closes it with ");". Read line by line, so a long file costs one pass.
+ */
+function createTables(text: string): { name: string; body: string; statement: string }[] {
+  const lines = text.split('\n');
+  const out: { name: string; body: string; statement: string }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const head = /create table (?:if not exists )?(\w+) ?\(/i.exec(lines[i]!.replace(/\s+/g, ' '));
+    if (!head) continue;
+    const close = lines.findIndex((l, j) => j > i && l.trim() === ');');
+    if (close < 0) break;
+    const statement = [lines[i]!.slice(lines[i]!.search(/create/i)), ...lines.slice(i + 1, close + 1)];
+    out.push({
+      name: head[1]!,
+      body: lines.slice(i + 1, close).join('\n'),
+      statement: statement.join('\n').trim(),
+    });
+    i = close;
+  }
+  return out;
+}
+
 /** Tables and their columns, from CREATE TABLE statements (the service's migrations). */
 export function tablesOf(ddl: string): Map<string, string[]> {
   const tables = new Map<string, string[]>();
-  for (const m of ddl.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?(\w+)\s*\(([\s\S]*?)\n\s*\);/gi)) {
-    const cols = m[2]!
+  for (const t of createTables(ddl)) {
+    const cols = t.body
       .split('\n')
       .map((l) => /^\s*([a-z_][a-z0-9_]*)\s+[a-z]/i.exec(l)?.[1])
       .filter((c): c is string => !!c && !/^(primary|unique|check|constraint|foreign)$/i.test(c));
     tables.set(
-      m[1]!.toLowerCase(),
+      t.name.toLowerCase(),
       cols.map((c) => c.toLowerCase()),
     );
   }
@@ -102,8 +125,8 @@ export function tablesOf(ddl: string): Map<string, string[]> {
 
 /** Only the CREATE TABLE statements of a file (SQL, or the TypeScript that holds the migrations). */
 export function ddlOf(text: string): string {
-  return [...text.matchAll(/create\s+table\s+(?:if\s+not\s+exists\s+)?\w+\s*\([\s\S]*?\n\s*\);/gi)]
-    .map((m) => m[0].trim())
+  return createTables(text)
+    .map((t) => t.statement)
     .join('\n\n');
 }
 
