@@ -78,7 +78,16 @@ pnpm aiqa agents compare spec tests/generated/<our-file>.spec.ts
 
 ## 3. Heal
 
-**Playwright's healer:**
+**Playwright's healer**, in one prepared script on the laptop:
+
+```powershell
+pwsh scripts/healer-comparison.ps1
+```
+
+It checks for Claude Code, the healer agent and SauceDemo, writes the task, puts the prompt below on
+the clipboard and waits while you run the healer in Claude Code. It then scores the result
+(`compare heal --result reports/healer-comparison.json`) and fills in the Heal row of the results
+table with `scripts/healer-row.mjs`, for you to read and commit. The same steps by hand:
 
 ```powershell
 pnpm aiqa agents compare heal-task
