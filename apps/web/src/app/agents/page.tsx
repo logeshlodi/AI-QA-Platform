@@ -1,9 +1,8 @@
 import type { Metadata } from 'next';
 import { AgentRunTable, TrendChart } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';
-import { loadAgentRuns, loadRuns } from '@/lib/data';
-import { agentQualityCharts } from '@/lib/agent-quality';
 import { loadAgentRuns, loadAgentUsage, loadRuns } from '@/lib/data';
+import { agentQualityCharts } from '@/lib/agent-quality';
 import { agentTaskTrends } from '@/lib/agent-tasks';
 import { agentUsageView } from '@/lib/agent-usage';
 
@@ -11,12 +10,11 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Agent runs' };
 
 export default async function Agents() {
+  const usage = agentUsageView(loadAgentUsage());
+  const n = (v: number) => v.toLocaleString('en-US');
   const runs = loadRuns();
   const tasks = agentTaskTrends(runs);
   const quality = agentQualityCharts(runs).filter((c) => c.points.length);
-  const tasks = agentTaskTrends(loadRuns());
-  const usage = agentUsageView(loadAgentUsage());
-  const n = (v: number) => v.toLocaleString('en-US');
   return (
     <Frame current="/agents">
       <PageHead
@@ -36,15 +34,6 @@ export default async function Agents() {
           </div>
         </section>
       ) : null}
-      {/* Judged quality appears once a judged night is recorded (the nightly's `aiqa agents judge all
-          --record`): one chart per agent, its gate drawn as a dashed line. */}
-      {quality.length ? (
-        <section aria-labelledby="agent-quality">
-          <h2 id="agent-quality">Judged quality per agent, 1 to 5</h2>
-          <div className="aiqa-grid-2">
-            {quality.map((c) => (
-              <TrendChart key={c.agent} title={c.agent} points={c.points} min={1} max={5} gate={c.gate} />
-            ))}
       {/* Tokens and cost appear once a model call has recorded its tokens (any run with a model). */}
       {usage.latest ? (
         <section aria-labelledby="agent-tokens">
@@ -98,6 +87,18 @@ export default async function Agents() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </section>
+      ) : null}
+      {/* Judged quality appears once a judged night is recorded (the nightly's `aiqa agents judge all
+          --record`): one chart per agent, its gate drawn as a dashed line. */}
+      {quality.length ? (
+        <section aria-labelledby="agent-quality">
+          <h2 id="agent-quality">Judged quality per agent, 1 to 5</h2>
+          <div className="aiqa-grid-2">
+            {quality.map((c) => (
+              <TrendChart key={c.agent} title={c.agent} points={c.points} min={1} max={5} gate={c.gate} />
+            ))}
           </div>
         </section>
       ) : null}
