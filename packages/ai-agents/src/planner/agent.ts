@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RunLog, ToolCallRecord } from '../log';
+import type { Ungrounded } from '../grounding';
 import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
@@ -153,6 +154,7 @@ export async function planPage(
       toolCalls?: ToolCallRecord[];
       prompt?: string;
       guardrails?: GuardrailReport;
+      ungrounded?: Ungrounded;
     } = {},
   ) =>
     options.log?.write(
@@ -201,6 +203,7 @@ export async function planPage(
         toolCalls: run.toolCalls,
         prompt: promptRef('planner', { retrieve: Boolean(options.retriever) }),
         guardrails: reportHasFindings(run.guardrails) ? run.guardrails : undefined,
+        ungrounded: run.ungrounded,
       },
     );
     return { plan: run.output, markdown: renderPlan(run.output, input) };
