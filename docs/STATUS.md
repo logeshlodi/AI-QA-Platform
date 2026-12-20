@@ -171,15 +171,41 @@ manager fixture fetches one Keycloak token per client per worker, refreshes it b
 reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
 event arriving after a later one, and that the body's event time puts them back in order.
 
-## Phase 12, integrations, delivery and enterprise features: planned (17 Dec)
+## Phase 12, integrations, delivery and enterprise features: built, laptop gates open (21 Dec)
 
-The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12 (Jira and Azure
-Boards, notifications, signed images, published packages, GitLab, preview environments, several
-products, `aiqa init`, a VS Code extension), plus three items Phase 11 sent here (filing bugs in a
-tracker, Jira story ids, Jira, Confluence and Wiki loaders) and everything from the roadmap's Phases 9
-to 11 not built yet (its Phase 10's Gen AI features and AI evaluation, the notification email
-baseline, and five Phase 11 pieces), in ten sprints, I0 to I9. Nothing is built yet: it waits for
-your approval, and closes only after Phase 11's laptop gates do.
+The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12, three items Phase 11
+sent here, and everything from the roadmap's Phases 9 to 11 not built before, in ten sprints. All ten
+are on `main`, and `main` passed every check after each sprint. The phase closes only after Phase 11's
+laptop gates do, and after its own gate below.
+
+| Sprint | What                                                                                                                                                           | Pull requests |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| —      | The plan                                                                                                                                                       | 131           |
+| I0     | `@aiqa/integrations`: the tracker interface, settings, the replay server, dry run before any write                                                             | 132           |
+| I1     | Jira Cloud and Azure Boards adapters, results to TestRail, Xray and Zephyr Scale, the bug agent filing in a tracker, story ids as input                        | 134 to 138    |
+| I2     | Jira, Confluence and GitHub Wiki in the knowledge index; Jira requirements memory, the pre-commit check, `aiqa jira login`                                     | 139 to 141    |
+| I3     | Run notifications to Slack, Teams and e-mail, sent from all three CI systems, the e-mail compared with a Mailpit baseline; `aiqa release check` and `/release` | 142 to 145    |
+| I4     | Signed images on GHCR with the SBOM, GitLab CI, a preview namespace per pull request, packages on GitHub Packages with a consumer                              | 146 to 149    |
+| I5     | Several products in one run history, the `aiqa init` wizard, the VS Code extension                                                                             | 153 to 155    |
+| I6     | Test cases from a story, the SQL check, the Jira story generator, the pull request review comment, hosted model providers                                      | 158 to 163    |
+| I7     | Hallucination checks, prompt regression, the token and cost dashboard, compare-models, the fast judge, quality trends, the healer comparison, KPI benchmarks   | 164 to 171    |
+| I8     | Every agent as an MCP tool, Firefox and WebKit after Chromium, live progress pages, `automate-approve --pr` (off by default), `rag ingest` and `rag query`     | 172 to 176    |
+| I9     | Guide 16 and the `integrations` quiz topic, guide 13 extended, ADRs 0022 and 0023, the integrations architecture page, this status                             | 177, 178      |
+
+Everything that talks to a vendor is tested against recorded responses (ADR 0022); CI calls no real
+service and no model. What is left is on the laptop, with your accounts where one is needed:
+
+- **The roadmap's gate:** one bug filed in Jira from a failing run (`aiqa agents bug --file jira
+--send`), one Slack message (`aiqa notify --to slack --send`), one image on GHCR from a version tag,
+  and every pipeline green on the closing commit. The pull request review comment runs on every pull
+  request already, and the prompt regression's planted drop is caught in the unit tests.
+- **Each adapter once against a real account**, so the recordings are known to still match: Jira,
+  Azure Boards, TestRail, Xray, Zephyr Scale, Confluence, Teams (open question 3 in the plan).
+- **The model runs:** `pwsh scripts/healer-comparison.ps1`; `aiqa agents judge all --fast`, timed
+  against 20 minutes; `aiqa agents compare-models` on two models; the generator with thinking off on
+  `qwen3:8b`; optionally one call to a hosted model with your own key.
+- **The I8 gate:** the MCP inspector lists and runs every agent; one automate request passes in
+  Chromium, Firefox and WebKit (`--browsers all`); `/workflows/<id>` fills in while a run goes.
 
 ## Phase 11, agentic AI and test case to automation: in progress (13 Dec)
 

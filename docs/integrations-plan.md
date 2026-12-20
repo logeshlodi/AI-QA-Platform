@@ -62,6 +62,9 @@ the ones not built, or built only in part:
 | Approval opens a branch and a pull request (today a local branch and patch)          | 11            | I8     |
 | `aiqa rag ingest` and `aiqa rag query` as the roadmap names them (today index, ask)  | 11            | I8     |
 
+Every row above is built (Sprints I3 and I6 to I8; the pull requests are listed in
+[STATUS.md](STATUS.md)); what is left of each is a laptop run, not code.
+
 Already built and not repeated: from Phase 10, the story parser, prompt versioning, the prompt
 library, the guardrails and the thinking-off switch (Sprint A0), and risk prediction (`aiqa select`
 already scores each spec by how the change reaches it, its failure rate and its flakiness, and runs
