@@ -1,14 +1,17 @@
 import type { Metadata } from 'next';
 import { AgentRunTable, TrendChart } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';
-import { loadAgentRuns, loadRuns } from '@/lib/data';
+import { loadAgentRuns, loadAgentUsage, loadRuns } from '@/lib/data';
 import { agentTaskTrends } from '@/lib/agent-tasks';
+import { agentUsageView } from '@/lib/agent-usage';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Agent runs' };
 
 export default async function Agents() {
   const tasks = agentTaskTrends(loadRuns());
+  const usage = agentUsageView(loadAgentUsage());
+  const n = (v: number) => v.toLocaleString('en-US');
   return (
     <Frame current="/agents">
       <PageHead
@@ -25,6 +28,62 @@ export default async function Agents() {
             <TrendChart title="Tool-call accuracy" unit="%" points={tasks.toolAccuracy} min={0} max={100} />
             <TrendChart title="Model steps per task" points={tasks.steps} min={0} />
             <TrendChart title="Minutes per task" unit=" min" points={tasks.minutes} min={0} />
+          </div>
+        </section>
+      ) : null}
+      {/* Tokens and cost appear once a model call has recorded its tokens (any run with a model). */}
+      {usage.latest ? (
+        <section aria-labelledby="agent-tokens">
+          <h2 id="agent-tokens">Tokens and cost</h2>
+          <TrendChart title="Tokens per night (in and out)" points={usage.tokens} min={0} />
+          <div className="aiqa-grid-2">
+            <div className="aiqa-table-wrap">
+              <table className="aiqa-table">
+                <caption>
+                  Tokens by agent on {usage.latest.day} ({usage.latest.calls} model calls, $
+                  {usage.latest.costUsd.toFixed(2)} as run)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Agent</th>
+                    <th scope="col">Calls</th>
+                    <th scope="col">Tokens in</th>
+                    <th scope="col">Tokens out</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usage.latest.byAgent.map((a) => (
+                    <tr key={a.agent}>
+                      <th scope="row">{a.agent}</th>
+                      <td>{a.calls}</td>
+                      <td>{n(a.input)}</td>
+                      <td>{n(a.output)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="aiqa-table-wrap">
+              <table className="aiqa-table">
+                <caption>
+                  The same night on each hosted model (prices as of {usage.pricesAsOf}, standard rates)
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Model</th>
+                    <th scope="col">Cost</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {usage.costs.map((c) => (
+                    <tr key={c.model}>
+                      <th scope="row">{c.model}</th>
+                      <td>${c.usd.toFixed(3)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       ) : null}

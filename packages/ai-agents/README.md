@@ -102,6 +102,10 @@ a case its answer. So the A/B measures grounding in the docs and code, not recal
 - Every run is appended to `.aiqa/agents/runs.jsonl`: prompt, tool calls, answer, model, time,
   tokens and, for a model on the price list (`src/providers/prices.ts`, dated) or priced with
   `AGENT_PRICE_PER_MTOK`, its cost in USD. `aiqa agents log` and the web app's agent page read it.
+- Tokens and cost (`src/providers/usage.ts`): `tokenUsage` sums the run log's tokens per UTC day and
+  per agent, and `costOnEachModel` prices a day's tokens on every model of the dated price list. The
+  web app's agents page charts tokens per night and shows the latest night by agent and on each hosted
+  model; `aiqa agents cost [--day YYYY-MM-DD]` prints the same.
 
 ## Running and testing
 
