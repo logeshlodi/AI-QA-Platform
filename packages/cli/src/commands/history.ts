@@ -3,7 +3,10 @@ import {
   formatMetric,
   HISTORY_DIR,
   openRunHistory,
+  productName,
+  runsOfProduct,
   summarize,
+  type ProductAnalytics,
   type MetricTrend,
   type StoredRun,
 } from '@aiqa/reporting-engine';
@@ -11,13 +14,50 @@ import {
 const pad = (value: string | number, width: number): string => String(value).padEnd(width);
 const when = (iso: string): string => iso.replace('T', ' ').slice(0, 16);
 
+/**
+ * The product every command reads: `aiqa --product <name>` or AIQA_PRODUCT (the variable the
+ * reporter also tags runs with); every product when neither is set.
+ */
+let product: string | undefined = productName(process.env.AIQA_PRODUCT);
+export const setProduct = (name: string | undefined): void => {
+  product = productName(name);
+};
+export const currentProduct = (): string | undefined => product;
+
 export function loadRuns(dir = HISTORY_DIR, limit = 50): StoredRun[] {
   const repo = openRunHistory(dir); // read-only: works on history this user does not own
+  try {
+    if (!product) return repo.listRuns(limit);
+    // Other products' runs share the history: read further back so `limit` runs of this one come back.
+    return runsOfProduct(repo.listRuns(limit * 10), product).slice(-limit);
+  } finally {
+    repo.close();
+  }
+}
+
+/** Every product's runs, whatever --product says: for comparing products. */
+export function loadAllRuns(dir = HISTORY_DIR, limit = 500): StoredRun[] {
+  const repo = openRunHistory(dir);
   try {
     return repo.listRuns(limit);
   } finally {
     repo.close();
   }
+}
+
+/** The products in the history, side by side: `aiqa products`. */
+export function formatProducts(analytics: ProductAnalytics[]): string {
+  if (analytics.length === 0) return 'No runs recorded yet.';
+  const lines = [
+    `${pad('product', 22)}${pad('runs', 6)}${pad('pass %', 8)}${pad('green %', 9)}${pad('flaky', 7)}${pad('heals', 8)}${pad('last run', 18)}top failure`,
+  ];
+  for (const a of analytics) {
+    const top = a.failures[0];
+    lines.push(
+      `${pad(a.product, 22)}${pad(a.runs, 6)}${pad(a.passRate, 8)}${pad(a.greenRuns, 9)}${pad(a.flakyTests, 7)}${pad(`${a.heals.healed}/${a.heals.healed + a.heals.refused}`, 8)}${pad(when(a.lastRunAt), 18)}${top ? `${top.category} (${top.count})` : '-'}`,
+    );
+  }
+  return lines.join('\n');
 }
 
 /** The run log as a plain-text table, newest first. */

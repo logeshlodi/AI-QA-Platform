@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { DEFAULT_PRODUCT } from '../products';
 import type { AttemptStatus, StoredRun } from '../types';
 import type { RunRepository } from './repository';
 
@@ -8,7 +9,8 @@ import type { RunRepository } from './repository';
 export const RUN_SCHEMA = `
 CREATE TABLE IF NOT EXISTS test_run (
   id TEXT PRIMARY KEY, started_at TEXT NOT NULL, finished_at TEXT,
-  git_sha TEXT, branch TEXT, environment TEXT NOT NULL, project TEXT NOT NULL, pipeline TEXT
+  git_sha TEXT, branch TEXT, environment TEXT NOT NULL, project TEXT NOT NULL, pipeline TEXT,
+  product TEXT NOT NULL DEFAULT 'ai-qa-platform'
 );
 CREATE TABLE IF NOT EXISTS test_result (
   run_id TEXT NOT NULL REFERENCES test_run(id), test_id TEXT NOT NULL, retry INTEGER NOT NULL,
@@ -88,6 +90,15 @@ export class SqliteRunRepository implements RunRepository {
     ) {
       this.db.exec('ALTER TABLE test_run ADD COLUMN pipeline TEXT');
     }
+    // ...and before runs carried their product: every earlier run belongs to the default one.
+    if (
+      !this.db
+        .prepare('PRAGMA table_info(test_run)')
+        .all()
+        .some((column) => column.name === 'product')
+    ) {
+      this.db.exec(`ALTER TABLE test_run ADD COLUMN product TEXT NOT NULL DEFAULT '${DEFAULT_PRODUCT}'`);
+    }
   }
 
   saveRun({ run, results }: StoredRun): void {
@@ -96,7 +107,7 @@ export class SqliteRunRepository implements RunRepository {
       this.db.prepare('DELETE FROM test_result WHERE run_id = ?').run(run.id);
       this.db
         .prepare(
-          'INSERT OR REPLACE INTO test_run (id, started_at, finished_at, git_sha, branch, environment, project, pipeline) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          'INSERT OR REPLACE INTO test_run (id, started_at, finished_at, git_sha, branch, environment, project, pipeline, product) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         )
         .run(
           run.id,
@@ -107,6 +118,7 @@ export class SqliteRunRepository implements RunRepository {
           run.environment,
           run.suite,
           run.pipeline ?? null,
+          run.product || DEFAULT_PRODUCT,
         );
       const insert = this.db.prepare(
         'INSERT INTO test_result (run_id, test_id, retry, title, file, status, duration_ms, error_message, failure_category, project, metrics, trace_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -149,6 +161,8 @@ export class SqliteRunRepository implements RunRepository {
         gitSha: optional(row.git_sha),
         branch: optional(row.branch),
         ...(optional(row.pipeline) ? { pipeline: optional(row.pipeline) } : {}),
+        // A database read-only and older than products has no column: those runs are the default product's.
+        product: optional(row.product) ?? DEFAULT_PRODUCT,
       },
       results: results.all(text(row.id)).map((r) => ({
         runId: text(r.run_id),

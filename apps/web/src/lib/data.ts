@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import type { AgentRunRow, FlakyRow, HealRow, RunRow, TestRow, TrendPoint } from '@aiqa/dashboard';
-import { detectFlaky, openRunHistory, outcomesOf, summarize, type StoredRun } from '@aiqa/reporting-engine';
+import {
+  detectFlaky,
+  openRunHistory,
+  outcomesOf,
+  productName,
+  summarize,
+  type StoredRun,
+} from '@aiqa/reporting-engine';
 // The store alone: the package index also loads the healing strategies and the AI engine.
 import { createHealRepository } from '@aiqa/self-healing-engine/src/store/factory';
 import type { HealEvent } from '@aiqa/self-healing-engine';
@@ -19,6 +26,15 @@ export function loadRuns(limit = 200): StoredRun[] {
     return repo.listRuns(limit).reverse();
   } finally {
     repo.close();
+  }
+}
+
+/** A ?product= value, when it is a product name; anything else is ignored, never echoed. */
+export function productParam(value: string | undefined): string | undefined {
+  try {
+    return productName(value);
+  } catch {
+    return undefined;
   }
 }
 

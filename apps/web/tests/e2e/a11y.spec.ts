@@ -12,6 +12,7 @@ const PAGES = [
   '/trends',
   '/kpis',
   '/release',
+  '/products',
   '/flaky',
   '/heals',
   '/agents',

@@ -116,7 +116,15 @@ import { trace } from './commands/trace';
 import { insideDir } from './commands/paths';
 import { Argument, Command, InvalidArgumentError, Option } from 'commander';
 import { ENTITIES, makeData, type Entity } from './commands/data';
-import { formatFlaky, formatHistory, formatPerf, loadRuns } from './commands/history';
+import {
+  formatFlaky,
+  formatHistory,
+  formatPerf,
+  formatProducts,
+  loadAllRuns,
+  loadRuns,
+  setProduct,
+} from './commands/history';
 import { formatFiles, renderPage, writeFiles } from './commands/new-page';
 import { formatList, runQuiz } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
@@ -144,6 +152,7 @@ import {
   HISTORY_DIR,
   pipelineName,
   metricTrends,
+  productAnalytics,
   renderPdfReport,
   reportInput,
   type ResultRecord,
@@ -289,6 +298,10 @@ const program = new Command()
   .name('aiqa')
   .description(
     'AI-QA-Platform tools: generate tests, read run history, make test data, run agents, practise interviews',
+  )
+  .option(
+    '--product <name>',
+    "read only this product's runs (default: AIQA_PRODUCT, else every product); see `aiqa products`",
   );
 
 program
@@ -344,6 +357,28 @@ program
   .action((opts: { suite?: string; limit: number }) =>
     console.log(formatHistory(loadRuns(), opts.suite, opts.limit)),
   );
+
+program
+  .command('products')
+  .description(
+    'every product in the run history side by side: pass rate, green runs, flaky tests, heals, failures',
+  )
+  .option('--json', 'print the figures as JSON')
+  .action((opts: { json?: boolean }) => {
+    const all = loadAllRuns(HISTORY_DIR, 500);
+    // The heal store is read only when the UI suite has made one; nothing is created here.
+    let heals: { testId: string; outcome: 'healed' | 'refused' }[] = [];
+    if (fs.existsSync(FRAMEWORK_STATE)) {
+      const repo = createHealRepository(FRAMEWORK_STATE);
+      try {
+        heals = repo.listEvents();
+      } finally {
+        repo.close();
+      }
+    }
+    const analytics = productAnalytics(all, heals);
+    console.log(opts.json ? JSON.stringify(analytics, null, 2) : formatProducts(analytics));
+  });
 
 program
   .command('report')
@@ -3226,6 +3261,12 @@ jiraHook
 
 // A Jira token kept by `aiqa jira login` stands in for JIRA_API_TOKEN when .env has none.
 // login and logout skip it, so login can tell a token in .env from the stored one.
+// --product narrows every command that reads the run history (loadRuns) to one product.
+program.hook('preAction', (root) => {
+  const name = (root.opts() as { product?: string }).product;
+  if (name !== undefined) setProduct(name);
+});
+
 program.hook('preAction', async (_program, action) => {
   if (action.parent?.name() === 'jira' && ['login', 'logout'].includes(action.name())) return;
   if (await useStoredJiraToken(process.env)) resetEnvCache();
