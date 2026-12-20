@@ -20,8 +20,9 @@ jobs:
         with: { node-version: 24 }
       # The packages are in another repository's registry: a token with read:packages, stored as
       # the PACKAGES_TOKEN secret, unless that repository grants this one access to each package.
-      # No lifecycle scripts: nothing a dependency ships runs at install time.
-      - run: npm install --ignore-scripts
+      # No lifecycle scripts: nothing a dependency ships runs at install time. The example ships no
+      # lockfile, since the packages come from your registry; once you have one, use npm ci instead.
+      - run: npm install --ignore-scripts # NOSONAR the example has no lockfile until it is installed
         env: { NODE_AUTH_TOKEN: '${{ secrets.PACKAGES_TOKEN || github.token }}' }
       # The Playwright that was just installed, never one fetched on demand.
       - run: ./node_modules/.bin/playwright install --with-deps chromium
