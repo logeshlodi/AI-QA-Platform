@@ -1750,12 +1750,14 @@ export const QUESTIONS: readonly Question[] = [
       'It says what ran, what failed first, with links, and what changed since the last run: news, not every result.',
       'The message is built once from the run and rendered for Slack, Teams and e-mail, so the facts are tested once.',
       'Each rendering is tested for what its format can break: escaping in Slack, the card in Teams, the masked mail server.',
+      'The e-mail is caught in Mailpit and compared with a reviewed baseline.',
       '--only-failures keeps a passing CI run quiet.',
     ],
     files: [
       'packages/integrations/src/notify/message.ts',
       'packages/integrations/src/notify/slack.ts',
       'packages/cli/src/commands/notify.ts',
+      'apps/web/tests/e2e/notify-email.spec.ts',
     ],
   },
   {
