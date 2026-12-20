@@ -610,7 +610,9 @@ jobs:
         working-directory: ${{ runner.temp }}/init
         run: |
           test -f .github/workflows/tests.yml
-          npm install --no-audit --no-fund --ignore-scripts
+          # A new project has no lockfile until its first install, and this job checks that first install
+          # as a new user runs it. --ignore-scripts keeps the packages' install scripts from running.
+          npm install --no-audit --no-fund --ignore-scripts # NOSONAR a new project has no lockfile yet
           npm run typecheck
           npx --no-install playwright install chromium
           npm run test:smoke
