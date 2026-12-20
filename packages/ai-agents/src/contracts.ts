@@ -17,6 +17,7 @@ import { planSchema } from './planner/agent';
 import { releaseOutputSchema } from './release/agent';
 import { reporterOutputSchema } from './reporter/agent';
 import { requirementOutputSchema } from './requirement/agent';
+import { storygenOutputSchema } from './storygen/agent';
 import { reviewOutputSchema } from './review/agent';
 import { selectionOutputSchema } from './selection/agent';
 import { sqlOutputSchema } from './sql/agent';
@@ -48,6 +49,7 @@ export const AGENT_OUTPUT_CONTRACTS = {
   release: releaseOutputSchema,
   reporter: reporterOutputSchema,
   requirement: requirementOutputSchema,
+  storygen: storygenOutputSchema,
   review: reviewOutputSchema,
   sql: sqlOutputSchema,
   selection: selectionOutputSchema,

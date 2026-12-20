@@ -26,6 +26,7 @@ export const PROMPT_VERSIONS = {
   retrieve: 1,
   review: 1,
   selection: 1,
+  storygen: 1,
   /** SQL validation generator (Phase 12, I6): checks for writes the rules cannot read. */
   sql: 1,
   /** Test cases from a story (Phase 12, I6): the model only rewords the rules' cases. */

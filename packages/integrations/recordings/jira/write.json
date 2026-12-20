@@ -46,6 +46,33 @@
     }
   },
   {
+    "name": "create a story",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issue",
+      "bodyIncludes": ["\"issuetype\":{\"name\":\"Story\"}", "\"project\":{\"key\":\"SHOP\"}"]
+    },
+    "response": {
+      "status": 201,
+      "body": {
+        "id": "10021",
+        "key": "SHOP-21",
+        "self": "https://your-domain.atlassian.net/rest/api/3/issue/10021"
+      }
+    }
+  },
+  {
+    "name": "link the story to the bug it came from",
+    "request": {
+      "method": "POST",
+      "path": "/rest/api/3/issueLink",
+      "bodyIncludes": ["\"inwardIssue\":{\"key\":\"SHOP-21\"}", "\"outwardIssue\":{\"key\":\"SHOP-20\"}"]
+    },
+    "response": {
+      "status": 201
+    }
+  },
+  {
     "name": "comment on an issue",
     "request": {
       "method": "POST",
