@@ -175,24 +175,23 @@ event arriving after a later one, and that the body's event time puts them back 
 
 The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12, three items Phase 11
 sent here, and everything from the roadmap's Phases 9 to 11 not built before, in ten sprints. All ten
-are on `main`, and `main` passed every check after each sprint, except two pieces of I3: sending the
-summary from the three CI systems (143) and the Mailpit baseline for the e-mail (145) were merged into
-an I3 branch, not into `main`, and wait to be landed again. The phase closes only after Phase 11's
+are on `main`, and `main` passed every check after each sprint. Two pieces of I3 first merged into an
+I3 branch instead of `main` and were landed again in I9 (179 and 180). The phase closes only after Phase 11's
 laptop gates do, and after its own gate below.
 
-| Sprint | What                                                                                                                                                         | Pull requests |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------- |
-| —      | The plan                                                                                                                                                     | 131           |
-| I0     | `@aiqa/integrations`: the tracker interface, settings, the replay server, dry run before any write                                                           | 132           |
-| I1     | Jira Cloud and Azure Boards adapters, results to TestRail, Xray and Zephyr Scale, the bug agent filing in a tracker, story ids as input                      | 134 to 138    |
-| I2     | Jira, Confluence and GitHub Wiki in the knowledge index; Jira requirements memory, the pre-commit check, `aiqa jira login`                                   | 139 to 141    |
-| I3     | Run notifications to Slack, Teams and e-mail; `aiqa release check` and `/release`                                                                            | 142, 144      |
-| I4     | Signed images on GHCR with the SBOM, GitLab CI, a preview namespace per pull request, packages on GitHub Packages with a consumer                            | 146 to 149    |
-| I5     | Several products in one run history, the `aiqa init` wizard, the VS Code extension                                                                           | 153 to 155    |
-| I6     | Test cases from a story, the SQL check, the Jira story generator, the pull request review comment, hosted model providers                                    | 158 to 163    |
-| I7     | Hallucination checks, prompt regression, the token and cost dashboard, compare-models, the fast judge, quality trends, the healer comparison, KPI benchmarks | 164 to 171    |
-| I8     | Every agent as an MCP tool, Firefox and WebKit after Chromium, live progress pages, `automate-approve --pr` (off by default), `rag ingest` and `rag query`   | 172 to 176    |
-| I9     | Guide 16 and the `integrations` quiz topic, guide 13 extended, ADRs 0022 and 0023, the integrations architecture page, this status                           | 177, 178      |
+| Sprint | What                                                                                                                                                                   | Pull requests      |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| —      | The plan                                                                                                                                                               | 131                |
+| I0     | `@aiqa/integrations`: the tracker interface, settings, the replay server, dry run before any write                                                                     | 132                |
+| I1     | Jira Cloud and Azure Boards adapters, results to TestRail, Xray and Zephyr Scale, the bug agent filing in a tracker, story ids as input                                | 134 to 138         |
+| I2     | Jira, Confluence and GitHub Wiki in the knowledge index; Jira requirements memory, the pre-commit check, `aiqa jira login`                                             | 139 to 141         |
+| I3     | Run notifications to Slack, Teams and e-mail, sent from all three CI systems, the e-mail compared with a Mailpit baseline; `aiqa release check` and `/release`         | 142, 144, 179, 180 |
+| I4     | Signed images on GHCR with the SBOM, GitLab CI, a preview namespace per pull request, packages on GitHub Packages with a consumer                                      | 146 to 149         |
+| I5     | Several products in one run history, the `aiqa init` wizard, the VS Code extension                                                                                     | 153 to 155         |
+| I6     | Test cases from a story, the SQL check, the Jira story generator, the pull request review comment, hosted model providers                                              | 158 to 163         |
+| I7     | Hallucination checks, prompt regression, the token and cost dashboard, compare-models, the fast judge, quality trends, the healer comparison, KPI benchmarks           | 164 to 171         |
+| I8     | Every agent as an MCP tool, Firefox and WebKit after Chromium, live progress pages, `automate-approve --pr` (off by default), `rag ingest` and `rag query`             | 172 to 176         |
+| I9     | Guide 16 and the `integrations` quiz topic, guide 13 extended, ADRs 0022 and 0023, the integrations architecture page, this status, and the two I3 pieces landed again | 177, 178, 179, 180 |
 
 Everything that talks to a vendor is tested against recorded responses (ADR 0022); CI calls no real
 service and no model. What is left is on the laptop, with your accounts where one is needed:
