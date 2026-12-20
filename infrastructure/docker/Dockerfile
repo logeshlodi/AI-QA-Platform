@@ -20,6 +20,7 @@ COPY packages/data-framework/package.json packages/data-framework/
 COPY packages/doc-compare/package.json packages/doc-compare/
 COPY packages/examples/package.json packages/examples/
 COPY packages/expect/package.json packages/expect/
+COPY packages/integrations/package.json packages/integrations/
 COPY packages/interview-learning/package.json packages/interview-learning/
 COPY packages/langgraph-compare/package.json packages/langgraph-compare/
 COPY packages/load-tests/package.json packages/load-tests/
@@ -37,6 +38,7 @@ COPY packages/ux/package.json packages/ux/
 COPY apps/documentation/package.json apps/documentation/
 COPY apps/order-service/package.json apps/order-service/
 COPY apps/web/package.json apps/web/
+COPY apps/vscode-extension/package.json apps/vscode-extension/
 RUN pnpm install --frozen-lockfile --ignore-scripts
 # The image ships the browsers of its own tag. If @playwright/test is newer (a Dependabot update),
 # this adds the matching ones; when the versions agree it does nothing.
