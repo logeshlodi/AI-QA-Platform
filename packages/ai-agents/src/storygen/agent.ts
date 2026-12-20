@@ -43,11 +43,13 @@ export type StoryBug = Pick<BugOutput, 'title' | 'steps' | 'expected' | 'actual'
 };
 
 const masked = (text: string) => maskPii(text).text;
-const clean = (text: string) =>
-  masked(text)
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/[.!]+$/, '');
+/** Without the full stops and exclamation marks at its end, read from the end (no backtracking). */
+function withoutEndStops(text: string): string {
+  let end = text.length;
+  while (end > 0 && (text[end - 1] === '.' || text[end - 1] === '!')) end--;
+  return text.slice(0, end);
+}
+const clean = (text: string) => withoutEndStops(masked(text).replace(/\s+/g, ' ').trim());
 const lowerFirst = (text: string) =>
   /^[A-Z][a-z]/.test(text) ? `${text[0]!.toLowerCase()}${text.slice(1)}` : text;
 const STEP_WORD = /^(given|when|then|and|but)\b\s*/i;
