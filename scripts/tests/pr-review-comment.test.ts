@@ -1,6 +1,7 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
-import { MARKER, commentBody, upsertComment } from '../pr-review-comment.mjs';
+import { MARKER, commentBody, reviewFile, upsertComment } from '../pr-review-comment.mjs';
 
 interface Call {
   method: string;
@@ -80,5 +81,18 @@ describe('PR review comment', () => {
     );
     await expect(upsertComment({ ...base, token: '', body: 'b', fetch: api.fetch })).rejects.toThrow(/TOKEN/);
     expect(api.calls).toEqual([]);
+  });
+});
+
+describe('reviewFile', () => {
+  const root = path.resolve('/work/repo');
+  it('takes a Markdown file inside the checkout', () => {
+    expect(reviewFile('reports/pr-review.md', root)).toBe(path.join(root, 'reports', 'pr-review.md'));
+  });
+  it('refuses a path outside the checkout, a file that is not Markdown, or none', () => {
+    expect(reviewFile('../secrets.md', root)).toBeUndefined();
+    expect(reviewFile('/etc/passwd.md', root)).toBeUndefined();
+    expect(reviewFile('reports/pr-review.txt', root)).toBeUndefined();
+    expect(reviewFile(undefined, root)).toBeUndefined();
   });
 });
