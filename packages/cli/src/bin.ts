@@ -143,7 +143,7 @@ import {
   saveTestCases,
 } from './commands/automate';
 import { approveAutomation, writeEvidence } from './commands/automate-approve';
-import { chromiumRunner } from './commands/automate-run';
+import { browserRunner, chromiumRunner } from './commands/automate-run';
 import { runReleaseCheck } from './commands/release';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -177,6 +177,11 @@ import {
   formatRunFix,
   assertionMap,
   newFileDiff,
+  failedBrowser,
+  otherBrowsers,
+  runInBrowsers,
+  type BrowserRun,
+  type OtherBrowser,
   reviewGeneratedSpec,
   type RunFixResult,
   writeBugReport,
@@ -3147,6 +3152,8 @@ interface AutomateContext {
   /** Who reviews the spec; the agent model when not set. The eval passes the calibrated judge. */
   judge?: ReturnType<typeof chooseModel>;
   run: boolean;
+  /** Browsers the spec runs in once Chromium passed (`--browsers`); none by default. */
+  browsers?: OtherBrowser[];
   log: RunLog;
 }
 
@@ -3234,6 +3241,7 @@ async function automateCase(
       console.log(`  ${map.expectedCovered} of ${map.expectedTotal} expected results have an assertion.`);
     let finalCode = result.code ?? '';
     let run: RunFixResult | undefined;
+    let browsers: BrowserRun[] | undefined;
     if (ctx.run && result.code) {
       console.log('  Running it in Chromium with a trace…');
       const ran = await runAndFix(result.code, {
@@ -3260,6 +3268,14 @@ async function automateCase(
       }
       finalCode = ran.code;
       run = ran;
+      if (ran.status === 'passed' && ctx.browsers?.length) {
+        console.log(`  Passed in Chromium; running it in ${ctx.browsers.join(' and ')}…`);
+        browsers = await runInBrowsers(finalCode, ctx.browsers, (b) =>
+          browserRunner(FRAMEWORK, specFile, folder, REPO_ROOT, b),
+        );
+        for (const b of browsers)
+          console.log(`  ${b.browser}: ${b.status}${b.error ? `, ${b.error.split('\n')[0]}` : ''}`);
+      }
     }
     // The review and the evidence pack: what a person reads before approving (or not).
     const review = await reviewGeneratedSpec(tc, specFile, finalCode, {
@@ -3275,6 +3291,7 @@ async function automateCase(
         file: repoFile,
         map: assertionMap(tc, finalCode),
         run,
+        ...(browsers ? { browsers } : {}),
         review,
         diff: newFileDiff(repoFile, finalCode),
       },
@@ -3287,13 +3304,17 @@ async function automateCase(
     if (record.ready) console.log(`  To approve it: pnpm aiqa automate-approve ${tc.id}`);
     return {
       id: tc.id,
-      stage: record.ready ? 'ready' : run && run.status !== 'passed' ? 'run' : 'review',
+      stage: record.ready
+        ? 'ready'
+        : (run && run.status !== 'passed') || failedBrowser(browsers)
+          ? 'run'
+          : 'review',
       runs: run?.tries.length ?? 0,
       runStatus: run?.status,
       score: record.score,
       scoredBy: record.scoredBy,
       reason: record.reason,
-      failed: run !== undefined && run.status !== 'passed',
+      failed: (run !== undefined && run.status !== 'passed') || failedBrowser(browsers) !== undefined,
     };
   } else {
     console.log(`  FAILED after ${result.attempts} attempt(s); kept for review at ${shown}/rejected.spec.ts`);
@@ -3347,6 +3368,11 @@ program
     '--run',
     'with --generate: run the spec in Chromium with a trace; Triage sends script problems back for a fix (three tries in all) and product failures to the bug agent',
   )
+  .option(
+    '--browsers <which>',
+    'with --run: also run the spec in other browsers once it passes in Chromium: all, or firefox,webkit',
+    'chromium',
+  )
   .action(
     async (
       file: string,
@@ -3359,8 +3385,14 @@ program
         tracker: string;
         testCase?: string;
         testTool?: string;
+        browsers: string;
       },
     ) => {
+      const browsers = otherBrowsers(opts.browsers);
+      if (browsers.length && !opts.run)
+        throw new ConfigError(
+          '--browsers needs --run: the other browsers run the spec once Chromium passed.',
+        );
       const source = await automateSource(file, opts);
       const all = await readTestCaseFile(insideDir(REPO_ROOT, source), { format: opts.format });
       const cases = opts.case ? all.filter((c) => c.id === opts.case) : all;
@@ -3380,6 +3412,7 @@ program
         targetList,
         model: chooseModel(loadEnv()),
         run: Boolean(opts.run),
+        browsers,
         log: new JsonlRunLog(),
       };
       for (const [i, tc] of cases.entries()) {

@@ -1,4 +1,5 @@
-// `aiqa automate --generate --run`: the Chromium run behind run-and-fix (Phase 11, Sprint A4). It puts
+// `aiqa automate --generate --run`: the Chromium run behind run-and-fix (Phase 11, Sprint A4), and
+// with --browsers the runs in Firefox and WebKit once Chromium passed (Phase 12, I8). It puts
 // the generated spec in the framework only while it runs, runs it in Chromium with a trace for every
 // try, and reads the one test back from Playwright's JSON report. The trace, video and screenshot
 // stay under the case's .aiqa folder as evidence, which the agents may write without asking (ADR 0014).
@@ -97,19 +98,21 @@ export function specRunFromReport(
 }
 
 /**
- * Runs the spec in Chromium, once per try: the code goes into the framework at `specFile` for the
- * run and comes out again, so a failed try leaves nothing behind in the test folders.
+ * Runs the spec in one of the UI framework's browser projects, once per call: the code goes into the
+ * framework at `specFile` for the run and comes out again, so a failed try leaves nothing behind in
+ * the test folders. Chromium's tries go to runs/try-<n>; another browser's run to runs/<browser>.
  */
-export function chromiumRunner(
+export function browserRunner(
   framework: string,
   specFile: string,
   folder: string,
   repoRoot: string,
+  project = 'chromium',
 ): SpecRunner {
   const playwright = require.resolve('@playwright/test/cli', { paths: [framework] });
   return async (code, attempt) => {
     const target = path.join(framework, specFile);
-    const out = path.join(folder, 'runs', `try-${attempt}`);
+    const out = path.join(folder, 'runs', project === 'chromium' ? `try-${attempt}` : project);
     fs.rmSync(out, { recursive: true, force: true });
     fs.mkdirSync(out, { recursive: true });
     const reportFile = path.join(out, 'report.json');
@@ -123,7 +126,7 @@ export function chromiumRunner(
           playwright,
           'test',
           specFile,
-          '--project=chromium',
+          `--project=${project}`,
           '--retries=0',
           '--trace=on',
           '--reporter=json',
@@ -148,3 +151,11 @@ export function chromiumRunner(
     return summary ? { ...run, trace: summary } : run;
   };
 }
+
+/** The Chromium runner behind run-and-fix. */
+export const chromiumRunner = (
+  framework: string,
+  specFile: string,
+  folder: string,
+  repoRoot: string,
+): SpecRunner => browserRunner(framework, specFile, folder, repoRoot, 'chromium');
