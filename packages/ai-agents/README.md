@@ -142,6 +142,16 @@ scored by the same cases.
 npx pnpm aiqa agents eval tasks --record
 ```
 
+## Prompt regression
+
+`aiqa agents eval all --record` records the prompt version each agent's score was measured with
+(`prompt_version`, beside `accuracy_pct`). `aiqa agents prompt-regression` compares each agent's
+latest score with the last score of its previous prompt version and calls a drop of more than 5
+points (`--max-drop`) a regression; `--strict` exits 1 on one. Runs with the retrieve tool are left
+out, since they measure the index too. The agents nightly runs it after the labelled evals once its
+`PROMPT_REGRESSION` parameter is on, which waits for Phase 11's laptop runs to close
+(`src/evals/regression.ts`).
+
 ## Judged quality (LLM as judge)
 
 The labelled evals check what can be checked exactly: every number in a run summary comes from the
