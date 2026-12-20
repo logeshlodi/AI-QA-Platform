@@ -170,6 +170,27 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { questions: [{ gap: 0, question: 'fast?' }] },
     ],
   },
+  story: {
+    valid: {
+      cases: [
+        {
+          id: 'sort-ac1',
+          title: 'AC1: Sort by price, low to high',
+          preconditions: ['The user is signed in'],
+          steps: [{ n: 1, action: 'Sort by price, low to high', expected: ['Prices go up'] }],
+        },
+      ],
+    },
+    invalid: [
+      { cases: [] },
+      { cases: [{ id: 'x', title: 'AC1: t', preconditions: [], steps: [] }] },
+      {
+        cases: [
+          { id: 'x', title: 'AC1: t', preconditions: [], steps: [{ n: 0, action: 'a', expected: [] }] },
+        ],
+      },
+    ],
+  },
   sql: {
     valid: {
       checks: [
