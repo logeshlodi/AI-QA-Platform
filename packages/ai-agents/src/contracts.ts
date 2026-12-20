@@ -20,6 +20,8 @@ import { requirementOutputSchema } from './requirement/agent';
 import { storygenOutputSchema } from './storygen/agent';
 import { reviewOutputSchema } from './review/agent';
 import { selectionOutputSchema } from './selection/agent';
+import { sqlOutputSchema } from './sql/agent';
+import { testCasesOutputSchema } from './story/testcases';
 import { triageOutputSchema } from './triage/agent';
 import { usabilityOutputSchema } from './usability/agent';
 
@@ -49,7 +51,10 @@ export const AGENT_OUTPUT_CONTRACTS = {
   requirement: requirementOutputSchema,
   storygen: storygenOutputSchema,
   review: reviewOutputSchema,
+  sql: sqlOutputSchema,
   selection: selectionOutputSchema,
+  /** story/testcases.ts: the model rewords the rules' test cases from a story (the parser asks no model). */
+  story: testCasesOutputSchema,
   triage: triageOutputSchema,
   usability: usabilityOutputSchema,
 } satisfies Record<string, z.ZodType>;

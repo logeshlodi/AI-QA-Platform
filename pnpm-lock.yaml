@@ -811,6 +811,9 @@ importers:
 
   packages/data-framework:
     dependencies:
+      '@aiqa/ai-agents':
+        specifier: workspace:*
+        version: link:../ai-agents
       '@aiqa/reporting-engine':
         specifier: workspace:*
         version: link:../reporting-engine

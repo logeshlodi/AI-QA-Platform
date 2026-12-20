@@ -1,0 +1,32 @@
+{
+  "_note": "The labelled test cases for docs/examples/sort-products.feature (Phase 12, I6 gate): what a tester would write for each acceptance condition. The rules must produce exactly these.",
+  "cases": [
+    {
+      "id": "sort-products-by-price-ac1",
+      "title": "AC1: Sort by price, low to high",
+      "tags": ["@AC1"],
+      "preconditions": ["The user is logged in on the products page"],
+      "steps": [
+        {
+          "n": 1,
+          "action": "Sort the products by price, low to high",
+          "expected": ["The prices are shown from lowest to highest", "All 6 products are still shown"]
+        }
+      ]
+    },
+    {
+      "id": "sort-products-by-price-ac2",
+      "title": "AC2: Sort by price, high to low",
+      "tags": ["@AC2"],
+      "preconditions": ["The user is logged in on the products page"],
+      "steps": [
+        {
+          "n": 1,
+          "action": "Sort the products by price, high to low",
+          "expected": ["The prices are shown from highest to lowest"]
+        }
+      ]
+    }
+  ],
+  "questions": ["What should happen when the input is invalid or the action fails?"]
+}

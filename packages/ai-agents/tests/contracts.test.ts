@@ -170,6 +170,48 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { questions: [{ gap: 0, question: 'fast?' }] },
     ],
   },
+  story: {
+    valid: {
+      cases: [
+        {
+          id: 'sort-ac1',
+          title: 'AC1: Sort by price, low to high',
+          preconditions: ['The user is signed in'],
+          steps: [{ n: 1, action: 'Sort by price, low to high', expected: ['Prices go up'] }],
+        },
+      ],
+    },
+    invalid: [
+      { cases: [] },
+      { cases: [{ id: 'x', title: 'AC1: t', preconditions: [], steps: [] }] },
+      {
+        cases: [
+          { id: 'x', title: 'AC1: t', preconditions: [], steps: [{ n: 0, action: 'a', expected: [] }] },
+        ],
+      },
+    ],
+  },
+  sql: {
+    valid: {
+      checks: [
+        {
+          table: 'orders',
+          sql: 'SELECT status FROM orders WHERE id = $1',
+          params: [{ name: 'the order id' }],
+          expectCount: 1,
+          why: 'the order the test placed',
+        },
+      ],
+    },
+    invalid: [
+      { checks: [{ table: 'orders', sql: 'x', params: [], expectCount: 1, why: 'short' }] },
+      {
+        checks: [
+          { table: 'orders', sql: 'SELECT 1 FROM orders', params: [], expectCount: -1, why: 'the order' },
+        ],
+      },
+    ],
+  },
   storygen: {
     valid: {
       title: 'Sort products by price',

@@ -44,6 +44,8 @@ export * from './handoffs';
 export * from './supervisor';
 export * from './story/parse';
 export * from './storygen/agent';
+export * from './sql/agent';
+export * from './story/testcases';
 export {
   assertionMap,
   type AssertionMap,

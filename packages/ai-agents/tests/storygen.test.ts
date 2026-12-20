@@ -11,7 +11,7 @@ import {
   storyFromBug,
   storyFromGap,
   wordStory,
-  wordingProblems,
+  storyWordingProblems,
 } from '../src/storygen/agent';
 import { scriptedModel } from './mock';
 
@@ -126,7 +126,7 @@ describe('story generator', () => {
       iWant: 'when I remove the item then the badge goes',
       soThat: 'the badge matches my cart',
     };
-    expect(wordingProblems(answer, JSON.stringify(bug))).toEqual([
+    expect(storyWordingProblems(answer, JSON.stringify(bug))).toEqual([
       'title: numbers not in the input (2)',
       'iWant starts like a Gherkin step',
     ]);

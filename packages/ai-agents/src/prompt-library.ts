@@ -16,6 +16,8 @@ import { RELEASE_SYSTEM } from './release/agent';
 import { REPORTER_SYSTEM } from './reporter/agent';
 import { REQUIREMENT_SYSTEM } from './requirement/agent';
 import { STORYGEN_SYSTEM } from './storygen/agent';
+import { SQL_SYSTEM } from './sql/agent';
+import { TESTCASES_SYSTEM } from './story/testcases';
 import { RETRIEVE_HINT } from './retrieve';
 import { REVIEW_SYSTEM } from './review/agent';
 import { SELECTION_SYSTEM } from './selection/agent';
@@ -44,12 +46,14 @@ const TEXTS: Record<PromptId, string> = {
   judge: JUDGE_SYSTEM,
   planner: PLANNER_SYSTEM,
   release: RELEASE_SYSTEM,
+  storygen: STORYGEN_SYSTEM,
   reporter: REPORTER_SYSTEM,
   requirement: REQUIREMENT_SYSTEM,
-  storygen: STORYGEN_SYSTEM,
+  testcases: TESTCASES_SYSTEM,
   retrieve: RETRIEVE_HINT,
   review: REVIEW_SYSTEM,
   selection: SELECTION_SYSTEM,
+  sql: SQL_SYSTEM,
   triage: TRIAGE_SYSTEM,
   usability: USABILITY_SYSTEM,
 };
