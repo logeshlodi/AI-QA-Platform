@@ -1,7 +1,16 @@
 // Read .env before anything else looks at process.env.
 import './load-env-file';
 import path from 'node:path';
-import { PROJECT_KINDS, renderProject, writeProject, type ProjectKind } from '@aiqa/templates';
+import {
+  CI_SYSTEMS,
+  INIT_TYPES,
+  PROJECT_KINDS,
+  renderInit,
+  renderProject,
+  writeProject,
+  type ProjectKind,
+} from '@aiqa/templates';
+import { initAnswers, initSummary, terminalAsk, type InitFlags } from './commands/init';
 import { changedTrackedFiles, commitHealBranch, writeHealPatches } from './commands/heal-branch';
 import { formatPlanScore, HEAL_TASK, HEAL_TASK_FILE, scoreHeal, scorePlan } from './commands/compare';
 import { chromium } from '@playwright/test';
@@ -1764,6 +1773,34 @@ newProject
     console.log('  npm install');
     console.log('  npx playwright install chromium');
     console.log('  npm test');
+  });
+
+program
+  .command('init')
+  .description(
+    'start a test project by answering a few questions (what is tested, where, which CI, agents); every answer is a flag too',
+  )
+  .argument('<name>', 'npm package name, also the folder name, e.g. "checkout-tests"')
+  .addOption(new Option('--type <type>', 'what the tests check').choices([...INIT_TYPES]))
+  .option('--ui-url <url>', 'where the web app is (web, mobile, mixed)')
+  .option('--api-url <url>', 'where the API is (api, mixed)')
+  .addOption(new Option('--ci <system>', 'which CI system runs them').choices([...CI_SYSTEMS]))
+  .option('--agents', "let the platform's agents read its results: JSON report and product name")
+  .option('--no-agents', 'leave the agents out')
+  .option('--yes', 'take the default for every answer not given as a flag, and ask nothing')
+  .option('--dir <dir>', 'where to create it (default: ./<name>)')
+  .option('--force', 'write into a folder that is not empty')
+  .action(async (name: string, opts: InitFlags & { dir?: string; force?: boolean }) => {
+    const terminal = terminalAsk();
+    try {
+      const answers = await initAnswers(name, opts, terminal.ask);
+      const dir = path.resolve(opts.dir ?? name);
+      const files = renderInit(answers);
+      writeProject(dir, files, { force: opts.force });
+      console.log(initSummary(answers, dir, files.length));
+    } finally {
+      terminal.close();
+    }
   });
 
 agents
