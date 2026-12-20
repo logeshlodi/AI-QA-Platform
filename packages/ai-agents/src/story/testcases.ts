@@ -219,7 +219,8 @@ export function wordingProblems(rules: TestCase[], output: TestCasesOutput, stor
       continue;
     }
     const cid = r.tags[0]?.slice(1);
-    if (cid && !new RegExp(`\\b${cid}\\b`).test(w.title)) problems.push(`${r.id}: title drops ${cid}`);
+    if (cid && !new RegExp(String.raw`\b${cid}\b`).test(w.title))
+      problems.push(`${r.id}: title drops ${cid}`);
     if (w.preconditions.length !== r.preconditions.length) problems.push(`${r.id}: preconditions changed`);
     if (w.steps.length !== r.steps.length)
       problems.push(`${r.id}: ${w.steps.length} steps, not ${r.steps.length}`);
