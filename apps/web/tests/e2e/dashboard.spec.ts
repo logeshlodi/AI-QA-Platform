@@ -90,6 +90,22 @@ test('release readiness: the go or no-go, and every gate with its result and evi
   await expect(gates.getByRole('row', { name: /^Mutation score/ })).toContainText('Not measured');
 });
 
+test('products side by side, and one product opens its own runs', async ({ page }) => {
+  await page.goto('/kpis');
+  await page.getByRole('link', { name: 'products' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Products');
+  const table = page.getByRole('table', { name: 'Products in the run history' });
+  // The seeded storefront run names its product; every other run names none, so it is the platform's.
+  await expect(table.getByRole('row', { name: /^storefront/ })).toBeVisible();
+  await expect(table.getByRole('row', { name: /^ai-qa-platform/ })).toBeVisible();
+  await table.getByRole('link', { name: 'storefront' }).click();
+  await expect(page).toHaveURL(/\/runs\?product=storefront$/);
+  // header + the one storefront run
+  await expect(
+    page.getByRole('table', { name: 'Runs of the storefront product' }).getByRole('row'),
+  ).toHaveCount(2);
+});
+
 test('flaky tests, heal audit and agent runs come from their own stores', async ({ page }) => {
   await page.goto('/flaky');
   const flaky = page.getByRole('table', { name: 'Flaky tests, worst first' });

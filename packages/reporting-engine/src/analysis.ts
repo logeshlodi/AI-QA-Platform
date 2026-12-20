@@ -1,3 +1,4 @@
+import { productOf } from './products';
 import type { ResultRecord, StoredRun } from './types';
 
 /** What finally happened to a test in one run, after all its retries. */
@@ -54,6 +55,7 @@ export function outcomesOf(results: ResultRecord[]): TestOutcome[] {
 export interface RunSummary {
   runId: string;
   suite: string;
+  product: string;
   startedAt: string;
   durationMs: number;
   total: number;
@@ -75,6 +77,7 @@ export function summarize(stored: StoredRun): RunSummary {
   return {
     runId: stored.run.id,
     suite: stored.run.suite,
+    product: productOf(stored),
     startedAt: stored.run.startedAt,
     durationMs: Math.max(0, Date.parse(stored.run.finishedAt) - Date.parse(stored.run.startedAt)),
     total: outcomes.length,

@@ -65,7 +65,9 @@ export function SuitePicker({ suites, current, base }: { suites: string[]; curre
         .map((i) => (
           <a
             key={i.label}
-            href={i.value ? `${base}?suite=${encodeURIComponent(i.value)}` : base}
+            href={
+              i.value ? `${base}${base.includes('?') ? '&' : '?'}suite=${encodeURIComponent(i.value)}` : base
+            }
             aria-current={i.value === current ? 'page' : undefined}
             className="aiqa-pill"
           >

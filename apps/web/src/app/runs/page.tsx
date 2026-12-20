@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { RunTable } from '@aiqa/dashboard';
 import { Frame, PageHead, SuitePicker } from '../_components/Frame';
-import { loadRuns, suitesOf, toRunRow } from '@/lib/data';
+import { runsOfProduct } from '@aiqa/reporting-engine';
+import { loadRuns, productParam, suitesOf, toRunRow } from '@/lib/data';
 import { emailExport } from './actions';
 
 export const dynamic = 'force-dynamic';
@@ -16,16 +17,25 @@ const EMAILED: Record<string, string> = {
 export default async function Runs({
   searchParams,
 }: {
-  searchParams: Promise<{ suite?: string; emailed?: string }>;
+  searchParams: Promise<{ suite?: string; product?: string; emailed?: string }>;
 }) {
-  const { suite, emailed } = await searchParams;
-  const runs = loadRuns();
+  const params = await searchParams;
+  const { suite, emailed } = params;
+  // ?product= comes from the products page; without it every product's runs are listed.
+  const product = productParam(params.product);
+  const runs = runsOfProduct(loadRuns(), product);
   const shown = suite ? runs.filter((r) => r.run.suite === suite) : runs;
-  const query = suite ? `&suite=${encodeURIComponent(suite)}` : '';
+  const query =
+    (suite ? `&suite=${encodeURIComponent(suite)}` : '') +
+    (product ? `&product=${encodeURIComponent(product)}` : '');
+  const base = product ? `/runs?product=${encodeURIComponent(product)}` : '/runs';
+  const caption = [suite ? `the ${suite} suite` : '', product ? `the ${product} product` : '']
+    .filter(Boolean)
+    .join(' in ');
   return (
     <Frame current="/runs">
       <PageHead title="Runs" lede="Every recorded run, newest first. Open one to see its tests." />
-      <SuitePicker suites={suitesOf(runs)} current={suite} base="/runs" />
+      <SuitePicker suites={suitesOf(runs)} current={suite} base={base} />
       {emailed && EMAILED[emailed] ? (
         <p role="status" className="aiqa-card">
           {EMAILED[emailed]}
@@ -39,13 +49,14 @@ export default async function Runs({
           Download Excel
         </a>{' '}
         <input type="hidden" name="suite" value={suite ?? ''} />
+        <input type="hidden" name="product" value={product ?? ''} />
         <button type="submit" className="aiqa-button--quiet">
           E-mail me this export
         </button>
       </form>
       <RunTable
         runs={shown.map(toRunRow)}
-        caption={suite ? `Runs of the ${suite} suite` : 'All runs'}
+        caption={caption ? `Runs of ${caption}` : 'All runs'}
         hrefFor={(r) => `/runs/${encodeURIComponent(r.id)}`}
       />
     </Frame>

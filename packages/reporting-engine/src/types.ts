@@ -13,6 +13,12 @@ export interface RunRecord {
   branch?: string;
   /** The CI system that ran it: "GitHub Actions", "Jenkins", "Azure DevOps", or "local". */
   pipeline?: string;
+  /**
+   * The product (application or team project) the run tested, from AIQA_PRODUCT. Named product
+   * because Playwright already uses "project" for a browser. Missing on runs recorded before
+   * products existed: those belong to DEFAULT_PRODUCT.
+   */
+  product?: string;
 }
 
 /** One attempt of one test. A test retried twice has three of these in a run. */
