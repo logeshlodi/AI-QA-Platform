@@ -2651,6 +2651,8 @@ interface RagSourceOptions {
 
 rag
   .command('index')
+  // The roadmap's name for it (Phase 12, I8).
+  .alias('ingest')
   .description('build or refresh the local index; only changed documents are chunked and embedded again')
   .addOption(
     new Option(
@@ -2778,6 +2780,8 @@ withFilterFlags(ragSearchCommand)
 
 const ragAskCommand = rag
   .command('ask')
+  // The roadmap's name for it (Phase 12, I8).
+  .alias('query')
   .description(
     'an answer from the docs by the local model, every claim cited and checked; the sources alone when AI is off',
   )
