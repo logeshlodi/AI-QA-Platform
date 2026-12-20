@@ -58,6 +58,12 @@ test('KPIs: pass rate by pipeline, run time by suite, failure categories by day,
 }) => {
   await page.goto('/kpis');
   await expect(page.getByRole('region', { name: 'Key numbers' })).toContainText('Runs13');
+  // Phase 12, I7: one of the two seeded heal attempts healed and one triage run took 152 s. The chat
+  // specs may quarantine a test while this file runs, so the third tile is checked by its label only.
+  const bench = page.getByRole('region', { name: 'Benchmarks' });
+  await expect(bench).toContainText('Healing success50%1 of 2 heal attempts healed');
+  await expect(bench).toContainText('Average triage time152 s1 triage run; model 152 s');
+  await expect(bench).toContainText('Flaky reduction since quarantine');
   const pipelines = page.getByRole('table', { name: 'Pass rate by pipeline' });
   // Every second ui run was on Jenkins, the others on GitHub (one of them with the failure); api on Azure.
   await expect(pipelines.getByRole('row', { name: /^Jenkins/ })).toContainText('4100%100%');
