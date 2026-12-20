@@ -9,7 +9,7 @@ import { EXPLORE_SYSTEM } from './explore/agent';
 import { FLAKY_SYSTEM } from './flaky/agent';
 import { GENERATOR_SYSTEM } from './generator/agent';
 import { HEALING_SYSTEM } from './healing/agent';
-import { JUDGE_SYSTEM } from './judge';
+import { JUDGE_FAST_SYSTEM, JUDGE_SYSTEM } from './judge';
 import { PLANNER_SYSTEM } from './planner/agent';
 import { type PromptId, PROMPT_VERSIONS } from './prompt-versions';
 import { RELEASE_SYSTEM } from './release/agent';
@@ -44,6 +44,7 @@ const TEXTS: Record<PromptId, string> = {
   generator: GENERATOR_SYSTEM,
   healing: HEALING_SYSTEM,
   judge: JUDGE_SYSTEM,
+  'judge-fast': JUDGE_FAST_SYSTEM,
   planner: PLANNER_SYSTEM,
   release: RELEASE_SYSTEM,
   storygen: STORYGEN_SYSTEM,

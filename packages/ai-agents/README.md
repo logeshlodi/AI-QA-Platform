@@ -99,9 +99,20 @@ a case its answer. So the A/B measures grounding in the docs and code, not recal
   retries with backoff and a time limit per request (`AGENT_REQUEST_TIMEOUT_MS`). `auto` never picks
   one, and personal data is masked on the way out. The tests use answers in each vendor's shape;
   CI never calls a vendor.
+- Every model answer is checked for hallucinations before the agent uses it (`src/grounding.ts`): the
+  names in quotes, numbers and selectors (`getByRole(..., { name })`, `data-test`) it holds that are in
+  none of its input (the system prompt, the prompt and each tool result). What it finds goes in the
+  run log as `ungrounded`, and `aiqa agents eval` prints the count per agent beside its score. The
+  check measures; each agent keeps its own rule for what it throws away (the reporter's and the
+  requirement agent's numbers). The test-data and API agents turn it off, since making new values is
+  their job.
 - Every run is appended to `.aiqa/agents/runs.jsonl`: prompt, tool calls, answer, model, time,
   tokens and, for a model on the price list (`src/providers/prices.ts`, dated) or priced with
   `AGENT_PRICE_PER_MTOK`, its cost in USD. `aiqa agents log` and the web app's agent page read it.
+- Tokens and cost (`src/providers/usage.ts`): `tokenUsage` sums the run log's tokens per UTC day and
+  per agent, and `costOnEachModel` prices a day's tokens on every model of the dated price list. The
+  web app's agents page charts tokens per night and shows the latest night by agent and on each hosted
+  model; `aiqa agents cost [--day YYYY-MM-DD]` prints the same.
 
 ## Running and testing
 
@@ -135,6 +146,25 @@ scored by the same cases.
 npx pnpm aiqa agents eval tasks --record
 ```
 
+## Comparing two models
+
+`aiqa agents compare-models <a> <b> [--agents triage,flaky] [--out reports/compare-models.md]` runs
+the labelled evals on two models, named as the run log labels them (`ollama:qwen2.5-coder:7b`,
+`ollama:qwen3:8b`, `openai:gpt-6-luna`), and writes one Markdown report: each agent's score on both
+against its gate, the minutes each took and which did better. A model that is down or refuses its
+key is reported as not run, and the other still is (`src/evals/compare.ts`). It needs the models, so
+it runs on the laptop, not in CI.
+
+## Prompt regression
+
+`aiqa agents eval all --record` records the prompt version each agent's score was measured with
+(`prompt_version`, beside `accuracy_pct`). `aiqa agents prompt-regression` compares each agent's
+latest score with the last score of its previous prompt version and calls a drop of more than 5
+points (`--max-drop`) a regression; `--strict` exits 1 on one. Runs with the retrieve tool are left
+out, since they measure the index too. The agents nightly runs it after the labelled evals once its
+`PROMPT_REGRESSION` parameter is on, which waits for Phase 11's laptop runs to close
+(`src/evals/regression.ts`).
+
 ## Judged quality (LLM as judge)
 
 The labelled evals check what can be checked exactly: every number in a run summary comes from the
@@ -164,3 +194,19 @@ npx pnpm aiqa agents judge all --record   # run reporter, planner and requiremen
   and the same request is answered from the folder (logged with `cached: true`). The nightly sets it,
   in a folder named after the Ollama models' versions, so a night where nothing changed takes minutes
   and a changed prompt or case is still asked; the weekly full run clears it and asks everything.
+
+### Quality per agent over time
+
+`aiqa agents quality-trend [--max-drop 0.5] [--strict]` reads the judged nights from the run history
+(suite `agents-quality`) and prints each agent's last two scores with its gate; a fall of more than
+0.5 since the night before is a drop, and `--strict` exits 1 on one. Nights the judge was not trusted
+are skipped. The Jenkins agents nightly and the Azure DevOps nightly run it after the judged stage
+and mark the build unstable on a drop. The web app's agents page charts the judged score per agent
+per night with its gate as a dashed line (`src/evals/quality-trend.ts`).
+
+### The fast judge
+
+`aiqa agents judge all --fast` scores with thinking off and a shorter prompt (`judge-fast@1`), and
+ends with the run's minutes against the goal of 20 and the number of rubrics on which the judge
+still told the good sample from the poor one. It stays off in the nightly (`JUDGE_FAST`) until both
+hold on the laptop; then it becomes the default.
