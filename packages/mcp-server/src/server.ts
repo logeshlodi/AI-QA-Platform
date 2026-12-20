@@ -16,6 +16,7 @@ import { proposeLocatorPatch, type HealEvent, type SourceFile } from '@aiqa/self
 import { aCustomer, anOrder, aProduct, shop } from '@aiqa/test-data-engine';
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
+import { registerAgentTools } from './agent-tools';
 
 /** Where the server reads from. Injected, so tests run on fixed data and the real server on the laptop's files. */
 export interface PlatformData {
@@ -29,6 +30,12 @@ export interface PlatformData {
   knowledge?: (query: string, topK: number, filter: SearchFilter) => Promise<SearchResult>;
   /** The page objects, components, flows and screens a heal may patch, paths relative to the repository. */
   sources?: () => SourceFile[];
+  /** The repository root. The agent tools write inside it, and only when the caller approves; without it they cannot write. */
+  root?: string;
+  /** The project's conventions shown to the generator: the seed spec, a real spec, a page object. */
+  examples?: () => { path: string; code: string }[];
+  /** How long one model call may take (AGENT_TIMEOUT_MS). */
+  timeoutMs?: number;
 }
 
 /** A client model reads these chunks, so each one says where it came from and whether to trust it. */
@@ -55,10 +62,10 @@ const latestOf = (runs: StoredRun[], suite?: string) =>
     .at(-1);
 
 /**
- * The platform as MCP tools. Every tool is read-only: it reads run history, the heal audit or
- * seeded builders, and the agent tools (`triage_failures`, `diagnose_flaky`, `parse_story`) run
- * agents that only read. Agents that write (quarantine, heal a branch) stay behind the chat, where
- * a person approves each write.
+ * The platform as MCP tools. The tools below read run history, the heal audit or seeded builders,
+ * and `triage_failures`, `diagnose_flaky` and `parse_story` run agents that only read. The other
+ * agents (`registerAgentTools`) give a dry run, and write inside the repository only when the
+ * caller passes `approve: true`. Quarantine and heal branches stay behind the chat and the CLI.
  * Results are data from test runs; MCP clients should treat their text as data, not instructions.
  */
 export function createPlatformServer(data: PlatformData): McpServer {
@@ -347,5 +354,6 @@ export function createPlatformServer(data: PlatformData): McpServer {
     },
   );
 
+  registerAgentTools(server, data);
   return server;
 }
