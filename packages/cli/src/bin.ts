@@ -197,6 +197,12 @@ import {
   JsonlRunLog,
   tokenUsage,
   formatCost,
+  evalPromptVersion,
+  promptScores,
+  promptRegression,
+  formatPromptRegression,
+  tallyUngrounded,
+  formatTally,
   fileKind,
   formatReviewMarkdown,
   readImpactMap,
@@ -988,7 +994,8 @@ agents
         const tag = retriever ? ' [rag]' : '';
         const project = retriever ? `${model.label} + retrieval` : model.label;
         const began = Date.now();
-        const runCtx = { ...ctx, ...(retriever ? { retriever } : {}) };
+        const counted = tallyUngrounded(ctx.log);
+        const runCtx = { ...ctx, log: counted.log, ...(retriever ? { retriever } : {}) };
         console.log(`\n${name}${tag}: running…`);
         let total = 0;
         let correct = 0;
@@ -1084,8 +1091,14 @@ agents
           project,
           status: ok ? 'passed' : 'failed',
           durationMs: Date.now() - began,
-          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
+          metrics: {
+            accuracy_pct: Math.round(accuracy * 1000) / 10,
+            ungrounded: counted.tally.ungrounded,
+            // The prompt version this score was measured with, for aiqa agents prompt-regression.
+            ...(evalPromptVersion(name) === undefined ? {} : { prompt_version: evalPromptVersion(name)! }),
+          },
         });
+        console.log(`${name}${tag}: ${formatTally(counted.tally)}`);
         return { total, correct, gate, ...(attempts === undefined ? {} : { attempts }) };
       };
 
@@ -1745,6 +1758,29 @@ agents
     const day = opts.day ? days.find((d) => d.day === opts.day) : days.at(-1);
     if (opts.day && !day) return console.log(`No model calls with tokens on ${opts.day}.`);
     console.log(formatCost(day));
+  });
+
+agents
+  .command('prompt-regression')
+  .description(
+    "each agent's score on its current prompt version against the last score of the version before, from the run history",
+  )
+  .option('--suite <name>', 'the suite the evals are recorded in', 'agents')
+  .option('--max-drop <points>', 'points a new version may lose before it counts as a regression', Number, 5)
+  .option('--strict', 'exit with code 1 when a prompt regressed (the nightly, once PROMPT_REGRESSION=true)')
+  .option('--out <file>', 'also write the table to this file, inside the repository')
+  .action((opts: { suite: string; maxDrop: number; strict?: boolean; out?: string }) => {
+    if (!Number.isFinite(opts.maxDrop) || opts.maxDrop < 0)
+      throw new ConfigError('--max-drop takes a number of points, 0 or more.');
+    const rows = promptRegression(promptScores(loadRuns(), opts.suite), opts.maxDrop);
+    const table = formatPromptRegression(rows, opts.maxDrop);
+    console.log(table);
+    if (opts.out) {
+      const out = insideDir(REPO_ROOT, opts.out);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, `${table}\n`);
+    }
+    if (opts.strict && rows.some((r) => r.verdict === 'regressed')) process.exitCode = 1;
   });
 
 agents

@@ -3,6 +3,9 @@
 //
 // - `aiqa agents eval all --record`: every agent on its labelled cases (accuracy per agent, suite
 //   "agents"), the generator's spec included (it needs a browser and SauceDemo).
+// - `aiqa agents prompt-regression --strict` (Phase 12, I7), with PROMPT_REGRESSION: each agent's
+//   score on its current prompt version against the version before; a drop of more than 5 points
+//   fails the build. The labelled evals record the prompt version beside each score.
 // - `aiqa agents judge all --record`: the run reporter's summaries and the planner's plans scored by
 //   a judge model against a rubric (mean 1 to 5 per agent, suite "agents-quality"). The judge first
 //   has to pass a good hand-written sample and fail a poor one, or its scores do not count.
@@ -88,6 +91,7 @@ pipeline {
     booleanParam(name: 'RUN_ORCHESTRATE', defaultValue: true, description: 'One story from requirement to release note (aiqa orchestrate)')
     booleanParam(name: 'RUN_COMPARE', defaultValue: true, description: 'On the full run: our runtime against LangGraph.js with the model (pnpm agents:compare --model)')
     booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
+    booleanParam(name: 'PROMPT_REGRESSION', defaultValue: false, description: 'Fail the build when a new prompt version scores more than 5 points below the version before (aiqa agents prompt-regression); on once Phase 11 is closed')
     booleanParam(name: 'FULL_RUN', defaultValue: false, description: 'Run what the weekly run does (every Sunday anyway): the --ab comparison and every RAG question')
   }
 
@@ -227,6 +231,20 @@ pipeline {
               aiqa "agents eval all --record${ab}"
             }
           }
+        }
+      }
+    }
+
+    stage('Prompt regression') {
+      // Each agent's score on its current prompt version against the last score of the version before
+      // (Phase 12, I7). Off until Phase 11's laptop runs are closed, so its numbers are measured with
+      // the prompts as they are; then the parameter's default becomes true. Unlike a low score, which
+      // marks the build unstable, a drop here fails it: a prompt change is ours, not a model's bad
+      // night. The later stages still run.
+      when { expression { params.PROMPT_REGRESSION == true && params.RUN_LABELLED != false } }
+      steps {
+        catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+          aiqa 'agents prompt-regression --strict --out .aiqa/agents/prompt-regression.md'
         }
       }
     }

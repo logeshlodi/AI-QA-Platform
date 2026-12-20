@@ -99,6 +99,13 @@ a case its answer. So the A/B measures grounding in the docs and code, not recal
   retries with backoff and a time limit per request (`AGENT_REQUEST_TIMEOUT_MS`). `auto` never picks
   one, and personal data is masked on the way out. The tests use answers in each vendor's shape;
   CI never calls a vendor.
+- Every model answer is checked for hallucinations before the agent uses it (`src/grounding.ts`): the
+  names in quotes, numbers and selectors (`getByRole(..., { name })`, `data-test`) it holds that are in
+  none of its input (the system prompt, the prompt and each tool result). What it finds goes in the
+  run log as `ungrounded`, and `aiqa agents eval` prints the count per agent beside its score. The
+  check measures; each agent keeps its own rule for what it throws away (the reporter's and the
+  requirement agent's numbers). The test-data and API agents turn it off, since making new values is
+  their job.
 - Every run is appended to `.aiqa/agents/runs.jsonl`: prompt, tool calls, answer, model, time,
   tokens and, for a model on the price list (`src/providers/prices.ts`, dated) or priced with
   `AGENT_PRICE_PER_MTOK`, its cost in USD. `aiqa agents log` and the web app's agent page read it.
@@ -138,6 +145,16 @@ scored by the same cases.
 ```bash
 npx pnpm aiqa agents eval tasks --record
 ```
+
+## Prompt regression
+
+`aiqa agents eval all --record` records the prompt version each agent's score was measured with
+(`prompt_version`, beside `accuracy_pct`). `aiqa agents prompt-regression` compares each agent's
+latest score with the last score of its previous prompt version and calls a drop of more than 5
+points (`--max-drop`) a regression; `--strict` exits 1 on one. Runs with the retrieve tool are left
+out, since they measure the index too. The agents nightly runs it after the labelled evals once its
+`PROMPT_REGRESSION` parameter is on, which waits for Phase 11's laptop runs to close
+(`src/evals/regression.ts`).
 
 ## Judged quality (LLM as judge)
 
