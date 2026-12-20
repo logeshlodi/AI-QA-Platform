@@ -24,6 +24,15 @@
 //   by the judge) and the not-in-the-docs questions (declined), suite "rag". Nightly it asks 12 of
 //   the 48, spread over both sets; the full run asks all of them. `--gate` (Phase 11, A5) fails the
 //   stage when any measure fell below the last passing night with the same questions and setup.
+// - `aiqa orchestrate --story docs/examples/sort-products.feature`: one story from requirement to
+//   release note in a single run (Phase 11, Sprint A3), with the model writing the specs and Chromium
+//   running them against SauceDemo. The two steps that write or run specs are agreed up front; filing
+//   bugs is not, so nothing leaves the machine. Every step is logged to .aiqa/runs/<id>/, archived
+//   below. The run fails the stage unless it ends done, with a release note.
+// - On the full run, `pnpm agents:compare --model`: our runtime against LangGraph.js on the same
+//   twelve failure-to-bug tasks with the model (Phase 11, Sprint A6). It keeps no answers, on purpose,
+//   so the second runtime cannot read the first one's, which makes it the slowest stage: once a week.
+//   The table is archived as .aiqa/agents/agents-compare.md.
 // - On the full run (Sundays, or FULL_RUN), the labelled evals run as `agents eval all --ab`: triage,
 //   generator, planner and healing-review each run a second time with the retrieve tool over the
 //   knowledge index (built in the stage before), and both halves are recorded side by side
@@ -76,16 +85,18 @@ pipeline {
     booleanParam(name: 'RUN_TASKS', defaultValue: true, description: 'The whole-task evals: a failure to a bug report (aiqa agents eval tasks)')
     booleanParam(name: 'RUN_AUTOMATE', defaultValue: true, description: 'The test case to automation evals (aiqa agents eval automate)')
     booleanParam(name: 'RUN_RAG', defaultValue: true, description: 'The RAG retrieval and answer evals (aiqa rag eval --answers --judge)')
+    booleanParam(name: 'RUN_ORCHESTRATE', defaultValue: true, description: 'One story from requirement to release note (aiqa orchestrate)')
+    booleanParam(name: 'RUN_COMPARE', defaultValue: true, description: 'On the full run: our runtime against LangGraph.js with the model (pnpm agents:compare --model)')
     booleanParam(name: 'RUN_RAG_AB', defaultValue: true, description: 'On the full run: the labelled evals with and without the retrieve tool (aiqa agents eval all --ab)')
     booleanParam(name: 'FULL_RUN', defaultValue: false, description: 'Run what the weekly run does (every Sunday anyway): the --ab comparison and every RAG question')
   }
 
   options {
     // Each model stage has its own limit (below), so one slow stage cannot hold the machine. The
-    // nightly's limits add up to 40 + 60 + 60 + 60 + 45 = 265 minutes; the full run's to 30 + 70 + 60 +
-    // 60 + 90 + 75 = 385, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
+    // nightly's limits add up to 40 + 30 + 60 + 60 + 60 + 45 + 60 = 355 minutes; the full run's to 30 +
+    // 70 + 30 + 60 + 60 + 90 + 75 + 75 + 60 = 550, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
     // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
-    timeout(time: 450, unit: 'MINUTES')
+    timeout(time: 580, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }
@@ -311,6 +322,42 @@ pipeline {
         }
       }
     }
+
+    stage('Orchestrated run') {
+      when { expression { params.RUN_ORCHESTRATE != false } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          script {
+            // Nine steps; the generate step writes a spec and runs it three times, so with an empty answer
+            // cache (the full run) it takes longest. Its own id per build, so each night's evidence is apart.
+            // A spec answer gets 10 minutes, as in the automation evals (with the page in the prompt it is
+            // the longest answer the agents write).
+            def limit = env.FULL == 'true' ? 75 : 60
+            withEnv(['AGENT_TIMEOUT_MS=600000']) {
+              timeout(time: limit, unit: 'MINUTES') {
+                aiqa "orchestrate --story docs/examples/sort-products.feature --approve generate execute --id nightly-${env.BUILD_NUMBER}"
+              }
+            }
+          }
+        }
+      }
+    }
+
+    stage('Runtime comparison') {
+      when { expression { params.RUN_COMPARE != false && env.FULL == 'true' } }
+      steps {
+        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+          timeout(time: 60, unit: 'MINUTES') {
+            // The table goes to the log and to a file archived with the other results.
+            powershell '''
+              New-Item -ItemType Directory -Force .aiqa/agents | Out-Null
+              node --import tsx packages/langgraph-compare/src/bin.ts --model | Tee-Object -FilePath .aiqa/agents/agents-compare.md
+              if ($LASTEXITCODE -ne 0) { throw "agents:compare failed with exit code $LASTEXITCODE" }
+            '''
+          }
+        }
+      }
+    }
   }
 
   post {
@@ -333,7 +380,7 @@ pipeline {
           echo "The reports did not finish (${err}); the results are archived as they are."
         }
       }
-      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, .aiqa/automate-eval/**, reports/allure/report/**, reports/allure/summary.md'
+      archiveArtifacts allowEmptyArchive: true, artifacts: '.aiqa/agents/**, .aiqa/automate-eval/**, .aiqa/runs/nightly-*/**, reports/allure/report/**, reports/allure/summary.md'
     }
   }
 }
