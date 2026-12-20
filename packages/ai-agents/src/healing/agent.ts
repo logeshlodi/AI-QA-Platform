@@ -6,6 +6,7 @@ import {
   type SourceFile,
 } from '@aiqa/self-healing-engine';
 import { z } from 'zod';
+import type { Ungrounded } from '../grounding';
 import type { RunLog, ToolCallRecord } from '../log';
 import { recallHeal, type DecisionStore } from '../memory';
 import type { ModelChoice } from '../model';
@@ -118,6 +119,7 @@ export async function reviewHeals(
     let fallbackReason: string | undefined = options.model?.model ? undefined : 'no model configured';
     let tokens: { input: number; output: number } | undefined;
     let guardReport: GuardrailReport | undefined;
+    let ungrounded: Ungrounded | undefined;
     let modelCalls: ToolCallRecord[] = [];
     if (options.model?.model) {
       try {
@@ -137,6 +139,7 @@ export async function reviewHeals(
         tokens = run.tokens;
         modelCalls = run.toolCalls;
         guardReport = run.guardrails;
+        ungrounded = run.ungrounded;
       } catch (error) {
         fallbackReason = failureReason(error);
       }
@@ -196,6 +199,7 @@ export async function reviewHeals(
         ],
         tokens,
         guardrails: guardReport && reportHasFindings(guardReport) ? guardReport : undefined,
+        ungrounded,
       }),
     );
   }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RunLog, ToolCallRecord } from '../log';
+import type { Ungrounded } from '../grounding';
 import type { ModelChoice } from '../model';
 import { RETRIEVE_HINT, retrieveTool, type Retriever } from '../retrieve';
 import { runAgent, runRecord } from '../runtime';
@@ -158,6 +159,7 @@ export async function generateSpec(
   const tokens = { input: 0, output: 0 };
   const toolCalls: ToolCallRecord[] = [];
   let guardReport = emptyReport();
+  let ungrounded: Ungrounded | undefined;
   let attempts = 0;
   let result: GenerateResult = { status: 'failed', attempts: 0 };
 
@@ -184,6 +186,7 @@ export async function generateSpec(
       tokens.output += run.tokens.output;
       toolCalls.push(...run.toolCalls);
       guardReport = mergeReports(guardReport, run.guardrails);
+      ungrounded = run.ungrounded;
       code = repairSpec(run.output.code.replace(/^```\w*\n|```\s*$/g, ''), input.file);
     } catch (error) {
       result = {
@@ -216,6 +219,7 @@ export async function generateSpec(
       toolCalls,
       tokens,
       guardrails: reportHasFindings(guardReport) ? guardReport : undefined,
+      ungrounded,
     }),
   );
   return result;

@@ -33,6 +33,9 @@
   "judge": {
     "1": "dffe42d9141ff5d698a1cf4fbd861b9d2e1a26198ed6bde32077357f24c1b83d"
   },
+  "judge-fast": {
+    "1": "c9195b5046af56c78f28747d8182e4b13b4e4bc76e87c028b357533a4c1317ec"
+  },
   "planner": {
     "1": "7a227d2feea6922efa8deb6699463479611466dea6871df9b270aeec0be77611"
   },
