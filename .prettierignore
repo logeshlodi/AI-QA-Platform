@@ -58,3 +58,6 @@ review-output
 apps/vscode-extension/out
 apps/vscode-extension/dist
 apps/vscode-extension/.vscode-test
+
+# Reviewed e-mail baselines: compared line by line, so kept exactly as the notifier writes them
+apps/web/tests/e2e/baselines/notify-email.*

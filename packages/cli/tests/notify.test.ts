@@ -3,7 +3,14 @@ import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integratio
 import type { ResultRecord, StoredRun } from '@aiqa/reporting-engine';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buildNotifyRun, ciRunUrl, firstLine, parseChannels, runNotify } from '../src/commands/notify';
+import {
+  buildNotifyRun,
+  ciRunUrl,
+  firstLine,
+  notifyEnv,
+  parseChannels,
+  runNotify,
+} from '../src/commands/notify';
 
 const RECORDINGS = path.resolve(__dirname, '..', '..', 'integrations', 'recordings', 'slack');
 let server: ReplayServer | undefined;
@@ -129,5 +136,32 @@ describe('runNotify', () => {
     );
     expect(out).toBe('slack: sent, slack answered 200.');
     expect(server.received[0]?.body).toContain('test a [chromium]');
+  });
+});
+
+describe('in CI', () => {
+  it('reads an empty secret or an unexpanded Azure variable as not set', () => {
+    const env = notifyEnv({
+      SLACK_WEBHOOK_URL: '',
+      TEAMS_WEBHOOK_URL: '$(TEAMS_WEBHOOK_URL)',
+      MAIL_FROM: 'a@b.c',
+      CI: '',
+    });
+    expect(env).toEqual({ MAIL_FROM: 'a@b.c', CI: '' });
+    expect(() => parseEnv(env)).not.toThrow();
+  });
+
+  it('sends only the runs this build made, one message per suite', async () => {
+    const out = await runNotify({ suite: 'ui,api', since: '2026-12-12T00:00:00Z' }, history, parseEnv({}));
+    expect(out).toContain('ui:\nslack: not configured');
+    expect(out).toContain('api: no recorded run in this build, so nothing to say.');
+    expect(
+      await runNotify(
+        { suite: 'ui', since: String(Date.parse('2026-12-13T00:00:00Z')) },
+        history,
+        parseEnv({}),
+      ),
+    ).toBe('ui: no recorded run in this build, so nothing to say.');
+    await expect(runNotify({ since: 'yesterday' }, history, parseEnv({}))).rejects.toThrow(ConfigError);
   });
 });
