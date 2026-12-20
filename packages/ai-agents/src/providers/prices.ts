@@ -38,13 +38,17 @@ const overrides = new Map<string, ModelPrice>();
 
 /** A price for one model label, from AGENT_PRICE_PER_MTOK ("2.5,10"); it wins over the list. */
 export function setModelPrice(label: string, perMillion: string | ModelPrice): void {
-  const price =
-    typeof perMillion === 'string'
-      ? (([input, output]) => ({ input: Number(input), output: Number(output) }))(perMillion.split(','))
-      : perMillion;
-  if (!Number.isFinite(price.input) || !Number.isFinite(price.output) || price.input < 0 || price.output < 0)
-    throw new RangeError(`A price is two numbers of USD per million tokens, not ${String(perMillion)}.`);
-  overrides.set(label, price);
+  let price = perMillion;
+  if (typeof perMillion === 'string') {
+    const [input, output] = perMillion.split(',');
+    price = { input: Number(input), output: Number(output) };
+  }
+  const { input, output } = price as ModelPrice;
+  if (!Number.isFinite(input) || !Number.isFinite(output) || input < 0 || output < 0)
+    throw new RangeError(
+      `A price is two numbers of USD per million tokens, not ${JSON.stringify(perMillion)}.`,
+    );
+  overrides.set(label, { input, output });
 }
 
 /** The price for a run log's model label; 0 for a local model, undefined when it is not known. */
