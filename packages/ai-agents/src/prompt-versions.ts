@@ -26,6 +26,8 @@ export const PROMPT_VERSIONS = {
   retrieve: 1,
   review: 1,
   selection: 1,
+  /** Test cases from a story (Phase 12, I6): the model only rewords the rules' cases. */
+  testcases: 1,
   triage: 1,
   usability: 1,
 } as const;
