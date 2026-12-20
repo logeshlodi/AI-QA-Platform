@@ -6,7 +6,7 @@ import { AgentRefusal } from './refusal';
 export interface GuardrailOptions {
   /**
    * Mask personal data and secrets (pii.ts) in the prompt and in tool results. Default: on for a
-   * hosted model (an `openai-compatible:` label), off for a local Ollama model, where nothing leaves
+   * hosted model (an `openai-compatible:`, `openai:`, `azure-openai:`, `anthropic:` or `gemini:` label), off for a local Ollama model, where nothing leaves
    * the machine and masking would only hide test data the agent may need.
    */
   maskPii?: boolean;
@@ -28,7 +28,8 @@ export interface GuardrailReport {
 
 export const emptyReport = (): GuardrailReport => ({ masked: {}, injection: [] });
 
-export const isHostedModel = (modelLabel: string) => modelLabel.startsWith('openai-compatible:');
+export const isHostedModel = (modelLabel: string) =>
+  /^(?:openai-compatible|openai|azure-openai|anthropic|gemini):/.test(modelLabel);
 
 export function resolveGuardrails(
   modelLabel: string,
