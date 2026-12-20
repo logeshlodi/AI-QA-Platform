@@ -11,6 +11,7 @@ import {
   resolveGuardrails,
 } from './guardrails';
 import type { AgentRunRecord, ToolCallRecord } from './log';
+import { callCost } from './providers/prices';
 import { denyWrites, type AgentTool, type Approver } from './tools';
 
 export interface AgentRunOptions<O> {
@@ -136,5 +137,12 @@ export async function runAgent<O>(options: AgentRunOptions<O>): Promise<AgentRun
 export function runRecord(
   fields: Omit<AgentRunRecord, 'id' | 'startedAt'> & { startedAt?: string },
 ): AgentRunRecord {
-  return { id: randomUUID(), startedAt: fields.startedAt ?? new Date().toISOString(), ...fields };
+  const cost =
+    fields.tokens && fields.costUsd === undefined ? callCost(fields.model, fields.tokens) : undefined;
+  return {
+    id: randomUUID(),
+    startedAt: fields.startedAt ?? new Date().toISOString(),
+    ...fields,
+    ...(cost !== undefined ? { costUsd: cost } : {}),
+  };
 }
