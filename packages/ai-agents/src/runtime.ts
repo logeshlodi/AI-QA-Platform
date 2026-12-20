@@ -10,6 +10,7 @@ import {
   guardToolResult,
   resolveGuardrails,
 } from './guardrails';
+import { findUngrounded, type Ungrounded } from './grounding';
 import type { AgentRunRecord, ToolCallRecord } from './log';
 import { callCost } from './providers/prices';
 import { denyWrites, type AgentTool, type Approver } from './tools';
@@ -29,6 +30,11 @@ export interface AgentRunOptions<O> {
   timeoutMs?: number;
   /** PII masking, injection detection and the token budget (guardrails/guard.ts). */
   guardrails?: GuardrailOptions;
+  /**
+   * Check the answer for names, numbers and selectors that are in none of the model's input
+   * (grounding.ts). Default on; off for agents whose job is to make new values (test data).
+   */
+  grounding?: boolean;
 }
 
 export interface AgentRunResult<O> {
@@ -39,6 +45,8 @@ export interface AgentRunResult<O> {
   durationMs: number;
   /** What was masked and flagged on the way to the model. */
   guardrails: GuardrailReport;
+  /** What the answer holds that its input does not; absent when nothing, or the check is off. */
+  ungrounded?: Ungrounded;
 }
 
 /**
@@ -57,6 +65,8 @@ export async function runAgent<O>(options: AgentRunOptions<O>): Promise<AgentRun
   const budget = options.maxToolCalls ?? 6;
   const approve = options.approve ?? denyWrites;
   const calls: ToolCallRecord[] = [];
+  // Everything the model is given, for the grounding check: the prompts and each tool result.
+  const sources: string[] = [options.system, options.prompt];
   const guard = resolveGuardrails(options.modelLabel, options.guardrails);
   const report = emptyReport();
   const prompt = guardPrompt(options.prompt, guard, report);
@@ -82,6 +92,7 @@ export async function runAgent<O>(options: AgentRunOptions<O>): Promise<AgentRun
         try {
           const result = await t.run(input);
           record('ok');
+          sources.push(typeof result === 'string' ? result : (JSON.stringify(result) ?? ''));
           return guardToolResult(t.name, result, guard, report);
         } catch (error) {
           const message = (error as Error).message;
@@ -123,8 +134,10 @@ export async function runAgent<O>(options: AgentRunOptions<O>): Promise<AgentRun
     throw error;
   }
 
+  const ungrounded = options.grounding === false ? undefined : findUngrounded(output, sources);
   return {
     output,
+    ...(ungrounded?.count ? { ungrounded } : {}),
     toolCalls: calls,
     steps: result.steps.length,
     tokens: { input: result.totalUsage.inputTokens ?? 0, output: result.totalUsage.outputTokens ?? 0 },

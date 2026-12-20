@@ -149,6 +149,7 @@ export async function edgeCaseData<E extends DataEntity>(
     {
       system: DATA_SYSTEM,
       promptRef: promptRef('data'),
+      grounding: false, // making new values is this agent's job
       prompt: [
         `Entity: ${entity}`,
         `<field-rules>${spec.fields}</field-rules>`,

@@ -195,6 +195,8 @@ import {
   buildImportGraph,
   JsonlDecisionStore,
   JsonlRunLog,
+  tallyUngrounded,
+  formatTally,
   fileKind,
   formatReviewMarkdown,
   readImpactMap,
@@ -986,7 +988,8 @@ agents
         const tag = retriever ? ' [rag]' : '';
         const project = retriever ? `${model.label} + retrieval` : model.label;
         const began = Date.now();
-        const runCtx = { ...ctx, ...(retriever ? { retriever } : {}) };
+        const counted = tallyUngrounded(ctx.log);
+        const runCtx = { ...ctx, log: counted.log, ...(retriever ? { retriever } : {}) };
         console.log(`\n${name}${tag}: running…`);
         let total = 0;
         let correct = 0;
@@ -1082,8 +1085,9 @@ agents
           project,
           status: ok ? 'passed' : 'failed',
           durationMs: Date.now() - began,
-          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10 },
+          metrics: { accuracy_pct: Math.round(accuracy * 1000) / 10, ungrounded: counted.tally.ungrounded },
         });
+        console.log(`${name}${tag}: ${formatTally(counted.tally)}`);
         return { total, correct, gate, ...(attempts === undefined ? {} : { attempts }) };
       };
 
