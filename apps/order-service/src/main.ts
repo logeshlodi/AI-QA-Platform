@@ -85,6 +85,16 @@ import {
 import { PROBLEM_TYPE, problem, wantsProblem } from './problem';
 import { trackConnections } from './shutdown';
 import { Webhooks } from './webhooks';
+import {
+  checkApiKey,
+  checkDigest,
+  checkSignature,
+  KeyQuotas,
+  NonceCounts,
+  NonceStore,
+  partnerConfigFromEnv,
+  type Refusal,
+} from './partner';
 import { createOrderFlow } from './order-flow';
 import { scrub, scrubFields } from './log-redaction';
 
@@ -100,6 +110,11 @@ const notifier = config.rabbitmqUrl
 // Product writes need a Keycloak token with the catalog-admin role when AUTH_ISSUER is set.
 const authConfig = authConfigFromEnv();
 const authorize = authConfig ? createAuthorizer(authConfig) : undefined;
+// Partner credentials (partner.ts): API keys, signed requests and Digest, each on its own route.
+const partner = partnerConfigFromEnv();
+const keyQuotas = new KeyQuotas();
+const signatureNonces = new NonceStore();
+const digestCounts = new NonceCounts();
 const rateLimiter = new RateLimiter(config.rateLimit, config.rateLimitWindowMs);
 
 // One JSON object per line. traceId lets Grafana jump from a log line to its trace (the service's own
@@ -331,6 +346,21 @@ const server = http.createServer((req, res) => {
   );
 });
 
+/** A partner's stock update: the new stock count, with the same bounds as a product's. */
+const stockUpdate = productUpsert.pick({ stock: true }).strict();
+
+/** One product's stock, for a partner: the sku and the count, nothing else of the catalogue. */
+async function stockOf(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  sku: string,
+  headers: Record<string, string> = {},
+): Promise<void> {
+  const found = await readProduct(sku);
+  if (!found) return fail(req, res, 404, 'product not found', headers);
+  return json(res, 200, { sku: found.sku, stock: found.stock }, { 'cache-control': 'no-store', ...headers });
+}
+
 /**
  * The catalog admin's token subject (who is calling), or undefined after sending the 401 or 403 itself.
  * With auth off there is no subject, and `{}` lets the call through.
@@ -437,6 +467,8 @@ const graphQl = createGraphQl({
 });
 
 async function route(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  // The URL as the client sent it, /v1 included: what a signature or a Digest response was made over.
+  const sentUrl = req.url ?? '/';
   try {
     // /livez: the process answers, so a restart would not help. /readyz (and /health, kept for the
     // compose health check): it can take orders, so traffic may be sent to it.
@@ -619,6 +651,59 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
       }
       if (pending.has(id)) return json(res, 200, { orderId: id, status: 'pending' }, { 'retry-after': '1' });
       return fail(req, res, 404, 'no order with that id was accepted here');
+    }
+
+    // Partners (partner.ts): stock read with an API key, updated with a signed request, or read by
+    // an older system with HTTP Digest. Each refusal says exactly why, with its challenge header.
+    const refused = (refusal: Refusal) => fail(req, res, refusal.status, refusal.error, refusal.headers);
+    const partnerStock = /^\/partner\/stock\/([A-Za-z0-9._-]{1,64})(?:\?(.*))?$/.exec(req.url ?? '');
+    if (req.method === 'GET' && partnerStock) {
+      const checked = checkApiKey(
+        partner,
+        keyQuotas,
+        {
+          header: req.headers['x-api-key'],
+          query: new URLSearchParams(partnerStock[2] ?? '').get('api_key'),
+          cookie: req.headers.cookie,
+        },
+        Date.now(),
+      );
+      if (!checked.ok) return refused(checked);
+      return stockOf(req, res, partnerStock[1]!, checked.headers);
+    }
+    if (req.method === 'PUT' && partnerStock) {
+      const body = await readBody(req);
+      const checked = checkSignature(
+        partner,
+        signatureNonces,
+        { method: 'PUT', url: sentUrl, headers: req.headers, body },
+        Date.now(),
+      );
+      if (!checked.ok) return refused(checked);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(body.toString('utf8'));
+      } catch {
+        return fail(req, res, 400, 'the body is not JSON');
+      }
+      const update = stockUpdate.safeParse(parsed);
+      if (!update.success) return fail(req, res, 400, issues(update.error));
+      const current = await readProduct(partnerStock[1]!);
+      if (!current) return fail(req, res, 404, 'product not found');
+      const written = await writeProduct({ ...current, stock: update.data.stock });
+      if (written.kind === 'precondition-failed') return fail(req, res, 412, written.reason);
+      return json(res, 200, { sku: written.product.sku, stock: written.product.stock });
+    }
+    const legacyStock = /^\/partner\/legacy\/stock\/([A-Za-z0-9._-]{1,64})$/.exec(req.url ?? '');
+    if (req.method === 'GET' && legacyStock) {
+      const checked = checkDigest(
+        partner,
+        digestCounts,
+        { method: 'GET', url: sentUrl, authorization: req.headers.authorization },
+        Date.now(),
+      );
+      if (!checked.ok) return refused(checked);
+      return stockOf(req, res, legacyStock[1]!);
     }
 
     const match = /^\/orders\/([0-9a-f-]{36})$/i.exec(req.url ?? '');

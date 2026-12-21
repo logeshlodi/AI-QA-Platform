@@ -3,6 +3,29 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Token matrix part 2a: API keys, signed requests and HTTP Digest (Phase 9, 21 Dec)
+
+The token matrix's API key, signed request and Digest rows, on three partner routes of the order
+service (`apps/order-service/src/partner.ts`), with specs in `packages/data-framework/tests/partner`.
+Each negative case asserts the exact status, challenge header and body:
+
+- **API keys** (`GET /partner/stock/{sku}`): the key in the `X-API-Key` header, the `api_key` query
+  parameter or the `api_key` cookie; refused when sent in two places (400), unknown, or retired (with
+  its date); two keys live during a rotation; a quota per key with `RateLimit-*` and 429 with
+  `Retry-After`. A key in a query string is scrubbed from log lines.
+- **Signed requests** (`PUT /partner/stock/{sku}`): HMAC-SHA256 built as AWS Signature Version 4 builds
+  it (canonical request, string to sign, a key derived per day). Refused: a changed body, another
+  path, a wrong secret, an unknown key id, a date more than 300 s off, a reused nonce, and a
+  signature that leaves the nonce unsigned. The signature is checked before the nonce is recorded,
+  so a forger cannot use up a partner's nonces.
+- **HTTP Digest** (`GET /partner/legacy/stock/{sku}`, RFC 7616): SHA-256 and `qop=auth` only, a
+  signed and dated nonce (stale after 300 s, so the client retries without asking again), a nonce
+  count that must go up, and the same answer for a wrong password as for an unknown user.
+
+The spec side signs and answers from the specifications in `packages/data-framework/src/partner.ts`,
+not from the service's code. 28 unit tests cover every branch with a fixed clock. Still to come in
+the matrix: session cookie flags and CSRF, mTLS, SAML and DPoP.
+
 ## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
 
 The token matrix's OAuth and OIDC rows, as specs in `packages/data-framework/tests/oauth` against the

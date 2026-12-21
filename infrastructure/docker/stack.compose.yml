@@ -158,6 +158,16 @@ services:
       # POST /debug/cpu-profile, for the flame graph of a load run (pnpm perf:load <profile> --flame).
       # Local stack only.
       DEBUG_PROFILING: 'true'
+      # Partner credentials (src/partner.ts), dev-only and published: API keys (two live during a
+      # rotation, one retired, one with a tiny quota for the quota spec), a signing key, a Digest user.
+      PARTNER_API_KEYS: >-
+        [{"id":"current","key":"dev-only-partner-key-current","limit":600},
+        {"id":"previous","key":"dev-only-partner-key-previous","limit":600},
+        {"id":"retired","key":"dev-only-partner-key-retired","notAfter":"2026-01-01T00:00:00Z"},
+        {"id":"metered","key":"dev-only-partner-key-metered","limit":3,"windowSeconds":10}]
+      PARTNER_SIGNING_KEYS: '[{"id":"partner-1","secret":"dev-only-partner-signing-secret"}]'
+      PARTNER_DIGEST_USERS: '[{"user":"legacy-partner","password":"dev-only-legacy-password"}]'
+      PARTNER_DIGEST_SECRET: dev-only-partner-digest-secret
       # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
       # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
       WEBHOOK_ALLOWED_HOSTS: data-tests,wiremock
