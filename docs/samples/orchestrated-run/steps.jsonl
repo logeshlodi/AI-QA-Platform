@@ -1,0 +1,10 @@
+{"at":"2026-11-21T10:00:01.200Z","runId":"story-sort-products-20261121100000","step":"requirement","status":"ok","durationMs":1200,"summary":"2 conditions, 1 question for the product owner."}
+{"at":"2026-11-21T10:01:00.300Z","runId":"story-sort-products-20261121100000","step":"plan","status":"ok","durationMs":300,"summary":"2 scenarios planned; every condition is covered."}
+{"at":"2026-11-21T10:02:45.000Z","runId":"story-sort-products-20261121100000","step":"generate","status":"ok","durationMs":45000,"summary":"1 spec written with 2 tests; none rejected."}
+{"at":"2026-11-21T10:03:38.000Z","runId":"story-sort-products-20261121100000","step":"execute","status":"ok","durationMs":38000,"summary":"1 of 2 tests passed."}
+{"at":"2026-11-21T10:04:02.000Z","runId":"story-sort-products-20261121100000","step":"triage","status":"ok","durationMs":2000,"summary":"1 failure: product bug."}
+{"at":"2026-11-21T10:05:00.900Z","runId":"story-sort-products-20261121100000","step":"bug","status":"ok","durationMs":900,"summary":"1 bug report written."}
+{"at":"2026-11-21T10:06:00.400Z","runId":"story-sort-products-20261121100000","step":"heal","status":"ok","durationMs":400,"summary":"No locator heals to propose."}
+{"at":"2026-11-21T10:07:00.600Z","runId":"story-sort-products-20261121100000","step":"report","status":"ok","durationMs":600,"summary":"Pass rate 50%."}
+{"at":"2026-11-21T10:08:00.500Z","runId":"story-sort-products-20261121100000","step":"release","status":"ok","durationMs":500,"summary":"No-go: tests fail and a product bug is open."}
+{"at":"2026-11

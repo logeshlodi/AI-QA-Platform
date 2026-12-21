@@ -55,6 +55,14 @@ jobs:
           SNAPSHOTS_REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'snapshots-reviewed') }}
         run: |
           if [ "$IS_PR" = true ]; then pnpm -s snapshots:check --changed-since HEAD^1; else pnpm -s snapshots:check; fi
+      # docs/samples/ is what pnpm samples writes from the web app's fixed fixture set: nothing private
+      # may be in it (scripts/check-samples.mjs), and writing it again must change nothing, so a
+      # fixture or command change that alters a sample shows up here and is committed with it.
+      - name: Sample outputs
+        run: |
+          pnpm -s samples:check
+          pnpm -s samples
+          test -z "$(git status --porcelain -- docs/samples)" || { git status --short -- docs/samples; git diff -- docs/samples | head -50; echo "docs/samples/ is out of date: run pnpm samples and commit the result."; exit 1; }
       # The assistants' files in .github, .claude and .codex match ai-kit/, and every skill card is valid.
       - run: pnpm ai-kit:check
       # Every domain-knowledge record is valid and points at a real file and line.

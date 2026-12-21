@@ -1,0 +1,14 @@
+[
+  {
+    "testId": "inventory-sort",
+    "title": "inventory › sorts by price, low to high",
+    "file": "tests/e2e/inventory.spec.ts",
+    "project": "chromium",
+    "runs": 8,
+    "failures": 0,
+    "retriedPasses": 3,
+    "flips": 0,
+    "score": 0.38,
+    "lastOutcome": "flaky"
+  }
+]
