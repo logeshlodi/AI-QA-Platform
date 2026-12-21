@@ -143,6 +143,8 @@ catalog:
   # Docs site (apps/documentation): Astro with Starlight, built from docs/
   'astro': 7.5.0
   '@astrojs/starlight': 0.43.2
+  # Draws the docs' Mermaid diagrams in the reader's browser (apps/documentation/src/components/Head.astro).
+  'mermaid': 13.0.0
 
   # Runtime utilities
   'pino': 10.4.0

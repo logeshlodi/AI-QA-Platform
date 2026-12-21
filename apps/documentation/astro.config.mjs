@@ -17,6 +17,8 @@ export default defineConfig({
       social: [{ icon: 'github', label: 'GitHub', href: REPO }],
       editLink: { baseUrl: `${REPO}/edit/main/docs/` },
       lastUpdated: false,
+      // The default <head> plus the script that draws Mermaid diagrams (src/components/Head.astro).
+      components: { Head: './src/components/Head.astro' },
       sidebar: [
         { label: 'Start here', link: '/' },
         {
