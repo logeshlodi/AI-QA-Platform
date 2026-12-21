@@ -25,7 +25,11 @@ export const PARTNER = {
   },
   digest: {
     user: 'legacy-partner',
-    password: process.env.PARTNER_DIGEST_PASSWORD ?? 'dev-only-legacy-password',
+    /**
+     * HA1, SHA-256 of `legacy-partner:aiqa-partner:dev-only-legacy-password`: what a Digest client
+     * derives from the password once, and all it needs to answer a challenge.
+     */
+    ha1: process.env.PARTNER_DIGEST_HA1 ?? 'a9b5cbca5aa8ac20d2b197ad485f466784378f26e64719772c0a823f7081c79b',
   },
 } as const;
 
@@ -97,8 +101,11 @@ export function signedHeaders(o: SignOptions): Record<string, string> {
 
 /** The parameters of a `WWW-Authenticate: Digest ...` challenge. */
 export function digestChallenge(header: string | undefined): Record<string, string> {
-  const params: Record<string, string> = {};
-  for (const m of (header ?? '').replace(/^Digest\s+/i, '').matchAll(/([a-z]+)=(?:"([^"]*)"|([^,\s]*))/gi))
+  // No prototype: a parameter named like one of Object's own properties is just a parameter.
+  const params = Object.create(null) as Record<string, string>;
+  for (const m of (header ?? '')
+    .replace(/^Digest\s+/i, '')
+    .matchAll(/([a-z]{1,16})=(?:"([^"]{0,512})"|([^,\s]{0,512}))/gi))
     params[m[1]!.toLowerCase()] = m[2] ?? m[3] ?? '';
   return params;
 }
@@ -108,10 +115,14 @@ export interface DigestOptions {
   method: string;
   uri: string;
   user?: string;
-  password?: string;
+  /** HA1 for the user (hex); a random one stands for a client that does not know the password. */
+  ha1?: string;
   nc?: number;
   algorithm?: string;
 }
+
+/** An HA1 nobody's password produces: for the wrong-password and unknown-user cases. */
+export const unknownHa1 = () => randomBytes(32).toString('hex');
 
 /** An `Authorization: Digest ...` answer to a challenge (RFC 7616, SHA-256, qop=auth). */
 export function digestAuthorization(o: DigestOptions): string {
@@ -120,9 +131,8 @@ export function digestAuthorization(o: DigestOptions): string {
   const nonce = o.challenge.nonce ?? '';
   const nc = (o.nc ?? 1).toString(16).padStart(8, '0');
   const cnonce = randomBytes(8).toString('hex');
-  const ha1 = sha256Hex(`${user}:${realm}:${o.password ?? PARTNER.digest.password}`);
   const ha2 = sha256Hex(`${o.method}:${o.uri}`);
-  const response = sha256Hex(`${ha1}:${nonce}:${nc}:${cnonce}:auth:${ha2}`);
+  const response = sha256Hex(`${o.ha1 ?? PARTNER.digest.ha1}:${nonce}:${nc}:${cnonce}:auth:${ha2}`);
   return (
     `Digest username="${user}", realm="${realm}", nonce="${nonce}", uri="${o.uri}", ` +
     `algorithm=${o.algorithm ?? 'SHA-256'}, qop=auth, nc=${nc}, cnonce="${cnonce}", ` +

@@ -13,7 +13,7 @@ import { z } from 'zod';
  *   chosen headers and a hash of the body, built the way AWS Signature Version 4 is (a canonical
  *   request, a string to sign, a key derived per day). A timestamp and a nonce stop a replay.
  * - HTTP Digest (GET /partner/legacy/stock/{sku}, RFC 7616): for an older system that can send a user
- *   name and password but must not send the password itself. SHA-256 only; the nonce is the server's,
+ *   name and password but must not send the password itself. The service stores HA1, not the password. SHA-256 only; the nonce is the server's,
  *   signed and dated, so a stale or forged one is told apart.
  *
  * Everything here is pure (the clock and the random source are passed in), so the unit tests can
@@ -34,7 +34,14 @@ const apiKey = z.object({
   windowSeconds: z.number().int().min(1).default(60),
 });
 const signingKey = z.object({ id: z.string().regex(/^[a-z0-9-]{1,32}$/), secret: z.string().min(16) });
-const digestUser = z.object({ user: z.string().regex(/^[a-z0-9-]{1,32}$/), password: z.string().min(8) });
+/**
+ * A Digest user is stored as HA1, SHA-256 of `user:realm:password` in hex, the way Apache's htdigest
+ * file stores it: the service can check an answer without ever holding the password.
+ */
+const digestUser = z.object({
+  user: z.string().regex(/^[a-z0-9-]{1,32}$/),
+  ha1: z.string().regex(/^[0-9a-f]{64}$/),
+});
 
 export type ApiKey = z.output<typeof apiKey>;
 export type SigningKey = z.output<typeof signingKey>;
@@ -83,9 +90,19 @@ const sha256 = (text: string | Buffer) => createHash('sha256').update(text).dige
 const hex = (bytes: Buffer) => bytes.toString('hex');
 const hmac = (key: string | Buffer, text: string) => createHmac('sha256', key).update(text).digest();
 
-/** Compares through a hash first, so neither the length nor the first differing byte leaks in time. */
+/**
+ * Compares in constant time: both values are padded to the same length, so neither the length nor the
+ * first differing byte shows in how long the comparison takes.
+ */
 function sameSecret(a: string, b: string): boolean {
-  return timingSafeEqual(sha256(a), sha256(b));
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  const length = Math.max(left.length, right.length, 1);
+  const paddedLeft = Buffer.alloc(length);
+  const paddedRight = Buffer.alloc(length);
+  left.copy(paddedLeft);
+  right.copy(paddedRight);
+  return timingSafeEqual(paddedLeft, paddedRight) && left.length === right.length;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -335,20 +352,39 @@ export function digestChallenge(secret: string, now: number, stale = false): str
   );
 }
 
-/** The Authorization: Digest parameters, unquoted. */
-export function parseDigest(header: string | undefined): Record<string, string> | undefined {
-  if (!header || !/^Digest\s/i.test(header)) return undefined;
-  const params: Record<string, string> = {};
-  const pattern = /([a-z0-9-]+)=(?:"((?:[^"\\]|\\.)*)"|([^,\s]*))/gi;
-  for (const m of header.slice(7).matchAll(pattern))
-    params[m[1]!.toLowerCase()] = (m[2] ?? m[3] ?? '').replace(/\\(.)/g, '$1');
+/** The parameters RFC 7616 defines for an Authorization: Digest header; any other name is ignored. */
+const DIGEST_PARAMS = new Set([
+  'username',
+  'realm',
+  'nonce',
+  'uri',
+  'response',
+  'algorithm',
+  'cnonce',
+  'opaque',
+  'qop',
+  'nc',
+  'userhash',
+  'stale',
+]);
+/** Longer than any real Digest header: refused before it is parsed. */
+const MAX_DIGEST_HEADER = 2048;
+
+/** The Authorization: Digest parameters, unquoted. Only the names RFC 7616 defines are kept. */
+export function parseDigest(header: string | undefined): Map<string, string> | undefined {
+  if (!header || header.length > MAX_DIGEST_HEADER || !/^Digest\s/i.test(header)) return undefined;
+  const params = new Map<string, string>();
+  const pattern = /([a-z]{1,16})=(?:"((?:[^"\\]|\\.){0,512})"|([^,\s]{0,512}))/gi;
+  for (const m of header.slice(7).matchAll(pattern)) {
+    const name = m[1]!.toLowerCase();
+    if (DIGEST_PARAMS.has(name)) params.set(name, (m[2] ?? m[3] ?? '').replace(/\\(.)/g, '$1'));
+  }
   return params;
 }
 
-/** response = H(H(user:realm:password):nonce:nc:cnonce:qop:H(method:uri)), H being SHA-256 in hex. */
+/** response = H(HA1:nonce:nc:cnonce:qop:H(method:uri)), H being SHA-256 in hex (RFC 7616 §3.4.1). */
 export function digestResponse(p: {
-  user: string;
-  password: string;
+  ha1: string;
   method: string;
   uri: string;
   nonce: string;
@@ -356,9 +392,7 @@ export function digestResponse(p: {
   cnonce: string;
 }): string {
   const h = (text: string) => hex(sha256(text));
-  const ha1 = h(`${p.user}:${DIGEST_REALM}:${p.password}`);
-  const ha2 = h(`${p.method}:${p.uri}`);
-  return h(`${ha1}:${p.nonce}:${p.nc}:${p.cnonce}:auth:${ha2}`);
+  return h(`${p.ha1}:${p.nonce}:${p.nc}:${p.cnonce}:auth:${h(`${p.method}:${p.uri}`)}`);
 }
 
 /** The highest nonce count used per nonce: a count that does not go up is a replay. */
@@ -392,8 +426,9 @@ export function checkDigest(
     error,
     headers: challenge(stale),
   });
-  const p = parseDigest(request.authorization);
-  if (!p) return refuse('digest credentials are required');
+  const params = parseDigest(request.authorization);
+  if (!params) return refuse('digest credentials are required');
+  const p = Object.fromEntries(params) as Partial<Record<string, string>>;
   for (const name of ['username', 'realm', 'nonce', 'uri', 'response', 'qop', 'nc', 'cnonce'])
     if (!p[name]) return refuse(`the digest credentials have no ${name}`);
   if (p.uri !== request.url) return { ...refuse('the digest uri does not match the request'), status: 400 };
@@ -404,15 +439,14 @@ export function checkDigest(
   const [issued, mac] = p.nonce!.split('.');
   if (!issued || !mac || !sameSecret(mac, hex(hmac(config.digestSecret, `nonce:${issued}`)).slice(0, 32)))
     return refuse('the nonce was not issued by this server');
-  // Checked before the password: a stale nonce with the right password is what a client retries.
+  // Checked before the response: a stale nonce with the right password is what a client retries.
   if (now / 1000 - Number(issued) > DIGEST_NONCE_SECONDS)
     return refuse('the nonce is stale; retry with the new one', true);
   const user = config.digestUsers.find((candidate) => candidate.user === p.username);
   const expected = digestResponse({
-    user: p.username!,
-    // An unknown user is checked against a password nobody has, so the answer and its time are the
-    // same as for a wrong password: the refusal does not tell which user names exist.
-    password: user?.password ?? randomBytes(16).toString('hex'),
+    // An unknown user is checked against an HA1 nobody has, so the answer and its time are the same
+    // as for a wrong password: the refusal does not tell which user names exist.
+    ha1: user?.ha1 ?? randomBytes(32).toString('hex'),
     method: request.method,
     uri: p.uri!,
     nonce: p.nonce!,

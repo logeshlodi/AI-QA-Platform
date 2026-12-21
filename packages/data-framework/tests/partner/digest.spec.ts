@@ -1,6 +1,6 @@
 import type { APIRequestContext, APIResponse } from '@playwright/test';
 import { expect, freshProducts, test } from '../../src/fixtures';
-import { digestAuthorization, digestChallenge } from '../../src/partner';
+import { digestAuthorization, digestChallenge, unknownHa1 } from '../../src/partner';
 
 // The token matrix, part 2: HTTP Digest (RFC 7616). An older partner system reads stock from
 // /partner/legacy/stock/{sku}: the password never crosses the wire, only a SHA-256 over it, the
@@ -47,7 +47,7 @@ test.describe('Partner HTTP Digest', { tag: ['@auth', '@security', '@regression'
     const [product] = await stockProducts(freshProducts(seed, 1));
     const uri = `/partner/legacy/stock/${product!.sku}`;
     const params = await challenge(service, uri);
-    for (const who of [{ password: 'test-only-wrong-password' }, { user: 'nobody-here' }]) {
+    for (const who of [{ ha1: unknownHa1() }, { user: 'nobody-here', ha1: unknownHa1() }]) {
       await expectRefused(
         await service.get(uri, {
           headers: { authorization: digestAuthorization({ challenge: params, method: 'GET', uri, ...who }) },

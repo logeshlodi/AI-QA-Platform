@@ -23,6 +23,9 @@ import {
 } from '../src/partner';
 
 const NOW = Date.parse('2026-12-21T09:30:00Z');
+/** HA1 for legacy-partner in the aiqa-partner realm, from the made-up phrase unit-test-phrase. */
+const HA1 = createHash('sha256').update('legacy-partner:aiqa-partner:unit-test-phrase').digest('hex');
+const OTHER_HA1 = createHash('sha256').update('legacy-partner:aiqa-partner:unit-test-other').digest('hex');
 const config: PartnerConfig = {
   apiKeys: [
     { id: 'current', key: 'unit-test-key-current', limit: 60, windowSeconds: 60 },
@@ -37,7 +40,7 @@ const config: PartnerConfig = {
     { id: 'metered', key: 'unit-test-key-metered', limit: 2, windowSeconds: 10 },
   ],
   signingKeys: [{ id: 'partner-1', secret: 'unit-test-signing-secret' }],
-  digestUsers: [{ user: 'legacy-partner', password: 'unit-test-password' }],
+  digestUsers: [{ user: 'legacy-partner', ha1: HA1 }],
   digestSecret: 'unit-test-digest-secret',
 };
 
@@ -46,7 +49,7 @@ describe('partner configuration', () => {
     const parsed = partnerConfigFromEnv({
       PARTNER_API_KEYS: '[{"id":"a","key":"unit-test-key-aaaa"}]',
       PARTNER_SIGNING_KEYS: '[{"id":"s","secret":"unit-test-secret-ssss"}]',
-      PARTNER_DIGEST_USERS: '[{"user":"u","password":"unit-test-pw"}]',
+      PARTNER_DIGEST_USERS: `[{"user":"u","ha1":"${HA1}"}]`,
       PARTNER_DIGEST_SECRET: 'fixed',
     });
     expect(parsed.apiKeys).toEqual([{ id: 'a', key: 'unit-test-key-aaaa', limit: 60, windowSeconds: 60 }]);
@@ -271,7 +274,7 @@ describe('HTTP Digest', () => {
   const authorization = (
     o: Partial<{
       user: string;
-      password: string;
+      ha1: string;
       nonce: string;
       nc: string;
       uri: string;
@@ -282,7 +285,7 @@ describe('HTTP Digest', () => {
   ) => {
     const p = {
       user: 'legacy-partner',
-      password: 'unit-test-password',
+      ha1: HA1,
       nonce: digestNonce(config.digestSecret, NOW),
       nc: '00000001',
       uri,
@@ -303,19 +306,19 @@ describe('HTTP Digest', () => {
   it('challenges a request with no credentials: SHA-256, qop=auth, a nonce of its own', () => {
     const refused = check(undefined);
     expect(refused).toMatchObject({ ok: false, status: 401, error: 'digest credentials are required' });
-    const challenge = parseDigest(
-      (refused as { headers: Record<string, string> }).headers['www-authenticate'],
+    const challenge = Object.fromEntries(
+      parseDigest((refused as { headers: Record<string, string> }).headers['www-authenticate'])!,
     );
     expect(challenge).toMatchObject({ realm: 'aiqa-partner', qop: 'auth', algorithm: 'SHA-256' });
-    expect(challenge?.nonce).toMatch(/^\d+\.[0-9a-f]{32}$/);
+    expect(challenge.nonce).toMatch(/^\d+\.[0-9a-f]{32}$/);
   });
 
-  it('accepts the right password, proven without sending it', () => {
+  it('accepts the right answer, proven without the password crossing the wire', () => {
     expect(check(authorization())).toEqual({ ok: true, user: 'legacy-partner' });
   });
 
   it('answers a wrong password and an unknown user the same way', () => {
-    expect(check(authorization({ password: 'unit-test-wrong' }))).toMatchObject({
+    expect(check(authorization({ ha1: OTHER_HA1 }))).toMatchObject({
       status: 401,
       error: 'the digest response does not match',
     });
@@ -360,11 +363,20 @@ describe('HTTP Digest', () => {
   });
 
   it('reads quoted and bare parameters, with escapes', () => {
-    expect(parseDigest('Digest username="a\\"b", nc=00000001, qop=auth')).toEqual({
-      username: 'a"b',
-      nc: '00000001',
-      qop: 'auth',
-    });
+    expect(parseDigest('Digest username="a\\"b", nc=00000001, qop=auth')).toEqual(
+      new Map([
+        ['username', 'a"b'],
+        ['nc', '00000001'],
+        ['qop', 'auth'],
+      ]),
+    );
+  });
+
+  it('keeps only the parameters RFC 7616 defines, and refuses an oversized header', () => {
+    expect(parseDigest('Digest __proto__="x", constructor=y, nc=00000001')).toEqual(
+      new Map([['nc', '00000001']]),
+    );
+    expect(parseDigest(`Digest username="${'-'.repeat(3000)}"`)).toBeUndefined();
     expect(parseDigest('Basic abc')).toBeUndefined();
   });
 });

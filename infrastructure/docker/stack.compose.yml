@@ -166,7 +166,9 @@ services:
         {"id":"retired","key":"dev-only-partner-key-retired","notAfter":"2026-01-01T00:00:00Z"},
         {"id":"metered","key":"dev-only-partner-key-metered","limit":3,"windowSeconds":10}]
       PARTNER_SIGNING_KEYS: '[{"id":"partner-1","secret":"dev-only-partner-signing-secret"}]'
-      PARTNER_DIGEST_USERS: '[{"user":"legacy-partner","password":"dev-only-legacy-password"}]'
+      # The Digest user as HA1 (SHA-256 of legacy-partner:aiqa-partner:dev-only-legacy-password), as
+      # htdigest stores it: the service never holds the password.
+      PARTNER_DIGEST_USERS: '[{"user":"legacy-partner","ha1":"a9b5cbca5aa8ac20d2b197ad485f466784378f26e64719772c0a823f7081c79b"}]'
       PARTNER_DIGEST_SECRET: dev-only-partner-digest-secret
       # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
       # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
