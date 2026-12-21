@@ -11,6 +11,6 @@
     "@logeshlodi/api-framework": "^1.0.0",
     "@logeshlodi/playwright-framework": "^1.0.0",
     "@logeshlodi/shared": "^1.0.0",
-    "@playwright/test": "1.66.0"
+    "@playwright/test": "1.66.1"
   }
 }
