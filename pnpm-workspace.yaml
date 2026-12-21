@@ -42,10 +42,10 @@ allowBuilds:
 
 # Playwright MCP pins an alpha build of Playwright in every release. The MCP server code is also in
 # stable Playwright (playwright-core's tools bundle), so it runs on ours: one Playwright, one set of
-# browsers. 0.0.87 is the release built on 1.66.
+# browsers. 0.0.88 is the release built on 1.66.
 overrides:
-  '@playwright/mcp>playwright': 1.66.0
-  '@playwright/mcp>playwright-core': 1.66.0
+  '@playwright/mcp>playwright': 1.66.1
+  '@playwright/mcp>playwright-core': 1.66.1
   # Two moderate advisories in build-time tools, fixed one major ahead of what those tools ask for.
   # Both newer majors keep the same named exports (CommonJS and ESM), so the tools run unchanged.
   # Drop each line once its tool's own range reaches the fixed version.
@@ -71,7 +71,7 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.66.0
+  '@playwright/test': 1.66.1
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
   'electron': 45.8.2
   'allure-playwright': 3.16.0
@@ -119,7 +119,7 @@ catalog:
   '@ai-sdk/openai-compatible': 3.0.109
   '@modelcontextprotocol/server': 2.6.0
   '@modelcontextprotocol/client': 2.6.0
-  '@playwright/mcp': 0.0.87
+  '@playwright/mcp': 0.0.88
   # Sprint A6's comparison only (packages/langgraph-compare): LangGraph.js runs the same failure-to-bug
   # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
   '@langchain/langgraph': 1.8.1

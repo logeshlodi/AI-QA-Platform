@@ -29,7 +29,7 @@ describe('Playwright MCP', () => {
           ),
         ) as { version: string }
       ).version;
-    expect(version('playwright-core')).toBe('1.66.0');
+    expect(version('playwright-core')).toBe('1.66.1');
   });
 
   it('switches every capability on in the repository config', () => {
