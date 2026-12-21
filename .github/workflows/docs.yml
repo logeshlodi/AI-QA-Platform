@@ -26,6 +26,8 @@ jobs:
       - uses: ./.github/actions/setup
         with: { browsers: chromium }
       # The site is served under the repository name, so every link carries it.
+      # The case study's figures from this commit (scripts/case-study/figures.ts), so the site's copy is current.
+      - run: pnpm case-study
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
       # The architecture pages as one PDF, served at /architecture.pdf (apps/documentation/scripts/pdf.ts).

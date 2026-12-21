@@ -14,6 +14,8 @@
     "format:check": "prettier --check .",
     "snapshots:check": "node scripts/check-snapshots.mjs",
     "samples": "tsx scripts/samples/make.ts",
+    "case-study": "tsx scripts/case-study/figures.ts",
+    "case-study:check": "tsx scripts/case-study/figures.ts --check",
     "samples:check": "node scripts/check-samples.mjs",
     "test:unit": "vitest run",
     "changeset": "changeset",

@@ -81,6 +81,7 @@ export default defineConfig({
             { label: 'Lessons from CI', link: '/ci-lessons/' },
           ],
         },
+        { label: 'Case study', link: '/case-study/' },
         { label: 'Coverage matrix', link: '/coverage-matrix/' },
         { label: 'Agents vs Playwright', link: '/agents-vs-playwright/' },
         { label: 'Capability audit', link: '/capability-audit/' },

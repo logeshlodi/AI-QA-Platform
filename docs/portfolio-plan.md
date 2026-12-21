@@ -103,10 +103,13 @@ Gate: the public `/demo/` link opens every page with no sign-in.
 - `pnpm docs:pdf`: the architecture pages printed to one PDF by Playwright, diagrams drawn, built in
   CI and attached to each release. A baseline test checks its page count and headings with
   `@aiqa/doc-compare`.
-- `docs/case-study.md`: the problem, the approach and the numbers. The numbers come from
-  `scripts/case-study-figures.mjs`, which reads the KPI benchmarks, the run history and the eval
-  results, so they update when the runs do. Figures that only the laptop's model can make (healer
-  comparison, judged scores, automate 15 of 20) are marked "to be measured" until your runs fill them.
+- `docs/case-study.md`: the problem, the approach and the numbers. `pnpm case-study`
+  (`scripts/case-study/figures.ts`) writes the figures: the platform's size counted from git, the
+  Triage rules run on their labelled failures with no model, and the laptop's measured runs from
+  `scripts/case-study/measured.json`, each row citing the `STATUS.md` section that writes the run up.
+  Runs only the laptop can make (healer comparison, fast judge, automate 15 of 20, the KPI
+  benchmarks) are listed as "to be measured" until they are written up. The docs workflows refresh
+  the figures before every build.
 
 Gate: the PDF builds in CI, and every figure in the case study names its source.
 

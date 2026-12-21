@@ -73,12 +73,12 @@ catalog:
   # Test runner and Playwright plugins
   '@playwright/test': 1.66.1
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
-  'electron': 45.7.0
+  'electron': 45.8.2
   'allure-playwright': 3.16.0
   'allure-vitest': 3.16.0
   'allure': 3.34.1
   '@axe-core/playwright': 4.14.1
-  'lighthouse': 13.8.0
+  'lighthouse': 13.9.0
   # Google's Core Web Vitals library, injected into pages by the performance specs.
   'web-vitals': 6.2.3
 
@@ -105,7 +105,7 @@ catalog:
   'pdf-lib': 1.17.1
   'jszip': 3.10.2
   # The web app e-mails an export to the signed-in user (MIT-0); Mailpit catches it in the stack.
-  'nodemailer': 10.6.2
+  'nodemailer': 10.6.7
   # The order service's GraphQL API: the reference implementation, and subscriptions over WebSocket (both MIT).
   'graphql': 17.1.0
   'graphql-ws': 6.5.0
@@ -114,35 +114,35 @@ catalog:
   '@faker-js/faker': 10.6.0
 
   # Agents (packages/ai-agents) and the platform's MCP server (packages/mcp-server)
-  'ai': 7.1.4
+  'ai': 7.1.14
   'ai-sdk-ollama': 4.7.0
-  '@ai-sdk/openai-compatible': 3.0.104
-  '@modelcontextprotocol/server': 2.5.0
-  '@modelcontextprotocol/client': 2.5.0
+  '@ai-sdk/openai-compatible': 3.0.109
+  '@modelcontextprotocol/server': 2.6.0
+  '@modelcontextprotocol/client': 2.6.0
   '@playwright/mcp': 0.0.88
   # Sprint A6's comparison only (packages/langgraph-compare): LangGraph.js runs the same failure-to-bug
   # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
   '@langchain/langgraph': 1.8.1
-  '@langchain/core': 1.5.5
+  '@langchain/core': 1.5.6
   # Sprint A5's opt-in reranker (packages/rag-engine/src/rerank.ts, `--rerank model`): Transformers.js
   # runs a cross-encoder on the CPU. Apache-2.0. Loaded only when a person turns the reranker on.
   '@huggingface/transformers': 4.3.2
 
   # Web app (apps/web) and its shared components (packages/dashboard)
-  'next': 16.5.1
+  'next': 16.5.3
   'react': 19.3.1
   'react-dom': 19.3.1
-  '@types/react': 19.3.3
+  '@types/react': 19.3.4
   '@types/react-dom': 19.3.0
   # OpenID Connect sign-in through the stack's Keycloak
   'openid-client': 6.9.1
   # Serves the component-test story gallery (Playwright's stories model needs a dev server)
-  'vite': 8.4.2
+  'vite': 8.4.4
   '@vitejs/plugin-react': 6.3.1
 
   # Docs site (apps/documentation): Astro with Starlight, built from docs/
-  'astro': 7.5.0
-  '@astrojs/starlight': 0.43.2
+  'astro': 7.5.2
+  '@astrojs/starlight': 0.43.3
   # Draws the docs' Mermaid diagrams in the reader's browser (apps/documentation/src/components/Head.astro).
   'mermaid': 13.0.0
 
@@ -152,7 +152,7 @@ catalog:
   # A root copy lets Node's upward lookup find it.
   'tslib': 2.9.1
   'cross-env': 10.1.0
-  'tsx': 4.23.15
+  'tsx': 4.23.16
   'commander': 15.1.0
   # aiqa jira login: the OS secret store (Windows Credential Manager, macOS Keychain, libsecret). MIT;
   # prebuilt binaries only, no install script.
@@ -161,38 +161,38 @@ catalog:
   # Data and messaging suites, and the order service they test
   'pg': 8.23.1
   '@types/pg': 8.23.1
-  'mongodb': 7.10.0
+  'mongodb': 7.10.1
   # Maintained, pure-TypeScript Kafka client (replaced kafkajs, unmaintained since 2023).
   # Needs Node 22.22+ or 24.6+. Tests reach it only through KafkaBus in data-framework.
-  '@platformatic/kafka': 2.21.0
+  '@platformatic/kafka': 2.22.0
   # The order service's WebSocket stream of order updates (GET /orders/{id}/updates)
-  'ws': 8.23.2
+  'ws': 8.23.3
   '@types/ws': 8.18.2
-  'amqplib': 2.4.3
+  'amqplib': 2.4.4
   'yaml': 2.9.1
   '@grpc/grpc-js': 1.14.7
   '@grpc/proto-loader': 0.8.1
   '@opentelemetry/api': 1.10.0
-  '@opentelemetry/sdk-metrics': 3.1.2
-  '@opentelemetry/exporter-prometheus': 0.302.0
+  '@opentelemetry/sdk-metrics': 3.2.0
+  '@opentelemetry/exporter-prometheus': 0.303.0
   # Tracing (order service -> Tempo). SDK 3: @opentelemetry/sdk-trace replaces the deprecated
   # sdk-trace-node; contrib instrumentations 0.78 match instrumentation 0.301.
-  '@opentelemetry/context-async-hooks': 3.1.2
-  '@opentelemetry/core': 3.1.2
-  '@opentelemetry/exporter-trace-otlp-http': 0.302.0
-  '@opentelemetry/instrumentation': 0.302.0
-  '@opentelemetry/instrumentation-http': 0.302.0
-  '@opentelemetry/instrumentation-mongodb': 0.79.1
-  '@opentelemetry/instrumentation-pg': 0.79.1
-  '@opentelemetry/resources': 3.1.2
-  '@opentelemetry/sdk-trace': 3.1.2
+  '@opentelemetry/context-async-hooks': 3.2.0
+  '@opentelemetry/core': 3.2.0
+  '@opentelemetry/exporter-trace-otlp-http': 0.303.0
+  '@opentelemetry/instrumentation': 0.303.0
+  '@opentelemetry/instrumentation-http': 0.303.0
+  '@opentelemetry/instrumentation-mongodb': 0.80.0
+  '@opentelemetry/instrumentation-pg': 0.80.0
+  '@opentelemetry/resources': 3.2.0
+  '@opentelemetry/sdk-trace': 3.2.0
   '@opentelemetry/semantic-conventions': 1.45.0
 
   # Mobile (packages/mobile-framework): Appium server and drivers, driven from Playwright Test by
   # WebdriverIO's standalone client. Drivers are found through APPIUM_HOME (the package's own
   # package.json), so there is no `appium driver install`. docs/mobile-plan.md has the reasons.
   'appium': 4.1.0
-  'appium-uiautomator2-driver': 10.8.0
+  'appium-uiautomator2-driver': 10.8.7
   '@appium/fake-driver': 7.1.0
   'webdriverio': 10.2.0
 
@@ -202,20 +202,20 @@ catalog:
   'typescript': 6.0.3
   # The VS Code extension (apps/vscode-extension): the oldest VS Code it supports, and the runner its
   # integration tests use (it downloads VS Code itself; the .vsix is zipped by our own script).
-  '@types/vscode': 1.100.0
+  '@types/vscode': 1.150.0
   '@vscode/test-electron': 4.0.0
   # Types match the oldest Node the project runs on (22, as in CI), so code cannot use newer APIs by mistake.
   '@types/node': ^22.20.8
   'vitest': 5.1.2
   '@vitest/coverage-v8': 5.1.2
-  '@changesets/cli': 3.1.0
+  '@changesets/cli': 3.2.0
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
-  'eslint': 10.16.0
-  'typescript-eslint': 8.75.0
-  'eslint-plugin-playwright': 2.12.2
+  'eslint': 10.17.0
+  'typescript-eslint': 8.76.0
+  'eslint-plugin-playwright': 2.12.3
   'eslint-plugin-react-hooks': 7.1.1
-  'prettier': 3.10.2
+  'prettier': 3.10.3
   'husky': 9.1.7
   'lint-staged': 17.7.0
   '@commitlint/cli': 21.3.0
@@ -223,4 +223,4 @@ catalog:
   # Breaking-change check of the gRPC proto on pull requests (the buf CLI as an npm package, no Docker).
   '@bufbuild/buf': 1.76.0
   # Component tests of the order service on a real Postgres in a throwaway container (MIT)
-  '@testcontainers/postgresql': 12.2.2
+  '@testcontainers/postgresql': 12.2.3
