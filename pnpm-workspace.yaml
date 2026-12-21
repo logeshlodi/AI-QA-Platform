@@ -71,7 +71,7 @@ overrides:
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
   # Test runner and Playwright plugins
-  '@playwright/test': 1.66.0
+  '@playwright/test': 1.66.1
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
   'electron': 45.7.0
   'allure-playwright': 3.16.0
@@ -119,7 +119,7 @@ catalog:
   '@ai-sdk/openai-compatible': 3.0.104
   '@modelcontextprotocol/server': 2.5.0
   '@modelcontextprotocol/client': 2.5.0
-  '@playwright/mcp': 0.0.87
+  '@playwright/mcp': 0.0.88
   # Sprint A6's comparison only (packages/langgraph-compare): LangGraph.js runs the same failure-to-bug
   # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
   '@langchain/langgraph': 1.8.1
