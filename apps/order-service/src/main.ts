@@ -21,7 +21,7 @@ import {
 } from '@platformatic/kafka';
 import { config, TOPICS } from './config';
 import { openApiDocument, type OrderAccepted, type ProductView } from './api';
-import { authConfigFromEnv, challenge, createAuthorizer } from './auth';
+import { authConfigFromEnv, challenge, createAuthorizer, type DpopRequest } from './auth';
 import { placedOrder, productUpsert } from './contract';
 import { createGraphQl, SDL, type GraphQlRequest } from './graphql';
 import { GraphQLError } from 'graphql';
@@ -332,6 +332,19 @@ const server = http.createServer((req, res) => {
 });
 
 /**
+ * What a DPoP proof must name: the method and the URL the client called. The URL is rebuilt from the
+ * Host header and the path (the service is called directly over HTTP); the proof's own htu must match.
+ */
+function dpopRequest(req: http.IncomingMessage): DpopRequest {
+  const proof = req.headers.dpop;
+  return {
+    method: req.method ?? 'GET',
+    url: `http://${req.headers.host ?? 'localhost'}${(req.url ?? '/').split('?')[0]}`,
+    proof: Array.isArray(proof) ? proof[0] : proof,
+  };
+}
+
+/**
  * The catalog admin's token subject (who is calling), or undefined after sending the 401 or 403 itself.
  * With auth off there is no subject, and `{}` lets the call through.
  */
@@ -340,7 +353,7 @@ async function admin(
   res: http.ServerResponse,
 ): Promise<{ subject?: string } | undefined> {
   if (!authorize) return {};
-  const decision = await authorize(req.headers.authorization, 'catalog-admin');
+  const decision = await authorize(req.headers.authorization, 'catalog-admin', dpopRequest(req));
   if (decision.ok) return decision.subject ? { subject: decision.subject } : {};
   fail(req, res, decision.status, decision.description, { 'www-authenticate': challenge(decision) });
   return undefined;
@@ -349,7 +362,7 @@ async function admin(
 /** Answers false when the caller may manage the catalogue; otherwise sends the 401 or 403 itself. */
 async function deniedAdmin(req: http.IncomingMessage, res: http.ServerResponse): Promise<boolean> {
   if (!authorize) return false;
-  const decision = await authorize(req.headers.authorization, 'catalog-admin');
+  const decision = await authorize(req.headers.authorization, 'catalog-admin', dpopRequest(req));
   if (decision.ok) return false;
   fail(req, res, decision.status, decision.description, { 'www-authenticate': challenge(decision) });
   return true;
