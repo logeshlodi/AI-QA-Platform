@@ -21,9 +21,11 @@ DevOps and Jenkins. Every dependency is open source; nothing here needs a paid s
 
 ![A run fails, triage calls it a product bug, the bug report is written, a changed id is healed, the heal becomes a patch, and the dashboard shows the run: 5 seconds a frame](docs/assets/demo.gif)
 
-Above: which specs a change can break, a spec reviewed against the house rules, triage of the last
-run, the flaky-test hunter, and the run-history dashboard. Captured on the laptop with
-`node scripts/demo-frames.mjs`; the [ten-minute walkthrough](docs/walkthrough.md) runs them live.
+Above, from real runs and no model: a spec fails on SauceDemo, triage's rules call it a product bug,
+the bug agent writes the report, a release changes a button's id and the healer finds it again,
+`heal-review` turns the heal into a patch for a person, and the run-history dashboard shows the run.
+Made by `node scripts/demo-frames.mjs` in the Demo GIF workflow; the
+[ten-minute walkthrough](docs/walkthrough.md) runs the same steps live.
 
 ## What problem does this solve?
 
