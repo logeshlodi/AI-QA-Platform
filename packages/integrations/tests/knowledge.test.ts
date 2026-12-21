@@ -184,7 +184,10 @@ describe('the cache', () => {
   });
 });
 
-describe('the wiki', () => {
+// Most of these tests spawn about ten git processes against real repositories. On Windows, with
+// the whole unit suite running in parallel, that takes longer than Vitest's 5-second default
+// (Jenkins build 163), so the group gets 30 seconds.
+describe('the wiki', { timeout: 30_000 }, () => {
   it('finds the wiki next to the repository, from either remote form', () => {
     expect(wikiUrlFor('git@github.com:acme/shop.git')).toBe('https://github.com/acme/shop.wiki.git');
     expect(wikiUrlFor('https://github.com/acme/shop.git')).toBe('https://github.com/acme/shop.wiki.git');

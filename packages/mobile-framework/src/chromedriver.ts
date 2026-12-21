@@ -133,6 +133,17 @@ export function md5FromGoogHash(header: string | null): string | undefined {
     ?.slice(4);
 }
 
+/** A Chromedriver version (`131.0.6778.85`), rebuilt from its numbers; anything else is refused. */
+export function numericVersion(version: string): string {
+  const match = /^(\d{1,6})(?:\.(\d{1,6}))?(?:\.(\d{1,6}))?(?:\.(\d{1,6}))?$/.exec(version.trim());
+  if (!match) throw new Error(`"${version}" is not a Chromedriver version`);
+  return match
+    .slice(1)
+    .filter((part): part is string => part !== undefined)
+    .map((part) => String(Number.parseInt(part, 10)))
+    .join('.');
+}
+
 export function chromedriverFile(version: string, platform: CftPlatform): string {
   return `chromedriver-${version}${platform.startsWith('win') ? '.exe' : ''}`;
 }
@@ -149,8 +160,11 @@ export async function installChromedriver(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   fs.mkdirSync(dir, { recursive: true });
-  const target = path.join(dir, chromedriverFile(pick.version, platform));
-  if (fs.existsSync(target) && reportsVersion(target, pick.version)) return target;
+  // The version comes from Google's answer and becomes part of a file that is run, so it is
+  // rebuilt from its numbers: nothing but digits and dots can reach the file name.
+  const version = numericVersion(pick.version);
+  const target = path.join(dir, chromedriverFile(version, platform));
+  if (fs.existsSync(target) && reportsVersion(target, version)) return target;
 
   const work = fs.mkdtempSync(path.join(dir, '.download-'));
   try {
@@ -170,8 +184,8 @@ export async function installChromedriver(
     const binary = findFile(work, platform.startsWith('win') ? 'chromedriver.exe' : 'chromedriver');
     if (!binary) throw new Error(`${pick.url}: no chromedriver inside the zip`);
     fs.chmodSync(binary, 0o755); // NOSONAR an executable the owner runs; others may read and run it, not change it
-    if (!reportsVersion(binary, pick.version)) {
-      throw new Error(`${binary} does not report version ${pick.version}. Not kept.`);
+    if (!reportsVersion(binary, version)) {
+      throw new Error(`${binary} does not report version ${version}. Not kept.`);
     }
     fs.renameSync(binary, target);
     return target;

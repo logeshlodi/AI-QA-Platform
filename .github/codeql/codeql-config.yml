@@ -3,6 +3,17 @@
 name: AI-QA-Platform
 queries:
   - uses: security-extended
+# Two audit queries from security-extended are left out. They report every place where data read
+# from the network is written to a file, or file data is sent over the network, without a source
+# or sink that is unsafe; in this repository that is what the tools are for: syncing Jira, the wiki
+# and MobSF reports to disk, saving the live demo, and uploading attachments and embeddings. Each
+# of those writes already checks its file name (issue keys, page paths, item ids). The injection,
+# request-forgery and path queries still run on the same code.
+query-filters:
+  - exclude:
+      id: js/http-to-file-access
+  - exclude:
+      id: js/file-access-to-http
 paths-ignore:
   - '**/node_modules/**'
   - '**/dist/**'

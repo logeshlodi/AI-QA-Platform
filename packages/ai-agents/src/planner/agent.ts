@@ -104,7 +104,9 @@ export function parsePlan(markdown: string): TestPlan {
   // Only the scenarios part of the document: later sections (notes for the generator) are not scenarios.
   const body = sectionText(markdown, '## Test Scenarios', true) ?? markdown;
   const nested = /^#### \d+\.\d+\.?\s/m.test(body);
-  const heading = nested ? /^#### \d+\.\d+\.?[ \t]*(\S.*)$/gm : /^### \d+\.[ \t]*(\S.*)$/gm;
+  // `(?!\d)` ends the number before the title starts: without it the title could begin inside the
+  // number (`#### 1.12` read as 1.1 + "2"), and a long run of digits backtracks polynomially.
+  const heading = nested ? /^#### \d+\.\d+(?!\d)\.?[ \t]*(\S.*)$/gm : /^### \d+\.[ \t]*(\S.*)$/gm;
   const starts = [...body.matchAll(heading)];
   const scenarios = starts.map((m, k) => {
     const end = starts[k + 1]?.index ?? body.length;

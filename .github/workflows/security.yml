@@ -56,6 +56,15 @@ jobs:
           --exclude-rule typescript.mcp.security.mcp-ssrf-typescript.mcp-ssrf-typescript
           --sarif --output semgrep.sarif
           --severity ERROR --error
+      # Semgrep keeps a finding silenced with `# nosemgrep` in its SARIF (marked as suppressed), and
+      # GitHub opens an alert for it anyway (the test runner's Dockerfile, alert 1). Only the findings
+      # that were not silenced are uploaded.
+      - name: Leave out the findings silenced with nosemgrep
+        if: always() && hashFiles('semgrep.sarif') != ''
+        run: >-
+          python3 -c "import json; p='semgrep.sarif'; d=json.load(open(p));
+          [r.__setitem__('results', [x for x in r.get('results', []) if not x.get('suppressions')]) for r in d['runs']];
+          json.dump(d, open(p, 'w'))"
       - uses: github/codeql-action/upload-sarif@v4
         if: always() && hashFiles('semgrep.sarif') != ''
         with: { sarif_file: semgrep.sarif, category: semgrep }
