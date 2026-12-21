@@ -13,6 +13,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "snapshots:check": "node scripts/check-snapshots.mjs",
+    "samples": "tsx scripts/samples/make.ts",
+    "samples:check": "node scripts/check-samples.mjs",
     "test:unit": "vitest run",
     "changeset": "changeset",
     "release:version": "node scripts/release/version.mjs",
