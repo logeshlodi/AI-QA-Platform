@@ -26,17 +26,18 @@ function claimMarker(): void {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
-  // Its age from the open file itself, not a second look-up by name.
-  const fd = fs.openSync(MARKER, 'r');
-  let stale: boolean;
+  // A marker left by a killed run is taken over through the file already open: its age is read
+  // and its time renewed on the same descriptor, so no second look-up by name can find a different
+  // file in between (a check-then-use race).
+  const fd = fs.openSync(MARKER, 'r+');
   try {
-    stale = Date.now() - fs.fstatSync(fd).mtimeMs > STALE_MS;
+    if (Date.now() - fs.fstatSync(fd).mtimeMs <= STALE_MS)
+      throw Object.assign(new Error(`EEXIST: ${MARKER} is held`), { code: 'EEXIST' });
+    const now = new Date();
+    fs.futimesSync(fd, now, now);
   } finally {
     fs.closeSync(fd);
   }
-  if (!stale) throw Object.assign(new Error(`EEXIST: ${MARKER} is held`), { code: 'EEXIST' });
-  fs.rmSync(MARKER, { force: true }); // left behind by a run that was killed
-  fs.closeSync(fs.openSync(MARKER, 'wx'));
 }
 
 /** Stands in for a resource with room for one user: creating the marker fails if someone else holds it. */

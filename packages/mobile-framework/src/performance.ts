@@ -169,7 +169,10 @@ export function parseBatteryUse(output: string, uid: number): number | undefined
 /** The app's Linux user ID (`pm list packages -U`: `package:com.wdiodemoapp uid:10197`). */
 export async function appUid(driver: Browser, appPackage: string): Promise<number> {
   const out = await shell(driver, 'pm', ['list', 'packages', '-U', appPackage]);
-  const uid = new RegExp(`package:${appPackage.replace(/\./g, '\\.')} uid:(\\d+)`).exec(out)?.[1];
+  // Every character that means something in a pattern is escaped, not just the dots: the name
+  // comes from config, and a stray `+` or `(` would otherwise change what is matched.
+  const name = appPackage.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const uid = new RegExp(`package:${name} uid:(\\d+)`).exec(out)?.[1];
   if (!uid) throw new Error(`${appPackage} is not installed:\n${out}`);
   return Number(uid);
 }

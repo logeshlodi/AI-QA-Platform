@@ -40,10 +40,20 @@ export async function startTestSite(dir = SITE_DIR, api?: string): Promise<TestS
   const root = path.resolve(dir);
   const server = http.createServer((req, res) => {
     if (api && req.url?.startsWith('/api/')) {
-      const target = new URL(req.url.slice('/api'.length), api);
+      // Only the path comes from the request; the host and port are the order service's. Resolving
+      // the path as a URL would let `/api//other.host/x` send the request somewhere else.
+      const upstreamPath = req.url.slice('/api'.length);
+      if (upstreamPath.startsWith('//')) {
+        res.writeHead(400).end('a path is expected after /api');
+        return;
+      }
+      const service = new URL(api);
       const upstream = http.request(
-        target,
         {
+          protocol: service.protocol,
+          hostname: service.hostname,
+          port: service.port,
+          path: upstreamPath,
           method: req.method,
           headers: { 'content-type': req.headers['content-type'] ?? 'application/json' },
         },

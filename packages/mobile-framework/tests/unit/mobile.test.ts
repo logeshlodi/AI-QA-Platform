@@ -10,6 +10,7 @@ import {
   cftPlatform,
   type CftIndex,
   chromedriverFile,
+  numericVersion,
   compareVersions,
   installChromedriver,
   md5FromGoogHash,
@@ -341,6 +342,13 @@ describe('Chromedriver for the device', () => {
     expect(cftPlatform('linux', 'x64')).toBe('linux64');
     expect(chromedriverFile('131.0.6778.204', 'win64')).toBe('chromedriver-131.0.6778.204.exe');
     expect(chromedriverFile('131.0.6778.204', 'linux64')).toBe('chromedriver-131.0.6778.204');
+  });
+
+  it('accepts only a numeric version as part of the file that is run', () => {
+    expect(numericVersion('131.0.6778.204\n')).toBe('131.0.6778.204');
+    expect(numericVersion('113')).toBe('113');
+    expect(() => numericVersion('131.0/../../evil')).toThrow('is not a Chromedriver version');
+    expect(() => numericVersion('131.0.6778.204; rm -rf /')).toThrow('is not a Chromedriver version');
   });
 
   it('reads the MD5 from the storage server header', () => {
