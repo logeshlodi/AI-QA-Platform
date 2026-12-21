@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readPdf, type PdfInfo } from '@aiqa/doc-compare';
+import type { PdfInfo } from '@aiqa/doc-compare';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -42,6 +42,12 @@ async function main(): Promise<void> {
   const baseline = JSON.parse(
     fs.readFileSync(path.join(ROOT, 'tests', 'baselines', 'architecture-pdf.json'), 'utf8'),
   ) as PdfBaseline;
+  // @aiqa/doc-compare is CommonJS TypeScript and this script an ES module, so under tsx its
+  // functions arrive on the default export rather than as named ones.
+  const docCompare = (await import('@aiqa/doc-compare')) as typeof import('@aiqa/doc-compare') & {
+    default?: typeof import('@aiqa/doc-compare');
+  };
+  const readPdf = docCompare.default?.readPdf ?? docCompare.readPdf;
   const pdf = await readPdf(fs.readFileSync(path.join(ROOT, 'dist', 'architecture.pdf')));
   const problems = problemsIn(pdf, baseline);
   if (problems.length) {
