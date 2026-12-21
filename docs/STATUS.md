@@ -171,14 +171,29 @@ manager fixture fetches one Keycloak token per client per worker, refreshes it b
 reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
 event arriving after a later one, and that the body's event time puts them back in order.
 
-## Phase 13, portfolio and proof: planned (21 Dec)
+## Phase 13, portfolio and proof: P0 to P4 on `main`, the release waits (21 Dec)
 
-The plan is [portfolio-plan.md](portfolio-plan.md): the roadmap's last numbered phase, in six sprints
-(P0 to P5, about 14 pull requests): sanitised samples and a new demo GIF, a live demo of the web app
-with recorded data and no sign-in, Mermaid diagrams and an architecture PDF, a case study, drafts of
-the blog and LinkedIn posts, a resume section and a video script, then `v4.0.0`. P0 to P4 run beside
-Phase 11's and Phase 12's open laptop gates and change nothing they measure; the release waits until
-both phases are closed. After Phase 13 the roadmap has its learning track and definition of done left.
+The plan is [portfolio-plan.md](portfolio-plan.md): the roadmap's last numbered phase, in six sprints.
+P0 to P4 ran beside Phase 11's and Phase 12's open laptop gates and change nothing they measure.
+
+| Sprint | What                                                                                                                                                       | Pull requests |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| P0     | The plan, this section and the README's roadmap table                                                                                                      | 182           |
+| P1     | Sanitised sample outputs in `docs/samples/` with their check in CI; the demo GIF made again from real commands                                             | 186, 187      |
+| P2     | The live demo at `/demo/` on the docs site: the web app's pages from the fixture set, no sign-in, no scripts                                               | 188           |
+| P3     | Mermaid drawn on the docs site, every diagram parsed in a unit test; the architecture PDF (36 pages) printed in CI and on each release; the case study     | 189, 190, 191 |
+| P4     | Drafts in `docs/portfolio/`: five blog posts, a LinkedIn post, a resume section with STAR stories, a video script; guide 17 and the `portfolio` quiz topic | 192           |
+
+Found on the way: Mermaid 13 refused two diagrams that GitHub drew (a semicolon inside a sequence
+message, brackets in an unquoted label), and one bad diagram stopped every diagram on its page.
+Both are fixed, each diagram is drawn on its own, and `apps/documentation/tests/diagrams.test.ts`
+parses all of them.
+
+Left: **P5**, the `v4.0.0` release with the video, live demo and case study linked from the README,
+after Phases 11 and 12 close and only on your word to tag. Yours: record the video from
+`docs/portfolio/video-script.md`, edit and publish the drafts, and the laptop runs the case study
+lists as to be measured. After Phase 13 the roadmap has its learning track and definition of done
+left.
 
 ## Phase 12, integrations, delivery and enterprise features: built, laptop gates open (21 Dec)
 
