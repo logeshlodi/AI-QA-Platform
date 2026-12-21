@@ -1,0 +1,47 @@
+name: Demo GIF
+# Makes the README's demo GIF from real runs (scripts/demo-frames.mjs): a run fails, triage, the bug
+# report, a heal on a live page, the heal-review patch, and the dashboard, about 5 seconds a frame.
+# The GIF and its frames are kept as an artifact; a person looks at them, then commits
+# docs/assets/demo.gif. Runs by hand, and on a pull request that changes the script or this file, so
+# a change to the story is seen before it merges. No model is used: every step takes its rules path.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: [scripts/demo-frames.mjs, .github/workflows/demo-gif.yml]
+
+concurrency: { group: 'demo-gif-${{ github.ref }}', cancel-in-progress: true }
+permissions: { contents: read }
+
+jobs:
+  gif:
+    name: Demo GIF from real runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - name: ffmpeg, to join the frames
+        run: command -v ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg; }
+      - name: Frames and GIF
+        env: { AI_ENABLED: 'false' }
+        # The committed GIF is removed first, so the check below can only pass on a new one.
+        run: |
+          rm -f docs/assets/demo.gif
+          node scripts/demo-frames.mjs
+      # demo-frames.mjs shows each frame for 5 seconds, so the length is the frame count times five.
+      - name: Under 60 seconds
+        run: |
+          frames="$(ls .aiqa/demo/*.png | wc -l)"
+          seconds=$((frames * 5))
+          echo "### Demo GIF: ${frames} frames, ${seconds} s" >> "$GITHUB_STEP_SUMMARY"
+          test -s docs/assets/demo.gif || { echo "No GIF was written."; exit 1; }
+          [ "$seconds" -le 60 ] || { echo "The GIF runs ${seconds} s; the roadmap asks for 60 or less."; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: demo-gif
+          path: |
+            docs/assets/demo.gif
+            .aiqa/demo/*.png
+          retention-days: 14

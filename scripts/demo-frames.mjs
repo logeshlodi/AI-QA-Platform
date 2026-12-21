@@ -5,7 +5,9 @@
 //
 //   node scripts/demo-frames.mjs
 //
-// Needs: pnpm install, a browser (pnpm browsers), and at least one recorded run (e.g. pnpm test:api).
+// Needs: pnpm install, Chromium (pnpm browsers) and the internet (SauceDemo and the UI playground).
+// The first scene records the run the others read, so no earlier run is needed. In GitHub Actions the
+// Demo GIF workflow (.github/workflows/demo-gif.yml) runs this and keeps the GIF as an artifact.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,43 +56,55 @@ function terminal(title, command, output, maxLines = 30) {
 ${escape(shown)}</pre>`;
 }
 
-const DEMO_SPEC = 'packages/playwright-framework/tests/journeys/zz-demo-review.spec.ts';
+// The roadmap's 60-second story: a run fails, triage says why, the bug is written up, a broken
+// locator is healed, the heal becomes a patch a person reviews, and the dashboard shows the run.
+// The failing spec exists only while its scene runs: it asks for two items in the cart after adding
+// one, so it fails the same way every time and never reaches the real suites.
+const DEMO_SPEC = 'packages/playwright-framework/tests/journeys/zz-demo-failure.spec.ts';
+const FRAMEWORK = 'pnpm --filter @aiqa/playwright-framework exec';
 const scenes = [
   {
-    title: '1 · Which tests can this change break? (risk-based selection)',
-    command: 'pnpm aiqa select --files packages/playwright-framework/src/pages/saucedemo/cart.page.ts',
-    run: 'pnpm -s aiqa select --no-model --files packages/playwright-framework/src/pages/saucedemo/cart.page.ts',
-  },
-  {
-    title: '2 · A new spec reviewed against CONTRIBUTING, by line',
-    command: `pnpm aiqa agents review --files ${DEMO_SPEC}`,
+    title: '1 · A run fails',
+    command: 'pnpm test:ui tests/journeys/zz-demo-failure.spec.ts --project=chromium',
     before: () =>
       fs.writeFileSync(
         path.join(root, DEMO_SPEC),
         [
-          "import { expect, test } from '@playwright/test';",
+          "import { ProductCard } from '../../src/components/product-card.component';",
+          "import { expect, test } from '../../src/fixtures';",
           '',
-          "test('test 1', async ({ page }) => {",
-          "  await page.goto('/inventory.html');",
-          '  await page.waitForTimeout(2000);',
-          '  await page.locator(\'//button[text()="Add to cart"]\').first().click();',
-          "  await expect(page.locator('.shopping_cart_badge')).toHaveText('1');",
+          "test.use({ targetName: 'saucedemo' });",
+          '',
+          "test('the cart badge counts every item added', async ({ loginFlow, inventoryPage }) => {",
+          "  await loginFlow.loginAs('standard');",
+          '  await new ProductCard(inventoryPage.cards.first()).addToCart.click();',
+          "  await expect(inventoryPage.header.cartBadge).toHaveText('2', { timeout: 3000 });",
           '});',
           '',
         ].join('\n'),
       ),
-    run: `pnpm -s aiqa agents review --no-model --files ${DEMO_SPEC}`,
+    run: `${FRAMEWORK} cross-env AIQA_HISTORY=ui playwright test tests/journeys/zz-demo-failure.spec.ts --project=chromium --retries=0 --reporter=list`,
     after: () => fs.rmSync(path.join(root, DEMO_SPEC), { force: true }),
   },
   {
-    title: '3 · Why did it fail? Triage, rules first',
-    command: 'pnpm aiqa agents triage --suite ui --limit 2',
-    run: 'pnpm -s aiqa agents triage --suite ui --limit 2',
+    title: '2 · Why did it fail? Triage, rules first',
+    command: 'pnpm aiqa agents triage --suite ui --limit 1',
+    run: 'pnpm -s aiqa agents triage --suite ui --limit 1',
   },
   {
-    title: '4 · Tests that pass and fail on the same code',
-    command: 'pnpm aiqa flaky',
-    run: 'pnpm -s aiqa flaky',
+    title: '3 · The failure written up as a bug report',
+    command: 'pnpm aiqa agents bug --suite ui --limit 1',
+    run: 'pnpm -s aiqa agents bug --suite ui --limit 1',
+  },
+  {
+    title: '4 · A locator breaks on a live page, and is healed',
+    command: 'pnpm --filter @aiqa/playwright-framework exec playwright test tests/healing --project=chromium',
+    run: `${FRAMEWORK} playwright test tests/healing --project=chromium --reporter=list`,
+  },
+  {
+    title: '5 · The heal as a patch for a person to review',
+    command: 'pnpm aiqa agents heal-review',
+    run: 'pnpm -s aiqa agents heal-review',
   },
 ];
 
@@ -126,10 +140,10 @@ if (ffmpeg.status !== 0) {
   const gif = path.join(root, 'docs', 'assets', 'demo.gif');
   fs.mkdirSync(path.dirname(gif), { recursive: true });
   const filter =
-    'fps=1/4,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer';
+    'fps=1/5,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer';
   const r = spawnSync(
     'ffmpeg',
-    ['-y', '-framerate', '1/4', '-i', path.join(out, '%02d.png'), '-vf', filter, '-loop', '0', gif],
+    ['-y', '-framerate', '1/5', '-i', path.join(out, '%02d.png'), '-vf', filter, '-loop', '0', gif],
     {
       encoding: 'utf8',
     },
