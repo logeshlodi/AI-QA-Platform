@@ -24,9 +24,42 @@ export function slugOf(relFromDocs: string): string {
   return page.toLowerCase();
 }
 
+/** Marks a diagram's place while links are rewritten: a private-use character no doc contains. */
+const MARK = '\uE000';
+
+/**
+ * Each ```mermaid block is taken out of the Markdown and replaced by a placeholder line; the block
+ * comes back as a `<pre class="mermaid">` with its text escaped, which src/components/Head.astro
+ * draws as a diagram in the browser. Taken out first, so the link rewriting in convert() never reads
+ * a diagram's text, and put back as a raw HTML block, so Starlight's code highlighting leaves it
+ * alone. An unclosed fence is left as it was. Exported for its unit test.
+ */
+export function extractMermaid(markdown: string): { text: string; diagrams: string[] } {
+  const out: string[] = [];
+  const diagrams: string[] = [];
+  let diagram: string[] | undefined;
+  for (const line of markdown.split('\n')) {
+    if (!diagram && /^```mermaid\s*$/.test(line)) diagram = [];
+    else if (diagram && /^```\s*$/.test(line)) {
+      const text = diagram
+        .join('\n')
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;');
+      const index = diagrams.push('<pre class="mermaid">' + text + '</pre>') - 1;
+      out.push(`${MARK}mermaid-${index}${MARK}`);
+      diagram = undefined;
+    } else if (diagram) diagram.push(line);
+    else out.push(line);
+  }
+  if (diagram) out.push('```mermaid', ...diagram);
+  return { text: out.join('\n'), diagrams };
+}
+
 /** A doc's Markdown, ready for Starlight. Exported for its unit test. */
 export function convert(markdown: string, relFromDocs: string, base = BASE): string {
-  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const { text, diagrams } = extractMermaid(markdown.replace(/\r\n/g, '\n'));
+  const lines = text.split('\n');
   const h1 = lines.findIndex((l) => /^# /.test(l));
   const title = h1 >= 0 ? lines[h1]!.slice(2).trim() : path.basename(relFromDocs, '.md');
   if (h1 >= 0) lines.splice(h1, 1);
@@ -41,7 +74,8 @@ export function convert(markdown: string, relFromDocs: string, base = BASE): str
       if (fromRoot.startsWith('docs/') && !path.posix.extname(fromRoot))
         return `](${base}${slugOf(`${fromRoot.slice('docs/'.length).replace(/\/$/, '')}/README.md`)}${hash})`;
       return `](${GITHUB}/${fromRoot.replace(/\/$/, '')}${hash})`;
-    });
+    })
+    .replace(new RegExp(`${MARK}mermaid-(\\d+)${MARK}`, 'g'), (_m, i: string) => diagrams[Number(i)]!);
   const yaml = JSON.stringify(title); // a JSON string is a valid YAML scalar, quotes and colons included
   return `---\ntitle: ${yaml}\neditUrl: ${JSON.stringify(`${GITHUB.replace('/blob/', '/edit/')}/docs/${relFromDocs.replaceAll('\\', '/')}`)}\n---\n${body.replace(/^\n+/, '\n')}`;
 }

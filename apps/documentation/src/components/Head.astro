@@ -1,0 +1,19 @@
+---
+// Starlight's own <head>, plus the script that draws the docs' Mermaid diagrams. scripts/sync.ts turns
+// each ```mermaid block into <pre class="mermaid">; pages without one never load Mermaid.
+import Default from '@astrojs/starlight/components/Head.astro';
+---
+
+<Default><slot /></Default>
+
+<script>
+  const blocks = document.querySelectorAll<HTMLElement>('pre.mermaid');
+  if (blocks.length) {
+    const { default: mermaid } = await import('mermaid');
+    // The site's light or dark theme, as Starlight sets it on <html>.
+    const dark = document.documentElement.dataset.theme === 'dark';
+    // securityLevel 'strict' (Mermaid's default, stated here): no HTML or scripts from a diagram's text.
+    mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
+    await mermaid.run({ nodes: blocks });
+  }
+</script>

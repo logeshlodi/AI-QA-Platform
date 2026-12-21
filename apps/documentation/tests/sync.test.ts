@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convert, slugOf } from '../scripts/sync';
+import { convert, extractMermaid, slugOf } from '../scripts/sync';
 
 describe('docs sync', () => {
   it('turns file paths into the site slugs Astro gives them', () => {
@@ -33,5 +33,24 @@ describe('docs sync', () => {
     expect(page).toContain('[d](https://github.com/logeshlodi/AI-QA-Platform/blob/main/packages/examples)');
     expect(page).toContain('[e](https://playwright.dev)');
     expect(page).toContain('[f](#here)');
+  });
+
+  it('turns mermaid fences into diagrams the browser draws, escaped and left alone by link rewriting', () => {
+    const page = convert(
+      '# Flow\n\n```mermaid\nflowchart LR\n  A[See [guide](guide.md)] --> B<br/>&\n```\n\nSee [guide](guide.md).',
+      'architecture/flow.md',
+      '/',
+    );
+    expect(page).toContain(
+      '<pre class="mermaid">flowchart LR\n  A[See [guide](guide.md)] --&gt; B&lt;br/&gt;&amp;</pre>',
+    );
+    expect(page).toContain('See [guide](/architecture/guide/).');
+    expect(page).not.toContain('```mermaid');
+  });
+
+  it('leaves an unclosed mermaid fence as it was', () => {
+    const { text, diagrams } = extractMermaid('a\n```mermaid\nflowchart LR');
+    expect(diagrams).toEqual([]);
+    expect(text).toBe('a\n```mermaid\nflowchart LR');
   });
 });
