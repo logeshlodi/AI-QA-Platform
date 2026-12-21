@@ -590,6 +590,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The case study's figures from this commit (scripts/case-study/figures.ts), so the site's copy is current.
+      - run: pnpm case-study
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
       # The live demo the docs workflow publishes at /demo/: the web app's pages from the fixture set as
