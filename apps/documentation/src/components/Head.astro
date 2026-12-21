@@ -14,6 +14,14 @@ import Default from '@astrojs/starlight/components/Head.astro';
     const dark = document.documentElement.dataset.theme === 'dark';
     // securityLevel 'strict' (Mermaid's default, stated here): no HTML or scripts from a diagram's text.
     mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default', securityLevel: 'strict' });
-    await mermaid.run({ nodes: blocks });
+    // One at a time, so a diagram that does not parse leaves the others drawn; it keeps its
+    // text and says why in data-failed.
+    for (const node of blocks) {
+      try {
+        await mermaid.run({ nodes: [node] });
+      } catch (e) {
+        node.dataset.failed = e instanceof Error ? e.message : String(e);
+      }
+    }
   }
 </script>

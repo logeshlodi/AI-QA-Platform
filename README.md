@@ -15,6 +15,10 @@
 heal audit, agent runs, KPIs, release readiness and orchestrated runs, on recorded data, with no
 sign-in. It is read only: rebuilt from the fixture set by the docs workflow on every push to `main`.
 
+**[Architecture PDF](https://logeshlodi.github.io/AI-QA-Platform/architecture.pdf):** the eight
+architecture pages in one file to print or send, diagrams drawn. The docs workflow prints it again on
+every push to `main`, and each release attaches the copy printed from its tag.
+
 **[Case study](docs/case-study.md):** the problem, the approach and the numbers, each from a script or
 a run written up in [`docs/STATUS.md`](docs/STATUS.md), with what is still to be measured.
 

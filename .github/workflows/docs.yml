@@ -24,11 +24,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with: { browsers: chromium }
       # The site is served under the repository name, so every link carries it.
       # The case study's figures from this commit (scripts/case-study/figures.ts), so the site's copy is current.
       - run: pnpm case-study
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
+      # The architecture pages as one PDF, served at /architecture.pdf (apps/documentation/scripts/pdf.ts).
+      - name: Architecture PDF
+        env: { DOCS_BASE: /AI-QA-Platform }
+        run: pnpm --filter @aiqa/documentation pdf
       # The live demo at /demo/: the web app's pages rendered from the fixture set, as plain files with no
       # sign-in (apps/web/scripts/live-demo.ts), then the link check again over the demo's pages too.
       - name: Live demo of the web app

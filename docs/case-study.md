@@ -53,7 +53,7 @@ Counted from the files git tracks, each time the docs site is built.
 | ---------------------------------------- | --------------------------------- |
 | Packages and apps in the monorepo        | 25 packages, 4 apps               |
 | Playwright spec files                    | 208                               |
-| Unit test files (Vitest)                 | 256                               |
+| Unit test files (Vitest)                 | 258                               |
 | Architecture decision records            | 23                                |
 | Learning guides and interview questions  | 16 guides, 131 questions          |
 | GitHub Actions workflows, and jobs in CI | 16 workflows, 28 jobs in `ci.yml` |

@@ -1,0 +1,14 @@
+{
+  "pages": { "min": 30, "max": 45 },
+  "titles": [
+    "Contents",
+    "Architecture",
+    "Architecture: the framework",
+    "Architecture: AI, agents and self-healing",
+    "Architecture: reporting and observability",
+    "Architecture: CI/CD and deployment",
+    "Architecture: mobile",
+    "Architecture: retrieval over the repository (RAG)",
+    "Architecture: integrations and delivery"
+  ]
+}

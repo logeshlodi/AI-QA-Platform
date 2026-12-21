@@ -12,7 +12,7 @@ Each layer only talks to the one below it. A spec never sees a selector or a cap
 ```mermaid
 flowchart TB
   SPEC[Specs: tests/android, tests/apidemos, tests/web]
-  FIX[Fixtures: driver, app, screens, evidence (src/fixtures.ts)]
+  FIX["Fixtures: driver, app, screens, evidence (src/fixtures.ts)"]
   SCR[Screen objects: src/screens, one class per screen, healing locators]
   COND[Device helpers: conditions, a11y, performance, visual]
   DRV[Driver adapter: capabilities.ts, grid.ts in @aiqa/shared]

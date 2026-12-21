@@ -98,6 +98,7 @@
     "gallery": "pnpm --filter @aiqa/dashboard gallery",
     "docs": "pnpm --filter @aiqa/documentation dev",
     "docs:build": "pnpm --filter @aiqa/documentation build",
+    "docs:pdf": "pnpm --filter @aiqa/documentation pdf",
     "test:mutation": "stryker run",
     "ai-kit:sync": "node scripts/ai-kit/sync.mjs",
     "ai-kit:check": "node scripts/ai-kit/sync.mjs --check && node scripts/ai-kit/validate.mjs",
