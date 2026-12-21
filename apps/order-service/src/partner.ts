@@ -12,6 +12,10 @@ import { z } from 'zod';
  * - Signed requests (PUT /partner/stock/{sku}): an HMAC-SHA256 signature over the method, path,
  *   chosen headers and a hash of the body, built the way AWS Signature Version 4 is (a canonical
  *   request, a string to sign, a key derived per day). A timestamp and a nonce stop a replay.
+ * - Client certificates (GET /partner/mtls/stock/{sku}): mutual TLS ends at the edge (Caddy), which
+ *   refuses any certificate not from the partner CA during the handshake and tells the service the
+ *   subject and fingerprint in headers, with a secret only the edge holds. The service decides which
+ *   certificate names may read stock.
  * - HTTP Digest (GET /partner/legacy/stock/{sku}, RFC 7616): for an older system that can send a user
  *   name and password but must not send the password itself. The service stores HA1, not the password. SHA-256 only; the nonce is the server's,
  *   signed and dated, so a stale or forged one is told apart.
@@ -53,6 +57,10 @@ export interface PartnerConfig {
   digestUsers: DigestUser[];
   /** Signs the Digest nonces; several replicas need the same one to accept each other's nonces. */
   digestSecret: string;
+  /** The TLS edge's secret: client-certificate headers count only when it comes with them. */
+  edgeSecret?: string;
+  /** Certificate common names (CN) allowed to read stock over mTLS. */
+  mtlsClients: string[];
 }
 
 function list<T extends z.ZodType>(raw: string | undefined, item: T, name: string): z.output<T>[] {
@@ -75,13 +83,18 @@ export function partnerConfigFromEnv(env: NodeJS.ProcessEnv = process.env): Part
     signingKeys: list(env.PARTNER_SIGNING_KEYS, signingKey, 'PARTNER_SIGNING_KEYS'),
     digestUsers: list(env.PARTNER_DIGEST_USERS, digestUser, 'PARTNER_DIGEST_USERS'),
     digestSecret: env.PARTNER_DIGEST_SECRET || randomBytes(32).toString('hex'),
+    ...(env.EDGE_SHARED_SECRET ? { edgeSecret: env.EDGE_SHARED_SECRET } : {}),
+    mtlsClients: (env.PARTNER_MTLS_CLIENTS ?? '')
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
   };
 }
 
 /** A refusal: the status, the message the body carries, and the challenge header when there is one. */
 export interface Refusal {
   ok: false;
-  status: 400 | 401 | 429;
+  status: 400 | 401 | 403 | 429;
   error: string;
   headers: Record<string, string>;
 }
@@ -458,4 +471,50 @@ export function checkDigest(
   if (!counts.advance(p.nonce!, Number.parseInt(p.nc!, 16), now))
     return refuse('the nonce count was already used');
   return { ok: true, user: user.user };
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Client certificates, verified by the TLS edge
+
+export type ClientCertificateResult = { ok: true; client: string; fingerprint: string } | Refusal;
+
+const certificateRefusal = (status: 401 | 403, error: string): Refusal => ({
+  ok: false,
+  status,
+  error,
+  headers: {},
+});
+
+/** The CN of a subject as Caddy writes it: `CN=partner-a,O=AIQA partners`. */
+export function commonName(subject: string): string | undefined {
+  for (const part of subject.split(/,(?=\s*[A-Za-z]+=)/)) {
+    const [name, ...value] = part.trim().split('=');
+    if (name?.toUpperCase() === 'CN') return value.join('=');
+  }
+  return undefined;
+}
+
+/**
+ * Who presented the client certificate, as the edge reports it. Without the edge's secret the
+ * headers are anyone's words and count for nothing: the request did not come through mutual TLS.
+ */
+export function checkClientCertificate(
+  config: PartnerConfig,
+  headers: Record<string, string | string[] | undefined>,
+): ClientCertificateResult {
+  const one = (name: string) => {
+    const value = headers[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const secret = one('x-edge-secret');
+  if (!config.edgeSecret || !secret || !sameSecret(secret, config.edgeSecret))
+    return certificateRefusal(401, 'a client certificate is required: use the mutual TLS address');
+  const subject = one('x-client-cert-subject') ?? '';
+  const fingerprint = one('x-client-cert-sha256') ?? '';
+  const client = commonName(subject);
+  if (!client || !/^[0-9a-f]{64}$/.test(fingerprint))
+    return certificateRefusal(401, 'a client certificate is required: use the mutual TLS address');
+  if (!config.mtlsClients.includes(client))
+    return certificateRefusal(403, `the certificate for ${client} may not read stock`);
+  return { ok: true, client, fingerprint };
 }

@@ -3,6 +3,20 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Token matrix part 2c: mutual TLS with client certificates (Phase 9, 21 Dec)
+
+The token matrix's mTLS row. The TLS edge (Caddy) has a second address, 8444, that requires a client
+certificate from a partner CA; `infrastructure/docker/mtls/make-certs.sh` makes that dev-only CA and
+three client certificates when the stack starts (no private key is committed). The order service's
+`GET /partner/mtls/stock/{sku}` takes the certificate's name from the edge, with the edge's secret,
+and allows only listed names. `packages/data-framework/tests/partner/mtls.spec.ts` presents the
+certificates with Playwright's `clientCertificates`: a listed partner reads stock (200); another
+partner from the same CA is refused (403, named); a self-signed certificate fails the handshake with
+`unknown ca`, and no certificate with `certificate required`; certificate headers sent to the order
+service directly, or through the plain TLS address, count for nothing (401). Tried on the laptop
+first against Caddy 2.11.7 and `alpine/openssl:3.5.10`. Certificate-bound access tokens (RFC 8705)
+come in a later part, with Keycloak behind the same edge.
+
 ## Token matrix part 2a: API keys, signed requests and HTTP Digest (Phase 9, 21 Dec)
 
 The token matrix's API key, signed request and Digest rows, on three partner routes of the order
@@ -24,7 +38,7 @@ Each negative case asserts the exact status, challenge header and body:
 
 The spec side signs and answers from the specifications in `packages/data-framework/src/partner.ts`,
 not from the service's code. 28 unit tests cover every branch with a fixed clock. Still to come in
-the matrix: session cookie flags and CSRF, mTLS, SAML and DPoP.
+the matrix: certificate-bound tokens, SAML and DPoP (2b, the session cookie, and 2c, mTLS, are above).
 
 ## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
 

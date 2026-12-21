@@ -7,7 +7,9 @@ import {
   apiKeyCookie,
   canonicalRequest,
   checkApiKey,
+  checkClientCertificate,
   checkDigest,
+  commonName,
   checkSignature,
   digestNonce,
   digestResponse,
@@ -42,6 +44,8 @@ const config: PartnerConfig = {
   signingKeys: [{ id: 'partner-1', secret: 'unit-test-signing-secret' }],
   digestUsers: [{ user: 'legacy-partner', ha1: HA1 }],
   digestSecret: 'unit-test-digest-secret',
+  edgeSecret: 'unit-test-edge-secret',
+  mtlsClients: ['partner-a'],
 };
 
 describe('partner configuration', () => {
@@ -378,5 +382,57 @@ describe('HTTP Digest', () => {
     );
     expect(parseDigest(`Digest username="${'-'.repeat(3000)}"`)).toBeUndefined();
     expect(parseDigest('Basic abc')).toBeUndefined();
+  });
+});
+
+describe('client certificates, verified at the edge', () => {
+  const FINGERPRINT = 'bad0f84dbee747fa260ea16ffebf273ebb57dc8ca1fb994879081b18a0bf2aaf';
+  const fromEdge = (subject: string, secret = 'unit-test-edge-secret') => ({
+    'x-edge-secret': secret,
+    'x-client-cert-subject': subject,
+    'x-client-cert-sha256': FINGERPRINT,
+  });
+
+  it('reads the common name from the subject as the edge writes it', () => {
+    expect(commonName('CN=partner-a,O=AIQA partners')).toBe('partner-a');
+    expect(commonName('O=AIQA partners,CN=partner-b')).toBe('partner-b');
+    expect(commonName('O=AIQA partners')).toBeUndefined();
+  });
+
+  it('accepts a listed certificate name that comes through the edge', () => {
+    expect(checkClientCertificate(config, fromEdge('CN=partner-a,O=AIQA partners'))).toEqual({
+      ok: true,
+      client: 'partner-a',
+      fingerprint: FINGERPRINT,
+    });
+  });
+
+  it('answers 403 for a certificate from the partner CA whose name is not listed', () => {
+    expect(checkClientCertificate(config, fromEdge('CN=partner-b,O=AIQA partners'))).toMatchObject({
+      status: 403,
+      error: 'the certificate for partner-b may not read stock',
+    });
+  });
+
+  it('ignores certificate headers that come without the edge secret, or with the wrong one', () => {
+    const refusal = { status: 401, error: 'a client certificate is required: use the mutual TLS address' };
+    expect(checkClientCertificate(config, fromEdge('CN=partner-a', 'unit-test-guess'))).toMatchObject(
+      refusal,
+    );
+    const noSecret: Record<string, string | undefined> = fromEdge('CN=partner-a');
+    delete noSecret['x-edge-secret'];
+    expect(checkClientCertificate(config, noSecret)).toMatchObject(refusal);
+    expect(
+      checkClientCertificate({ ...config, edgeSecret: undefined }, fromEdge('CN=partner-a')),
+    ).toMatchObject(refusal);
+  });
+
+  it('reads the edge secret, and the allowed names, from the environment', () => {
+    const parsed = partnerConfigFromEnv({
+      EDGE_SHARED_SECRET: 'unit-test-edge',
+      PARTNER_MTLS_CLIENTS: 'a, b',
+    });
+    expect(parsed.edgeSecret).toBe('unit-test-edge');
+    expect(parsed.mtlsClients).toEqual(['a', 'b']);
   });
 });
