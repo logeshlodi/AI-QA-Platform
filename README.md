@@ -19,7 +19,7 @@ browser performance checks and k6 load tests, native Android apps through Appium
 the whole stack on Kubernetes with the tests running as Jobs, test results, logs and traces in Grafana, and the same pipeline for GitHub Actions, Azure
 DevOps and Jenkins. Every dependency is open source; nothing here needs a paid service.
 
-![Four agent commands and the run-history dashboard, 4 seconds each](docs/assets/demo.gif)
+![A run fails, triage calls it a product bug, the bug report is written, a changed id is healed, the heal becomes a patch, and the dashboard shows the run: 5 seconds a frame](docs/assets/demo.gif)
 
 Above: which specs a change can break, a spec reviewed against the house rules, triage of the last
 run, the flaky-test hunter, and the run-history dashboard. Captured on the laptop with
