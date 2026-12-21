@@ -25,6 +25,21 @@ export const SESSION_COOKIE = 'aiqa_session';
 export const LOGIN_COOKIE = 'aiqa_login';
 export const SESSION_HOURS = 8;
 
+/**
+ * The session cookie's flags, in one place so a test can hold them: HttpOnly (no script can read it),
+ * SameSite=Lax (a cross-site form post goes without it), Secure whenever the app is served over
+ * HTTPS (never sent in clear text), the whole app as its path, and no longer than the session lasts.
+ */
+export function sessionCookieOptions(appUrl: string) {
+  return {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    secure: new URL(appUrl).protocol === 'https:',
+    path: '/',
+    maxAge: SESSION_HOURS * 3600,
+  };
+}
+
 async function key(secret = sessionSecret()): Promise<Uint8Array> {
   // A 256-bit key from any long secret: A256GCM needs exactly 32 bytes.
   return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));

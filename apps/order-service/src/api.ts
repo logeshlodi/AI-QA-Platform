@@ -50,6 +50,8 @@ export const productImport = z.object({
   refused: z.array(z.object({ line: z.number().int().min(2), reason: z.string().min(1) })),
 });
 export const health = z.object({ ready: z.boolean() });
+export const partnerStock = z.object({ sku: z.string().min(1), stock: z.number().int().nonnegative() });
+export const partnerStockUpdate = productUpsert.pick({ stock: true }).strict();
 export const liveness = z.object({ live: z.literal(true) });
 export const webhookView = z.object({
   id: z.uuid(),
@@ -419,6 +421,81 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           },
         },
       },
+      '/partner/stock/{sku}': {
+        get: {
+          operationId: 'partnerGetStock',
+          summary: "A product's stock, for a partner holding an API key",
+          description:
+            'The key goes in exactly one place: the X-API-Key header, the api_key query parameter or the ' +
+            'api_key cookie. Two keys can be live at once while a partner rotates; a retired key is refused ' +
+            'with its date. Each key has its own quota, reported in RateLimit-* headers.',
+          security: [{ partnerKeyHeader: [] }, { partnerKeyQuery: [] }, { partnerKeyCookie: [] }],
+          parameters: [skuParam],
+          responses: {
+            '200': { ...json(partnerStock, 'The stock'), headers: rateLimitHeaders },
+            '400': error('The API key was sent in more than one place'),
+            '401': error('No API key, an unknown one, or a retired one (WWW-Authenticate: ApiKey)'),
+            '404': error('No product with that sku'),
+            '429': {
+              ...error('This key has used its quota for the window (Retry-After)'),
+              headers: { ...rateLimitHeaders, 'Retry-After': { schema: { type: 'integer' } } },
+            },
+          },
+        },
+        put: {
+          operationId: 'partnerSetStock',
+          summary: "Set a product's stock, in a request signed with the partner's key (AIQA-HMAC-SHA256)",
+          description:
+            'Signed like AWS Signature Version 4: a canonical request (method, path, sorted query, the ' +
+            'signed headers, the SHA-256 of the body), a string to sign with the date and scope ' +
+            '<yyyymmdd>/partner/aiqa_request, and a key derived per day. SignedHeaders must include host, ' +
+            'x-aiqa-date and x-aiqa-nonce; a date over 300 s from the server clock, or a nonce used before, ' +
+            'is refused.',
+          security: [{ partnerSignature: [] }],
+          parameters: [
+            skuParam,
+            {
+              name: 'x-aiqa-date',
+              in: 'header',
+              required: true,
+              schema: { type: 'string', example: '20261221T093000Z' },
+            },
+            {
+              name: 'x-aiqa-nonce',
+              in: 'header',
+              required: true,
+              schema: { type: 'string', pattern: '^[A-Za-z0-9_-]{16,64}$' },
+            },
+          ],
+          requestBody: { required: true, ...json(partnerStockUpdate, 'The new stock', 'input') },
+          responses: {
+            '200': json(partnerStock, 'Set'),
+            '400': error('Not JSON, or not a valid stock count'),
+            '401': error('Not signed, signed wrongly, too old or too new, or a nonce used before'),
+            '404': error('No product with that sku'),
+            '413': error('Request body over 64 KB'),
+          },
+        },
+      },
+      '/partner/legacy/stock/{sku}': {
+        get: {
+          operationId: 'partnerLegacyGetStock',
+          summary: "A product's stock, for an older partner system that signs in with HTTP Digest",
+          description:
+            'RFC 7616 with algorithm SHA-256 and qop=auth only. A nonce older than 300 s is answered with ' +
+            'stale=true and a new one; a nonce count that does not go up is a replay.',
+          security: [{ partnerDigest: [] }],
+          parameters: [skuParam],
+          responses: {
+            '200': json(partnerStock, 'The stock'),
+            '400': error('The digest uri is not the request URI'),
+            '401': error(
+              'No digest credentials, wrong ones, a stale or foreign nonce, or a nonce count reused',
+            ),
+            '404': error('No product with that sku'),
+          },
+        },
+      },
       '/webhooks/{id}': {
         delete: {
           operationId: 'deleteWebhook',
@@ -433,10 +510,21 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
         },
       },
     },
-    ...(auth
-      ? {
-          components: {
-            securitySchemes: {
+    components: {
+      securitySchemes: {
+        partnerKeyHeader: { type: 'apiKey', in: 'header', name: 'X-API-Key' },
+        partnerKeyQuery: { type: 'apiKey', in: 'query', name: 'api_key' },
+        partnerKeyCookie: { type: 'apiKey', in: 'cookie', name: 'api_key' },
+        partnerSignature: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'Authorization',
+          description:
+            'AIQA-HMAC-SHA256 Credential=<key id>/<yyyymmdd>/partner/aiqa_request, SignedHeaders=<list>, Signature=<hex>',
+        },
+        partnerDigest: { type: 'http', scheme: 'digest' },
+        ...(auth
+          ? {
               catalogAdmin: {
                 type: 'oauth2',
                 description:
@@ -445,9 +533,9 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
                   clientCredentials: { tokenUrl: `${auth.issuer}/protocol/openid-connect/token`, scopes: {} },
                 },
               },
-            },
-          },
-        }
-      : {}),
+            }
+          : {}),
+      },
+    },
   };
 }

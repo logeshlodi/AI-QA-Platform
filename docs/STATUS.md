@@ -16,6 +16,29 @@ changed on its way back, one handed to another browser, and an old one sent to f
 sign-in are all refused. Signing out of a SAML session ends the app's session only (no single
 logout).
 
+## Token matrix part 2a: API keys, signed requests and HTTP Digest (Phase 9, 21 Dec)
+
+The token matrix's API key, signed request and Digest rows, on three partner routes of the order
+service (`apps/order-service/src/partner.ts`), with specs in `packages/data-framework/tests/partner`.
+Each negative case asserts the exact status, challenge header and body:
+
+- **API keys** (`GET /partner/stock/{sku}`): the key in the `X-API-Key` header, the `api_key` query
+  parameter or the `api_key` cookie; refused when sent in two places (400), unknown, or retired (with
+  its date); two keys live during a rotation; a quota per key with `RateLimit-*` and 429 with
+  `Retry-After`. A key in a query string is scrubbed from log lines.
+- **Signed requests** (`PUT /partner/stock/{sku}`): HMAC-SHA256 built as AWS Signature Version 4 builds
+  it (canonical request, string to sign, a key derived per day). Refused: a changed body, another
+  path, a wrong secret, an unknown key id, a date more than 300 s off, a reused nonce, and a
+  signature that leaves the nonce unsigned. The signature is checked before the nonce is recorded,
+  so a forger cannot use up a partner's nonces.
+- **HTTP Digest** (`GET /partner/legacy/stock/{sku}`, RFC 7616): SHA-256 and `qop=auth` only, a
+  signed and dated nonce (stale after 300 s, so the client retries without asking again), a nonce
+  count that must go up, and the same answer for a wrong password as for an unknown user.
+
+The spec side signs and answers from the specifications in `packages/data-framework/src/partner.ts`,
+not from the service's code. 28 unit tests cover every branch with a fixed clock. Still to come in
+the matrix: session cookie flags and CSRF, mTLS, SAML and DPoP.
+
 ## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
 
 The token matrix's OAuth and OIDC rows, as specs in `packages/data-framework/tests/oauth` against the

@@ -49,6 +49,8 @@ describe('the OpenAPI document', () => {
       '/orders/{id}',
       '/orders/{id}/events',
       '/orders/{id}/status',
+      '/partner/legacy/stock/{sku}',
+      '/partner/stock/{sku}',
       '/products/import',
       '/products/{sku}',
       '/readyz',
@@ -170,7 +172,7 @@ describe('the OpenAPI document with auth on', () => {
     };
     expect(put.security).toEqual([{ catalogAdmin: [] }]);
     expect(Object.keys(put.responses).sort()).toEqual(['200', '201', '400', '401', '403', '412', '413']);
-    expect(secured.components?.securitySchemes.catalogAdmin.flows.clientCredentials.tokenUrl).toBe(
+    expect(secured.components.securitySchemes.catalogAdmin?.flows.clientCredentials.tokenUrl).toBe(
       `${issuer}/protocol/openid-connect/token`,
     );
   });

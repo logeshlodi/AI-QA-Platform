@@ -7,7 +7,7 @@ import {
   rolesOf,
   sealSession,
   SESSION_COOKIE,
-  SESSION_HOURS,
+  sessionCookieOptions,
   unseal,
   type LoginState,
 } from '@/lib/session';
@@ -53,12 +53,6 @@ export async function GET(request: NextRequest) {
   });
   const response = NextResponse.redirect(new URL(login.returnTo, config.appUrl));
   response.cookies.delete({ name: LOGIN_COOKIE, path: '/auth' });
-  response.cookies.set(SESSION_COOKIE, session, {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: config.appUrl.startsWith('https:'),
-    path: '/',
-    maxAge: SESSION_HOURS * 3600,
-  });
+  response.cookies.set(SESSION_COOKIE, session, sessionCookieOptions(config.appUrl));
   return response;
 }

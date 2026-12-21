@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { openSession, rolesOf, safeReturnTo, seal, sealSession, unseal } from '../src/lib/session';
+import {
+  openSession,
+  rolesOf,
+  safeReturnTo,
+  seal,
+  sealSession,
+  sessionCookieOptions,
+  unseal,
+} from '../src/lib/session';
 
 const SECRET = 'unit-test-session-secret-0123456789abcdef';
 const viewer = { sub: 'u1', name: 'Dashboard Viewer', roles: ['dashboard-viewer'] };
@@ -21,6 +29,24 @@ describe('session cookie', () => {
     expect(await openSession('', SECRET)).toBeUndefined();
     const expired = await seal(viewer, '-1s', SECRET);
     expect(await unseal(expired, SECRET)).toBeUndefined();
+  });
+});
+
+describe('the session cookie flags', () => {
+  it('are HttpOnly, SameSite=Lax, for the whole app, and last as long as the session', () => {
+    expect(sessionCookieOptions('http://localhost:3000')).toEqual({
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: false,
+      path: '/',
+      maxAge: 8 * 3600,
+    });
+  });
+
+  it('are Secure whenever the app is served over HTTPS, so the cookie never travels in clear text', () => {
+    expect(sessionCookieOptions('https://qa.example.test').secure).toBe(true);
+    expect(sessionCookieOptions('https://qa.example.test:8443/app').secure).toBe(true);
+    expect(sessionCookieOptions('http://qa.example.test').secure).toBe(false);
   });
 });
 
