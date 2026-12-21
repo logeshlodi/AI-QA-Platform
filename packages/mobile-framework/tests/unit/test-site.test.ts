@@ -7,13 +7,19 @@ import { startTestSite, type TestSite } from '../../src/web';
 
 let site: TestSite | undefined;
 let service: http.Server | undefined;
+/** What the stand-in service received; it answers with a constant, never with the request. */
+let received: string[] = [];
 afterEach(async () => {
+  received = [];
   await site?.close();
   await new Promise((resolve) => (service ? service.close(resolve) : resolve(undefined)));
 });
 
 async function startService(): Promise<string> {
-  service = http.createServer((req, res) => res.end(`service saw ${req.method} ${req.url}`));
+  service = http.createServer((req, res) => {
+    received.push(`${req.method} ${req.url}`);
+    res.end('ok');
+  });
   await new Promise<void>((resolve) => service!.listen(0, '127.0.0.1', resolve));
   return `http://127.0.0.1:${(service.address() as AddressInfo).port}`;
 }
@@ -34,15 +40,14 @@ function get(port: number, rawPath: string): Promise<{ status: number; body: str
 describe('the test site', () => {
   it('passes /api/ requests on to the order service, with the path and query', async () => {
     site = await startTestSite(undefined, await startService());
-    await expect(get(site.port, '/api/v1/orders?page=2')).resolves.toEqual({
-      status: 200,
-      body: 'service saw GET /v1/orders?page=2',
-    });
+    await expect(get(site.port, '/api/v1/orders?page=2')).resolves.toEqual({ status: 200, body: 'ok' });
+    expect(received).toEqual(['GET /v1/orders?page=2']);
   });
 
   it('refuses a path that would name another host', async () => {
     site = await startTestSite(undefined, await startService());
     const answer = await get(site.port, '/api//example.com/steal');
     expect(answer.status).toBe(400);
+    expect(received).toEqual([]);
   });
 });
