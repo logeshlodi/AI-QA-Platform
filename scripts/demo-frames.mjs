@@ -60,9 +60,55 @@ ${escape(shown)}</pre>`;
 // locator is healed, the heal becomes a patch a person reviews, and the dashboard shows the run.
 // Scene 1 keeps the config's reporters: the history reporter records the run that triage, the bug
 // report and the dashboard read. The failing spec exists only while its scene runs: it asks for two items in the cart after adding
-// one, so it fails the same way every time and never reaches the real suites.
+// The failing spec asks for seven products where SauceDemo lists six, so it fails the same way every
+// time. It is a plain value check: a locator assertion's call log reads to triage's rules as a
+// locator problem.
 const DEMO_SPEC = 'packages/playwright-framework/tests/journeys/zz-demo-failure.spec.ts';
 const FRAMEWORK = 'pnpm --filter @aiqa/playwright-framework exec';
+// Scenes 4 and 5: a page object whose id locator goes stale, and a spec that heals it through the
+// framework's own healer fixture, so the heal is recorded where heal-review reads it. Both files are
+// removed after scene 5; the heal stays in the framework's .aiqa store like any other.
+const DEMO_PAGE = 'packages/playwright-framework/src/pages/zz-demo/pay.page.ts';
+const DEMO_HEAL = 'packages/playwright-framework/tests/healing/zz-demo-heal.spec.ts';
+const writeHealDemo = () => {
+  fs.mkdirSync(path.dirname(path.join(root, DEMO_PAGE)), { recursive: true });
+  fs.writeFileSync(
+    path.join(root, DEMO_PAGE),
+    [
+      "import type { Page } from '@playwright/test';",
+      '',
+      'export class PayPage {',
+      '  constructor(private readonly page: Page) {}',
+      '',
+      "  readonly payButton = () => this.page.locator('#btn-1001');",
+      '}',
+      '',
+    ].join('\n'),
+  );
+  fs.writeFileSync(
+    path.join(root, DEMO_HEAL),
+    [
+      "import { expect, test } from '../../src/fixtures';",
+      '',
+      'const OLD = `<main><button type="button" id="btn-1001" onclick="this.textContent=\'Paid\'">Pay now</button></main>`;',
+      '',
+      "test.use({ healMode: 'runtime' });",
+      '',
+      "test('the pay button is found again after a release changes its id', async ({ page, healer }) => {",
+      '  await page.setContent(OLD);',
+      "  await healer.locate('PayPage.payButton', page.locator('#btn-1001'));",
+      "  await page.setContent(OLD.replace('btn-1001', 'btn-7342'));",
+      "  await (await healer.locate('PayPage.payButton', page.locator('#btn-1001'))).click();",
+      "  await expect(page.getByRole('button', { name: 'Paid' })).toBeVisible();",
+      '});',
+      '',
+    ].join('\n'),
+  );
+};
+const removeHealDemo = () => {
+  fs.rmSync(path.join(root, DEMO_HEAL), { force: true });
+  fs.rmSync(path.dirname(path.join(root, DEMO_PAGE)), { recursive: true, force: true });
+};
 const scenes = [
   {
     title: '1 · A run fails',
@@ -71,15 +117,13 @@ const scenes = [
       fs.writeFileSync(
         path.join(root, DEMO_SPEC),
         [
-          "import { ProductCard } from '../../src/components/product-card.component';",
           "import { expect, test } from '../../src/fixtures';",
           '',
           "test.use({ targetName: 'saucedemo' });",
           '',
-          "test('the cart badge counts every item added', async ({ loginFlow, inventoryPage }) => {",
+          "test('the catalogue lists seven products', async ({ loginFlow, inventoryPage }) => {",
           "  await loginFlow.loginAs('standard');",
-          '  await new ProductCard(inventoryPage.cards.first()).addToCart.click();',
-          "  await expect(inventoryPage.header.cartBadge).toHaveText('2', { timeout: 3000 });",
+          '  expect(await inventoryPage.cards.count(), "products on the inventory page").toBe(7);',
           '});',
           '',
         ].join('\n'),
@@ -98,15 +142,18 @@ const scenes = [
     run: 'pnpm -s aiqa agents bug --suite ui --limit 1',
   },
   {
-    title: '4 · A locator breaks on a live page, and is healed',
-    command: 'pnpm --filter @aiqa/playwright-framework exec playwright test tests/healing --project=chromium',
+    title: '4 · A release changes an id: the locator is healed',
+    command:
+      'pnpm --filter @aiqa/playwright-framework exec playwright test tests/healing/zz-demo-heal.spec.ts',
+    before: writeHealDemo,
     // The list reporter alone, so this run is not recorded: the dashboard keeps showing the failure.
-    run: `${FRAMEWORK} playwright test tests/healing --project=chromium --reporter=list`,
+    run: `${FRAMEWORK} playwright test tests/healing/zz-demo-heal.spec.ts --project=chromium --reporter=list`,
   },
   {
     title: '5 · The heal as a patch for a person to review',
     command: 'pnpm aiqa agents heal-review',
     run: 'pnpm -s aiqa agents heal-review',
+    after: removeHealDemo,
   },
 ];
 
