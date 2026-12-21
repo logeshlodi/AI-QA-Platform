@@ -31,6 +31,15 @@ describe('order service: what reaches the log', () => {
     );
   });
 
+  it('removes an API key sent in the query string, and keeps the other parameters', () => {
+    expect(scrub('GET /partner/stock/LAMP-1?api_key=unit-test-partner-key&x=1 failed')).toBe(
+      'GET /partner/stock/LAMP-1?api_key=[key]&x=1 failed',
+    );
+    expect(scrub('GET /partner/stock/LAMP-1?x=1&api_key=unit-test-partner-key')).toBe(
+      'GET /partner/stock/LAMP-1?x=1&api_key=[key]',
+    );
+  });
+
   it('scrubs every string in a log line, however deep, and leaves other values as they are', () => {
     expect(
       scrubFields({ error: 'for a@b.co', attempt: 2, nested: [{ url: 'https://u:p@h.test/' }], ok: true }),

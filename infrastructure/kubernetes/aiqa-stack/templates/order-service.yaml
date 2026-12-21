@@ -34,6 +34,18 @@ spec:
             # gets the same answers here: with them off, a catalog admin's bad registration was a 404, not
             # a 400. No WireMock runs in the cluster, so nothing is ever delivered to that host.
             - { name: WEBHOOK_ALLOWED_HOSTS, value: wiremock }
+            # The partner credentials of the Docker stack (dev-only, published), so the partner specs
+            # (packages/data-framework/tests/partner/) get the same answers here.
+            - name: PARTNER_API_KEYS
+              value: >-
+                [{"id":"current","key":"dev-only-partner-key-current","limit":600},
+                {"id":"previous","key":"dev-only-partner-key-previous","limit":600},
+                {"id":"retired","key":"dev-only-partner-key-retired","notAfter":"2026-01-01T00:00:00Z"},
+                {"id":"metered","key":"dev-only-partner-key-metered","limit":3,"windowSeconds":10}]
+            - { name: PARTNER_SIGNING_KEYS, value: '[{"id":"partner-1","secret":"dev-only-partner-signing-secret"}]' }
+            # HA1 of legacy-partner:aiqa-partner:dev-only-legacy-password, as htdigest stores a user.
+            - { name: PARTNER_DIGEST_USERS, value: '[{"user":"legacy-partner","ha1":"a9b5cbca5aa8ac20d2b197ad485f466784378f26e64719772c0a823f7081c79b"}]' }
+            - { name: PARTNER_DIGEST_SECRET, value: dev-only-partner-digest-secret }
             {{- if .Values.keycloak.enabled }}
             # Product writes need a catalog-admin token, as in the Docker stack. Tokens name the issuer
             # the browser sees (KC_HOSTNAME); the signing keys are fetched inside the cluster.
