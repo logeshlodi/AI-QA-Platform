@@ -113,6 +113,36 @@ describe('triage rules: the test and the product', () => {
     expect(v?.reason).toMatch(/assertion on what the application did/);
   });
 
+  // Playwright's call log for a failed toHaveText always has "waiting for locator(...)", found or not.
+  const textCheck = (found: string) =>
+    'Error: expect(locator).toHaveText(expected) failed\n\nLocator: getByTestId(\'badge\')\nExpected: "2"\n' +
+    found +
+    '\nCall log:\n  - Expect "toHaveText" with timeout 5000ms\n  - waiting for getByTestId(\'badge\')';
+
+  it('reads a wrong text on an element that was found as the product, despite the call log', () => {
+    const v = triageByRules(
+      ctx({ errorMessage: textCheck('Received: "1"\n    - locator resolved to <span>1</span>') }),
+    );
+    expect(v).toMatchObject({
+      label: 'product',
+      evidence: ['error: Error: expect(locator).toHaveText(expected) failed'],
+    });
+  });
+
+  it('still reads an assertion whose locator found nothing, or found too many, as the test', () => {
+    expect(label(ctx({ errorMessage: textCheck('Error: element(s) not found') }))).toBe('test');
+    expect(label(ctx({ errorMessage: textCheck('Received: <element(s) not found>') }))).toBe('test');
+    expect(
+      label(
+        ctx({
+          errorMessage: textCheck(
+            "Error: strict mode violation: getByTestId('badge') resolved to 2 elements",
+          ),
+        }),
+      ),
+    ).toBe('test');
+  });
+
   it('checks the environment before the product: an assertion during an outage is the outage', () => {
     const error = 'Expected: 200\nReceived: 503 Service Unavailable';
     expect(label(ctx({ errorMessage: error }))).toBe('environment');

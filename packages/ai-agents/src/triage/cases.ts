@@ -2,7 +2,7 @@ import type { EvalCase } from '../eval';
 import type { PastOutcome, TriageContext, TriageLabel } from './context';
 
 /**
- * Thirty-three labelled failures for the Triage agent's eval. Each mirrors a failure this repository's
+ * Thirty-four labelled failures for the Triage agent's eval. Each mirrors a failure this repository's
  * suites have produced or can produce (UI, API, data and messaging, mobile), with the label a QA engineer
  * would give after reading the trace. Labels are a person's judgement: review them, and change a
  * label rather than the agent when you disagree.
@@ -253,6 +253,17 @@ export const TRIAGE_CASES: readonly EvalCase<TriageContext, TriageLabel>[] = [
     error:
       'Error: expect(locator).toHaveText(expected) failed\n\nExpected: "Test.allTheThings() T-Shirt (Red)"\nReceived: "Sauce Labs Backpack"',
   }),
+  failure(
+    'cart-badge-call-log',
+    'product',
+    "The badge shows the wrong count; Playwright's call log says it waited for the locator, which resolved.",
+    {
+      title: 'cart › the badge counts two items',
+      file: 'journeys/checkout.spec.ts',
+      error:
+        'Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByTestId(\'shopping-cart-badge\')\nExpected: "2"\nReceived: "1"\nTimeout:  5000ms\n\nCall log:\n  - Expect "toHaveText" with timeout 5000ms\n  - waiting for getByTestId(\'shopping-cart-badge\')\n    9 × locator resolved to <span data-test="shopping-cart-badge">1</span>\n      - unexpected value "1"',
+    },
+  ),
   failure('cloudflare-wall', 'environment', 'A bot check page replaced the site for every test.', {
     title: 'login › standard user reaches the inventory',
     file: 'journeys/login.spec.ts',

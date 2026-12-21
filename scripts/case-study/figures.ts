@@ -2,7 +2,7 @@
 // numbers come from the repository and not from memory. Three kinds, kept apart so none passes for
 // another:
 //   - the platform's size, counted from the files git tracks;
-//   - the Triage agent's rules on its 33 labelled failures, run here with no model;
+//   - the Triage agent's rules on its labelled failures, run here with no model;
 //   - what only the laptop can measure, copied from the docs/STATUS.md write-up of each run
 //     (scripts/case-study/measured.json), and the runs still to come, marked "to be measured".
 // The docs workflows run it before they build the site, so the published page is always current;
