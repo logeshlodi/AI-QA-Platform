@@ -7,6 +7,7 @@
  * Strings are scanned with indexOf rather than a regular expression over the whole tag, so the time
  * taken stays linear in the page's size.
  */
+import path from 'node:path';
 
 /** The text of the banner on top of every page. */
 export const BANNER_TEXT =
@@ -77,6 +78,20 @@ export function pagePath(href: string, base: string): string | undefined {
   const cut = [rest.indexOf('?'), rest.indexOf('#')].filter((i) => i >= 0);
   const pathPart = cut.length ? rest.slice(0, Math.min(...cut)) : rest;
   return pathPart.replace(/\/$/, '') || '/';
+}
+
+/**
+ * The file a page is saved to, or undefined when the page's path is not one this demo writes: each
+ * segment letters, digits, dots, dashes or underscores, none of them `.` or `..`, and the result
+ * inside `out`. The pages come from the app this script started, but a run id or a link in the data
+ * could still hold a path; nothing is written outside the demo's folder.
+ */
+export function pageFile(out: string, page: string): string | undefined {
+  const segments = page.split('/').filter(Boolean);
+  if (!segments.every((s) => /^[A-Za-z0-9][\w.-]*$/.test(s) && s !== '..')) return undefined;
+  const root = path.resolve(out);
+  const file = path.resolve(root, ...segments, 'index.html');
+  return file.startsWith(root + path.sep) ? file : undefined;
 }
 
 /** Every link's href in the page, in order: <a> elements only, not stylesheets or icons. */

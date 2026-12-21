@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sealSession } from '../src/lib/session';
 import { FIXTURE_DIR, seed } from '../tests/fixtures/seed';
-import { hrefsOf, notInDemoPage, pagePath, toDemoPage } from './live-demo-html';
+import { hrefsOf, notInDemoPage, pageFile, pagePath, toDemoPage } from './live-demo-html';
 
 const APP = path.resolve(__dirname, '..');
 const ROOT = path.resolve(APP, '..', '..');
@@ -96,7 +96,8 @@ async function crawl(cookie: string): Promise<Map<string, string>> {
     pages.set(page, html);
     for (const href of hrefsOf(html)) {
       const next = pagePath(href, BASE);
-      if (next && !next.startsWith('/_next') && !skipped(next) && !pages.has(next)) queue.push(next);
+      if (next && !next.startsWith('/_next') && !skipped(next) && !pages.has(next) && pageFile(OUT, next))
+        queue.push(next);
     }
   }
   return pages;
@@ -141,7 +142,9 @@ export async function buildLiveDemo(options: { build?: boolean } = {}): Promise<
     fs.rmSync(OUT, { recursive: true, force: true });
     const saved = new Set(pages.keys());
     for (const [page, html] of pages) {
-      const file = path.join(OUT, page === '/' ? '' : page, 'index.html');
+      // The crawl only queues paths pageFile accepts; checked again here, where the file is written.
+      const file = pageFile(OUT, page);
+      if (!file) throw new Error(`Refusing to save the page ${page}: not a path inside the demo.`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, toDemoPage(html, BASE, saved));
     }
@@ -156,7 +159,7 @@ export async function buildLiveDemo(options: { build?: boolean } = {}): Promise<
     // The gate: every saved page carries the banner and no script. The docs site's link check, run
     // after this, then proves every link between the pages resolves.
     const problems = [...pages.keys()].flatMap((page) => {
-      const html = fs.readFileSync(path.join(OUT, page === '/' ? '' : page, 'index.html'), 'utf8');
+      const html = fs.readFileSync(pageFile(OUT, page)!, 'utf8');
       return [
         ...(html.includes('<script') ? [`${page}: a script is left in the page`] : []),
         ...(html.includes('data-live-demo') ? [] : [`${page}: no live-demo banner`]),

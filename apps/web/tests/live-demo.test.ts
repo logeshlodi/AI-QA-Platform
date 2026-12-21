@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   addBanner,
@@ -5,6 +6,7 @@ import {
   disableForms,
   hrefsOf,
   notInDemoPage,
+  pageFile,
   pagePath,
   rewriteLinks,
   stripScripts,
@@ -88,5 +90,22 @@ describe('toDemoPage and notInDemoPage', () => {
     expect(page).toContain('<h1>Not in the live demo</h1>');
     expect(page).toContain(`href="${BASE}/"`);
     expect(page).toContain(`<link rel="stylesheet" href="${BASE}/_next/static/chunks/a.css">`);
+  });
+});
+
+describe('pageFile', () => {
+  const out = path.resolve('/tmp/demo');
+
+  it("puts each page in its own folder's index.html, the overview at the top", () => {
+    expect(pageFile(out, '/')).toBe(path.join(out, 'index.html'));
+    expect(pageFile(out, '/runs/ui-08')).toBe(path.join(out, 'runs', 'ui-08', 'index.html'));
+    expect(pageFile(out, '/workflows/story-sort-products-20261121100000')).toBe(
+      path.join(out, 'workflows', 'story-sort-products-20261121100000', 'index.html'),
+    );
+  });
+
+  it('refuses any path that could leave the folder or is not a plain page name', () => {
+    for (const page of ['/../etc', '/runs/../../x', '/runs/./x', '/runs/%2e%2e', '/a b', '/.hidden'])
+      expect(pageFile(out, page), page).toBeUndefined();
   });
 });
