@@ -133,7 +133,15 @@ const built = new Date().toISOString().slice(0, 10);
       if (blocks.length) {
         const { default: mermaid } = await import('mermaid');
         mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
-        await mermaid.run({ nodes: blocks });
+        // One at a time, so a diagram that does not parse leaves the others drawn; it keeps its
+        // text and says why in data-failed.
+        for (const node of blocks) {
+          try {
+            await mermaid.run({ nodes: [node] });
+          } catch (e) {
+            node.dataset.failed = e instanceof Error ? e.message : String(e);
+          }
+        }
       }
       document.body.dataset.ready = 'true';
     </script>

@@ -55,8 +55,15 @@ async function main(): Promise<void> {
     page.on('pageerror', (e) => console.error(`Page error: ${e.message}`));
     await page.goto(`http://127.0.0.1:${port}${BASE}print/architecture/`);
     await page.waitForFunction(() => document.body.dataset.ready === 'true', undefined, { timeout: 60_000 });
-    const undrawn = await page.locator('pre.mermaid:not(:has(svg))').count();
-    if (undrawn) throw new Error(`${undrawn} diagram(s) were not drawn`);
+    const failed = await page
+      .locator('pre.mermaid[data-failed], pre.mermaid:not(:has(svg))')
+      .evaluateAll((nodes) =>
+        nodes.map((n) => {
+          const el = n as HTMLElement;
+          return `${el.closest('section')?.id ?? '?'}: ${el.dataset.failed ?? 'not drawn'}`;
+        }),
+      );
+    if (failed.length) throw new Error(`Diagrams that were not drawn:\n  ${failed.join('\n  ')}`);
     await page.evaluate((site) => {
       for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href^="/"]'))
         a.href = site + a.getAttribute('href');
