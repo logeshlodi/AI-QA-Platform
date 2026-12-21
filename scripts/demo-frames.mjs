@@ -58,7 +58,8 @@ ${escape(shown)}</pre>`;
 
 // The roadmap's 60-second story: a run fails, triage says why, the bug is written up, a broken
 // locator is healed, the heal becomes a patch a person reviews, and the dashboard shows the run.
-// The failing spec exists only while its scene runs: it asks for two items in the cart after adding
+// Scene 1 keeps the config's reporters: the history reporter records the run that triage, the bug
+// report and the dashboard read. The failing spec exists only while its scene runs: it asks for two items in the cart after adding
 // one, so it fails the same way every time and never reaches the real suites.
 const DEMO_SPEC = 'packages/playwright-framework/tests/journeys/zz-demo-failure.spec.ts';
 const FRAMEWORK = 'pnpm --filter @aiqa/playwright-framework exec';
@@ -83,7 +84,7 @@ const scenes = [
           '',
         ].join('\n'),
       ),
-    run: `${FRAMEWORK} cross-env AIQA_HISTORY=ui playwright test tests/journeys/zz-demo-failure.spec.ts --project=chromium --retries=0 --reporter=list`,
+    run: `${FRAMEWORK} cross-env AIQA_HISTORY=ui playwright test tests/journeys/zz-demo-failure.spec.ts --project=chromium --retries=0`,
     after: () => fs.rmSync(path.join(root, DEMO_SPEC), { force: true }),
   },
   {
@@ -99,6 +100,7 @@ const scenes = [
   {
     title: '4 · A locator breaks on a live page, and is healed',
     command: 'pnpm --filter @aiqa/playwright-framework exec playwright test tests/healing --project=chromium',
+    // The list reporter alone, so this run is not recorded: the dashboard keeps showing the failure.
     run: `${FRAMEWORK} playwright test tests/healing --project=chromium --reporter=list`,
   },
   {
@@ -115,6 +117,8 @@ for (const scene of scenes) {
   scene.before?.();
   try {
     const output = run(scene.run);
+    // Also printed, so a CI log shows what each frame says without downloading the GIF.
+    console.log(`::group::${scene.title}\n${output}\n::endgroup::`);
     await page.setContent(terminal(scene.title, scene.command, output));
     await page.screenshot({ path: path.join(out, `${String(++n).padStart(2, '0')}.png`) });
     console.log(`frame ${n}: ${scene.title}`);
