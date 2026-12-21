@@ -37,8 +37,6 @@ jobs:
           echo "### Demo GIF: ${frames} frames, ${seconds} s" >> "$GITHUB_STEP_SUMMARY"
           test -s docs/assets/demo.gif || { echo "No GIF was written."; exit 1; }
           [ "$seconds" -le 60 ] || { echo "The GIF runs ${seconds} s; the roadmap asks for 60 or less."; exit 1; }
-      - name: GIF as base64 (temporary, for copying it out of the log)
-        run: base64 -w 0 docs/assets/demo.gif | sed 's/^/GIFB64:/'; echo
       - uses: actions/upload-artifact@v7
         if: always()
         with:
