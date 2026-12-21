@@ -591,6 +591,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
         with: { browsers: chromium }
+      # The case study's figures from this commit (scripts/case-study/figures.ts), so the site's copy is current.
+      - run: pnpm case-study
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
       # The architecture pages printed to one PDF in Chromium, diagrams drawn, then held against
