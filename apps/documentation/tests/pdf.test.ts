@@ -1,0 +1,57 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { PdfInfo } from '@aiqa/doc-compare';
+import { problemsIn, type PdfBaseline } from '../scripts/check-pdf';
+import { fileFor } from '../scripts/pdf';
+
+describe('architecture PDF', () => {
+  it('serves only files inside dist/, under the base path', () => {
+    const dist = fs.mkdtempSync(path.join(os.tmpdir(), 'docs-dist-'));
+    fs.mkdirSync(path.join(dist, 'print', 'architecture'), { recursive: true });
+    fs.writeFileSync(path.join(dist, 'print', 'architecture', 'index.html'), '<p>');
+    fs.writeFileSync(path.join(dist, 'a.js'), '');
+    expect(fileFor('/base/print/architecture/', dist, '/base/')).toBe(
+      path.join(dist, 'print', 'architecture', 'index.html'),
+    );
+    expect(fileFor('/base/a.js?v=1', dist, '/base/')).toBe(path.join(dist, 'a.js'));
+    expect(fileFor('/base/../../etc/passwd', dist, '/base/')).toBeUndefined();
+    expect(fileFor('/base/%2e%2e/%2e%2e/etc/passwd', dist, '/base/')).toBeUndefined();
+    expect(fileFor('/other/a.js', dist, '/base/')).toBeUndefined();
+    expect(fileFor('/base/missing.js', dist, '/base/')).toBeUndefined();
+  });
+
+  const baseline: PdfBaseline = { pages: { min: 2, max: 5 }, titles: ['Contents', 'Architecture: mobile'] };
+  const pdf = (pages: string[], over: Partial<PdfInfo> = {}): PdfInfo => ({
+    metadata: {},
+    pageCount: pages.length,
+    pageSizes: pages.map(() => '596 × 843'),
+    pages,
+    fonts: [],
+    tagged: true,
+    structure: [],
+    ...over,
+  });
+
+  it('passes a PDF that matches its baseline', () => {
+    expect(problemsIn(pdf(['Contents', 'Architecture:\nmobile', 'More']), baseline)).toEqual([]);
+  });
+
+  it('says what differs: page count, size, tags, order and undrawn diagrams', () => {
+    const problems = problemsIn(
+      pdf(['Architecture: mobile', 'Contents', 'flowchart LR\n A --> B', 'x', 'y', 'z'], {
+        pageSizes: ['612 × 792', '595 × 842', '595 × 842', '595 × 842', '595 × 842', '595 × 842'],
+        tagged: false,
+      }),
+      baseline,
+    );
+    expect(problems).toEqual([
+      '6 pages, expected 2 to 5',
+      'pages that are not A4: 612 × 792',
+      'the PDF is not tagged, so screen readers cannot follow it',
+      '"Architecture: mobile" is missing or out of order',
+      "page 3 shows a diagram's source text, not the diagram",
+    ]);
+  });
+});

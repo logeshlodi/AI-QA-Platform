@@ -1,0 +1,149 @@
+---
+/**
+ * The architecture pages on one page, for `pnpm docs:pdf` to print: a cover, the contents, then each
+ * page from a new sheet of paper, with its diagrams drawn in the light theme. Not in the sidebar; the
+ * site links the PDF, not this page.
+ */
+import { getCollection, render } from 'astro:content';
+
+/** In reading order: the overview, then the parts as the sidebar lists them. */
+const PAGES = [
+  'architecture',
+  'architecture/framework',
+  'architecture/ai-and-healing',
+  'architecture/observability',
+  'architecture/ci-cd',
+  'architecture/mobile',
+  'architecture/rag',
+  'architecture/integrations',
+];
+
+const entries = await getCollection('docs', (e) => PAGES.includes(e.id));
+const sections = await Promise.all(
+  PAGES.map(async (id) => {
+    const entry = entries.find((e) => e.id === id);
+    if (!entry) throw new Error(`No docs page "${id}" for the architecture PDF`);
+    const { Content } = await render(entry);
+    return { id, title: entry.data.title, Content };
+  }),
+);
+const built = new Date().toISOString().slice(0, 10);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>AI-QA-Platform: architecture</title>
+    <style is:global>
+      @page {
+        size: A4;
+        margin: 18mm 16mm 20mm;
+      }
+      body {
+        font: 10.5pt/1.5 system-ui, sans-serif;
+        color: #1b1b1f;
+      }
+      .cover {
+        height: 240mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        break-after: page;
+      }
+      .cover h1 {
+        font-size: 30pt;
+        margin: 0 0 4mm;
+      }
+      .contents {
+        break-after: page;
+      }
+      section + section,
+      .contents + section {
+        break-before: page;
+      }
+      h1 {
+        font-size: 20pt;
+      }
+      h2,
+      h3 {
+        break-after: avoid;
+      }
+      pre,
+      table,
+      figure,
+      .mermaid {
+        break-inside: avoid;
+      }
+      pre {
+        white-space: pre-wrap;
+        font-size: 8.5pt;
+        background: #f4f4f6;
+        padding: 3mm;
+        border-radius: 2mm;
+      }
+      pre.mermaid {
+        background: none;
+        text-align: center;
+      }
+      pre.mermaid svg {
+        max-width: 100%;
+        max-height: 200mm;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 9pt;
+      }
+      th,
+      td {
+        border: 1px solid #c8c8d0;
+        padding: 1mm 2mm;
+        text-align: left;
+        vertical-align: top;
+      }
+      a {
+        color: #3048c8;
+      }
+      img {
+        max-width: 100%;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="cover">
+      <h1>AI-QA-Platform</h1>
+      <p>Architecture: the framework, AI and self-healing, reporting, CI/CD, mobile, retrieval and integrations.</p>
+      <p>Printed from the docs site on {built}. The site's pages are the current version.</p>
+    </div>
+    <nav class="contents">
+      <h1>Contents</h1>
+      <ol>{sections.map((s) => <li><a href={`#${s.id.replace('/', '-')}`}>{s.title}</a></li>)}</ol>
+    </nav>
+    {
+      sections.map(({ id, title, Content }) => (
+        <section id={id.replace('/', '-')}>
+          <h1>{title}</h1>
+          <Content />
+        </section>
+      ))
+    }
+    <script>
+      const blocks = document.querySelectorAll<HTMLElement>('pre.mermaid');
+      if (blocks.length) {
+        const { default: mermaid } = await import('mermaid');
+        mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'strict' });
+        // One at a time, so a diagram that does not parse leaves the others drawn; it keeps its
+        // text and says why in data-failed.
+        for (const node of blocks) {
+          try {
+            await mermaid.run({ nodes: [node] });
+          } catch (e) {
+            node.dataset.failed = e instanceof Error ? e.message : String(e);
+          }
+        }
+      }
+      document.body.dataset.ready = 'true';
+    </script>
+  </body>
+</html>
