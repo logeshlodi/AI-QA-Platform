@@ -26,7 +26,7 @@ describe('architecture PDF', () => {
   const pdf = (pages: string[], over: Partial<PdfInfo> = {}): PdfInfo => ({
     metadata: {},
     pageCount: pages.length,
-    pageSizes: pages.map(() => '595 × 842'),
+    pageSizes: pages.map(() => '596 × 843'),
     pages,
     fonts: [],
     tagged: true,

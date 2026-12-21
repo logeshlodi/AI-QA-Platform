@@ -23,7 +23,11 @@ export function problemsIn(pdf: PdfInfo, baseline: PdfBaseline): string[] {
   const { min, max } = baseline.pages;
   if (pdf.pageCount < min || pdf.pageCount > max)
     problems.push(`${pdf.pageCount} pages, expected ${min} to ${max}`);
-  const notA4 = pdf.pageSizes.filter((s) => s !== '595 × 842');
+  // A4 is 595.28 × 841.89 points; Chromium writes 595.92 × 842.88, which rounds to 596 × 843.
+  const notA4 = pdf.pageSizes.filter((s) => {
+    const [w = 0, h = 0] = s.split('×').map(Number);
+    return Math.abs(w - 595) > 1 || Math.abs(h - 842) > 1;
+  });
   if (notA4.length) problems.push(`pages that are not A4: ${[...new Set(notA4)].join(', ')}`);
   if (!pdf.tagged) problems.push('the PDF is not tagged, so screen readers cannot follow it');
   const text = pdf.pages.join('\n').replace(/\s+/g, ' ');
@@ -51,7 +55,9 @@ async function main(): Promise<void> {
   const pdf = await readPdf(fs.readFileSync(path.join(ROOT, 'dist', 'architecture.pdf')));
   const problems = problemsIn(pdf, baseline);
   if (problems.length) {
-    console.error(`dist/architecture.pdf does not match its baseline:\n  ${problems.join('\n  ')}`);
+    console.error(
+      `dist/architecture.pdf (${pdf.pageCount} pages) does not match its baseline:\n  ${problems.join('\n  ')}`,
+    );
     process.exit(1);
   }
   console.log(`dist/architecture.pdf: ${pdf.pageCount} pages, ${baseline.titles.length} sections, tagged.`);
