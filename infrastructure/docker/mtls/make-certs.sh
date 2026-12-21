@@ -10,9 +10,16 @@
 #   stranger.pem, -key.pem        self-signed: the edge refuses it during the handshake
 set -eu
 cd /out
+# It stays up after its work, as a stopped container would end `pnpm stack:test`, which runs the
+# stack with --abort-on-container-exit. The health check (certificates present) is what the edge
+# waits for; SIGTERM ends it at once when the stack stops.
+stay_up() {
+  trap 'exit 0' TERM INT
+  while :; do sleep 3600 & wait $!; done
+}
 if [ -f ca.pem ] && [ -f partner-a.pem ] && openssl x509 -checkend 86400 -noout -in ca.pem >/dev/null 2>&1; then
   echo "mtls: certificates in place"
-  exit 0
+  stay_up
 fi
 rm -f ./*.pem ./*.csr ./*.srl ./*.ext
 ec() { openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$1"; }
@@ -37,3 +44,4 @@ rm -f ./*.csr ./*.srl client.ext
 # Readable by the test run on the host and in the data-tests container: these are dev-only keys.
 chmod 644 ./*.pem
 echo "mtls: certificates made"
+stay_up

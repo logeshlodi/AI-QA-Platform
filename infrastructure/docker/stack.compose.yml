@@ -222,6 +222,11 @@ services:
     volumes:
       - ./mtls/make-certs.sh:/make-certs.sh:ro
       - ./mtls/out:/out
+    healthcheck:
+      test: ['CMD', 'test', '-s', '/out/stranger.pem']
+      interval: 1s
+      timeout: 2s
+      retries: 30
 
   edge:
     image: caddy:2.11.7-alpine
@@ -236,7 +241,7 @@ services:
     ports: ['8443:8443', '8444:8444', '8089:8089']
     depends_on:
       order-service: { condition: service_healthy }
-      mtls-certs: { condition: service_completed_successfully }
+      mtls-certs: { condition: service_healthy }
     healthcheck:
       # 127.0.0.1, not localhost: in this image localhost is ::1 first, and Caddy's admin API is IPv4.
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
