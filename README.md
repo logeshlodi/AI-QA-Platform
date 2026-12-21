@@ -581,7 +581,7 @@ pnpm aiqa quiz --topic api    # interview questions; --list prints them with ans
 | 10    | RAG pipeline            | pgvector, chunking, hybrid search, cited answers, "Ask the docs", the agents search the index                 | Done  |
 | 11    | Agentic AI              | Four new agents, workflow runs, one orchestrated run, test case to automation, RAG depth                      | Built |
 | 12    | Integrations            | Jira, Azure Boards, Slack, Teams, e-mail, signed images, GitHub Packages, `aiqa init`, VS Code                | Built |
-| 13    | Portfolio and proof     | Samples, live demo, demo GIF and video, architecture PDF, case study, v4.0.0 ([plan](docs/portfolio-plan.md)) | Plan  |
+| 13    | Portfolio and proof     | Samples, live demo, demo GIF and video, architecture PDF, case study, v4.0.0 ([plan](docs/portfolio-plan.md)) | Part  |
 | -     | Learning track          | 20 chapters on one template, every folder, file and package explained, 500+ questions, PDF books              | Part  |
 
 Phases 1 to 5 above are the first build's numbering; from 6 on, the numbers are the enhancement
