@@ -171,6 +171,15 @@ manager fixture fetches one Keycloak token per client per worker, refreshes it b
 reads secrets from the environment, and never prints a credential. A webhook spec shows a retried
 event arriving after a later one, and that the body's event time puts them back in order.
 
+## Phase 13, portfolio and proof: planned (21 Dec)
+
+The plan is [portfolio-plan.md](portfolio-plan.md): the roadmap's last numbered phase, in six sprints
+(P0 to P5, about 14 pull requests): sanitised samples and a new demo GIF, a live demo of the web app
+with recorded data and no sign-in, Mermaid diagrams and an architecture PDF, a case study, drafts of
+the blog and LinkedIn posts, a resume section and a video script, then `v4.0.0`. P0 to P4 run beside
+Phase 11's and Phase 12's open laptop gates and change nothing they measure; the release waits until
+both phases are closed. After Phase 13 the roadmap has its learning track and definition of done left.
+
 ## Phase 12, integrations, delivery and enterprise features: built, laptop gates open (21 Dec)
 
 The plan is [integrations-plan.md](integrations-plan.md): the roadmap's Phase 12, three items Phase 11

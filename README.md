@@ -550,17 +550,30 @@ pnpm aiqa quiz --topic api    # interview questions; --list prints them with ans
 
 ## Roadmap
 
-| Phase | Sprints                 | What                                                                                                 | State |
-| ----- | ----------------------- | ---------------------------------------------------------------------------------------------------- | ----- |
-| 1-3   | 1-5                     | Working core: framework, locator and feature labs, API tests, self-healing, the AI layer             | Done  |
-| 4     | 6-8                     | Run history and dashboard, test data, CLI, data and messaging suites, Azure DevOps, Jenkins, Grafana | Done  |
-| -     | Performance, Kubernetes | Web Vitals and k6 with trends; kind, Helm, test Jobs, test metrics, Loki and Tempo                   | Done  |
-| -     | Contracts               | OpenAPI document and response validation for the order service; Pact consumer and provider           | Done  |
-| -     | Security                | Keycloak OAuth/JWT on product writes; licence, audit and OSV gates; authenticated ZAP API scan       | Done  |
-| -     | Learning                | Learning path and ten guides, eight break-it labs, interview question bank and `aiqa quiz`           | Done  |
-| 5     | 9-14                    | Nine agents, MCP server, web app (dashboard, chat, admin), docs site, project templates              | Done  |
-| -     | Mobile M1-M3            | Native Android through Appium in Playwright Test; in Jenkins, Azure DevOps and GitHub Actions        | Done  |
-| -     | Hardening (v1.0.0)      | Mutation 87%, coverage gate, flaky quarantine, CodeQL/Semgrep/gitleaks/SonarCloud, SBOM, Changesets  | Done  |
+| Phase | Sprints                 | What                                                                                                          | State |
+| ----- | ----------------------- | ------------------------------------------------------------------------------------------------------------- | ----- |
+| 1-3   | 1-5                     | Working core: framework, locator and feature labs, API tests, self-healing, the AI layer                      | Done  |
+| 4     | 6-8                     | Run history and dashboard, test data, CLI, data and messaging suites, Azure DevOps, Jenkins, Grafana          | Done  |
+| -     | Performance, Kubernetes | Web Vitals and k6 with trends; kind, Helm, test Jobs, test metrics, Loki and Tempo                            | Done  |
+| -     | Contracts               | OpenAPI document and response validation for the order service; Pact consumer and provider                    | Done  |
+| -     | Security                | Keycloak OAuth/JWT on product writes; licence, audit and OSV gates; authenticated ZAP API scan                | Done  |
+| -     | Learning                | Learning path and ten guides, eight break-it labs, interview question bank and `aiqa quiz`                    | Done  |
+| 5     | 9-14                    | Nine agents, MCP server, web app (dashboard, chat, admin), docs site, project templates                       | Done  |
+| -     | Mobile M1-M3            | Native Android through Appium in Playwright Test; in Jenkins, Azure DevOps and GitHub Actions                 | Done  |
+| -     | Hardening (v1.0.0)      | Mutation 87%, coverage gate, flaky quarantine, CodeQL/Semgrep/gitleaks/SonarCloud, SBOM, Changesets           | Done  |
+| 6     | Load testing in depth   | Spike, soak, breakpoint and the other load types, with trends                                                 | Done  |
+| 7     | UI and UX in depth      | UI and UX checks, and Playwright expert depth                                                                 | Done  |
+| 8     | Mobile depth            | Mobile architecture, its gaps, and cloud device grids (BrowserStack, Sauce Labs, LambdaTest)                  | Done  |
+| 9     | Test types, API depth   | Every remaining test type: OAuth, GraphQL, chaos, synthetic, database, payments (ISO 8583, 20022)             | Done  |
+| 10    | RAG pipeline            | pgvector, chunking, hybrid search, cited answers, "Ask the docs", the agents search the index                 | Done  |
+| 11    | Agentic AI              | Four new agents, workflow runs, one orchestrated run, test case to automation, RAG depth                      | Built |
+| 12    | Integrations            | Jira, Azure Boards, Slack, Teams, e-mail, signed images, GitHub Packages, `aiqa init`, VS Code                | Built |
+| 13    | Portfolio and proof     | Samples, live demo, demo GIF and video, architecture PDF, case study, v4.0.0 ([plan](docs/portfolio-plan.md)) | Plan  |
+| -     | Learning track          | 20 chapters on one template, every folder, file and package explained, 500+ questions, PDF books              | Part  |
+
+Phases 1 to 5 above are the first build's numbering; from 6 on, the numbers are the enhancement
+roadmap's (30 Nov 2026). Built means the code is on `main` and the phase waits for its laptop runs
+before it closes; `docs/STATUS.md` lists them.
 
 `docs/architecture.md` explains how the parts fit together, and `docs/adr/` records the decisions
 behind them. To show it to someone, follow the [ten-minute walkthrough](docs/walkthrough.md). To work on the repository, start with [`CONTRIBUTING.md`](CONTRIBUTING.md); the docs
