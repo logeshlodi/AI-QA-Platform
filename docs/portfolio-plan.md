@@ -1,6 +1,7 @@
 # Phase 13 plan: portfolio and proof
 
-Date: 21 Dec 2026. Status: planned. P0 (this plan) is the first pull request.
+Date: 21 Dec 2026. Status: in progress. P0 (this plan) is on `main` (182). P1's samples are written by
+`pnpm samples` and checked by `pnpm samples:check`.
 
 Phases 1 to 12 built the platform. Phase 13 makes it easy to see and to check: a live demo anyone can
 open without signing in, sample outputs, a demo GIF and video, an architecture PDF, a case study with
@@ -64,12 +65,16 @@ the web app that runs without a server.
 
 ### P1. Samples and the demo GIF (1 day)
 
-- `docs/samples/`: one sanitised example of each output, made by `scripts/samples.mjs` from recorded
-  runs: a generated spec and its plan, a healing decision with its evidence, a failure analysis, test
-  data, a dashboard screenshot, a trace, an HTML and an Allure report summary, an orchestrated run's
-  steps, and an automate evidence pack. A README says what each one is and which command made it.
-- `scripts/check-samples.mjs`, run in CI: fails on anything that looks like a token, a private host,
-  an e-mail address or a laptop path.
+- `docs/samples/`: one sanitised example of each output, written by `pnpm samples`
+  (`scripts/samples/make.ts`) from the web app's fixed fixture set and rules-only commands: the run
+  history, flaky tests, the triage rules' failure analysis, the heal decisions, the KPI figures, test
+  data from a fixed seed, an `aiqa automate` read-back, and an orchestrated run's requirement, plan,
+  report, release note, bug report and step log. A README says what each one is and which command
+  made it. CI writes them again and fails if anything changes. The dashboard screenshot, a trace and
+  the HTML and Allure report summaries need a browser, so they come with the GIF's workflow below.
+- `scripts/check-samples.mjs` (`pnpm samples:check`), run in CI: fails on anything that looks like a
+  token, a private host, a private e-mail address or a laptop path, and on a sample the README does
+  not list.
 - The demo GIF made again in 60 s or less: a failing run, triage, the heal, its patch and the
   dashboard. `demo-frames.mjs` gains those steps; a workflow you start by hand builds the GIF as an
   artifact, and the GIF is committed from it.

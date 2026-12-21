@@ -1,0 +1,157 @@
+{
+  "windowDays": 30,
+  "runs": 13,
+  "pipelines": [
+    {
+      "pipeline": "Azure DevOps",
+      "runs": 4,
+      "greenRuns": 100,
+      "testPassRate": 100,
+      "lastRunAt": "2026-11-22T08:30:00.000Z"
+    },
+    {
+      "pipeline": "GitHub Actions",
+      "runs": 4,
+      "greenRuns": 75,
+      "testPassRate": 95,
+      "lastRunAt": "2026-11-20T09:00:00.000Z"
+    },
+    {
+      "pipeline": "Jenkins",
+      "runs": 4,
+      "greenRuns": 100,
+      "testPassRate": 100,
+      "lastRunAt": "2026-11-19T09:00:00.000Z"
+    },
+    {
+      "pipeline": "unknown",
+      "runs": 1,
+      "greenRuns": 0,
+      "testPassRate": 66.7,
+      "lastRunAt": "2026-11-22T10:00:00.000Z"
+    }
+  ],
+  "durations": [
+    {
+      "suite": "api",
+      "runs": 4,
+      "medianMs": 38500,
+      "lastMs": 38500,
+      "lastVsMedianPct": 0
+    },
+    {
+      "suite": "storefront",
+      "runs": 1,
+      "medianMs": 60000,
+      "lastMs": 60000,
+      "lastVsMedianPct": 0
+    },
+    {
+      "suite": "ui",
+      "runs": 8,
+      "medianMs": 402717,
+      "lastMs": 415433,
+      "lastVsMedianPct": 3
+    }
+  ],
+  "categories": ["product", "unknown"],
+  "failuresByDay": [
+    {
+      "day": "2026-11-13",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-14",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-15",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-16",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-17",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-18",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-19",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-20",
+      "counts": {
+        "product": 1
+      },
+      "total": 1
+    },
+    {
+      "day": "2026-11-21",
+      "counts": {},
+      "total": 0
+    },
+    {
+      "day": "2026-11-22",
+      "counts": {
+        "unknown": 1
+      },
+      "total": 1
+    }
+  ],
+  "flakyTests": 1,
+  "flakyByDay": [
+    {
+      "day": "2026-11-13",
+      "count": 0
+    },
+    {
+      "day": "2026-11-14",
+      "count": 1
+    },
+    {
+      "day": "2026-11-15",
+      "count": 0
+    },
+    {
+      "day": "2026-11-16",
+      "count": 0
+    },
+    {
+      "day": "2026-11-17",
+      "count": 1
+    },
+    {
+      "day": "2026-11-18",
+      "count": 0
+    },
+    {
+      "day": "2026-11-19",
+      "count": 0
+    },
+    {
+      "day": "2026-11-20",
+      "count": 1
+    },
+    {
+      "day": "2026-11-21",
+      "count": 0
+    },
+    {
+      "day": "2026-11-22",
+      "count": 0
+    }
+  ]
+}

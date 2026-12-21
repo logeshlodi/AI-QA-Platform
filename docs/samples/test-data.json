@@ -1,0 +1,96 @@
+{
+  "seed": 42,
+  "customers": [
+    {
+      "id": "a80b6c40-d365-41dd-bf6f-7a1e44087afe",
+      "email": "bianka_stokes10@example.com",
+      "firstName": "Bianka",
+      "lastName": "Stokes",
+      "address": {
+        "line1": "486 DuBuque Island",
+        "city": "Redwood City",
+        "postcode": "54736",
+        "country": "DE"
+      },
+      "createdAt": "2025-12-20T06:52:58.577Z"
+    },
+    {
+      "id": "4264393b-bb1f-48e3-99ff-0741909defb2",
+      "email": "curt_oreilly25@example.com",
+      "firstName": "Curt",
+      "lastName": "O'Reilly",
+      "address": {
+        "line1": "1403 S Mill Street",
+        "city": "San Angelo",
+        "postcode": "95898",
+        "country": "GB"
+      },
+      "createdAt": "2025-12-19T22:41:43.052Z"
+    }
+  ],
+  "products": [
+    {
+      "sku": "JYT-51108",
+      "name": "Modern Plastic Bacon",
+      "category": "toys",
+      "priceCents": 41655,
+      "stock": 106
+    },
+    {
+      "sku": "EEH-54261",
+      "name": "Frozen Cotton Gloves",
+      "category": "sports",
+      "priceCents": 10142,
+      "stock": 257
+    },
+    {
+      "sku": "PBP-10998",
+      "name": "Generic Bamboo Salad",
+      "category": "garden",
+      "priceCents": 6276,
+      "stock": 248
+    }
+  ],
+  "orders": [
+    {
+      "id": "668bf761-3ffe-4a3a-b27d-4ad2922137cf",
+      "customerId": "a80b6c40-d365-41dd-bf6f-7a1e44087afe",
+      "status": "created",
+      "lines": [
+        {
+          "sku": "PBP-10998",
+          "quantity": 2,
+          "unitPriceCents": 6276
+        },
+        {
+          "sku": "EEH-54261",
+          "quantity": 2,
+          "unitPriceCents": 10142
+        },
+        {
+          "sku": "JYT-51108",
+          "quantity": 3,
+          "unitPriceCents": 41655
+        }
+      ],
+      "totalCents": 157801,
+      "currency": "USD",
+      "createdAt": "2025-12-31T07:29:33.858Z"
+    },
+    {
+      "id": "0499aafb-b17d-4021-ad07-8c5e4809ab15",
+      "customerId": "4264393b-bb1f-48e3-99ff-0741909defb2",
+      "status": "created",
+      "lines": [
+        {
+          "sku": "PBP-10998",
+          "quantity": 3,
+          "unitPriceCents": 6276
+        }
+      ],
+      "totalCents": 18828,
+      "currency": "USD",
+      "createdAt": "2025-12-26T21:03:00.518Z"
+    }
+  ]
+}

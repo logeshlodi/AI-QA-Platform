@@ -1,0 +1,22 @@
+[
+  {
+    "testId": "checkout-two",
+    "locatorKey": "CheckoutPage.payNow",
+    "failedSelector": "getByTestId('pay-now')",
+    "healedSelector": "#finish",
+    "suggestion": "page.getByRole('button', { name: 'Finish' })",
+    "strategy": "role",
+    "score": 0.91,
+    "outcome": "healed",
+    "createdAt": "2026-11-20T09:05:00.000Z"
+  },
+  {
+    "testId": "login-standard",
+    "locatorKey": "MenuPage.logout",
+    "failedSelector": "#logout_sidebar_link",
+    "strategy": "text",
+    "score": 0.42,
+    "outcome": "refused",
+    "createdAt": "2026-11-18T09:03:00.000Z"
+  }
+]
