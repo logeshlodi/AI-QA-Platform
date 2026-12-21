@@ -3,6 +3,19 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Token matrix part 2d: SAML 2.0 sign-in to the web app (Phase 9, 21 Dec)
+
+The token matrix's SAML row. The web app is a SAML service provider (`aiqa-web-saml`) beside its
+OpenID Connect sign-in: `/auth/saml/login` sends an AuthnRequest to Keycloak, and Keycloak posts a
+signed response to `/auth/saml/acs` (`apps/web/src/lib/saml.ts`, on `@node-saml/node-saml`, MIT).
+The response and the assertion must be signed with the realm key read from Keycloak's SAML
+descriptor, for this audience and issuer, in time, and an answer to a request this app sent and this
+browser started (its id is kept in a sealed cookie). `apps/web/tests/e2e/saml.spec.ts` signs in as
+the viewer (roles from the assertion), and as an account without the role ("no access"); a response
+changed on its way back, one handed to another browser, and an old one sent to finish a newer
+sign-in are all refused. Signing out of a SAML session ends the app's session only (no single
+logout).
+
 ## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
 
 The token matrix's OAuth and OIDC rows, as specs in `packages/data-framework/tests/oauth` against the

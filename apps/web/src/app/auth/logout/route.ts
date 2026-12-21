@@ -9,6 +9,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: NextRequest) {
   const session = await openSession(request.cookies.get(SESSION_COOKIE)?.value);
   let target = signedOutUrl();
+  // A SAML sign-in ends here: Keycloak's SAML session is ended by its own logout, which this app
+  // does not ask for (no single logout), so the next SAML sign-in may not ask for the password.
+  if (session?.via === 'saml') {
+    const response = NextResponse.redirect(target);
+    response.cookies.delete(SESSION_COOKIE);
+    return response;
+  }
   try {
     target = client
       .buildEndSessionUrl(await oidc(), {
