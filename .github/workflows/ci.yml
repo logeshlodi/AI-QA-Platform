@@ -586,12 +586,20 @@ jobs:
     name: Docs site builds, every internal link resolves
     needs: quality
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
+      # The live demo the docs workflow publishes at /demo/: the web app's pages from the fixture set as
+      # plain files (apps/web/scripts/live-demo.ts fails if a page keeps a script or lacks its banner),
+      # then the link check again, now over the demo's pages too.
+      - name: Live demo of the web app
+        env: { DOCS_BASE: /AI-QA-Platform }
+        run: |
+          pnpm --filter @aiqa/web demo:build
+          pnpm --filter @aiqa/documentation exec tsx scripts/check-links.ts
 
   templates:
     name: Generated ${{ matrix.kind }} project passes its own tests

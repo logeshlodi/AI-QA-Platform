@@ -5,7 +5,7 @@ name: Docs site
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'apps/documentation/**', '.github/workflows/docs.yml']
+    paths: ['docs/**', 'apps/documentation/**', 'apps/web/**', '.github/workflows/docs.yml']
   # After CI on main, so the sample Allure report on the site is the latest one.
   workflow_run: { workflows: [CI], types: [completed], branches: [main] }
   workflow_dispatch:
@@ -19,7 +19,7 @@ concurrency: { group: pages, cancel-in-progress: false }
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v7
@@ -27,6 +27,13 @@ jobs:
       # The site is served under the repository name, so every link carries it.
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
+      # The live demo at /demo/: the web app's pages rendered from the fixture set, as plain files with no
+      # sign-in (apps/web/scripts/live-demo.ts), then the link check again over the demo's pages too.
+      - name: Live demo of the web app
+        env: { DOCS_BASE: /AI-QA-Platform }
+        run: |
+          pnpm --filter @aiqa/web demo:build
+          pnpm --filter @aiqa/documentation exec tsx scripts/check-links.ts
       # The sample Allure report: from the newest CI run on main that made one, served at /allure-report/.
       - name: Latest Allure report from CI on main
         continue-on-error: true

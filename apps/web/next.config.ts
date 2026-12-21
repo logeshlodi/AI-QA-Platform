@@ -20,6 +20,9 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: ROOT,
   // The container image (apps/web/Dockerfile) sets NEXT_OUTPUT=standalone; local runs use next start.
   output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
+  // The live demo is served under the docs site's path on GitHub Pages (scripts/demo-snapshot.ts sets
+  // it); every other build serves the app at the root.
+  basePath: process.env.NEXT_BASE_PATH || undefined,
   poweredByHeader: false,
   // No image optimiser: it needs sharp (LGPL libvips), and the app serves no photos.
   images: { unoptimized: true },

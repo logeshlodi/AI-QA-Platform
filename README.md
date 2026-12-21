@@ -11,6 +11,10 @@
 [![Release](https://img.shields.io/github/v/release/logeshlodi/AI-QA-Platform?sort=semver)](https://github.com/logeshlodi/AI-QA-Platform/releases)
 ![Licence: Apache-2.0](https://img.shields.io/badge/licence-Apache--2.0-blue)
 
+**[Live demo](https://logeshlodi.github.io/AI-QA-Platform/demo/):** the web app's dashboard, run pages,
+heal audit, agent runs, KPIs, release readiness and orchestrated runs, on recorded data, with no
+sign-in. It is read only: rebuilt from the fixture set by the docs workflow on every push to `main`.
+
 An AI-assisted Playwright + TypeScript automation platform, built as a pnpm monorepo and tested
 against live public demo applications. It has cross-browser UI tests, API tests, a self-healing
 engine with an audit trail, an optional local-model layer, run history with trends and flaky-test
