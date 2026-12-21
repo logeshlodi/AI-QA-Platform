@@ -24,6 +24,9 @@ export function slugOf(relFromDocs: string): string {
   return page.toLowerCase();
 }
 
+/** Marks a diagram's place while links are rewritten: a private-use character no doc contains. */
+const MARK = '\uE000';
+
 /**
  * Each ```mermaid block is taken out of the Markdown and replaced by a placeholder line; the block
  * comes back as a `<pre class="mermaid">` with its text escaped, which src/components/Head.astro
@@ -43,7 +46,8 @@ export function extractMermaid(markdown: string): { text: string; diagrams: stri
         .replaceAll('&', '&amp;')
         .replaceAll('<', '&lt;')
         .replaceAll('>', '&gt;');
-      out.push(`\u0000mermaid-${diagrams.push(`<pre class="mermaid">${text}</pre>`) - 1}\u0000`);
+      const index = diagrams.push('<pre class="mermaid">' + text + '</pre>') - 1;
+      out.push(`${MARK}mermaid-${index}${MARK}`);
       diagram = undefined;
     } else if (diagram) diagram.push(line);
     else out.push(line);
@@ -71,7 +75,7 @@ export function convert(markdown: string, relFromDocs: string, base = BASE): str
         return `](${base}${slugOf(`${fromRoot.slice('docs/'.length).replace(/\/$/, '')}/README.md`)}${hash})`;
       return `](${GITHUB}/${fromRoot.replace(/\/$/, '')}${hash})`;
     })
-    .replace(/\u0000mermaid-(\d+)\u0000/g, (_m, i: string) => diagrams[Number(i)]!);
+    .replace(new RegExp(`${MARK}mermaid-(\\d+)${MARK}`, 'g'), (_m, i: string) => diagrams[Number(i)]!);
   const yaml = JSON.stringify(title); // a JSON string is a valid YAML scalar, quotes and colons included
   return `---\ntitle: ${yaml}\neditUrl: ${JSON.stringify(`${GITHUB.replace('/blob/', '/edit/')}/docs/${relFromDocs.replaceAll('\\', '/')}`)}\n---\n${body.replace(/^\n+/, '\n')}`;
 }
