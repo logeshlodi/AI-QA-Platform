@@ -590,8 +590,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+        with: { browsers: chromium }
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
+      # The architecture pages printed to one PDF in Chromium, diagrams drawn, then held against
+      # apps/documentation/tests/baselines/architecture-pdf.json (page count, titles in order, tagged).
+      - name: Architecture PDF
+        env: { DOCS_BASE: /AI-QA-Platform }
+        run: pnpm --filter @aiqa/documentation pdf
+      - uses: actions/upload-artifact@v7
+        with: { name: architecture-pdf, path: apps/documentation/dist/architecture.pdf, retention-days: 14 }
       # The live demo the docs workflow publishes at /demo/: the web app's pages from the fixture set as
       # plain files (apps/web/scripts/live-demo.ts fails if a page keeps a script or lacks its banner),
       # then the link check again, now over the demo's pages too.
