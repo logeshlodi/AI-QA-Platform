@@ -211,11 +211,11 @@ catalog:
   '@changesets/cli': 3.2.0
   '@stryker-mutator/core': 10.1.1
   '@stryker-mutator/vitest-runner': 10.1.1
-  'eslint': 10.16.0
-  'typescript-eslint': 8.75.0
-  'eslint-plugin-playwright': 2.12.2
+  'eslint': 10.17.0
+  'typescript-eslint': 8.76.0
+  'eslint-plugin-playwright': 2.12.3
   'eslint-plugin-react-hooks': 7.1.1
-  'prettier': 3.10.2
+  'prettier': 3.10.3
   'husky': 9.1.7
   'lint-staged': 17.7.0
   '@commitlint/cli': 21.3.0

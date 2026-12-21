@@ -25,6 +25,20 @@ function isAssertionFailure(message: string): boolean {
   return expected >= 0 && text.includes('received:', expected);
 }
 
+/**
+ * Playwright's own words for a matcher whose locator never found one element: none matched, or more
+ * than one did. An assertion that says neither did find its element, so the value it read is the app's.
+ */
+const NOT_FOUND = /element\(s\) not found|strict mode violation/i;
+
+/**
+ * A failed assertion on an element that was there, such as toHaveText reading the wrong text. Its call
+ * log always says "waiting for locator(...)" too, which the locator rule would otherwise claim.
+ */
+function isAssertionOnFoundElement(message: string): boolean {
+  return isAssertionFailure(message) && !NOT_FOUND.test(message);
+}
+
 const greenRedFlips = (ctx: TriageContext): number => {
   const green = [...ctx.previous.map((p) => p.outcome !== 'failed'), false];
   return green.filter((g, i) => i > 0 && g !== green[i - 1]).length;
@@ -74,6 +88,16 @@ export function triageByRules(ctx: TriageContext): RuleVerdict | undefined {
       label: 'flaky',
       reason: `Its result keeps changing between runs (${flips} green/red changes) without a pattern.`,
       evidence: [`history: ${ctx.previous.map((p) => p.outcome).join(', ')}, failed`],
+    };
+  }
+  // Before the locator rule: Playwright logs "waiting for locator(...)" on every failed toHaveText, even
+  // when the element was found and only its text was wrong.
+  if (isAssertionOnFoundElement(ctx.errorMessage)) {
+    return {
+      label: 'product',
+      reason:
+        'An assertion on what the application did failed, and nothing points at the test or the environment.',
+      evidence: [`error: ${ctx.errorMessage.split('\n')[0]}`],
     };
   }
   if (LOCATOR.test(ctx.errorMessage) || MOBILE_LOCATOR.test(ctx.errorMessage)) {

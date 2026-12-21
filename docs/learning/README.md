@@ -1,6 +1,6 @@
 # Learning path
 
-This repository is built to be learned from. The route below takes you through it in eighteen stops, from
+This repository is built to be learned from. The route below takes you through it in nineteen stops, from
 running your first spec to tests running as Kubernetes Jobs. Each stop has four parts:
 
 - **Read**: a guide in this folder, which points at the specs and source that show the idea.
@@ -30,6 +30,7 @@ About a week a stop, at 45 to 60 minutes a day, alongside the study guide.
 | 16  | RAG for testers                   | [RAG for testers](14-rag-for-testers.md)                                 | `pnpm aiqa rag index && pnpm rag:eval --embedder none`               | —           | `rag`          |
 | 17  | Agentic AI for testers            | [Agentic AI for testers](15-agentic-ai-for-testers.md)                   | `pnpm aiqa orchestrate --story docs/examples/sort-products.feature`  | —           | `agents`       |
 | 18  | Integrations and delivery         | [Integrations and delivery for testers](16-integrations-and-delivery.md) | `pnpm --filter @aiqa/integrations test`                              | —           | `integrations` |
+| 19  | Showing your work                 | [Showing your work](17-showing-your-work.md)                             | `pnpm case-study`                                                    | —           | `portfolio`    |
 
 ## How to use a stop
 
