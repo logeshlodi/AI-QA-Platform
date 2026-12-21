@@ -102,9 +102,9 @@ Running the suites against real services found real problems, each written up in
   same experiment loses none.
 - **A Keycloak consent race.** Two first-time consents at once for the same person and client left
   duplicate rows, after which every approval failed with a 500. The realm now imports that consent.
-- **A small model's blind spot.** `qwen3:8b` wrote specs that compiled but called page-object methods
-  that do not exist. Generated specs are now type-checked before they run, and the generator is told
-  to repeat the sign-in a scenario takes for granted.
+- **A small model's blind spot.** `qwen3:8b` wrote specs that called page-object methods that do not
+  exist. Generated specs are now type-checked before they run. Its next specs compiled but skipped
+  the sign-in, so the generator is now told to repeat the setup a scenario takes for granted.
 - **A slow eval was the agent's fault, not the model's.** The API tester asked for every operation's
   cases in one answer, which a CPU model could not finish in 15 minutes. Asking once per operation
   took it from timing out to 11 of 11.
