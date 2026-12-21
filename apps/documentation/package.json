@@ -8,7 +8,8 @@
     "sync": "tsx scripts/sync.ts",
     "dev": "tsx scripts/sync.ts && astro dev",
     "build": "tsx scripts/sync.ts && astro build && tsx scripts/check-links.ts",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "pdf": "tsx scripts/pdf.ts && tsx scripts/check-pdf.ts"
   },
   "dependencies": {
     "@astrojs/starlight": "catalog:",
@@ -16,6 +17,8 @@
     "mermaid": "catalog:"
   },
   "devDependencies": {
+    "@aiqa/doc-compare": "workspace:*",
+    "@playwright/test": "catalog:",
     "@types/node": "catalog:",
     "tsx": "catalog:"
   }

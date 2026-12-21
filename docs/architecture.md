@@ -2,7 +2,10 @@
 
 How the parts of AI-QA-Platform fit together. The decisions behind them are in [`adr/`](adr).
 
-This page is the overview. Each area has its own page with diagrams:
+This page is the overview. Each area has its own page with diagrams. All eight pages are also one
+[PDF](https://logeshlodi.github.io/AI-QA-Platform/architecture.pdf), printed by `pnpm docs:pdf`.
+
+Each area's page:
 
 | Page                                                          | Diagrams                                                            |
 | ------------------------------------------------------------- | ------------------------------------------------------------------- |

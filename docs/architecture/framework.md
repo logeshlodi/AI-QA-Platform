@@ -76,7 +76,7 @@ sequenceDiagram
   alt element found
     Heal-->>PO: locator, fingerprint saved for next time
   else element lost
-    Heal->>Heal: heal or refuse; audit event and report attached
+    Heal->>Heal: heal or refuse, then audit event and report attached
     Heal-->>PO: healed locator (runtime mode) or a clear error with the suggested fix
   end
   Spec->>Spec: web-first assertions

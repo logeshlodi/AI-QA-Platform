@@ -13,7 +13,7 @@ jobs:
   release:
     name: GitHub release with notes and SBOM
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v7
@@ -28,6 +28,15 @@ jobs:
           output-file: ai-qa-platform-${{ github.ref_name }}.cdx.json
           upload-artifact: false
           upload-release-assets: false
+      # The architecture pages as one PDF, printed from this tag's docs (apps/documentation/scripts/pdf.ts).
+      - uses: ./.github/actions/setup
+        with: { browsers: chromium }
+      - name: Architecture PDF
+        env: { DOCS_BASE: /AI-QA-Platform }
+        run: |
+          pnpm --filter @aiqa/documentation build
+          pnpm --filter @aiqa/documentation pdf
+          cp apps/documentation/dist/architecture.pdf "ai-qa-platform-$GITHUB_REF_NAME-architecture.pdf"
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: >-
@@ -35,6 +44,7 @@ jobs:
           --title "AI-QA-Platform $GITHUB_REF_NAME"
           --notes-file release-notes.md
           "ai-qa-platform-$GITHUB_REF_NAME.cdx.json"
+          "ai-qa-platform-$GITHUB_REF_NAME-architecture.pdf"
 
   packages:
     name: Framework packages on GitHub Packages
