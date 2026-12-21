@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start --port 3200",
     "seed": "tsx tests/fixtures/seed.ts",
+    "demo:build": "tsx scripts/live-demo.ts",
     "test": "playwright test",
     "test:visual": "cross-env PW_VISUAL=1 playwright test --project=sign-in --project=visual --project=visual-firefox --project=visual-webkit",
     "snapshots:update": "cross-env PW_VISUAL=1 playwright test --project=sign-in --project=visual --project=visual-firefox --project=visual-webkit --update-snapshots",

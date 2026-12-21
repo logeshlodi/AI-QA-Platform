@@ -83,11 +83,16 @@ Gate: every sample passes the check, and the GIF is under 60 s.
 
 ### P2. The live demo (2 days)
 
-- A demo build of the web app: `DEMO=1` reads a recorded data folder, signs every visitor in as a
-  read-only viewer, and turns off every write (chat, automate, admin and heal approval say so on the
-  page). Built as static pages (`output: 'export'`) under the docs site's path.
-- `docs.yml` builds it and publishes it with the docs site at `/demo/`; a Playwright spec opens each
-  page of the export in CI, and the link checker covers it.
+- `pnpm --filter @aiqa/web demo:build` (`apps/web/scripts/live-demo.ts`): builds the web app under the
+  demo's path, starts it on the fixed fixture set with a session made for that run alone, visits
+  every page reachable from the overview as a read-only viewer, and saves the HTML each one rendered.
+  Scripts are taken out (every page is rendered on the server, so its tables and charts are in the
+  HTML), a banner says it is a read-only demo, forms are inert, and links to anything that needs the
+  server (sign-in, admin, downloads) go to a "not in the demo" page. The app itself is unchanged but
+  for `basePath` read from `NEXT_BASE_PATH`.
+- `docs.yml` builds it into the docs site at `/demo/`, and CI's docs job does the same on every pull
+  request. The build fails if a page keeps a script or lacks its banner, and the docs site's link
+  check then runs over the demo's pages too.
 - The README and the docs site's home page link to it.
 
 Gate: the public `/demo/` link opens every page with no sign-in.
