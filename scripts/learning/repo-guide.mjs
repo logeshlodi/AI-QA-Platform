@@ -24,6 +24,7 @@ import {
   isCovered,
   pageName,
   questionsOf,
+  testsNamedFor,
   purposeOf,
   renderArea,
   resolveImport,
@@ -106,6 +107,12 @@ for (const [file, f] of facts) {
     }
   }
 }
+
+// Tests named after a file count as examples of it in use, beside the tests that import it.
+const testFiles = covered.filter(isTest);
+for (const [file, f] of facts)
+  if (!isTest(file))
+    for (const t of testsNamedFor(file, testFiles)) if (!f.testedBy.includes(t)) f.testedBy.push(t);
 
 const folders = JSON.parse(fs.readFileSync(FOLDERS, 'utf8'));
 const baseline = new Set(JSON.parse(fs.readFileSync(BASELINE, 'utf8')).files);

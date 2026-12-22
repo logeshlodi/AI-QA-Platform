@@ -277,6 +277,23 @@ export function renderArea({ area, entry, files, facts, dependsOn, dependents })
     .trimEnd()}\n`;
 }
 
+/**
+ * The tests named after a source file in the same area: `src/redact.ts` is shown in use by
+ * `tests/redact.test.ts`. Many tests import a package by its name, which no import graph resolves to
+ * one file, so the name is the other way to find an example of a file in use.
+ */
+export function testsNamedFor(file, testFiles) {
+  const base = path.posix.basename(file).replace(/\.[cm]?[jt]sx?$/, '');
+  if (!base || base === 'index') return [];
+  const area = areaOf(file);
+  // The test's own name, with an optional part between: redact.test.ts, redact.live.test.ts.
+  const named = (t) => {
+    const name = path.posix.basename(t);
+    return name.startsWith(`${base}.`) && /\.(test|spec)\.[cm]?[jt]sx?$/.test(name);
+  };
+  return testFiles.filter((t) => t !== file && areaOf(t) === area && named(t));
+}
+
 /** A Mermaid node id for any name: letters, digits and underscores only. */
 export const nodeId = (name) => `n_${name.replaceAll(/\W/g, '_')}`;
 
