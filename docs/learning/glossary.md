@@ -142,6 +142,11 @@ open it.
 
 ## D to H
 
+### DAST
+
+Dynamic application security testing: attacking a running application to find weaknesses, for
+example with a scanner such as ZAP.
+
 ### Data-driven testing
 
 _Also: data-driven_

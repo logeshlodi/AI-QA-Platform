@@ -14,5 +14,4 @@ on this repository.
 | [Kubernetes](kubernetes/README.md)                 | 2        | Intermediate to advanced |
 | [AI](ai/README.md)                                 | 3        | Intermediate to advanced |
 | [Reporting and observability](reporting/README.md) | 2        | Beginner to advanced     |
-
-More courses (testing types) are added here as they are written.
+| [Testing types](testing-types/README.md)           | 3        | Beginner to intermediate |
