@@ -8,6 +8,19 @@ explained in the [glossary](glossary.md).
 For a day-by-day schedule, follow the [60-day plan](60-day-plan.md); for short timed reviews, use the
 [revision pack](revision.md).
 
+The track is also printed as PDF books, with the diagrams drawn:
+
+- [Master Learning Guide](https://logeshlodi.github.io/AI-QA-Platform/books/master-learning-guide.pdf)
+- [Playwright Complete Guide](https://logeshlodi.github.io/AI-QA-Platform/books/playwright-complete-guide.pdf)
+- [TypeScript Complete Guide](https://logeshlodi.github.io/AI-QA-Platform/books/typescript-complete-guide.pdf)
+- [Docker Complete Guide](https://logeshlodi.github.io/AI-QA-Platform/books/docker-complete-guide.pdf)
+- [Kubernetes Complete Guide](https://logeshlodi.github.io/AI-QA-Platform/books/kubernetes-complete-guide.pdf)
+- [AI QA Guide](https://logeshlodi.github.io/AI-QA-Platform/books/ai-qa-guide.pdf)
+- [Interview Preparation](https://logeshlodi.github.io/AI-QA-Platform/books/interview-preparation.pdf)
+- one book per course, one for Level 0 and one for the learning path.
+
+CI prints them from the docs site (`pnpm docs:pdf`, the list in `apps/documentation/src/books.ts`), and each release attaches them.
+
 This repository is built to be learned from. The route below takes you through it in nineteen stops, from
 running your first spec to tests running as Kubernetes Jobs. Each stop has four parts:
 
