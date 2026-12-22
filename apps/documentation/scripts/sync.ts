@@ -56,6 +56,31 @@ export function extractMermaid(markdown: string): { text: string; diagrams: stri
   return { text: out.join('\n'), diagrams };
 }
 
+/**
+ * Raw HTML in a page as text: every `<` outside code becomes `&lt;`, so a tag shows as written and
+ * never runs. Used for docs/samples/, whose files the platform writes from recorded data (a bug
+ * report quoting a page, an error message): untrusted text that can hold markup, such as the fixture
+ * set's planted `<script>`. Fenced blocks and inline code are left alone, because Markdown already
+ * shows them as text. Exported for its unit test.
+ */
+export function escapeMarkup(markdown: string): string {
+  let fenced = false;
+  return markdown
+    .split('\n')
+    .map((line) => {
+      if (/^\s*(```|~~~)/.test(line)) {
+        fenced = !fenced;
+        return line;
+      }
+      if (fenced) return line;
+      return line
+        .split(/(`[^`]*`)/)
+        .map((part) => (part.startsWith('`') ? part : part.replaceAll('<', '&lt;')))
+        .join('');
+    })
+    .join('\n');
+}
+
 /** A doc's Markdown, ready for Starlight. Exported for its unit test. */
 export function convert(markdown: string, relFromDocs: string, base = BASE): string {
   const { text, diagrams } = extractMermaid(markdown.replace(/\r\n/g, '\n'));
@@ -101,7 +126,10 @@ export function sync(): number {
       rel.endsWith('README.md') ? path.join(path.dirname(rel), 'index.md') : rel.toLowerCase(),
     );
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, convert(fs.readFileSync(file, 'utf8'), rel));
+    const markdown = fs.readFileSync(file, 'utf8');
+    // Generated samples quote untrusted text (pages, error messages): shown as text, never as HTML.
+    const isSample = rel.split(path.sep).join('/').startsWith('samples/');
+    fs.writeFileSync(target, convert(isSample ? escapeMarkup(markdown) : markdown, rel));
     count++;
   }
   return count;
