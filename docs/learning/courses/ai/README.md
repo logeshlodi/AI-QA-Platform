@@ -1,7 +1,7 @@
 # AI
 
-Three chapters on the AI parts of this repository, for testers: how models, prompts and embeddings
-work, how retrieval and agents are built, and how to evaluate AI output and keep it safe. Read
+Three chapters on the AI parts of this repository, for testers. They cover how models, prompts and
+embeddings work, how retrieval and agents are built, and how to evaluate AI output and keep it safe. Read
 [Self-healing and AI](../../05-self-healing-and-ai.md) first.
 
 | #   | Chapter                                                                               | Covers                                                                           |
