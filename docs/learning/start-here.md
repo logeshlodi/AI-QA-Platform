@@ -29,7 +29,7 @@ You know a little programming, perhaps none of testing.
 - **Read first:** [what this project solves](../../README.md#what-problem-does-this-solve), then
   [testing types](../testing-types.md) and [the testing pyramid](../testing-pyramid.md).
 - **Run first:** the Quick start in the [README](../../README.md#quick-start-windows-cmd-macos-linux),
-  then `pnpm test:smoke`. Open the report with `pnpm report:html`.
+  then [your first test in 15 minutes](first-test-in-15-minutes.md).
 - **Then:** learning-path stops 1 to 6, one a week, with each stop's lab in
   [`packages/examples`](../../packages/examples).
 - **Skip for now:** Kubernetes, load testing, contracts, the AI agents and everything under
@@ -41,7 +41,8 @@ You have a job, a laptop and a codebase you did not write.
 
 - **Read first:** the [walkthrough](../walkthrough.md), then [framework design](03-framework-design.md):
   most of your first week is reading fixtures and page objects.
-- **Run first:** `pnpm test:smoke`, then break one locator on purpose and read the failure and its trace.
+- **Run first:** [your first test in 15 minutes](first-test-in-15-minutes.md), then `pnpm test:smoke`;
+  break one locator on purpose and read the failure and its trace.
 - **Then:** stops 1 to 8. Do every lab without opening its solution.
 - **Skip for now:** the CI files other than `.github/workflows/ci.yml`, the payments package,
   and the RAG and agent packages.
