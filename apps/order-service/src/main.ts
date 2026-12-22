@@ -87,6 +87,7 @@ import { trackConnections } from './shutdown';
 import { Webhooks } from './webhooks';
 import {
   checkApiKey,
+  checkClientCertificate,
   checkDigest,
   checkSignature,
   KeyQuotas,
@@ -706,6 +707,19 @@ async function route(req: http.IncomingMessage, res: http.ServerResponse): Promi
       const written = await writeProduct({ ...current, stock: update.data.stock });
       if (written.kind === 'precondition-failed') return fail(req, res, 412, written.reason);
       return json(res, 200, { sku: written.product.sku, stock: written.product.stock });
+    }
+    const mtlsStock = /^\/partner\/mtls\/stock\/([A-Za-z0-9._-]{1,64})$/.exec(req.url ?? '');
+    if (req.method === 'GET' && mtlsStock) {
+      const checked = checkClientCertificate(partner, req.headers);
+      if (!checked.ok) return refused(checked);
+      const found = await readProduct(mtlsStock[1]!);
+      if (!found) return fail(req, res, 404, 'product not found');
+      return json(
+        res,
+        200,
+        { sku: found.sku, stock: found.stock, client: checked.client },
+        { 'cache-control': 'no-store' },
+      );
     }
     const legacyStock = /^\/partner\/legacy\/stock\/([A-Za-z0-9._-]{1,64})$/.exec(req.url ?? '');
     if (req.method === 'GET' && legacyStock) {

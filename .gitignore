@@ -43,3 +43,6 @@ memories/requirements/
 apps/vscode-extension/out/
 apps/vscode-extension/dist/
 apps/vscode-extension/.vscode-test/
+
+# The stack's dev-only mTLS certificates (infrastructure/docker/mtls/make-certs.sh), made at start-up
+infrastructure/docker/mtls/out/

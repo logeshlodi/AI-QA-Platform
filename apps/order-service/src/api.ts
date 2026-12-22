@@ -51,6 +51,7 @@ export const productImport = z.object({
 });
 export const health = z.object({ ready: z.boolean() });
 export const partnerStock = z.object({ sku: z.string().min(1), stock: z.number().int().nonnegative() });
+export const partnerMtlsStock = partnerStock.extend({ client: z.string().min(1) });
 export const partnerStockUpdate = productUpsert.pick({ stock: true }).strict();
 export const liveness = z.object({ live: z.literal(true) });
 export const webhookView = z.object({
@@ -477,6 +478,24 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
           },
         },
       },
+      '/partner/mtls/stock/{sku}': {
+        get: {
+          operationId: 'partnerMtlsGetStock',
+          summary: "A product's stock, for a partner that signs in with a client certificate (mutual TLS)",
+          description:
+            'Reached through the TLS edge on port 8444, which refuses during the handshake any certificate ' +
+            'not issued by the partner CA. The service then allows only listed certificate names (CN). ' +
+            'Called directly, without the edge, it is refused with 401.',
+          security: [{ partnerClientCertificate: [] }],
+          parameters: [skuParam],
+          responses: {
+            '200': json(partnerMtlsStock, 'The stock, and the certificate name it was read for'),
+            '401': error('Not through the mutual TLS edge, so no verified client certificate'),
+            '403': error('A certificate from the partner CA whose name may not read stock'),
+            '404': error('No product with that sku'),
+          },
+        },
+      },
       '/partner/legacy/stock/{sku}': {
         get: {
           operationId: 'partnerLegacyGetStock',
@@ -523,6 +542,10 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
             'AIQA-HMAC-SHA256 Credential=<key id>/<yyyymmdd>/partner/aiqa_request, SignedHeaders=<list>, Signature=<hex>',
         },
         partnerDigest: { type: 'http', scheme: 'digest' },
+        partnerClientCertificate: {
+          type: 'mutualTLS',
+          description: 'A client certificate from the partner CA, at the TLS edge (port 8444)',
+        },
         ...(auth
           ? {
               catalogAdmin: {

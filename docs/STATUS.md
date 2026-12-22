@@ -29,6 +29,20 @@ changed on its way back, one handed to another browser, and an old one sent to f
 sign-in are all refused. Signing out of a SAML session ends the app's session only (no single
 logout).
 
+## Token matrix part 2c: mutual TLS with client certificates (Phase 9, 21 Dec)
+
+The token matrix's mTLS row. The TLS edge (Caddy) has a second address, 8444, that requires a client
+certificate from a partner CA; `infrastructure/docker/mtls/make-certs.sh` makes that dev-only CA and
+three client certificates when the stack starts (no private key is committed). The order service's
+`GET /partner/mtls/stock/{sku}` takes the certificate's name from the edge, with the edge's secret,
+and allows only listed names. `packages/data-framework/tests/partner/mtls.spec.ts` presents the
+certificates with Playwright's `clientCertificates`: a listed partner reads stock (200); another
+partner from the same CA is refused (403, named); a self-signed certificate fails the handshake with
+`unknown ca`, and no certificate with `certificate required`; certificate headers sent to the order
+service directly, or through the plain TLS address, count for nothing (401). Tried on the laptop
+first against Caddy 2.11.7 and `alpine/openssl:3.5.10`. Certificate-bound access tokens (RFC 8705)
+come in a later part, with Keycloak behind the same edge.
+
 ## Token matrix part 2a: API keys, signed requests and HTTP Digest (Phase 9, 21 Dec)
 
 The token matrix's API key, signed request and Digest rows, on three partner routes of the order
@@ -50,7 +64,7 @@ Each negative case asserts the exact status, challenge header and body:
 
 The spec side signs and answers from the specifications in `packages/data-framework/src/partner.ts`,
 not from the service's code. 28 unit tests cover every branch with a fixed clock. Still to come in
-the matrix: session cookie flags and CSRF, mTLS, SAML and DPoP.
+the matrix: certificate-bound tokens, SAML and DPoP (2b, the session cookie, and 2c, mTLS, are above).
 
 ## OAuth 2.0 and OpenID Connect at the API level (Phase 9, 14 Dec)
 

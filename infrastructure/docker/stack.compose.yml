@@ -170,6 +170,10 @@ services:
       # htdigest stores it: the service never holds the password.
       PARTNER_DIGEST_USERS: '[{"user":"legacy-partner","ha1":"a9b5cbca5aa8ac20d2b197ad485f466784378f26e64719772c0a823f7081c79b"}]'
       PARTNER_DIGEST_SECRET: dev-only-partner-digest-secret
+      # mTLS through the edge: the client-certificate headers count only with the edge's secret, and
+      # only these certificate names (CN) may read stock.
+      EDGE_SHARED_SECRET: dev-only-edge-shared-secret
+      PARTNER_MTLS_CLIENTS: partner-a
       # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
       # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
       WEBHOOK_ALLOWED_HOSTS: data-tests,wiremock
@@ -210,13 +214,34 @@ services:
       start_interval: 1s
 
   # TLS in front of the order service (edge/Caddyfile): HTTPS on 8443, HTTP on 8089 redirects to it.
+  # The dev-only client-certificate PKI for mTLS (mtls/make-certs.sh): a partner CA and three client
+  # certificates, made once into mtls/out (git-ignored) and kept while they are valid.
+  mtls-certs:
+    image: alpine/openssl:3.5.10
+    entrypoint: ['sh', '/make-certs.sh']
+    volumes:
+      - ./mtls/make-certs.sh:/make-certs.sh:ro
+      - ./mtls/out:/out
+    healthcheck:
+      test: ['CMD', 'test', '-s', '/out/stranger.pem']
+      interval: 1s
+      timeout: 2s
+      retries: 30
+
   edge:
     image: caddy:2.11.7-alpine
+    environment:
+      # Sent to the order service with each mTLS request, so it trusts the client-certificate headers
+      # only from the edge (dev-only, published).
+      EDGE_SHARED_SECRET: dev-only-edge-shared-secret
     volumes:
       - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
-    ports: ['8443:8443', '8089:8089']
+      - ./mtls/out:/mtls:ro
+    # 8444: the same service behind mutual TLS, for partners with a client certificate.
+    ports: ['8443:8443', '8444:8444', '8089:8089']
     depends_on:
       order-service: { condition: service_healthy }
+      mtls-certs: { condition: service_healthy }
     healthcheck:
       # 127.0.0.1, not localhost: in this image localhost is ::1 first, and Caddy's admin API is IPv4.
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:2019/config/']
@@ -404,6 +429,7 @@ services:
       AUTH_TOKEN_URL: http://keycloak:8080/realms/aiqa/protocol/openid-connect/token
       EDGE_HTTPS_URL: https://edge:8443
       EDGE_HTTP_URL: http://edge:8089
+      EDGE_MTLS_URL: https://edge:8444
       # The order service reaches this container by its service name, for the webhook specs.
       AIQA_WEBHOOK_HOST: data-tests
       WIREMOCK_URL: http://wiremock:8080
@@ -416,6 +442,8 @@ services:
     volumes:
       # Runs are added to your local history, so they appear on the dashboard (pnpm report:dashboard).
       - ../../.aiqa:/work/.aiqa
+      # The mTLS client certificates the stack made at start-up (mtls/make-certs.sh).
+      - ./mtls/out:/work/infrastructure/docker/mtls/out:ro
       - ../../packages/data-framework/playwright-report:/work/packages/data-framework/playwright-report
       - ../../packages/data-framework/test-results:/work/packages/data-framework/test-results
       # For the merged Allure report (pnpm report:allure)

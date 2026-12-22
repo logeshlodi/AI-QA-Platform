@@ -38,6 +38,7 @@ test.describe(
         '/orders/{id}/events',
         '/orders/{id}/status',
         '/partner/legacy/stock/{sku}',
+        '/partner/mtls/stock/{sku}',
         '/partner/stock/{sku}',
         '/products/import',
         '/products/{sku}',

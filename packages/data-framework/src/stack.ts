@@ -1,3 +1,4 @@
+import path from 'node:path';
 /**
  * Where the stack is. Defaults are the ports `pnpm stack:up` publishes on localhost; inside the
  * compose network the data-tests container overrides them with service names.
@@ -20,6 +21,12 @@ export const stack = {
   edgeHttpUrl: process.env.EDGE_HTTP_URL ?? 'http://localhost:8089',
   /** False where no TLS edge is deployed (the Kubernetes chart sets EDGE_HTTPS_URL to "none"). */
   hasEdge: process.env.EDGE_HTTPS_URL !== 'none',
+  /** The edge's mutual TLS address: a client certificate from the partner CA is required there. */
+  edgeMtlsUrl: process.env.EDGE_MTLS_URL ?? 'https://localhost:8444',
+  /** Where the stack wrote its dev-only client certificates (infrastructure/docker/mtls/make-certs.sh). */
+  mtlsDir:
+    process.env.MTLS_DIR ??
+    path.resolve(__dirname, '..', '..', '..', 'infrastructure', 'docker', 'mtls', 'out'),
   /** Keycloak's token endpoint for the local test realm (client credentials). */
   tokenUrl: process.env.AUTH_TOKEN_URL ?? 'http://localhost:8180/realms/aiqa/protocol/openid-connect/token',
   /**
