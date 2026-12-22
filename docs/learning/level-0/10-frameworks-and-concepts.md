@@ -610,6 +610,8 @@ would leave it. This repository checks every dependency's licence (`pnpm securit
 
 Run the patterns spec: `pnpm --filter @aiqa/playwright-framework exec playwright test tests/patterns`.
 Read the three tests side by side and write, for each, one thing it does better than the others.
+Then read [one login test in five styles](../../../packages/examples/styles/login/README.md) and run
+it with `pnpm test:labs`.
 
 ## Mini project
 
@@ -644,5 +646,7 @@ In a week, draw the pyramid from memory with one example from this repository on
 
 ## See also
 
+- [One login test in five styles](../../../packages/examples/styles/login/README.md): plain, page object,
+  BDD, data-driven and keyword-driven, side by side.
 - [Framework design](../03-framework-design.md); [ADR 0018](../../adr/0018-page-objects-app-actions-screenplay.md).
 - [The testing pyramid](../../testing-pyramid.md); [migrating from Selenium](../../migration-from-selenium.md).
