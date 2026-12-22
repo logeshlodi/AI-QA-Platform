@@ -7,3 +7,4 @@ repository's test code. Start after [TypeScript from zero](../../level-0/09-type
 | --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | 1   | [Types in depth](01-types-in-depth.md)                            | literal and union types, inference, interfaces, enums, type guards                           |
 | 2   | [Functions, objects and classes](02-functions-objects-classes.md) | typed functions, readonly data, classes, abstract bases, composition, interfaces, decorators |
+| 3   | [Async code and errors](03-async-and-errors.md)                   | promises and await, Promise.all and allSettled, error classes and causes                     |
