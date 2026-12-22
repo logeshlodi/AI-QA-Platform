@@ -311,7 +311,7 @@ pipeline {
     timeout(time: 330, unit: 'MINUTES')
     disableConcurrentBuilds()
   }
-  triggers { pollSCM('H/15 * * * *') } // check for new commits about every 15 minutes
+  triggers { cron('TZ=Asia/Kolkata\n30 0 * * 6') } // weekly, Saturday 00:30 in India
   parameters { booleanParam(name: 'RUN_UI', defaultValue: true, description: 'Full UI suite') }
 
   stages {
@@ -336,7 +336,7 @@ furniture and fix the boiler yourself, and you can keep things there that no hot
 
 ```mermaid
 flowchart TB
-  P["pollSCM: new commit?"] --> W["Wait for the machine (lock)"]
+  P["cron: Saturday 00:30"] --> W["Wait for the machine (lock)"]
   W --> I[Install] --> Q[Quality] --> A["API specs: post junit"]
   A --> U["UI specs (if RUN_UI): post junit"]
   U --> QU["Quarantined tests: unstable, not failed"]
@@ -356,11 +356,11 @@ rather than failed when an optional part could not run.
 
 ### In this repository
 
-- `infrastructure/jenkins/Jenkinsfile.windows`: the per-push pipeline on a Windows Jenkins, with `bat`
-  steps, a 330-minute timeout, `pollSCM` and parameters to choose suites. Its data stage is marked
+- `infrastructure/jenkins/Jenkinsfile.windows`: the weekly pipeline on a Windows Jenkins, with `bat`
+  steps, a 330-minute timeout, a `cron` trigger and parameters to choose suites. Its data stage is marked
   unstable, not failed, when Docker Desktop is not running.
-- `Jenkinsfile.agents-nightly` sends the nightly summary with `withCredentials`, only for the
-  credentials that exist; `Jenkinsfile.performance` runs every kind of performance test by hand.
+- `Jenkinsfile.agents-nightly` sends its summary with `withCredentials`, only for the
+  credentials that exist; `Jenkinsfile.performance` runs every kind of performance test weekly.
 - `infrastructure/jenkins/README.md` explains why there is no Linux Jenkinsfile, and how to make one
   from the Windows file.
 

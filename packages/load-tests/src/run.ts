@@ -17,7 +17,7 @@ import { capacityNote } from './capacity';
 import { cleanCpuProfile, flameGraphSvg } from './flame';
 import { compareRun, formatComparison } from './compare';
 import { keyMetrics, type K6Summary } from './metrics';
-import { PROFILES, profileNamed, profileTable, type Profile } from './profiles';
+import { pickProfile, PROFILES, profileNamed, profileTable, type Profile } from './profiles';
 
 export { keyMetrics } from './metrics';
 
@@ -29,6 +29,7 @@ export { keyMetrics } from './metrics';
  * code: 0 when every threshold held, 99 when one was crossed (or an order was lost).
  *
  *   pnpm perf:load --list          the profiles
+ *   pnpm perf:load random          one of them, picked at random (not breakpoint, soak or browser)
  *   pnpm perf:capacity             a capacity note from the breakpoint and soak runs
  *
  * The stack must be up first (`pnpm stack:up`).
@@ -301,7 +302,9 @@ async function main(): Promise<void> {
   if (arg === '--list') return void console.log(profileTable());
   if (arg === 'capacity') return writeCapacity();
 
-  const name = arg ?? process.env.K6_PROFILE ?? 'smoke';
+  const asked = arg ?? process.env.K6_PROFILE ?? 'smoke';
+  const name = asked === 'random' ? pickProfile().name : asked;
+  if (asked === 'random') console.log(`Picked at random: the ${name} profile.`);
   const profile = profileNamed(name);
   if (!profile)
     throw new Error(`Unknown profile "${name}". Use one of: ${PROFILES.map((p) => p.name).join(', ')}`);

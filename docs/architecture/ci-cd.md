@@ -8,13 +8,12 @@ how the stack is deployed. Set-up steps are in [CI/CD set-up](../setup/ci-cd.md)
 ```mermaid
 flowchart LR
   C[Commit pushed to main] --> GHA[GitHub Actions CI]
-  C --> JEN[Jenkins: polls, then builds]
   GHA --> Q[quality: type-check, lint, unit]
   Q --> PAR[API, UI shards, data, Kafka 4.2, contracts, security, ZAP, perf, load, web, visual, docs, templates]
   PAR --> MERGE[merge shard reports]
-  JEN --> LOCK1{Machine lock}
-  NIGHT[02:00 IST] --> ADO[Azure DevOps] --> LOCK2{Machine lock}
-  NIGHT3[03:00 IST] --> AGN[Jenkins agents nightly] --> LOCK3{Machine lock}
+  SAT[Saturday 00:30 and 14:00 IST] --> JEN[Jenkins: every stage, then performance] --> LOCK1{Machine lock}
+  FRI1[Friday 00:30 IST] --> ADO[Azure DevOps] --> LOCK2{Machine lock}
+  FRI2[Friday 14:00 IST] --> AGN[Jenkins agent evals] --> LOCK3{Machine lock}
   LOCK1 & LOCK2 & LOCK3 --> RUN[One build at a time on the laptop: install, suites, Docker stack, emulator]
   RUN --> FREE[Free the machine first, then publish reports]
 ```

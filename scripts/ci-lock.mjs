@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One build at a time on a machine that runs more than one CI system (Jenkins and an Azure DevOps
-// agent on the same laptop). Both build every push, both run the browser suites, and both start and
+// agent on the same laptop). Both can be building at once, both run the browser suites, and both start and
 // stop the same Docker stack: run together, the first to finish takes the stack away from the other,
 // and the load alone makes Firefox time out. Each pipeline takes this lock first and gives it back
 // at the end, so the second one waits instead.

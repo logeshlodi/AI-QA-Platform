@@ -7,8 +7,8 @@ cause, the fix, and how the fix was proven. The full log, with run numbers, is i
 [`STATUS.md`](STATUS.md).
 
 The setup they happened in: one Windows laptop (4 cores, 32 GB) runs a Jenkins service and an Azure
-DevOps agent service, at the time both building every push (since 30 Nov Azure DevOps runs nightly
-and by hand instead), plus Docker Desktop for the order stack. A file lock
+DevOps agent service, at the time both building every push (since 23 Dec both run weekly and by
+hand instead), plus Docker Desktop for the order stack. A file lock
 (`scripts/ci-lock.mjs`) keeps them to one build at a time. GitHub Actions runs the same suites on its
 own Linux runners.
 

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { capacity, capacityNote } from '../src/capacity';
 import { compareRun, formatComparison, median } from '../src/compare';
 import { apdex, budgetSpentPct, keyMetrics } from '../src/metrics';
-import { PROFILES, profileTable } from '../src/profiles';
+import { pickProfile, PROFILES, profileTable, RANDOM_PROFILES } from '../src/profiles';
 
 describe('per-endpoint numbers', () => {
   it('Apdex counts tolerated responses as half', () => {
@@ -122,6 +122,12 @@ describe('profiles', () => {
     const deps = PROFILES.find((p) => p.name === 'deps')!;
     for (const c of deps.chaos!) expect(c.atS + c.forS).toBeLessThanOrEqual(180); // k6 marks "recovered" from 240 s
     expect(deps.lostCheck).toBe(true);
+  });
+  it('random picks any profile that fits a pipeline run, first to last', () => {
+    const names = RANDOM_PROFILES.map((p) => p.name);
+    for (const left of ['breakpoint', 'soak', 'browser']) expect(names).not.toContain(left);
+    expect(pickProfile(() => 0).name).toBe(names[0]);
+    expect(pickProfile(() => 0.999).name).toBe(names.at(-1));
   });
   it('lists every profile', () => {
     for (const p of PROFILES) expect(profileTable()).toContain(p.name);

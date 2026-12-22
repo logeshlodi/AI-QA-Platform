@@ -22,15 +22,15 @@ pipeline {
 
   options {
     // Includes waiting for the machine (see the first stage): up to 180 minutes, the agents nightly's own
-    // limit, so a push during the nightly waits for it instead of giving up; then the build itself.
+    // limit, so a build started during the agents run waits for it instead of giving up; then the build itself.
     timeout(time: 330, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '30'))
     disableConcurrentBuilds()
   }
 
-  // Build within 15 minutes of a push. This is the laptop's per-push pipeline: Azure DevOps on the same
-  // machine runs nightly (with the Android suite and the load test) and by hand, and GitHub runs its own.
-  triggers { pollSCM('H/15 * * * *') }
+  // Weekly, Saturday 00:30 IST, and by hand. It does not build on a push: GitHub Actions checks every
+  // push and pull request. The laptop's four weekly runs are a day or half a day apart (docs/setup/ci-cd.md).
+  triggers { cron('TZ=Asia/Kolkata\n30 0 * * 6') }
 
   // Browsers go to Playwright's default folder for the account Jenkins runs as. When that is your own
   // account (as with the Windows service here), builds reuse the browsers you already have.

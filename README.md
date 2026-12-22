@@ -530,9 +530,9 @@ The same stages run on **Azure DevOps** (`azure-pipelines.yml`, templates in
 
 On the Windows laptop, `infrastructure/jenkins/Jenkinsfile.windows` and
 `infrastructure/azure-devops/azure-pipelines.windows.yml` run every stage, with the k6 profile and
-the Android suite (`RUN_MOBILE` / `runMobile`, off by default) as parameters. Jenkins builds every
-push; Azure DevOps runs nightly with everything on (Android and the load profile included) and by
-hand. They share one machine, so each takes a lock first (`scripts/ci-lock.mjs`) and the second waits. On GitHub, `android.yml`
+the Android suite (`RUN_MOBILE` / `runMobile`, off by default) as parameters. Both run
+weekly and by hand, not on a push: Azure DevOps on Friday with everything on (Android and a random load
+profile included), Jenkins on Saturday. They share one machine, so each takes a lock first (`scripts/ci-lock.mjs`) and the second waits. On GitHub, `android.yml`
 runs the Android suite on an emulator nightly and on request, and `mobile-fake.yml` checks the mobile
 framework on every push without a device. What making all of this green taught is in
 [`docs/ci-lessons.md`](docs/ci-lessons.md).

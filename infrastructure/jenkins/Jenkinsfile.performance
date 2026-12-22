@@ -8,7 +8,7 @@
 // Tick "Lightweight checkout" under Pipeline: without it Jenkins first checks the whole repository
 // out into a workspace@script\<64-character id> folder, and the longest screenshot paths pass
 // Windows' 260-character limit ("Filename too long").
-// No trigger: build it by hand ("Build with Parameters"). About 2.5 hours with the default
+// Weekly, Saturday 14:00 IST, and by hand ("Build with Parameters"). About 2.5 hours with the default
 // 60-minute soak, 3.5 with the full 125.
 
 // Every profile in packages/load-tests/src/profiles.ts except breakpoint and soak (the capacity stage)
@@ -35,6 +35,9 @@ pipeline {
     buildDiscarder(logRotator(numToKeepStr: '20'))
     disableConcurrentBuilds()
   }
+
+  // After the main job's Saturday 00:30 run, which is done well before 14:00.
+  triggers { cron('TZ=Asia/Kolkata\n0 14 * * 6') }
 
   environment {
     CI = 'true'
