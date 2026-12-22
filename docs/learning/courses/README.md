@@ -11,5 +11,6 @@ on this repository.
 | [The framework](framework/README.md)      | 2        | Intermediate to advanced |
 | [CI/CD](ci-cd/README.md)                  | 2        | Beginner to intermediate |
 | [Docker](docker/README.md)                | 2        | Beginner to intermediate |
+| [Testing types](testing-types/README.md)  | 3        | Beginner to intermediate |
 
-More courses (Kubernetes, AI, testing types, reporting and observability) are added here as they are written.
+More courses (Kubernetes, AI, reporting and observability) are added here as they are written.

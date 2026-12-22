@@ -137,6 +137,11 @@ open it.
 
 ## D to H
 
+### DAST
+
+Dynamic application security testing: attacking a running application to find weaknesses, for
+example with a scanner such as ZAP.
+
 ### Data-driven testing
 
 _Also: data-driven_
@@ -300,6 +305,11 @@ A program that runs JavaScript outside a browser. Test tools such as Playwright 
 _Also: operating system, operating systems_
 
 Operating system: Windows, macOS, Linux, Android or iOS, the software that runs a computer or phone.
+
+### OWASP
+
+Open Worldwide Application Security Project: a non-profit that publishes security guides such as the
+Top 10 lists of the most common web and API weaknesses.
 
 ### Page object
 
