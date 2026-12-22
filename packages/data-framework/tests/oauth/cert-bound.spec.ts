@@ -88,6 +88,22 @@ test.describe(
       await partnerB.dispose();
     });
 
+    test('a certificate sent to Keycloak directly in the usual header gets no token', async ({
+      playwright,
+    }) => {
+      // Anyone can copy a certificate: it is public. Without the edge's handshake nobody has shown
+      // they hold its key, so Keycloak must not take the header from a caller that is not the edge.
+      const pem = fs.readFileSync(path.join(stack.mtlsDir, 'partner-a.pem'), 'utf8');
+      const keycloak = await playwright.request.newContext();
+      const response = await keycloak.post(stack.tokenUrl, {
+        headers: { SSL_CLIENT_CERT: pem.replace(/-----(BEGIN|END) CERTIFICATE-----|\s/g, '') },
+        form: { grant_type: 'client_credentials', client_id: CLIENT },
+      });
+      expect(response.status()).toBe(401);
+      expect(await response.json()).toMatchObject({ error: 'invalid_client' });
+      await keycloak.dispose();
+    });
+
     test('the bound token with its certificate creates a product', async ({ playwright, seed }) => {
       const partnerA = await withCertificate(playwright, 'partner-a');
       const [p] = freshProducts(seed, 1);

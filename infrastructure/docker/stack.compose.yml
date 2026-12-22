@@ -109,10 +109,13 @@ services:
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: 'true'
       KC_HEALTH_ENABLED: 'true'
       # Client certificates for the catalog-admin-mtls client (RFC 8705): Keycloak sits behind the
-      # TLS edge's mutual TLS address, which verifies the certificate and passes it on in this header
-      # (base64 DER). Keycloak reads it from the header, as it would behind Apache httpd.
+      # TLS edge's mutual TLS address, which verifies the certificate and passes it on in a header
+      # (base64 DER), as Apache httpd would. Keycloak believes that header from anyone who reaches it,
+      # so its name is the secret the edge and Keycloak share (dev-only here, like EDGE_SHARED_SECRET;
+      # keep it secret, or Keycloak reachable only through the proxy, anywhere real). A certificate
+      # sent directly in the usual SSL_CLIENT_CERT header counts for nothing (cert-bound.spec.ts).
       KC_SPI_X509CERT_LOOKUP__PROVIDER: apache
-      KC_SPI_X509CERT_LOOKUP__APACHE__SSL_CLIENT_CERT: SSL_CLIENT_CERT
+      KC_SPI_X509CERT_LOOKUP__APACHE__SSL_CLIENT_CERT: X-Edge-Client-Cert-Dev-Only-7c41e2
     volumes: ['./keycloak/aiqa-realm.json:/opt/keycloak/data/import/aiqa-realm.json:ro']
     ports: ['8180:8080']
     healthcheck:
