@@ -1,3 +1,5 @@
+// The OpenID Connect client for Keycloak: discovery, token exchange and keys, cached for the
+// server's lifetime.
 import * as client from 'openid-client';
 import { config } from './config';
 

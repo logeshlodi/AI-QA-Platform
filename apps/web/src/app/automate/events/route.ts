@@ -1,3 +1,5 @@
+// A live event stream of aiqa automate requests: one event each time a test case moves to its next
+// stage.
 import { automateProgress } from '@/lib/automate-progress';
 import { config } from '@/lib/config';
 import { progressStream, SSE_HEADERS, streamViewer } from '@/lib/live';

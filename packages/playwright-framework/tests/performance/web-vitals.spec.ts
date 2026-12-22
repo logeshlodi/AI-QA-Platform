@@ -1,3 +1,5 @@
+// Web Vitals on the demo sites, a few page loads per run: budgets at Google's poor thresholds,
+// every value kept in the run history.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 import { SAUCE_AUTH_FILE } from '../../src/paths';

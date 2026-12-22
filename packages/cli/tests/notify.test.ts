@@ -1,3 +1,5 @@
+// Unit tests for aiqa notify: comparing a suite's latest run with the one before, against a
+// recorded Slack.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import type { ResultRecord, StoredRun } from '@aiqa/reporting-engine';

@@ -1,3 +1,4 @@
+// Stories for StatTile: a row of tiles with labels, values and hints.
 import { StatTile } from './StatTile';
 
 export const Tiles = () => (

@@ -1,3 +1,4 @@
+// Unit tests for the model judge and the quality evals it scores against a rubric.
 import { describe, expect, it } from 'vitest';
 import {
   chooseJudge,

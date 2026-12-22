@@ -1,3 +1,4 @@
+// The chat page: ask questions about runs, tests and flakiness, answered with the platform's tools.
 import type { Metadata } from 'next';
 import { isAdmin } from '@/lib/api';
 import { Frame, PageHead } from '../_components/Frame';

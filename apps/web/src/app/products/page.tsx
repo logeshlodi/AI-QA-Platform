@@ -1,3 +1,5 @@
+// The products page: every product in the run history side by side, as pnpm aiqa products prints
+// it.
 import type { Metadata } from 'next';
 import { EmptyState } from '@aiqa/dashboard';
 import { productAnalytics } from '@aiqa/reporting-engine';

@@ -1,3 +1,4 @@
+// The root layout every page renders inside: the HTML shell, title template, styles and theme.
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import '@aiqa/dashboard/src/styles.css';

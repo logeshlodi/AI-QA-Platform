@@ -1,3 +1,4 @@
+// The trends page: pass rate and duration over the last 20 runs of a suite.
 import type { Metadata } from 'next';
 import { EmptyState, TrendChart } from '@aiqa/dashboard';
 import { Frame, PageHead, SuitePicker } from '../_components/Frame';

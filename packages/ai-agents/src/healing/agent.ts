@@ -1,3 +1,5 @@
+// The healing agent: reviews each locator heal and writes the pull-request description, or declines
+// the heal.
 import {
   applyLocatorPatch,
   proposeLocatorPatch,

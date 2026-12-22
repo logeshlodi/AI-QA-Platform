@@ -1,3 +1,5 @@
+// Sums up the resources a page loaded (requests, bytes over the network and after decompression),
+// for page-weight budgets.
 import type { Page } from '@playwright/test';
 
 export interface ResourceSummary {

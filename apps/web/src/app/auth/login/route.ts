@@ -1,3 +1,4 @@
+// Starts signing in with Keycloak: the authorization code flow with PKCE, a state and a nonce.
 import * as client from 'openid-client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { oidc, redirectUri } from '@/lib/oidc';

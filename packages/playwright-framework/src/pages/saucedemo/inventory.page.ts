@@ -1,3 +1,5 @@
+// Page object for SauceDemo's product list: the title, product cards, sorting and adding a product
+// to the cart by name.
 import type { Locator, Page } from '@playwright/test';
 import { HeaderComponent } from '../../components/header.component';
 import { ProductCard } from '../../components/product-card.component';

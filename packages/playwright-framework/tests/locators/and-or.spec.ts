@@ -1,3 +1,5 @@
+// Combining locators with and() and or(), for example waiting for whichever of two outcomes
+// appears.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

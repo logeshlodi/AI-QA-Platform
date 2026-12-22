@@ -1,3 +1,4 @@
+// HealTable: every locator heal with its outcome in words (healed, suggested only or not healed).
 import { formatTime } from '../format';
 import type { HealRow } from '../types';
 import { EmptyState } from './EmptyState';

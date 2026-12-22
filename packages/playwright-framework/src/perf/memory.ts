@@ -1,3 +1,5 @@
+// Measures JavaScript heap growth over repeated rounds of an action, to catch a page that leaks
+// memory.
 import type { Page } from '@playwright/test';
 
 export interface HeapGrowth {

@@ -1,3 +1,4 @@
+// The package's public entry: the command helpers other packages and tests import.
 export * from './commands/new-page';
 export * from './commands/history';
 export * from './commands/data';

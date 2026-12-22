@@ -1,3 +1,4 @@
+// The page shown for an address with no page or run behind it.
 export default function NotFound() {
   return (
     <main id="main" className="aiqa-main aiqa-narrow">

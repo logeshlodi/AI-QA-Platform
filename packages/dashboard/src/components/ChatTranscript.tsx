@@ -1,3 +1,5 @@
+// ChatTranscript: the conversation as a list of questions, tool calls, answers and changes to
+// approve or refuse.
 import type { ChatItem } from '../types';
 
 export interface ChatTranscriptProps {

@@ -1,3 +1,5 @@
+// Accessibility checks with axe-core on the demo site, failing only on critical WCAG 2.1 A and AA
+// violations and attaching the rest.
 import { scanAccessibility } from '../../src/checks/a11y';
 import { expect, test } from '../../src/fixtures';
 

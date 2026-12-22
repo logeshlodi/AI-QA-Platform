@@ -1,3 +1,5 @@
+// A network log for a test: records every request with its status and duration, and names the slow
+// ones; the auto fixture attaches it to failures.
 import type { BrowserContext, Request } from '@playwright/test';
 
 export interface NetworkEntry {

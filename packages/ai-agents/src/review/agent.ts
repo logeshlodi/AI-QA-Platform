@@ -1,3 +1,5 @@
+// The spec review agent: checks a Playwright spec against the repository's rules, then asks a model
+// for what rules cannot see.
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { fileKind, reviewByRules, type ReviewFinding } from './rules';

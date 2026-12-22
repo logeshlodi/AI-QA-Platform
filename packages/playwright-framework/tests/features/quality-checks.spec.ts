@@ -1,3 +1,5 @@
+// Quality checks: an uncaught error caught by the consoleErrors fixture, broken images and links,
+// security headers and SEO basics.
 import { targetUrl } from '@aiqa/shared';
 import { missingSecurityHeaders } from '../../src/checks/headers';
 import { expect, test } from '../../src/fixtures';

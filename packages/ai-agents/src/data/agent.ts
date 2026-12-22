@@ -1,3 +1,5 @@
+// The test data agent: builds edge-case records for products and customers that still pass their
+// schema.
 import {
   aCustomer,
   aProduct,

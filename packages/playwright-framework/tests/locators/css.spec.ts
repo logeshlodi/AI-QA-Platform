@@ -1,3 +1,5 @@
+// CSS selectors: classes, attributes and combinators, and why selectors that encode layout or
+// generated class names break.
 import { expect, test } from '../../src/fixtures';
 import { SAUCE_AUTH_FILE } from '../../src/paths';
 

@@ -1,3 +1,5 @@
+// Lighthouse audits from a spec: runs the Lighthouse command line against a page in a child process
+// and returns its category scores.
 import { chromium, type Page } from '@playwright/test';
 import { execFile } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';

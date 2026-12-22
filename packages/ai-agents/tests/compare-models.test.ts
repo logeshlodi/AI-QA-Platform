@@ -1,3 +1,4 @@
+// Unit tests for comparing models on the evals and reading the model settings from the environment.
 import { describe, expect, it } from 'vitest';
 import { compareModels, formatModelComparison, modelEnv, type AgentEval, type EvalReport } from '../src';
 

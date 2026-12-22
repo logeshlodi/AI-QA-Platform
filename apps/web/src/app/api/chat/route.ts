@@ -1,3 +1,5 @@
+// The chat route: answers a question with the platform's tools and streams the answer; a write
+// becomes an approval event.
 import { randomUUID } from 'node:crypto';
 import { chooseModel, JsonlRunLog, runRecord } from '@aiqa/ai-agents';
 import { loadEnv } from '@aiqa/shared';

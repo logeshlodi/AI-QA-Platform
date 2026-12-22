@@ -1,3 +1,5 @@
+// Unit tests for agent memory: a decision a person made once is reused, for triage and for declined
+// heals.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

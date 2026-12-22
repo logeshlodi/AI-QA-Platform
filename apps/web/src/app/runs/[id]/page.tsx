@@ -1,3 +1,4 @@
+// One run's page: its tests, results, durations, failures and the evidence attached to them.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { formatDuration, formatTime, StatTile, TestTable } from '@aiqa/dashboard';

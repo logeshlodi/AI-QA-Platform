@@ -1,3 +1,4 @@
+// Unit tests for the benchmark tiles: each figure says what it is, or why there is none yet.
 import { describe, expect, it } from 'vitest';
 import { benchmarks, benchmarkTiles } from '../src/lib/benchmarks';
 

@@ -1,3 +1,4 @@
+// Unit tests for the planner and generator agents and for repairing a generated spec.
 import { describe, expect, it } from 'vitest';
 import { generateSpec, MemoryRunLog, parsePlan, planPage, renderPlan, type TestPlan } from '../src';
 import { scriptedModel } from './mock';

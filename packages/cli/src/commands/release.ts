@@ -1,3 +1,5 @@
+// aiqa release check: reads the release evidence, checks every gate and exits 0 for go or 1 for no-
+// go.
 import { readReleaseSources, releaseCheck, renderReleaseCheck, type ReleaseCheck } from '@aiqa/ai-agents';
 
 export interface ReleaseCheckFlags {

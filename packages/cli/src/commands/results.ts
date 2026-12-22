@@ -1,3 +1,5 @@
+// aiqa results publish: records a run's results in TestRail, Xray or Zephyr, as a dry run unless
+// sent.
 import { ConfigError, type Env } from '@aiqa/shared';
 import {
   TestRailAdapter,

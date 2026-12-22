@@ -1,3 +1,4 @@
+// Unit tests for reviewHeals, the agent that reviews locator heals.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

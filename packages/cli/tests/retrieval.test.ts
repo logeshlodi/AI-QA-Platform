@@ -1,3 +1,4 @@
+// Unit tests for agentRetriever: agents get a retriever only when RAG_ENABLED is true.
 import { describe, expect, it } from 'vitest';
 import type { Retriever } from '@aiqa/ai-agents';
 import { parseEnv } from '@aiqa/shared';

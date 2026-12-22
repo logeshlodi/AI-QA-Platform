@@ -1,3 +1,4 @@
+// Unit tests for insideDir: file arguments stay inside their folder.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { insideDir } from '../src/commands/paths';

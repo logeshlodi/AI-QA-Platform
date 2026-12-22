@@ -1,3 +1,5 @@
+// UX checks on the demo sites: findings already reviewed are listed in ux-known.json, so the test
+// fails only on something new.
 import { targetUrl } from '@aiqa/shared';
 import {
   budgetFindings,

@@ -1,3 +1,5 @@
+// The package's public entry: the view-model types, formatting helpers and the components the web
+// app uses.
 export * from './types';
 export * from './format';
 export { StatusBadge, runStatus } from './components/StatusBadge';

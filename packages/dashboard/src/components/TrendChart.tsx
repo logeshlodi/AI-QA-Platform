@@ -1,3 +1,4 @@
+// TrendChart: a line chart of a value over runs, named for screen readers with its latest value.
 'use client';
 import { useId, useState } from 'react';
 import type { TrendPoint } from '../types';

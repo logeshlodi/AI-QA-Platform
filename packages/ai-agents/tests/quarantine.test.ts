@@ -1,3 +1,5 @@
+// Unit tests for reviewing quarantined tests and quarantining tests from the flaky hunter's
+// findings.
 import type { StoredRun } from '@aiqa/reporting-engine';
 import type { QuarantinedTest } from '@aiqa/shared';
 import { describe, expect, it } from 'vitest';
