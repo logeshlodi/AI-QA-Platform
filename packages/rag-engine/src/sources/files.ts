@@ -19,9 +19,12 @@ export interface FileSource {
   trust?: Trust;
 }
 
-/** Never indexed, whatever a source's roots or pattern say: secrets, dependencies, generated output. */
+/**
+ * Never indexed, whatever a source's roots or pattern say: secrets, dependencies, generated output
+ * (including the folder and file guide, docs/learning/repo-guide, which the docs build writes).
+ */
 const NEVER =
-  /(^|\/)(node_modules|\.git|\.aiqa|\.next|dist|build|coverage|reports|test-results|playwright-report|allure-results|\.stryker-tmp|_to_delete)(\/|$)|(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)(id_rsa|id_ed25519)/;
+  /(^|\/)(node_modules|\.git|\.aiqa|\.next|dist|build|coverage|reports|test-results|playwright-report|allure-results|\.stryker-tmp|_to_delete)(\/|$)|^docs\/learning\/repo-guide\/|(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)(id_rsa|id_ed25519)/;
 
 /** Plain code-point order: the same on every machine, unlike localeCompare. */
 function byCodePoint(a: string, b: string): number {
@@ -54,8 +57,18 @@ export const FILE_SOURCES: readonly FileSource[] = [
     trust: 'untrusted',
   },
   { name: 'adr', roots: ['docs/adr'], match: /^docs\/adr\/\d{4}-.*\.md$/, kind: 'markdown' },
-  { name: 'learning', roots: ['docs/learning'], match: /^docs\/learning\/.*\.md$/, kind: 'markdown' },
-  { name: 'docs', roots: ['docs'], match: /^docs\/.*\.md$/, kind: 'markdown' },
+  {
+    // The learning guides, but not Level 0 (docs/learning/level-0): those chapters teach general basics
+    // (what a terminal or a bug report is) to beginners, not knowledge about this repository. Indexed,
+    // they mention many of the repository's files in passing and outrank the files themselves: the
+    // golden set's recall@5 fell from 80 % to 72.5 % with them (monkey-test, no-screenplay and
+    // order-states). They stay on the docs site.
+    name: 'learning',
+    roots: ['docs/learning'],
+    match: /^docs\/learning\/(?!level-0\/).*\.md$/,
+    kind: 'markdown',
+  },
+  { name: 'docs', roots: ['docs'], match: /^docs\/(?!learning\/level-0\/).*\.md$/, kind: 'markdown' },
   { name: 'ai-kit', roots: ['ai-kit'], match: /^ai-kit\/.*\.md$/, kind: 'markdown' },
   {
     name: 'readme',

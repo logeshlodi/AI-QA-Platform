@@ -26,6 +26,8 @@ describe('file sources (allow-list)', () => {
       'reports/a.md',
       'keys/server.pem',
       'packages/x/dist/a.md',
+      // The folder and file guide the docs build generates.
+      'docs/learning/repo-guide/packages-cli.md',
     ]) {
       expect(isIndexable(p), p).toBe(false);
     }
@@ -36,6 +38,8 @@ describe('file sources (allow-list)', () => {
     expect(sourceFor('docs/adr/0006-run-store.md')?.name).toBe('adr');
     expect(sourceFor('docs/learning/01-intro.md')?.name).toBe('learning');
     expect(sourceFor('docs/faq.md')?.name).toBe('docs');
+    // Level 0 teaches general basics, not this repository: kept out of the default index.
+    expect(sourceFor('docs/learning/level-0/01-software-and-testing.md')).toBeUndefined();
     expect(sourceFor('packages/cli/README.md')?.name).toBe('readme');
     expect(sourceFor('packages/playwright-framework/src/pages/login-page.ts')?.name).toBe('code');
     expect(sourceFor('packages/playwright-framework/tests/ui/login.spec.ts')?.name).toBe('code');
