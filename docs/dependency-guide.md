@@ -1,8 +1,8 @@
 # Dependency guide
 
-Every outside package named in a `package.json` of this repository: what it is, why it is here, what
-could replace it, who makes it and its licence, a line of sample code, notes on performance, security
-and enterprise use, and an interview question. `pnpm deps:guide` (`scripts/check-dependency-guide.mjs`)
+Every outside package named in a `package.json` of this repository. Each entry says what it is, why it
+is here and what could replace it, who makes it and its licence, and gives a line of sample code. It
+ends with notes on performance, security and enterprise use, and an interview question. `pnpm deps:guide` (`scripts/check-dependency-guide.mjs`)
 fails when a package in any `package.json` has no entry here, or an entry names a package no
 `package.json` uses, so this guide cannot fall behind.
 
@@ -147,7 +147,7 @@ Versions live in one place, the catalog in `pnpm-workspace.yaml` (ADR 0001); a `
 
 ### `tslib`
 
-- **Here**: the root `package.json` only, pinned in the catalog: a Lighthouse dependency needs it and pnpm
+- **Here**: the root `package.json` only, pinned in the catalog. A Lighthouse dependency needs it and pnpm
   on Windows did not link it, so a root copy lets Node find it (the comment in `pnpm-workspace.yaml` says so).
 - **Instead**: nothing; it is the runtime helper library TypeScript emits calls to.
 - **Who**: Microsoft, 0BSD.
