@@ -3,6 +3,19 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Token matrix part 2f: tokens bound to a client certificate (Phase 9, 22 Dec)
+
+The second half of the token matrix's mTLS row (RFC 8705). The realm's `catalog-admin-mtls` client
+has no secret: it signs in with the partner-a certificate (`client-x509`) at Keycloak behind the
+edge's mutual TLS address, and Keycloak puts the certificate's thumbprint in the token
+(`cnf.x5t#S256`). The order service accepts such a token only when the edge reports that same
+certificate: sent to the service directly, or through the edge with partner-b's certificate, it is
+refused (401, `invalid_token`). Trying it on the laptop found a gap first: Keycloak believes its
+certificate header from any caller, so a copy of the public certificate sent to port 8180 got a
+bound token without the key. The header's name is now known only to the edge and Keycloak, and a
+spec checks that the usual `SSL_CLIENT_CERT` sent directly gets 401. With 2a to 2f the token matrix
+is complete. `packages/data-framework/tests/oauth/cert-bound.spec.ts` and 5 new unit tests.
+
 ## Token matrix part 2e: DPoP, tokens bound to the client's key (Phase 9, 22 Dec)
 
 The token matrix's DPoP row (RFC 9449). The realm's `catalog-admin-dpop` client gets only

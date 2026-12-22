@@ -85,6 +85,37 @@
       }
     },
     {
+      "clientId": "catalog-admin-mtls",
+      "name": "catalog-admin-mtls",
+      "description": "Signs in with the partner-a client certificate instead of a secret (client-x509), through the TLS edge's mutual TLS address, and gets tokens bound to that certificate (RFC 8705, cnf x5t#S256). The token matrix mTLS row.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-x509",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "x509.subjectdn": "(.*?)CN=partner-a(?:,.*)?$",
+        "x509.allow.regex.pattern.comparison": "true",
+        "tls.client.certificate.bound.access.tokens": "true"
+      }
+    },
+    {
       "clientId": "catalog-admin-refreshing",
       "name": "catalog-admin-refreshing",
       "description": "Has catalog-admin, and gets a refresh token with its access token, so the data suites can check that only the access token opens the API.",
@@ -463,6 +494,12 @@
       "username": "service-account-catalog-admin-dpop",
       "enabled": true,
       "serviceAccountClientId": "catalog-admin-dpop",
+      "realmRoles": ["catalog-admin"]
+    },
+    {
+      "username": "service-account-catalog-admin-mtls",
+      "enabled": true,
+      "serviceAccountClientId": "catalog-admin-mtls",
       "realmRoles": ["catalog-admin"]
     },
     {

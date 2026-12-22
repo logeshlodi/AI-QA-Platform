@@ -57,6 +57,11 @@ export interface DpopRequest {
   /** The URL the client called, without query or fragment: what the proof's htu must name. */
   url: string;
   proof: string | undefined;
+  /**
+   * The SHA-256 fingerprint (hex) of the client certificate the TLS edge verified for this request,
+   * when it came through mutual TLS. A certificate-bound token (RFC 8705) needs it.
+   */
+  certificateSha256?: string;
 }
 
 export type Authorizer = (
@@ -230,6 +235,18 @@ export function createAuthorizer(
       const refused = await checkDpopProof(request, token, jkt, replays);
       if (refused) return refused;
     } else if (dpopScheme) return unauthorized('the DPoP scheme needs a DPoP-bound token');
+
+    // A token bound to a client certificate (cnf["x5t#S256"], RFC 8705 section 3) is accepted only
+    // over mutual TLS with that certificate: a copy sent without it, or with another, is refused.
+    const x5t = (payload.cnf as { 'x5t#S256'?: unknown } | undefined)?.['x5t#S256'];
+    if (typeof x5t === 'string') {
+      if (!request?.certificateSha256)
+        return unauthorized(
+          'a certificate-bound token must be sent with its client certificate (mutual TLS)',
+        );
+      if (certificateThumbprint(request.certificateSha256) !== x5t)
+        return unauthorized('the token is bound to another client certificate');
+    }
     if (!rolesOf(payload).includes(role)) {
       return {
         ok: false,
@@ -240,6 +257,11 @@ export function createAuthorizer(
     }
     return { ok: true, subject: payload.sub };
   };
+}
+
+/** A certificate's x5t#S256 (RFC 8705 section 3.1): its SHA-256, base64url, from the hex the edge sends. */
+export function certificateThumbprint(sha256Hex: string): string {
+  return Buffer.from(sha256Hex, 'hex').toString('base64url');
 }
 
 /** The WWW-Authenticate header for a refusal (RFC 6750 section 3). */

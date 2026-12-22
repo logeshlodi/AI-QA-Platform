@@ -504,6 +504,27 @@ export function commonName(subject: string): string | undefined {
 }
 
 /**
+ * The client certificate the edge verified for this request: its subject and SHA-256 fingerprint
+ * (lower-case hex of the DER bytes). Undefined unless the request carries the edge's secret, so the
+ * same headers sent to the order service directly count for nothing. Also used to check a token bound
+ * to a certificate (RFC 8705, auth.ts).
+ */
+export function edgeCertificate(
+  config: Pick<PartnerConfig, 'edgeSecret'>,
+  headers: Record<string, string | string[] | undefined>,
+): { subject: string; fingerprint: string } | undefined {
+  const one = (name: string) => {
+    const value = headers[name];
+    return Array.isArray(value) ? value[0] : value;
+  };
+  const secret = one('x-edge-secret');
+  if (!config.edgeSecret || !secret || !sameSecret(secret, config.edgeSecret)) return undefined;
+  const fingerprint = (one('x-client-cert-sha256') ?? '').toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(fingerprint)) return undefined;
+  return { subject: one('x-client-cert-subject') ?? '', fingerprint };
+}
+
+/**
  * Who presented the client certificate, as the edge reports it. Without the edge's secret the
  * headers are anyone's words and count for nothing: the request did not come through mutual TLS.
  */
@@ -511,18 +532,11 @@ export function checkClientCertificate(
   config: PartnerConfig,
   headers: Record<string, string | string[] | undefined>,
 ): ClientCertificateResult {
-  const one = (name: string) => {
-    const value = headers[name];
-    return Array.isArray(value) ? value[0] : value;
-  };
-  const secret = one('x-edge-secret');
-  if (!config.edgeSecret || !secret || !sameSecret(secret, config.edgeSecret))
+  const presented = edgeCertificate(config, headers);
+  const client = presented && commonName(presented.subject);
+  if (!presented || !client)
     return certificateRefusal(401, 'a client certificate is required: use the mutual TLS address');
-  const subject = one('x-client-cert-subject') ?? '';
-  const fingerprint = one('x-client-cert-sha256') ?? '';
-  const client = commonName(subject);
-  if (!client || !/^[0-9a-f]{64}$/.test(fingerprint))
-    return certificateRefusal(401, 'a client certificate is required: use the mutual TLS address');
+  const { fingerprint } = presented;
   if (!config.mtlsClients.includes(client))
     return certificateRefusal(403, `the certificate for ${client} may not read stock`);
   return { ok: true, client, fingerprint };
