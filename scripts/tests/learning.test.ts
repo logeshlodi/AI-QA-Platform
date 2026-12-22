@@ -238,3 +238,25 @@ describe('the plain-English check of every docs page', () => {
     expect(compareToBaseline({ 'docs/a.md': 2 }, { 'docs/a.md': 2 }, 'baseline.json')).toEqual([]);
   });
 });
+
+describe('repository diagrams', () => {
+  it('draws workspace packages in their group with an arrow to each workspace dependency', async () => {
+    const { workspaceGraph } = await import('../learning/repo-guide-lib.mjs');
+    const graph = workspaceGraph([
+      { name: '@aiqa/web', dir: 'apps/web', deps: ['@aiqa/shared', 'left-pad'] },
+      { name: '@aiqa/shared', dir: 'packages/shared', deps: [] },
+    ]);
+    expect(graph).toContain('subgraph apps');
+    expect(graph).toContain('n__aiqa_shared["@aiqa/shared"]');
+    expect(graph).toContain('n__aiqa_web --> n__aiqa_shared');
+    expect(graph).not.toContain('left_pad');
+  });
+
+  it('draws the top-level folders with their areas, leaving the root files out', async () => {
+    const { folderGraph } = await import('../learning/repo-guide-lib.mjs');
+    const graph = folderGraph(['(root)', 'docs', 'packages/shared']);
+    expect(graph).toContain('root --> n_docs["docs/"]');
+    expect(graph).toContain('n_packages --> n_packages_shared["shared"]');
+    expect(graph).not.toContain('(root)');
+  });
+});
