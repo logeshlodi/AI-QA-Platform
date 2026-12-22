@@ -9,6 +9,7 @@ import {
   lintWriting,
   MAX_SENTENCE_WORDS,
   parseGlossary,
+  sentencesOf,
   slugOf,
 } from '../learning/writing-lint-lib.mjs';
 import {
@@ -183,6 +184,15 @@ describe('writing rules', () => {
     expect(lint(`${long}.`)[0]).toContain(`a ${MAX_SENTENCE_WORDS + 1}-word sentence`);
     const row = `| ${Array.from({ length: 20 }, () => 'a').join(' ')} | ${Array.from({ length: 20 }, () => 'b').join(' ')} |`;
     expect(lint(row)).toEqual([]);
+  });
+
+  it('ends a sentence after a closing quote or bracket', () => {
+    expect(sentencesOf('He said "stop here." Then he left. (A note.) Next one.')).toEqual([
+      'He said "stop here."',
+      'Then he left.',
+      '(A note.)',
+      'Next one.',
+    ]);
   });
 
   it('wants an abbreviation written out at first use, unless the glossary has it', () => {

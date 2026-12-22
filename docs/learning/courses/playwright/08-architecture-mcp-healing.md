@@ -416,5 +416,5 @@ In a week, explain from memory the four steps of healing and the three modes.
 ## See also
 
 - [Playwright 7: accessibility, visual, component and performance checks](07-quality-checks.md).
-- Next in the course: Playwright 9, the interview.
+- Next: [Playwright 9: the interview](09-interview.md).
 - [ADR 0003](../../../adr/0003-healing-never-rewrites-source.md) and [ADR 0004](../../../adr/0004-ai-optional-local-and-checked.md) on healing and AI; [Agentic AI for testers](../../15-agentic-ai-for-testers.md).

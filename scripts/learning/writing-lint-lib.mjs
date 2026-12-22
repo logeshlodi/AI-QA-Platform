@@ -138,10 +138,10 @@ function units(lines) {
   return out;
 }
 
-/** The sentences in a unit of text, split after ., ! or ? before a space. */
+/** The sentences in a unit of text, split after . ! ? : or ; (and a closing quote or bracket) before a space. */
 export function sentencesOf(text) {
   return text
-    .split(/(?<=[.!?:;])\s+(?=[\p{Lu}\p{N}`"'([])/u)
+    .split(/(?<=[.!?:;]["'”’)\]]?)\s+(?=[\p{Lu}\p{N}`"'([])/u)
     .map((s) => s.trim())
     .filter((s) => /\p{L}/u.test(s));
 }
