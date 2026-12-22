@@ -39,11 +39,11 @@ const RESULTS = {
         patch: {
           locatorKey: 'LoginPage.submit',
           file: 'src/pages/login.page.ts',
-          line: 3,
+          line: 4,
           before: "  readonly submit = this.page.locator('#login-button');",
           after: "  readonly submit = this.page.getByRole('button', { name: 'Login' });",
         },
-        diff: "--- a/src/pages/login.page.ts\n+++ b/src/pages/login.page.ts\n@@ -3,1 +3,1 @@\n-  readonly submit = this.page.locator('#login-button');\n+  readonly submit = this.page.getByRole('button', { name: 'Login' });",
+        diff: "--- a/src/pages/login.page.ts\n+++ b/src/pages/login.page.ts\n@@ -4,1 +4,1 @@\n-  readonly submit = this.page.locator('#login-button');\n+  readonly submit = this.page.getByRole('button', { name: 'Login' });",
       },
       {
         locatorKey: 'MenuPage.logout',
