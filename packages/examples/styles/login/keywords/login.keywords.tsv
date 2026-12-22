@@ -1,0 +1,11 @@
+# Style 5, keyword-driven: each test is a list of keywords and their arguments, one per line, separated
+# by a tab. Somebody who does not write code can write a new test here from the keywords that exist
+# (keywords.ts). A line starting with "Test" begins a new test; "#" starts a comment.
+Test	a standard user signs in and sees the products
+Open the login page
+Sign in as	standard_user
+The page title is	Products
+Test	a locked-out user is told why
+Open the login page
+Sign in as	locked_out_user
+The error says	Sorry, this user has been locked out.

@@ -12,6 +12,7 @@ export default tseslint.config(
       '**/node_modules/**',
       '.pnpm-store/**',
       '**/playwright-report/**',
+      '**/.features-gen/**',
       '**/test-results/**',
       '**/allure-*/**',
       '**/.aiqa/**',
@@ -64,6 +65,8 @@ export default tseslint.config(
       'apps/web/tests/e2e/**/*.ts',
       // Lab solutions are model answers, so they meet the rules; the exercises break them on purpose.
       'packages/examples/labs/**/solution.spec.ts',
+      // The five login styles are model code too.
+      'packages/examples/styles/**/*.ts',
     ],
     // The data framework's unit tests run in vitest, not Playwright.
     ignores: ['packages/data-framework/tests/unit/**'],
@@ -140,6 +143,16 @@ export default tseslint.config(
     // assertion to prefer. They poll with expect.poll instead (see packages/mobile-framework).
     files: ['packages/mobile-framework/tests/**/*.ts'],
     rules: { 'playwright/prefer-web-first-assertions': 'off' },
+  },
+  {
+    // BDD steps run inside the tests playwright-bdd generates, so their expects are in a test; and the
+    // keyword-driven spec's assertions live in its keywords (styles/login/keywords/keywords.ts).
+    files: ['packages/examples/styles/login/bdd/*.steps.ts'],
+    rules: { 'playwright/no-standalone-expect': 'off' },
+  },
+  {
+    files: ['packages/examples/styles/login/5-keyword-driven.spec.ts'],
+    rules: { 'playwright/expect-expect': 'off' },
   },
   {
     // Setup projects prepare state (health checks, sign-in); they record results, not assertions.

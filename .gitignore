@@ -49,3 +49,6 @@ docs/learning/repo-guide/
 
 # The stack's dev-only mTLS certificates (infrastructure/docker/mtls/make-certs.sh), made at start-up
 infrastructure/docker/mtls/out/
+
+# Specs playwright-bdd generates from the BDD style's .feature files (packages/examples).
+packages/examples/.features-gen/
