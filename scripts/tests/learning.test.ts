@@ -239,6 +239,24 @@ describe('the plain-English check of every docs page', () => {
   });
 });
 
+describe('tests named after a file', () => {
+  it('finds the tests named after a source file in its own area, and none for an index', async () => {
+    const { testsNamedFor } = await import('../learning/repo-guide-lib.mjs');
+    const tests = [
+      'packages/shared/tests/redact.test.ts',
+      'packages/shared/tests/redact.live.test.ts',
+      'packages/shared/tests/redactor.test.ts',
+      'packages/cli/tests/redact.test.ts',
+      'packages/shared/tests/index.test.ts',
+    ];
+    expect(testsNamedFor('packages/shared/src/redact.ts', tests)).toEqual([
+      'packages/shared/tests/redact.test.ts',
+      'packages/shared/tests/redact.live.test.ts',
+    ]);
+    expect(testsNamedFor('packages/shared/src/index.ts', tests)).toEqual([]);
+  });
+});
+
 describe('repository diagrams', () => {
   it('draws workspace packages in their group with an arrow to each workspace dependency', async () => {
     const { workspaceGraph } = await import('../learning/repo-guide-lib.mjs');
