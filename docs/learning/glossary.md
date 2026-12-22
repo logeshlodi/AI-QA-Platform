@@ -269,6 +269,12 @@ JavaScript Object Notation: a text format for data, such as `{ "name": "Backpack
 Java Virtual Machine: the program that runs Java, and other languages built on it such as Kotlin and
 Scala.
 
+### JWT
+
+_Also: JSON Web Token, JWTs_
+
+JSON Web Token: a signed token that says who a user is and what they may do, sent with each request.
+
 ### Keyword-driven testing
 
 _Also: keyword-driven_
@@ -312,6 +318,15 @@ A program that runs JavaScript outside a browser. Test tools such as Playwright 
 _Also: operating system, operating systems_
 
 Operating system: Windows, macOS, Linux, Android or iOS, the software that runs a computer or phone.
+
+### OTLP
+
+OpenTelemetry Protocol: how programs send traces, metrics and logs to a collector or backend.
+
+### OWASP
+
+Open Worldwide Application Security Project: a non-profit that publishes security guides such as the
+Top 10 lists of the most common web and API weaknesses.
 
 ### Page object
 
@@ -407,6 +422,10 @@ running it. This repository runs Semgrep and CodeQL.
 
 A way to structure tests: actors with abilities perform tasks and ask questions.
 
+### SDK
+
+Software development kit: a library and tools for using a service or standard from your code.
+
 ### SDLC
 
 Software development life cycle: the stages software goes through, from plan to maintenance.
@@ -486,6 +505,9 @@ _Also: traces, trace.zip_
 
 Playwright's recording of a test run: every step, with screenshots, network calls and the page as it
 was. Opened with `npx playwright show-trace`.
+
+In observability, a trace is something else: one request followed across services, as a tree of timed
+steps (spans), shown in tools such as Jaeger or Tempo.
 
 ### Traceability
 
