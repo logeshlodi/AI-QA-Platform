@@ -40,6 +40,7 @@ describe('file sources (allow-list)', () => {
     expect(sourceFor('docs/faq.md')?.name).toBe('docs');
     // Level 0 teaches general basics, not this repository: kept out of the default index.
     expect(sourceFor('docs/learning/level-0/01-software-and-testing.md')).toBeUndefined();
+    expect(sourceFor('docs/learning/courses/playwright/01-locators-actions-assertions.md')).toBeUndefined();
     expect(sourceFor('packages/cli/README.md')?.name).toBe('readme');
     expect(sourceFor('packages/playwright-framework/src/pages/login-page.ts')?.name).toBe('code');
     expect(sourceFor('packages/playwright-framework/tests/ui/login.spec.ts')?.name).toBe('code');

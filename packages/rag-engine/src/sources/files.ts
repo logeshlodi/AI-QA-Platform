@@ -68,17 +68,24 @@ export const FILE_SOURCES: readonly FileSource[] = [
   },
   { name: 'adr', roots: ['docs/adr'], match: /^docs\/adr\/\d{4}-.*\.md$/, kind: 'markdown' },
   {
-    // The learning guides, but not Level 0 (docs/learning/level-0): those chapters teach general basics
-    // (what a terminal or a bug report is) to beginners, not knowledge about this repository. Indexed,
+    // The learning guides, but not Level 0 (docs/learning/level-0) or the courses (docs/learning/courses):
+    // those are long chapters that teach people general skills, not knowledge about this repository. Indexed,
     // they mention many of the repository's files in passing and outrank the files themselves: the
     // golden set's recall@5 fell from 80 % to 72.5 % with them (monkey-test, no-screenplay and
-    // order-states). They stay on the docs site.
+    // order-states). The first Playwright course chapters did the same (order-states again). The
+    // shorter learning-path guides beside them cover the same topics and stay indexed. All stay on the
+    // docs site.
     name: 'learning',
     roots: ['docs/learning'],
-    match: /^docs\/learning\/(?!level-0\/).*\.md$/,
+    match: /^docs\/learning\/(?!level-0\/|courses\/).*\.md$/,
     kind: 'markdown',
   },
-  { name: 'docs', roots: ['docs'], match: /^docs\/(?!learning\/level-0\/).*\.md$/, kind: 'markdown' },
+  {
+    name: 'docs',
+    roots: ['docs'],
+    match: /^docs\/(?!learning\/(?:level-0|courses)\/).*\.md$/,
+    kind: 'markdown',
+  },
   { name: 'ai-kit', roots: ['ai-kit'], match: /^ai-kit\/.*\.md$/, kind: 'markdown' },
   {
     name: 'readme',
