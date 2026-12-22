@@ -4,10 +4,10 @@ Longer, deeper courses on one subject each, beyond the [learning path](../README
 follows the [chapter template](../chapter-template.md) and the writing rules, with labs and questions
 on this repository.
 
-| Course                                    | Chapters | Level                 |
-| ----------------------------------------- | -------- | --------------------- |
-| [Playwright](playwright/README.md)        | 9        | Beginner to architect |
-| [TypeScript for QA](typescript/README.md) | 4        | Beginner to advanced  |
+| Course                                    | Chapters | Level                    |
+| ----------------------------------------- | -------- | ------------------------ |
+| [Playwright](playwright/README.md)        | 9        | Beginner to architect    |
+| [TypeScript for QA](typescript/README.md) | 4        | Beginner to advanced     |
+| [CI/CD](ci-cd/README.md)                  | 2        | Beginner to intermediate |
 
-More courses (CI/CD, Docker, Kubernetes, AI, testing types, reporting and
-observability) are added here as they are written.
+More courses (Docker, Kubernetes, AI, testing types, reporting and observability) are added here as they are written.
