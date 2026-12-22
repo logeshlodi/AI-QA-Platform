@@ -7,14 +7,14 @@
 # Set up: Pipelines > New pipeline > GitHub > this repository > Existing Azure Pipelines YAML file >
 # /infrastructure/azure-devops/azure-pipelines.windows.yml. The agent goes in the "Default" pool.
 
-# Jenkins on the same laptop builds every push; this pipeline runs nightly with everything on (the
-# Android suite and the k6 load profile included) and whenever it is run by hand. Building every
-# push in both only made one queue behind the other for the machine.
+# Weekly with everything on (every suite, Android, and one k6 load profile picked at random) and whenever
+# it is run by hand. GitHub Actions checks every push. After changing the schedule, use "Sync schedules"
+# under the pipeline's Scheduled runs: with trigger: none, a push does not make Azure DevOps re-read it.
 trigger: none
 pr: none
 schedules:
-  - cron: '30 20 * * *' # 02:00 IST
-    displayName: Nightly, every suite
+  - cron: '0 19 * * 4' # Thursday 19:00 UTC = Friday 00:30 IST
+    displayName: Weekly full run, every suite
     branches: { include: [main] }
     always: true # also when nothing changed: the live sites and the emulator's apps change anyway
 
@@ -32,12 +32,13 @@ parameters:
     type: boolean
     default: true
   - name: loadProfile
-    displayName: k6 load test against the order service, run with the data suites
+    displayName: k6 load test against the order service, run with the data suites (random picks one; always random in the weekly run)
     type: string
     default: none
     values:
       [
         none,
+        random,
         smoke,
         pr,
         load,
@@ -55,7 +56,7 @@ parameters:
         kafka,
       ]
   - name: runMobile
-    displayName: Android suite on this machine's emulator (about 15 minutes headless; always on in the nightly run; needs the Android SDK and aiqa_api34)
+    displayName: Android suite on this machine's emulator (about 15 minutes headless; always on in the weekly run; needs the Android SDK and aiqa_api34)
     type: boolean
     default: false
 
@@ -89,7 +90,7 @@ jobs:
       - script: node -e "console.log('##vso[task.setvariable variable=AIQA_BUILD_START]' + Date.now())"
         displayName: Note the start time
 
-      # Jenkins on this machine builds the same pushes and uses the same Docker stack. One build at a
+      # Jenkins on this machine uses the same Docker stack. One build at a
       # time: wait here until it is done (scripts/ci-lock.mjs, released in the last step).
       - script: node scripts/ci-lock.mjs acquire ado-$(Build.BuildId)
         displayName: Wait for the machine
@@ -116,7 +117,7 @@ jobs:
         displayName: AI kit in step with ai-kit/
       - script: $(PNPM) knowledge:check
         displayName: Domain knowledge records valid
-      # Keyword-only here (AI is off in this pipeline); the Jenkins nightly runs it with embeddings.
+      # Keyword-only here (AI is off in this pipeline); the Jenkins agents job runs it with embeddings.
       - script: $(PNPM) rag:eval --embedder none --min-recall 0.75
         displayName: RAG retrieval recall (keyword)
 
@@ -176,14 +177,12 @@ jobs:
           - script: $(PNPM) stack:up && $(PNPM) test:data
             displayName: Start the stack and run the data suites
             condition: and(succeeded(), eq(variables.DOCKER_UP, 'true'))
-          # The nightly run takes the nightly profiles, each recorded as its own trend (about 30 minutes);
-          # a manual run, the one picked (none skips it). Every profile runs even if one before it
-          # failed, so one bad night still measures the rest.
+          # The weekly run takes one profile at random (the step's log names it); a manual run, the one
+          # picked (none skips it). Every profile runs weekly in Jenkins' performance job.
           - ${{ if eq(variables['Build.Reason'], 'Schedule') }}:
-              - ${{ each profile in split('load,spike,deps,http2,grpc,ws,rabbitmq,kafka', ',') }}:
-                  - script: $(PNPM) perf:load ${{ profile }}
-                    displayName: k6 load profile ${{ profile }}
-                    condition: and(succeededOrFailed(), eq(variables.DOCKER_UP, 'true'))
+              - script: $(PNPM) perf:load random
+                displayName: k6 load profile, picked at random
+                condition: and(succeededOrFailed(), eq(variables.DOCKER_UP, 'true'))
           - ${{ if and(ne(parameters.loadProfile, 'none'), ne(variables['Build.Reason'], 'Schedule')) }}:
               - script: $(PNPM) perf:load ${{ parameters.loadProfile }}
                 displayName: k6 load profile ${{ parameters.loadProfile }}
@@ -208,7 +207,7 @@ jobs:
           # The machine is this build's (the lock step), so nothing else uses the emulator meanwhile.
           # Headless on the software renderer: the agent runs as a service with no desktop, where a
           # windowed emulator renders so slowly that Android's System UI stops responding.
-          # The emulator needs 5 GB free: unload Ollama's models (the agents' nightly) and have Docker's
+          # The emulator needs 5 GB free: unload Ollama's models (the agents' evals) and have Docker's
           # VM drop the file cache the data suites left (.wslconfig's autoMemoryReclaim returns it),
           # then wait up to three minutes for the memory. Jenkinsfile.windows does the same.
           - powershell: |
@@ -265,9 +264,9 @@ jobs:
         condition: always()
         continueOnError: true
 
-      # The agents' judged scores come from the Jenkins agents nightly on this machine (same run
-      # history). A drop of more than 0.5 since the night before leaves this run partially succeeded,
-      # Azure DevOps' unstable; with no judged nights yet it passes (Phase 12, I7).
+      # The agents' judged scores come from the weekly Jenkins agents job on this machine (same run
+      # history). A drop of more than 0.5 since the run before leaves this run partially succeeded,
+      # Azure DevOps' unstable; with no judged runs yet it passes (Phase 12, I7).
       - script: $(PNPM) -s aiqa agents quality-trend --strict
         displayName: Agent quality trend
         condition: always()

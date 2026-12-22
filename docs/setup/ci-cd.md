@@ -9,12 +9,13 @@ where and when, and where each system's own set-up guide is.
 ```mermaid
 flowchart LR
   PUSH[Push to main] --> GHA[GitHub Actions: CI, Mobile fake driver, Docs]
-  PUSH --> JEN[Jenkins on the laptop: every stage]
   NIGHT1[01:30 UTC nightly] --> GHA
-  NIGHT2[02:00 IST nightly] --> ADO[Azure DevOps on the laptop: everything, Android and load included]
-  NIGHT3[03:00 IST nightly] --> JAG[Jenkins: agent evals and judged quality]
+  FRI1[Friday 00:30 IST] --> ADO[Azure DevOps on the laptop: everything, Android and a random load profile]
+  FRI2[Friday 14:00 IST] --> JAG[Jenkins: agent evals and judged quality]
+  SAT1[Saturday 00:30 IST] --> JEN[Jenkins on the laptop: every stage]
+  SAT2[Saturday 14:00 IST] --> PERF[Jenkins: every performance test]
   WEEKLY[Sunday] --> MUT[GitHub Actions: mutation score]
-  ADO & JEN & JAG --> LOCK{{Machine lock: one build at a time}}
+  ADO & JAG & JEN & PERF --> LOCK{{Machine lock: one build at a time}}
 ```
 
 | System         | Definition                                                | When                                          | Runs on                       |
@@ -23,10 +24,11 @@ flowchart LR
 | GitHub Actions | `android.yml`, `kubernetes.yml`                           | nightly, by hand                              | GitHub's Linux runners        |
 | GitHub Actions | `pr-review.yml` (spec review comment)                     | every pull request from this repository       | GitHub's Linux runners        |
 | GitHub Actions | `mobile-fake.yml`, `docs.yml`, `mutation.yml`             | push (docs: when docs change), weekly         | GitHub's Linux runners        |
-| Azure DevOps   | `infrastructure/azure-devops/azure-pipelines.windows.yml` | nightly at 02:00 IST, by hand                 | a self-hosted Windows agent   |
+| Azure DevOps   | `infrastructure/azure-devops/azure-pipelines.windows.yml` | weekly, Friday 00:30 IST, by hand             | a self-hosted Windows agent   |
 | Azure DevOps   | `azure-pipelines.yml` (repository root)                   | disabled: needs Azure billing for hosted jobs | Microsoft-hosted Linux        |
-| Jenkins        | `infrastructure/jenkins/Jenkinsfile.windows`              | every push (polling)                          | a Windows machine             |
-| Jenkins        | `infrastructure/jenkins/Jenkinsfile.agents-nightly`       | nightly at 03:00, by hand                     | the same machine, with Ollama |
+| Jenkins        | `infrastructure/jenkins/Jenkinsfile.windows`              | weekly, Saturday 00:30 IST, by hand           | a Windows machine             |
+| Jenkins        | `infrastructure/jenkins/Jenkinsfile.agents-nightly`       | weekly, Friday 14:00 IST, by hand             | the same machine, with Ollama |
+| Jenkins        | `infrastructure/jenkins/Jenkinsfile.performance`          | weekly, Saturday 14:00 IST, by hand           | the same machine              |
 | GitLab CI      | `.gitlab-ci.yml` (repository root)                        | merge requests, the default branch, by hand   | gitlab.com's shared runners   |
 
 ## The pieces every pipeline shares

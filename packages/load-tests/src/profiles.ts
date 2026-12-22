@@ -57,7 +57,7 @@ export const PROFILES: Profile[] = [
     shape: 'ramp to 20 orders/s, hold 2 min',
     gate: 'p95 within SLO, errors under 1%',
     minutes: 4,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'stress',
@@ -65,7 +65,7 @@ export const PROFILES: Profile[] = [
     shape: 'ramp past normal to 150 orders/s',
     gate: 'no errors, no lost orders (latency recorded)',
     minutes: 5,
-    runs: 'Azure DevOps by hand',
+    runs: 'Jenkins weekly; Azure DevOps at random',
     lostCheck: true,
   },
   {
@@ -74,7 +74,7 @@ export const PROFILES: Profile[] = [
     shape: '2 to 20 orders/s in 10 s, 30 s, back down',
     gate: 'no lost orders; within SLO 60 s after the spike',
     minutes: 4,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'soak',
@@ -99,7 +99,7 @@ export const PROFILES: Profile[] = [
     shape: '1,000,000 orders seeded; reads, history pages, new orders',
     gate: 'reads and pages within SLO at that size',
     minutes: 6,
-    runs: 'Azure DevOps weekly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
     seed: 'volume',
   },
   {
@@ -108,7 +108,7 @@ export const PROFILES: Profile[] = [
     shape: '10 orders/s, 5 min; Kafka then Postgres stopped 30 s each',
     gate: 'no lost orders; within SLO a minute after recovery',
     minutes: 8,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
     lostCheck: true,
     chaos: [
       { service: 'kafka', atS: 60, forS: 30 },
@@ -121,7 +121,7 @@ export const PROFILES: Profile[] = [
     shape: '20 looping customers with think time and pacing',
     gate: 'within SLO (compare throughput with load)',
     minutes: 3,
-    runs: 'by hand (learning)',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'http2',
@@ -129,7 +129,7 @@ export const PROFILES: Profile[] = [
     shape: '5 orders/s through the TLS edge',
     gate: 'over HTTP/2, within SLO',
     minutes: 2,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'grpc',
@@ -137,7 +137,7 @@ export const PROFILES: Profile[] = [
     shape: '10 orders/s: PlaceOrder + WatchOrder stream',
     gate: 'PlaceOrder p95 < 300 ms, decided p95 < 2 s',
     minutes: 3,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'ws',
@@ -145,7 +145,7 @@ export const PROFILES: Profile[] = [
     shape: '10 orders/s followed on a WebSocket',
     gate: 'decided p95 < 2 s, connect p95 < 200 ms',
     minutes: 3,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'rabbitmq',
@@ -153,7 +153,7 @@ export const PROFILES: Profile[] = [
     shape: '5 notifications/s + 50 publishes/s (STOMP)',
     gate: 'notified p95 < 2.5 s, publish receipt p95 < 100 ms',
     minutes: 3,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
   },
   {
     name: 'kafka',
@@ -161,7 +161,7 @@ export const PROFILES: Profile[] = [
     shape: '100 orders/s written straight to orders.placed',
     gate: 'write p95 < 100 ms, no lost orders',
     minutes: 4,
-    runs: 'Azure DevOps nightly',
+    runs: 'Jenkins weekly; Azure DevOps at random',
     lostCheck: true,
     service: 'k6-kafka',
   },
@@ -176,11 +176,23 @@ export const PROFILES: Profile[] = [
   },
 ];
 
+/**
+ * What `random` can pick: every profile that fits a pipeline run on the laptop. Not breakpoint and soak
+ * (they push to failure or take two hours) and not the cluster-only ones.
+ */
+export const RANDOM_PROFILES = PROFILES.filter(
+  (p) => !p.clusterOnly && p.name !== 'breakpoint' && p.name !== 'soak',
+);
+
+/** One of RANDOM_PROFILES; `random` returns 0 up to 1, as Math.random does. */
+export const pickProfile = (random: () => number = Math.random): Profile =>
+  RANDOM_PROFILES[Math.floor(random() * RANDOM_PROFILES.length)]!;
+
 export const profileNamed = (name: string) => PROFILES.find((p) => p.name === name);
 
 export function profileTable(): string {
   const rows = PROFILES.map(
     (p) => `  ${p.name.padEnd(11)} ${p.shape}\n  ${''.padEnd(11)} gate: ${p.gate}; ${p.runs}`,
   );
-  return `Load profiles (pnpm perf:load <profile>):\n${rows.join('\n')}`;
+  return `Load profiles (pnpm perf:load <profile>, or random):\n${rows.join('\n')}`;
 }
