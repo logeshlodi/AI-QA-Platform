@@ -479,7 +479,8 @@ Versions live in one place, the catalog in `pnpm-workspace.yaml` (ADR 0001); a `
 
 A popular Node logger with levels and transports. This repository uses `pino` in `@aiqa/shared`, and the
 order service writes its own JSON lines. Winston is taught in the
-[reporting course](learning/courses/reporting/02-logs-metrics-traces.md) for teams that use it.
+reporting and observability course (see the [course list](learning/courses/README.md)) for teams that
+use it.
 
 ### dotenv
 
