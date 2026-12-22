@@ -1,3 +1,5 @@
+// Who may call the order service: verifies Keycloak access tokens (roles, audience, issuer) and
+// DPoP proofs that bind a token to the client key that asked for it (RFC 9449).
 import { createHash } from 'node:crypto';
 import {
   calculateJwkThumbprint,
