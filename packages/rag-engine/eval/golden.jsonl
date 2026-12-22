@@ -24,7 +24,7 @@
 {"id": "chat-approval", "question": "Can the chat assistant change data without a person agreeing first?", "expect": ["docs/adr/0016-chat-over-mcp-with-approval-and-a-stub-model.md"], "kind": "semantic"}
 {"id": "left-out", "question": "Which things did the platform decide not to build at all?", "expect": ["docs/adr/0017-what-the-platform-leaves-out.md"], "kind": "semantic"}
 {"id": "no-screenplay", "question": "Should I write new tests with the screenplay pattern?", "expect": ["docs/adr/0018-page-objects-app-actions-screenplay.md"], "kind": "keyword"}
-{"id": "locator-order", "question": "Which kind of locator should I try first, and when is CSS acceptable?", "expect": ["docs/learning/01-locators.md"], "kind": "semantic"}
+{"id": "locator-order", "question": "Which kind of locator should I try first, and when is CSS acceptable?", "expect": ["docs/learning/01-locators.md", "docs/learning/courses/playwright/01-locators-actions-assertions.md"], "kind": "semantic"}
 {"id": "prompt-injection", "question": "How do we test that text on a web page cannot take over the AI chat?", "expect": ["docs/learning/13-testing-ai-features.md", "docs/security-and-guardrails.md", "docs/threat-model.md"], "kind": "semantic"}
 {"id": "selenium-migration", "question": "I know Selenium with Java. What changes when I move to Playwright?", "expect": ["docs/migration-from-selenium.md"], "kind": "keyword"}
 {"id": "correlation-ids", "question": "How do I follow a failed test into the order service's logs?", "expect": ["docs/reports.md"], "kind": "semantic"}
