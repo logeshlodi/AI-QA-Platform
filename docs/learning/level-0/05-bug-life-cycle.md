@@ -8,17 +8,17 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [Writing a test case](04-writing-a-test-case.md)
 - **Learning objectives:** by the end you can
-  - write a bug report a developer can act on without asking you anything;
-  - tell severity from priority;
-  - follow a bug through its states, from new to closed.
+  - write a [bug report](../glossary.md#bug-report) a developer can act on without asking you anything;
+  - tell [severity](../glossary.md#severity) from [priority](../glossary.md#priority);
+  - follow a [bug](../glossary.md#bug) through its states, from new to closed.
 
 ## Concept: the bug report
 
 ### What it is
 
-A **bug report** (also called a defect or issue) describes one problem: a title, the steps to make it
-happen again (**reproduce** it), what you expected, what happened instead, the environment, and
-evidence such as a screenshot or a trace.
+A **bug report** (also called a defect or issue) describes one problem. It has a title and the steps
+to make it happen again (to **reproduce** it). It says what you expected, what happened instead and
+the environment, with evidence such as a screenshot or a [trace](../glossary.md#trace).
 
 ### Why we need it
 
@@ -54,15 +54,16 @@ the exact dates used, the browser, and a short screen recording.
 
 ### Enterprise and production example
 
-Reports go into a tracker (Jira, Azure Boards, GitHub Issues) with fields for **severity** (how bad the
-effect is: critical, major, minor) and **priority** (how soon to fix: now, this sprint, later). They
+Reports go into a tracker such as Jira, Azure Boards or [GitHub](../glossary.md#github) Issues. Each has a
+**severity** (how bad the effect is: critical, major, minor) and a **priority** (how soon to fix:
+now, this [sprint](../glossary.md#sprint), later). They
 differ: a typo on the home page is minor severity but may be high priority before a launch.
 
 ### In this repository
 
 [`.github/ISSUE_TEMPLATE/bug_report.yml`](../../../.github/ISSUE_TEMPLATE/bug_report.yml) is the form
-for a bug here: what happened, steps to reproduce, the output, and the environment, with a request to
-attach the Playwright trace (`trace.zip`) when a browser test failed. A trace records every step of a
+for a bug here: what happened, steps to reproduce, the output, and the environment. When a browser
+test failed, it asks for the [Playwright](../glossary.md#playwright) trace (`trace.zip`). A trace records every step of a
 test so a developer can replay it.
 
 ### When to use it and when not to
@@ -170,10 +171,10 @@ without a linked fix. Dashboards count bugs per state, and how long each spends 
 ### In this repository
 
 GitHub Issues has fewer states (open and closed), with labels such as `bug` for the rest. A fix
-arrives as a pull request that says which issue it closes; the CI checks on that pull request are the
+arrives as a [pull request](../glossary.md#pr) that says which issue it closes; the [CI](../glossary.md#ci) checks on that pull request are the
 retest, and merging closes the issue. A test that cannot be trusted right now (it fails only
-sometimes) is put in quarantine ([`packages/shared/src/quarantine.ts`](../../../packages/shared/src/quarantine.ts)):
-taken out of the gate but not deleted, until someone fixes it. That is the repository's version of
+sometimes) is put in [quarantine](../glossary.md#quarantine) ([`packages/shared/src/quarantine.ts`](../../../packages/shared/src/quarantine.ts)):
+taken out of the gate but not deleted, until someone fixes it. That is the [repository](../glossary.md#repository)'s version of
 Deferred, for tests.
 
 ### When to use it and when not to
@@ -196,7 +197,7 @@ Deferred, for tests.
 ### Best practices
 
 - Retest the exact steps of the report, plus one nearby case.
-- When a bug is fixed, add an automated test that would have caught it.
+- When a bug is fixed, add an [automated test](../glossary.md#automation) that would have caught it.
 
 ### Production recommendations
 
@@ -230,7 +231,7 @@ bug so the same bug cannot quietly come back.
 
 ## Hands-on lab
 
-Run `pnpm test:smoke`, open the HTML report (`pnpm report:html`) and a trace of one test
+Run `pnpm test:smoke`, open the [HTML report](../glossary.md#html) (`pnpm report:html`) and a trace of one test
 (`npx playwright show-trace <trace.zip>`). Find the step you would attach to a bug report.
 
 ## Mini project

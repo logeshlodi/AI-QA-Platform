@@ -1,7 +1,10 @@
 <!--
 The template every learning chapter follows. Copy it, rename it (NN-topic.md), and replace each
 placeholder. `pnpm learning:lint` checks every chapter that has a "Chapter-template: v1" line
-against this layout, so a heading here must keep its exact wording. Delete these comments.
+against this layout, so a heading here must keep its exact wording. `pnpm learning:writing` checks
+the writing rules: sentences of 30 words at most, abbreviations written out at first use, and
+glossary terms (docs/learning/glossary.md) linked at first use; `--fix` adds the links. Delete these
+comments.
 -->
 
 # Chapter title

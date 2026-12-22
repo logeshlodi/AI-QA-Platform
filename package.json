@@ -99,6 +99,7 @@
     "learning:guide": "node scripts/learning/repo-guide.mjs",
     "learning:check": "node scripts/learning/repo-guide.mjs --check",
     "learning:lint": "node scripts/learning/chapter-lint.mjs",
+    "learning:writing": "node scripts/learning/writing-lint.mjs",
     "docs": "pnpm --filter @aiqa/documentation dev",
     "docs:build": "pnpm --filter @aiqa/documentation build",
     "docs:pdf": "pnpm --filter @aiqa/documentation pdf",

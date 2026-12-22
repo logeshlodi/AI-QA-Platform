@@ -8,24 +8,24 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [JavaScript from zero](08-javascript-from-zero.md), [TypeScript from zero](09-typescript-from-zero.md)
 - **Learning objectives:** by the end you can
-  - explain what a test framework gives you that a plain script does not;
-  - tell TDD, BDD and ATDD apart, and shift-left from shift-right;
-  - name the ways tests are structured (data-driven, keyword-driven, hybrid, page object, screenplay);
-  - read the test pyramid and the trophy, and pick a framework for a job from the comparison table.
+  - explain what a [test framework](../glossary.md#test-framework) gives you that a plain script does not;
+  - tell [TDD](../glossary.md#tdd), [BDD](../glossary.md#bdd) and [ATDD](../glossary.md#atdd) apart, and [shift-left](../glossary.md#shift-left) from shift-right;
+  - name the ways tests are structured ([data-driven](../glossary.md#data-driven-testing), [keyword-driven](../glossary.md#keyword-driven-testing), hybrid, [page object](../glossary.md#page-object), [screenplay](../glossary.md#screenplay));
+  - read the [test pyramid](../glossary.md#test-pyramid) and the trophy, and pick a framework for a job from the comparison table.
 
 ## Concept: what a test framework is
 
 ### What it is
 
 A **test framework** is a library and a set of rules for writing and running tests. It gives you a
-way to declare tests, a **runner** that finds and runs them, **assertions** that check results, and a
+way to declare tests, a **[runner](../glossary.md#runner)** that finds and runs them, **[assertions](../glossary.md#assertion)** that check results, and a
 **report** that says what passed and failed.
 
 ### Why we need it
 
-You could test with a plain script and `if` statements, but you would have to build everything else:
-running tests one by one, carrying on after a failure, running in parallel, timing out a stuck test,
-and printing a clear report. A framework does all of that, the same way for the whole team.
+You could test with a plain script and `if` statements, but then you build everything else yourself.
+You would run tests one by one, carry on after a failure, run in parallel, time out a stuck test, and
+print a clear report. A framework does all of that, the same way for the whole team.
 
 ### Simple explanation
 
@@ -41,14 +41,13 @@ test('a standard user signs in and sees the products', async ({ page }) => {
 ```
 
 `npx playwright test` is the runner: it finds every `*.spec.ts`, runs them in parallel, and writes a
-report. `test` gives each test a fresh browser page (a **fixture**: something a test needs, set up and
+report. `test` gives each test a fresh browser page (a **[fixture](../glossary.md#fixture)**: something a test needs, set up and
 cleaned up for it).
 
 ### Analogy
 
-A kitchen, not just a recipe. You could cook on a camping stove with one pan, but a kitchen gives
-you an oven with a timer, shelves where everything is in the same place, and a dishwasher that cleans
-up after each meal.
+A kitchen, not just a recipe. You could cook on a camping stove with one pan. A kitchen gives you an
+oven with a timer, shelves where everything has its place, and a dishwasher for after each meal.
 
 ### Diagram
 
@@ -62,18 +61,18 @@ flowchart LR
 
 ### Real-world example
 
-A team switching from hand-written scripts to a framework found that their 40-minute run took 8
-minutes in parallel, and that a failure now came with a screenshot and the exact line.
+A team moved from hand-written scripts to a framework. Their 40-minute run took 8 minutes in
+parallel, and a failure now came with a screenshot and the exact line.
 
 ### Enterprise and production example
 
-Companies build their own **automation framework** on top of a test framework: shared page objects,
+Companies build their own **[automation](../glossary.md#automation) framework** on top of a test framework: shared page objects,
 test data builders, configuration per environment, reporting to a dashboard. That layer is what
 "framework design" interviews ask about.
 
 ### In this repository
 
-Playwright Test runs the UI, API and data suites; Vitest runs the unit tests; k6 runs the load tests;
+[Playwright](../glossary.md#playwright) Test runs the [UI](../glossary.md#ui), [API](../glossary.md#api) and data suites; Vitest runs the [unit tests](../glossary.md#unit-test); k6 runs the load tests;
 WebdriverIO with Appium runs the mobile tests. On top of Playwright Test,
 [`packages/playwright-framework/src`](../../../packages/playwright-framework/src) adds fixtures, page
 objects, flows and data: an automation framework. [Framework design](../03-framework-design.md)
@@ -82,7 +81,7 @@ explains it.
 ### When to use it and when not to
 
 - Use a framework for any tests you will run more than once.
-- A throwaway check of one URL can be a one-line command; do not build a framework for it.
+- A throwaway check of one [URL](../glossary.md#url) can be a one-line command; do not build a framework for it.
 
 ### Advantages and disadvantages
 
@@ -104,8 +103,8 @@ explains it.
 
 ### Production recommendations
 
-Pin the framework's version, upgrade on purpose with the changelog read, and run the suite in CI on
-every pull request. This repository pins versions in one catalog (`pnpm-workspace.yaml`).
+Pin the framework's version, upgrade on purpose with the changelog read, and run the suite in [CI](../glossary.md#ci) on
+every [pull request](../glossary.md#pr). This [repository](../glossary.md#repository) pins versions in one catalog (`pnpm-workspace.yaml`).
 
 ### Told three ways
 
@@ -133,11 +132,11 @@ every pull request. This repository pins versions in one catalog (`pnpm-workspac
 - **TDD** (test-driven development): a developer writes a failing unit test, writes just enough code
   to pass it, then tidies the code: "red, green, refactor".
 - **BDD** (behaviour-driven development): the team describes behaviour in examples everyone can read,
-  often in **Gherkin** (`Given … When … Then …`), and those examples become tests.
+  often in **[Gherkin](../glossary.md#gherkin)** (`Given … When … Then …`), and those examples become tests.
 - **ATDD** (acceptance test-driven development): the team agrees the acceptance tests for a story
   before it is built; the story is done when they pass.
 - **Shift-left:** test earlier (review requirements, test in the developer's branch).
-  **Shift-right:** keep testing after release (monitoring, canary releases, checks in production).
+  **Shift-right:** keep testing after release (monitoring, canary releases, checks in [production](../glossary.md#production)).
 
 ### Why we need it
 
@@ -183,7 +182,7 @@ not after release.
 
 ### Enterprise and production example
 
-Shift-left in large companies means static analysis and unit tests on every commit and testers in
+Shift-left in large companies means static analysis and unit tests on every [commit](../glossary.md#commit) and testers in
 refinement meetings. Shift-right means feature flags, canary releases to a few per cent of users,
 synthetic checks that sign in to production every few minutes, and alerts.
 
@@ -204,11 +203,11 @@ time budget per step.
 
 ### Advantages and disadvantages
 
-| Advantages                                             | Disadvantages                                |
-| ------------------------------------------------------ | -------------------------------------------- |
-| TDD: small, tested, well-designed code                 | TDD: slow at first; hard for UI code         |
-| BDD/ATDD: shared understanding, living documentation   | BDD: an extra layer (steps) to maintain      |
-| Shift-left/right: bugs found sooner, and after release | Needs tooling and people's time at both ends |
+| Advantages                                                                   | Disadvantages                                |
+| ---------------------------------------------------------------------------- | -------------------------------------------- |
+| TDD: small, tested, well-designed code                                       | TDD: slow at first; hard for UI code         |
+| BDD/ATDD: shared understanding, living documentation                         | BDD: an extra layer (steps) to maintain      |
+| Shift-left/right: [bugs](../glossary.md#bug) found sooner, and after release | Needs tooling and people's time at both ends |
 
 ### Common mistakes
 
@@ -222,7 +221,7 @@ time budget per step.
 
 ### Production recommendations
 
-Combine both ends: gates before merge (unit, API, smoke) and checks after release (synthetic
+Combine both ends: gates before merge (unit, API, [smoke](../glossary.md#smoke-test)) and checks after release (synthetic
 monitoring, error rates, alerts), with a fast way to roll back.
 
 ### Told three ways
@@ -251,11 +250,11 @@ monitoring, error rates, alerts), with a fast way to roll back.
 
 How test code is organised:
 
-- **Data-driven:** one test, run once per row of data (a table, CSV or JSON file).
+- **Data-driven:** one test, run once per row of data (a table, [CSV](../glossary.md#csv) or [JSON](../glossary.md#json) file).
 - **Keyword-driven:** tests written as a list of keywords ("Open Login", "Sign In As standard_user"),
   each implemented once in code. Robot Framework works this way.
 - **Hybrid:** a mix, usually keywords or page objects fed with data.
-- **Page object model (POM):** one class per page, holding its locators and user actions; tests call
+- **Page object model (POM):** one class per page, holding its [locators](../glossary.md#locator) and user actions; tests call
   the class, never raw selectors.
 - **Screenplay:** **actors** with **abilities** perform **tasks** and ask **questions**; it scales
   better than page objects when journeys cross many pages.
@@ -287,7 +286,7 @@ await shopper.attemptsTo(Login.as('standard_user'), AddToCart.item('Sauce Labs B
 
 ### Analogy
 
-A page object is a TV remote: you press "volume up" without knowing the circuits. Data-driven is a
+A page object is a remote control: you press "volume up" without knowing the circuits. Data-driven is a
 mail merge: one letter, many addresses. Keyword-driven is a phrasebook: fixed phrases you combine.
 Screenplay is a film script: characters, what they can do, and the scenes they play.
 
@@ -304,8 +303,8 @@ flowchart TB
 
 ### Real-world example
 
-A retailer's checkout suite uses page objects for each step and a data file of 30 card types; a
-change to the payment page means editing one class, and a new card type means adding one row.
+A retailer's checkout suite uses page objects for each step and a data file of 30 card types. A
+change to the payment page means editing one class; a new card type means adding one row.
 
 ### Enterprise and production example
 
@@ -363,7 +362,7 @@ so a suite of thousands of tests stays consistent.
   for set-up, screenplay where journeys sprawl; document the boundaries.
 - **In an interview:** "I use page objects with intent-named methods, data-driven tests for input
   variations, and app actions for fast set-up. In this repository one spec does the same cart task
-  with page objects, app actions and screenplay, and an ADR explains when each is used."
+  with page objects, app actions and screenplay, and an [ADR](../glossary.md#adr) explains when each is used."
 
 ### Questions
 
@@ -379,7 +378,7 @@ so a suite of thousands of tests stays consistent.
 ### What it is
 
 Two pictures of **how many** tests of each kind a team should have. The **pyramid**: many fast unit
-tests at the bottom, fewer integration and API tests in the middle, few slow end-to-end (E2E) UI tests
+tests at the bottom, fewer integration and API tests in the middle, few slow [end-to-end](../glossary.md#e2e) (E2E) UI tests
 at the top. The **trophy**: most effort on integration tests, with static checks (types, lint) at the
 base, and fewer unit and E2E tests.
 
@@ -390,8 +389,8 @@ plan, teams end up with an "ice-cream cone": hundreds of slow UI tests and almos
 
 ### Simple explanation
 
-Check a price rule in a unit test (milliseconds), check the API that uses it in an API test (tens of
-milliseconds), and check once in the UI that a customer sees the price (seconds). Do not check every
+Check a price rule in a unit test (milliseconds). Check the API that uses it in an API test (tens of
+milliseconds). Check once in the UI that a customer sees the price (seconds). Do not check every
 price rule through the browser.
 
 ### Analogy
@@ -413,7 +412,7 @@ flowchart TB
 ### Real-world example
 
 A team's 3-hour UI suite was replaced by unit and API tests for the rules plus 40 UI journeys; the
-run dropped to 15 minutes and flaky failures fell sharply.
+run dropped to 15 minutes and [flaky](../glossary.md#flaky-test) failures fell sharply.
 
 ### Enterprise and production example
 
@@ -453,8 +452,8 @@ suites run against the demo apps.
 
 ### Production recommendations
 
-Measure the run time and flakiness per level, and fail the build on the fast levels first, so a
-developer learns about a broken rule in seconds, not after the UI suite.
+Measure the run time and flakiness per level. Fail the build on the fast levels first, so a developer
+learns about a broken rule in seconds, not after the UI suite.
 
 ### Told three ways
 
@@ -479,8 +478,8 @@ developer learns about a broken rule in seconds, not after the UI suite.
 
 ### What it is
 
-Choosing the tool for a kind of testing: by what it must test (web, API, mobile, load), the language
-the team writes, the browsers and devices it must cover, and how it fits CI.
+Choosing the tool for a kind of testing. You choose by what it must test (web, API, mobile, load) and
+the language the team writes. You also weigh the browsers and devices it must cover, and how it fits CI.
 
 ### Why we need it
 
@@ -511,13 +510,13 @@ flowchart TB
 
 ### Real-world example
 
-A Java shop with Selenium suites adds REST Assured for its APIs because the team already writes Java,
-and picks k6 for load tests because its scripts are plain JavaScript that developers can read.
+A Java shop with Selenium suites adds [REST](../glossary.md#rest) Assured for its APIs, because the team already writes Java.
+It picks k6 for load tests, because its scripts are plain [JavaScript](../glossary.md#javascript) that developers can read.
 
 ### Enterprise and production example
 
-Enterprises often run several: one per layer, chosen once and written down in a decision record, with
-a migration plan when one is replaced (this repository has one for Selenium to Playwright).
+Enterprises often run several, one per layer, each chosen once and written down in a decision record.
+When one is replaced, there is a migration plan; this repository has one for Selenium to Playwright.
 
 ### In this repository
 
@@ -529,33 +528,33 @@ The choices and their reasons are recorded in [`docs/adr`](../../adr). The repos
 
 The main frameworks, and when each is a good pick:
 
-| Tool            | Kind                  | Languages                       | Pick it when                                                                           |
-| --------------- | --------------------- | ------------------------------- | -------------------------------------------------------------------------------------- |
-| Selenium        | Web UI                | Java, Python, C#, JS, Ruby      | Many languages or an existing grid; the W3C WebDriver standard matters                 |
-| Cypress         | Web UI                | JS, TS                          | A front-end team wants fast, in-browser feedback on its own app                        |
-| WebdriverIO     | Web and mobile        | JS, TS                          | One JS runner for browsers and, with Appium, phones                                    |
-| Puppeteer       | Browser control       | JS, TS                          | Scripting Chrome (or Firefox) for scraping, PDFs, screenshots; it is not a test runner |
-| Playwright      | Web UI and API        | JS, TS, Python, Java, .NET      | Cross-browser (Chromium, Firefox, WebKit), auto-waiting, traces, parallel runs         |
-| TestCafe        | Web UI                | JS, TS                          | No WebDriver or browser plug-ins; simple set-up                                        |
-| Robot Framework | Keyword-driven        | Python (keywords in plain text) | Non-programmers write tests from keywords; many libraries                              |
-| Cucumber        | BDD layer             | Java, JS, Ruby and more         | Business people read and agree Gherkin scenarios                                       |
-| Jest            | Unit                  | JS, TS                          | React and Node projects already set up for it                                          |
-| Mocha           | Unit                  | JS, TS                          | A minimal runner you combine with your own assertion library (Chai)                    |
-| Vitest          | Unit                  | JS, TS                          | Fast unit tests with a Jest-like API, especially in Vite or TypeScript projects        |
-| JUnit           | Unit                  | Java, Kotlin                    | The standard for Java and the base of most Java test tools                             |
-| TestNG          | Unit and integration  | Java                            | Java suites that need groups, dependencies and data providers                          |
-| pytest          | Unit to E2E           | Python                          | Python teams: fixtures, plugins, readable asserts                                      |
-| REST Assured    | API                   | Java                            | API tests in a Java codebase, with a fluent given/when/then style                      |
-| Karate          | API (and more)        | Gherkin-like DSL on the JVM     | API tests readable without Java, with built-in assertions                              |
-| Postman         | API                   | JavaScript (test scripts)       | Exploring APIs and sharing collections; Newman runs them in CI                         |
-| Appium          | Mobile                | Any WebDriver client            | Cross-platform iOS and Android tests from one codebase                                 |
-| Espresso        | Mobile (Android)      | Kotlin, Java                    | Fast, reliable Android tests written by the app's developers                           |
-| XCUITest        | Mobile (iOS)          | Swift, Objective-C              | iOS UI tests inside Xcode, by the app's developers                                     |
-| Detox           | Mobile (React Native) | JS, TS                          | Gray-box E2E for React Native apps, synchronised with the app                          |
-| k6              | Load                  | JavaScript                      | Load tests as code, in CI, with thresholds                                             |
-| JMeter          | Load                  | GUI and XML plans (Java)        | Many protocols, a large plugin ecosystem, teams that prefer a GUI                      |
-| Gatling         | Load                  | Scala, Java, Kotlin, JS         | High load from little hardware, load tests as code                                     |
-| Locust          | Load                  | Python                          | Python teams writing user behaviour as code                                            |
+| Tool            | Kind                  | Languages                                                               | Pick it when                                                                                           |
+| --------------- | --------------------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Selenium        | Web UI                | Java, Python, C#, JS, Ruby                                              | Many languages or an existing grid; the [W3C](../glossary.md#w3c) WebDriver standard matters           |
+| Cypress         | Web UI                | JS, [TS](../glossary.md#typescript)                                     | A front-end team wants fast, in-browser feedback on its own app                                        |
+| WebdriverIO     | Web and mobile        | JS, TS                                                                  | One JS runner for browsers and, with Appium, phones                                                    |
+| Puppeteer       | Browser control       | JS, TS                                                                  | Scripting Chrome (or Firefox) for scraping, PDFs, screenshots; it is not a test runner                 |
+| Playwright      | Web UI and API        | JS, TS, Python, Java, .NET                                              | Cross-browser (Chromium, Firefox, WebKit), auto-waiting, [traces](../glossary.md#trace), parallel runs |
+| TestCafe        | Web UI                | JS, TS                                                                  | No WebDriver or browser plug-ins; simple set-up                                                        |
+| Robot Framework | Keyword-driven        | Python (keywords in plain text)                                         | Non-programmers write tests from keywords; many libraries                                              |
+| Cucumber        | BDD layer             | Java, JS, Ruby and more                                                 | Business people read and agree Gherkin scenarios                                                       |
+| Jest            | Unit                  | JS, TS                                                                  | React and Node projects already set up for it                                                          |
+| Mocha           | Unit                  | JS, TS                                                                  | A minimal runner you combine with your own assertion library (Chai)                                    |
+| Vitest          | Unit                  | JS, TS                                                                  | Fast unit tests with a Jest-like API, especially in Vite or TypeScript projects                        |
+| JUnit           | Unit                  | Java, Kotlin                                                            | The standard for Java and the base of most Java test tools                                             |
+| TestNG          | Unit and integration  | Java                                                                    | Java suites that need groups, dependencies and data providers                                          |
+| pytest          | Unit to E2E           | Python                                                                  | Python teams: fixtures, plugins, readable asserts                                                      |
+| REST Assured    | API                   | Java                                                                    | API tests in a Java codebase, with a fluent given/when/then style                                      |
+| Karate          | API (and more)        | Gherkin-like [DSL](../glossary.md#dsl) on the [JVM](../glossary.md#jvm) | API tests readable without Java, with built-in assertions                                              |
+| Postman         | API                   | JavaScript (test scripts)                                               | Exploring APIs and sharing collections; Newman runs them in CI                                         |
+| Appium          | Mobile                | Any WebDriver client                                                    | Cross-platform iOS and Android tests from one codebase                                                 |
+| Espresso        | Mobile (Android)      | Kotlin, Java                                                            | Fast, reliable Android tests written by the app's developers                                           |
+| XCUITest        | Mobile (iOS)          | Swift, Objective-C                                                      | iOS UI tests inside Xcode, by the app's developers                                                     |
+| Detox           | Mobile (React Native) | JS, TS                                                                  | Gray-box E2E for React Native apps, synchronised with the app                                          |
+| k6              | Load                  | JavaScript                                                              | Load tests as code, in CI, with thresholds                                                             |
+| JMeter          | Load                  | [GUI](../glossary.md#gui) and [XML](../glossary.md#xml) plans (Java)    | Many protocols, a large plugin ecosystem, teams that prefer a GUI                                      |
+| Gatling         | Load                  | Scala, Java, Kotlin, JS                                                 | High load from little hardware, load tests as code                                                     |
+| Locust          | Load                  | Python                                                                  | Python teams writing user behaviour as code                                                            |
 
 Do not pick a tool only because it is popular this year: pick for the question you must answer.
 
@@ -588,7 +587,7 @@ would leave it. This repository checks every dependency's licence (`pnpm securit
 - **To a senior engineer:** choose per layer by risk and skills, trial on your own app, record an ADR,
   and plan the exit.
 - **In an interview:** "I choose by layer and team: Playwright for cross-browser UI and API, Vitest for
-  units, k6 for load, Appium for mobile, as this repository does, and I record each choice in an ADR
+  units, k6 for load, Appium for mobile, as this repository does. I record each choice in an ADR,
   with what was rejected."
 
 ### Questions

@@ -9,21 +9,21 @@ Chapter-template: v1
 - **Prerequisites:** [JavaScript from zero](08-javascript-from-zero.md)
 - **Learning objectives:** by the end you can
   - add types to variables and functions, and read the error when they do not match;
-  - describe the shape of an object with an interface;
-  - explain why this repository also checks data from outside with zod.
+  - describe the shape of an object with an [interface](../glossary.md#interface);
+  - explain why this [repository](../glossary.md#repository) also checks data from outside with [zod](../glossary.md#zod).
 
 ## Concept: types
 
 ### What it is
 
-**TypeScript** is JavaScript with **types**: labels that say what kind of value a variable or
+**[TypeScript](../glossary.md#typescript)** is [JavaScript](../glossary.md#javascript) with **types**: labels that say what kind of value a variable or
 parameter holds (`string`, `number`, `boolean`, a list of strings …). A program called the
-**compiler** (`tsc`) checks the types before the code runs, then the code runs as plain JavaScript.
+**[compiler](../glossary.md#compiler)** (`tsc`) checks the types before the code runs, then the code runs as plain JavaScript.
 
 ### Why we need it
 
 In JavaScript, passing a number where text was expected is found only when that line runs, maybe in
-CI at night. TypeScript finds it as you type, and the editor can suggest names because it knows
+[CI](../glossary.md#ci) at night. TypeScript finds it as you type, and the editor can suggest names because it knows
 what each value is.
 
 ### Simple explanation
@@ -68,16 +68,16 @@ string. In TypeScript the editor underlines it at once; in JavaScript a customer
 
 ### Enterprise and production example
 
-Large teams turn on **strict mode**, the set of checks that refuse vague code (such as a value that
-might be missing). The type-check runs in CI on every pull request, so type errors never reach `main`.
+Large teams turn on **[strict mode](../glossary.md#strict-mode)**, the set of checks that refuse vague code (such as a value that
+might be missing). The type-check runs in CI on every [pull request](../glossary.md#pr), so type errors never reach `main`.
 
 ### In this repository
 
 TypeScript runs in strict mode (`tsconfig.json`), and `pnpm typecheck` is a required check on every
 pull request. In [`login.page.ts`](../../../packages/playwright-framework/src/pages/saucedemo/login.page.ts),
-`readonly username: Locator` says the field is a Playwright `Locator`, and
+`readonly username: Locator` says the field is a [Playwright](../glossary.md#playwright) `Locator`, and
 `async login(username: string, password: string = SAUCE_PASSWORD): Promise<void>` says the function
-takes two strings (the second has a default) and returns a promise of nothing.
+takes two strings (the second has a default) and returns a [promise](../glossary.md#promise) of nothing.
 
 ### When to use it and when not to
 
@@ -111,10 +111,10 @@ question, not a fix.
 ### Told three ways
 
 - **To a junior engineer:** a type says what a value is; `tsc` tells you when they do not match.
-- **To a senior engineer:** strict TypeScript moves a class of bugs from run time to build time; keep
+- **To a senior engineer:** strict TypeScript moves a class of [bugs](../glossary.md#bug) from run time to build time; keep
   `any` rare and explained.
 - **In an interview:** "TypeScript adds types that the compiler checks before running. This
-  repository runs in strict mode and type-checks every pull request; page objects type their locators
+  repository runs in strict mode and type-checks every pull request; [page objects](../glossary.md#page-object) type their [locators](../glossary.md#locator)
   and methods, so a wrong argument fails the build."
 
 ### Questions
@@ -132,8 +132,8 @@ question, not a fix.
 ### What it is
 
 An **interface** (or a `type`) describes the shape of an object: which named values it has, and of
-what type. **zod** is a library that checks, while the program runs, that data from outside (a
-server's reply, a file, an environment variable) really has that shape.
+what type. The library **zod** checks, while the program runs, that data from outside really has that
+shape: a server's reply, a file, an environment variable.
 
 ### Why we need it
 
@@ -159,8 +159,8 @@ const parsed = productSchema.parse(await response.json()); // throws, naming the
 
 ### Analogy
 
-An interface is the packing list on a delivery note. zod is opening the box and counting: the note
-says ten, the box has nine, and you find out at the door, not when you are building the shelf.
+An interface is the packing list on a delivery note. A zod check is opening the box and counting. The
+note says ten, the box has nine, and you find out at the door, not when you are building the shelf.
 
 ### Diagram
 
@@ -178,7 +178,7 @@ schema check, the app logs "temperature: expected number" at once; without it, a
 
 ### Enterprise and production example
 
-Teams validate every **boundary** (where data enters their code: HTTP, files, queues, settings) with a
+Teams validate every **boundary** (where data enters their code: [HTTP](../glossary.md#http), files, queues, settings) with a
 schema, and generate types from it, so the type and the check can never disagree.
 
 ### In this repository
@@ -215,7 +215,7 @@ code, such as `Question` in [`packages/interview-learning/src/types.ts`](../../.
 
 ### Production recommendations
 
-Validate API replies in the client, not in each test, so every test gets a clear error when the
+Validate [API](../glossary.md#api) replies in the client, not in each test, so every test gets a clear error when the
 server changes. This repository's API clients do that.
 
 ### Told three ways
@@ -225,7 +225,7 @@ server changes. This repository's API clients do that.
   true at run time, with types derived from the schemas.
 - **In an interview:** "Interfaces describe shapes inside the code; data from outside is parsed with
   zod at the boundary, as AGENTS.md requires here. A changed API then fails with the field's name, in
-  the client, instead of a confusing assertion later."
+  the client, instead of a confusing [assertion](../glossary.md#assertion) later."
 
 ### Questions
 
