@@ -123,11 +123,12 @@ A test you have seen fail for the right reason is a test you can trust.
 
 ## If it does not work
 
-| You see                                   | Do this                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------- |
-| `Executable doesn't exist`                | Step 2 was skipped: `pnpm exec playwright install chromium`.              |
-| `getaddrinfo ENOTFOUND www.saucedemo.com` | No internet, or a proxy blocks the site. Open it in your browser first.   |
-| `'await' expressions are only allowed …`  | A line is outside the `async ({ page }) => { … }` block. Move it in.      |
-| A timeout on `fill`                       | A typo in `'Username'` or `'Password'`: the hint text must match exactly. |
+| You see                                    | Do this                                                                                                                                                                      |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Cannot find module '…\pnpm\bin\pnpm.cjs'` | The folder path has a space in it (`Playwright Workplace`). Clone to a folder without spaces, or install pnpm (`npm install -g pnpm`) and type `pnpm` instead of `npx pnpm`. |
+| `Executable doesn't exist`                 | Step 2 was skipped: `pnpm exec playwright install chromium`.                                                                                                                 |
+| `getaddrinfo ENOTFOUND www.saucedemo.com`  | No internet, or a proxy blocks the site. Open it in your browser first.                                                                                                      |
+| `'await' expressions are only allowed …`   | A line is outside the `async ({ page }) => { … }` block. Move it in.                                                                                                         |
+| A timeout on `fill`                        | A typo in `'Username'` or `'Password'`: the hint text must match exactly.                                                                                                    |
 
 [Troubleshooting](../troubleshooting.md) has more.
