@@ -9,6 +9,8 @@ export interface Session {
   roles: string[];
   /** Sent back to Keycloak on sign-out so it ends its own session too. */
   idToken?: string;
+  /** How the person signed in: OpenID Connect (the default) or SAML (/auth/saml/login). */
+  via?: 'oidc' | 'saml';
 }
 
 /** The short-lived state of one sign-in attempt, between the redirect to Keycloak and the callback. */

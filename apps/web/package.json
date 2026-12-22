@@ -24,6 +24,7 @@
     "@aiqa/self-healing-engine": "workspace:*",
     "@aiqa/shared": "workspace:*",
     "@modelcontextprotocol/client": "catalog:",
+    "@node-saml/node-saml": "catalog:",
     "ai": "catalog:",
     "exceljs": "catalog:",
     "jose": "catalog:",

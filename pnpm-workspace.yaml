@@ -141,6 +141,10 @@ catalog:
   '@types/react-dom': 19.3.0
   # OpenID Connect sign-in through the stack's Keycloak
   'openid-client': 6.9.1
+  # SAML 2.0 sign-in through the same Keycloak (the token matrix's SAML row): builds the AuthnRequest
+  # and checks the signed response (XML signatures through xml-crypto). MIT. Hand-written XML
+  # signature checks are where SAML libraries have had their worst bugs, so this is not done here.
+  '@node-saml/node-saml': 5.2.0
   # Serves the component-test story gallery (Playwright's stories model needs a dev server)
   'vite': 8.4.4
   '@vitejs/plugin-react': 6.3.1
