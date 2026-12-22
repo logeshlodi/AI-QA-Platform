@@ -5,6 +5,8 @@ automation engineer or architect. New to testing or programming? Begin with [Lev
 [courses](courses/README.md), starting with [Playwright](courses/playwright/README.md).
 Chapters follow the [chapter template](chapter-template.md); words they use are
 explained in the [glossary](glossary.md).
+For a day-by-day schedule, follow the [60-day plan](60-day-plan.md); for short timed reviews, use the
+[revision pack](revision.md).
 
 This repository is built to be learned from. The route below takes you through it in nineteen stops, from
 running your first spec to tests running as Kubernetes Jobs. Each stop has four parts:
