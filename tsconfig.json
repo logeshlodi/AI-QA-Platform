@@ -33,6 +33,7 @@
     "packages/*/tests",
     "packages/*/*.ts",
     "packages/examples/labs",
+    "packages/examples/styles",
     "vitest.config.ts",
     "vitest.live.config.ts"
   ],

@@ -77,6 +77,9 @@ overrides:
 catalog:
   # Test runner and Playwright plugins
   '@playwright/test': 1.66.1
+  # Gherkin feature files run by Playwright Test itself (packages/examples/styles/login, the BDD style):
+  # it generates specs from .feature files, so BDD tests get fixtures, traces and reports like any spec.
+  'playwright-bdd': 10.0.0
   # The desktop specs' app (packages/playwright-framework/demo-apps/electron)
   'electron': 45.8.2
   'allure-playwright': 3.16.0
