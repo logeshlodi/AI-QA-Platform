@@ -44,6 +44,8 @@ jobs:
       - run: pnpm docs:plain
       # Every outside package in a package.json has an entry in docs/dependency-guide.md, and no entry is stale.
       - run: pnpm deps:guide
+      # The interview bank holds every question the chapters ask (packages/interview-learning).
+      - run: pnpm learning:questions --check
       # Unit tests with coverage; fails below the thresholds in vitest.config.ts (they only go up).
       - run: pnpm test:coverage
       - name: Coverage summary

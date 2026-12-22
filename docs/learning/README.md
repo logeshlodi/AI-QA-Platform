@@ -14,7 +14,10 @@ running your first spec to tests running as Kubernetes Jobs. Each stop has four 
 - **Read**: a guide in this folder, which points at the specs and source that show the idea.
 - **Run**: the command that shows it working on your machine.
 - **Do**: a break-it lab in [`packages/examples`](../../packages/examples): a spec with one planted mistake to find and fix.
-- **Check**: `pnpm aiqa quiz --topic <topic>` asks interview questions on that stop and names the files that answer them.
+- **Check**: `pnpm aiqa quiz --topic <topic>` asks interview questions on that stop and names the files that answer them. Level 0 and the
+  TypeScript course have their own topics, `foundations` and `typescript`; `--level` (beginner to
+  principal), `--kind` (concept, scenario, system-design, coding, debugging) and `--review` (spaced
+  repetition) narrow the questions.
 
 About a week a stop, at 45 to 60 minutes a day, alongside the study guide.
 

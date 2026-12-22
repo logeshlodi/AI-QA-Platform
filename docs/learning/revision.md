@@ -41,7 +41,7 @@ Then run `pnpm aiqa quiz --count 10` and note every question you miss.
 
 1. Twenty minutes: the thirty-minute revision.
 2. Twenty minutes: redo two labs from `packages/examples/labs` without looking at the solutions.
-3. Twenty minutes: `pnpm aiqa quiz --level senior --count 15`, answering aloud, then reading the files
+3. Twenty minutes: `pnpm aiqa quiz --level advanced --count 15`, answering aloud, then reading the files
    each question names for the ones you missed.
 
 ## Interview-day revision

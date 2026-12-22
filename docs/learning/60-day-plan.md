@@ -9,47 +9,47 @@ How to use it:
 - **Read** the chapter first, then **do** the lab or run the command, then **check** with the quiz.
 - Labs are in [`packages/examples/labs`](../../packages/examples/README.md): each has a spec with one
   planted mistake and a solution to compare with.
-- The quiz is `pnpm aiqa quiz --topic <topic>` (add `--level core`, `senior` or `architect`). Mark each
+- The quiz is `pnpm aiqa quiz --topic <topic>` (add `--level beginner`, `intermediate`, `advanced`, `architect` or `principal`; `--review` for spaced repetition). Mark each
   answer honestly; the questions you miss come back in the next revision day.
 - Fell behind? Skip nothing in Level 0 or the Playwright course; anything else can move a day.
 
 ## Weeks 1 and 2: foundations
 
-| Day | Read                                                                                                | Do                                  | Check                            |
-| --- | --------------------------------------------------------------------------------------------------- | ----------------------------------- | -------------------------------- |
-| 1   | [Software and testing](level-0/01-software-and-testing.md)                                          | Its exercises                       | Its quiz                         |
-| 2   | [Manual testing basics](level-0/02-manual-testing-basics.md)                                        | Its exercises                       | Its quiz                         |
-| 3   | [The SDLC and the STLC](level-0/03-sdlc-and-stlc.md)                                                | Its exercises                       | Its quiz                         |
-| 4   | [Writing a test case](level-0/04-writing-a-test-case.md)                                            | Write three test cases              | Its quiz                         |
-| 5   | [The bug life cycle](level-0/05-bug-life-cycle.md)                                                  | Write one bug report                | Its quiz                         |
-| 6   | [The computer and the terminal](level-0/06-computer-and-terminal.md)                                | Its lab                             | Its quiz                         |
-| 7   | [Git and GitHub](level-0/07-git-and-github.md)                                                      | Clone the repository, make a branch | Its quiz                         |
-| 8   | [JavaScript from zero](level-0/08-javascript-from-zero.md)                                          | Its exercises                       | Its quiz                         |
-| 9   | [TypeScript from zero](level-0/09-typescript-from-zero.md)                                          | Its exercises                       | Its quiz                         |
-| 10  | [Frameworks and concepts](level-0/10-frameworks-and-concepts.md)                                    | Run the five login styles           | Its quiz                         |
-| 11  | [Your first test in 15 minutes](first-test-in-15-minutes.md)                                        | Lab 00                              | `--topic framework --level core` |
-| 12  | [Playwright 1: locators, actions, assertions](courses/playwright/01-locators-actions-assertions.md) | Labs 02 and 03                      | `--topic locators`               |
-| 13  | [Playwright 2: the runner](courses/playwright/02-the-runner.md)                                     | `pnpm test:smoke`                   | `--topic framework`              |
-| 14  | **Revision**: the 30-minute revision of days 1 to 13                                                | Redo one lab without looking        | Questions missed so far          |
+| Day | Read                                                                                                | Do                                  | Check                                    |
+| --- | --------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------- |
+| 1   | [Software and testing](level-0/01-software-and-testing.md)                                          | Its exercises                       | Its quiz                                 |
+| 2   | [Manual testing basics](level-0/02-manual-testing-basics.md)                                        | Its exercises                       | Its quiz                                 |
+| 3   | [The SDLC and the STLC](level-0/03-sdlc-and-stlc.md)                                                | Its exercises                       | Its quiz                                 |
+| 4   | [Writing a test case](level-0/04-writing-a-test-case.md)                                            | Write three test cases              | Its quiz                                 |
+| 5   | [The bug life cycle](level-0/05-bug-life-cycle.md)                                                  | Write one bug report                | Its quiz                                 |
+| 6   | [The computer and the terminal](level-0/06-computer-and-terminal.md)                                | Its lab                             | Its quiz                                 |
+| 7   | [Git and GitHub](level-0/07-git-and-github.md)                                                      | Clone the repository, make a branch | Its quiz                                 |
+| 8   | [JavaScript from zero](level-0/08-javascript-from-zero.md)                                          | Its exercises                       | Its quiz                                 |
+| 9   | [TypeScript from zero](level-0/09-typescript-from-zero.md)                                          | Its exercises                       | Its quiz                                 |
+| 10  | [Frameworks and concepts](level-0/10-frameworks-and-concepts.md)                                    | Run the five login styles           | Its quiz                                 |
+| 11  | [Your first test in 15 minutes](first-test-in-15-minutes.md)                                        | Lab 00                              | `--topic framework --level intermediate` |
+| 12  | [Playwright 1: locators, actions, assertions](courses/playwright/01-locators-actions-assertions.md) | Labs 02 and 03                      | `--topic locators`                       |
+| 13  | [Playwright 2: the runner](courses/playwright/02-the-runner.md)                                     | `pnpm test:smoke`                   | `--topic framework`                      |
+| 14  | **Revision**: the 30-minute revision of days 1 to 13                                                | Redo one lab without looking        | Questions missed so far                  |
 
 ## Weeks 3 and 4: Playwright and TypeScript
 
-| Day | Read                                                                                                    | Do                             | Check                              |
-| --- | ------------------------------------------------------------------------------------------------------- | ------------------------------ | ---------------------------------- |
-| 15  | [Playwright 3: fixtures, page objects, signing in](courses/playwright/03-fixtures-page-objects-auth.md) | Lab 05                         | `--topic framework`                |
-| 16  | [Playwright 4: debugging and reports](courses/playwright/04-debugging-and-reports.md)                   | Labs 01 and 04                 | `--topic waiting`                  |
-| 17  | [Playwright 5: the network](courses/playwright/05-the-network.md)                                       | Lab 06                         | `--topic network`                  |
-| 18  | [Playwright 6: at scale](courses/playwright/06-at-scale.md)                                             | `pnpm test:shuffle`            | `--topic framework`                |
-| 19  | [Playwright 7: quality checks](courses/playwright/07-quality-checks.md)                                 | `pnpm test:perf`               | `--topic performance`              |
-| 20  | [Playwright 8: architecture, MCP, healing](courses/playwright/08-architecture-mcp-healing.md)           | `pnpm test:ui tests/healing`   | `--topic ai`                       |
-| 21  | [Playwright 9: the interview](courses/playwright/09-interview.md)                                       | Answer 15 bank questions aloud | `--level core --count 20`          |
-| 22  | [TypeScript 1: types in depth](courses/typescript/01-types-in-depth.md)                                 | Its lab                        | Its quiz                           |
-| 23  | [TypeScript 2: functions, objects, classes](courses/typescript/02-functions-objects-classes.md)         | Its lab                        | Its quiz                           |
-| 24  | [TypeScript 3: async code and errors](courses/typescript/03-async-and-errors.md)                        | Its lab                        | Its quiz                           |
-| 25  | [TypeScript 4: modules, generics, structure](courses/typescript/04-modules-generics-structure.md)       | Its lab                        | Its quiz                           |
-| 26  | [The framework 1](courses/framework/01-design-start-up-fixtures.md)                                     | Its lab                        | `--topic framework --level senior` |
-| 27  | [The framework 2](courses/framework/02-reporting-ai-and-the-run.md)                                     | Its lab                        | `--topic framework --level senior` |
-| 28  | **Revision**: the 60-minute revision of days 12 to 27                                                   | Draw the framework from memory | Questions missed so far            |
+| Day | Read                                                                                                    | Do                             | Check                                |
+| --- | ------------------------------------------------------------------------------------------------------- | ------------------------------ | ------------------------------------ |
+| 15  | [Playwright 3: fixtures, page objects, signing in](courses/playwright/03-fixtures-page-objects-auth.md) | Lab 05                         | `--topic framework`                  |
+| 16  | [Playwright 4: debugging and reports](courses/playwright/04-debugging-and-reports.md)                   | Labs 01 and 04                 | `--topic waiting`                    |
+| 17  | [Playwright 5: the network](courses/playwright/05-the-network.md)                                       | Lab 06                         | `--topic network`                    |
+| 18  | [Playwright 6: at scale](courses/playwright/06-at-scale.md)                                             | `pnpm test:shuffle`            | `--topic framework`                  |
+| 19  | [Playwright 7: quality checks](courses/playwright/07-quality-checks.md)                                 | `pnpm test:perf`               | `--topic performance`                |
+| 20  | [Playwright 8: architecture, MCP, healing](courses/playwright/08-architecture-mcp-healing.md)           | `pnpm test:ui tests/healing`   | `--topic ai`                         |
+| 21  | [Playwright 9: the interview](courses/playwright/09-interview.md)                                       | Answer 15 bank questions aloud | `--level intermediate --count 20`    |
+| 22  | [TypeScript 1: types in depth](courses/typescript/01-types-in-depth.md)                                 | Its lab                        | Its quiz                             |
+| 23  | [TypeScript 2: functions, objects, classes](courses/typescript/02-functions-objects-classes.md)         | Its lab                        | Its quiz                             |
+| 24  | [TypeScript 3: async code and errors](courses/typescript/03-async-and-errors.md)                        | Its lab                        | Its quiz                             |
+| 25  | [TypeScript 4: modules, generics, structure](courses/typescript/04-modules-generics-structure.md)       | Its lab                        | Its quiz                             |
+| 26  | [The framework 1](courses/framework/01-design-start-up-fixtures.md)                                     | Its lab                        | `--topic framework --level advanced` |
+| 27  | [The framework 2](courses/framework/02-reporting-ai-and-the-run.md)                                     | Its lab                        | `--topic framework --level advanced` |
+| 28  | **Revision**: the 60-minute revision of days 12 to 27                                                   | Draw the framework from memory | Questions missed so far              |
 
 ## Weeks 5 and 6: APIs, data and the kinds of testing
 
@@ -98,7 +98,7 @@ How to use it:
 | Day | Read                                                                                   | Do                                  | Check                          |
 | --- | -------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------ |
 | 56  | [Showing your work](17-showing-your-work.md)                                           | `pnpm case-study`                   | `--topic portfolio`            |
-| 57  | [Playwright 9: the interview](courses/playwright/09-interview.md), question bank again | Answer 20 aloud, timed              | `--level senior --count 20`    |
+| 57  | [Playwright 9: the interview](courses/playwright/09-interview.md), question bank again | Answer 20 aloud, timed              | `--level advanced --count 20`  |
 | 58  | Each course's "Told three ways: in an interview" sections                              | Record yourself answering five      | `--level architect --count 15` |
 | 59  | **Revision**: the [interview-day revision](revision.md#interview-day-revision)         | A mock interview with a friend      | Every question missed so far   |
 | 60  | Your notes from the 60 days                                                            | Pick the next topic to go deeper on | `--count 30`, all topics       |

@@ -128,7 +128,7 @@ import {
   setProduct,
 } from './commands/history';
 import { formatFiles, renderPage, writeFiles } from './commands/new-page';
-import { formatList, runQuiz } from './commands/quiz';
+import { formatList, runQuiz, runReview } from './commands/quiz';
 import { changedFiles, formatSelection, stagedFiles } from './commands/select';
 import { playwrightRunner } from './commands/execute';
 import { formatOrchestration, healProposer, preApproved, specGenerator } from './commands/orchestrate';
@@ -301,9 +301,11 @@ import { createHealRepository, readPatchableSources } from '@aiqa/self-healing-e
 import { loadEnv, parseEnv, resetEnvCache } from '@aiqa/shared';
 import {
   formatCoverage,
+  KINDS,
   LEVELS,
   pickQuestions,
   TOPICS,
+  type Kind,
   type Level,
   type Topic,
 } from '@aiqa/interview-learning';
@@ -629,6 +631,8 @@ program
   .description('interview questions from the learning path: answer, reveal the outline, mark yourself')
   .addOption(new Option('--topic <topic>', 'only this topic').choices(TOPICS))
   .addOption(new Option('--level <level>', 'only this level').choices(LEVELS))
+  .addOption(new Option('--kind <kind>', 'only this kind of question').choices(KINDS))
+  .option('--review', 'spaced repetition: questions due today first, progress kept in .aiqa/quiz')
   .option('--count <n>', 'how many questions', positiveInt, 10)
   .option('--seed <n>', 'seed for a repeatable selection', positiveInt)
   .option('--list', 'print the questions with their answers, no prompts')
@@ -637,15 +641,25 @@ program
     async (opts: {
       topic?: Topic;
       level?: Level;
+      kind?: Kind;
+      review?: boolean;
       count: number;
       seed?: number;
       list?: boolean;
       coverage?: boolean;
     }) => {
       if (opts.coverage) return console.log(formatCoverage());
-      const pick = { topic: opts.topic, level: opts.level, count: opts.count, seed: opts.seed };
+      const pick = {
+        topic: opts.topic,
+        level: opts.level,
+        kind: opts.kind,
+        count: opts.count,
+        seed: opts.seed,
+      };
       if (opts.list) return console.log(formatList(pickQuestions(pick)));
-      await runQuiz(pick); // practice, not a gate: the exit code stays 0 whatever the score
+      // Practice, not a gate: the exit code stays 0 whatever the score.
+      if (opts.review) await runReview(pick);
+      else await runQuiz(pick);
     },
   );
 
