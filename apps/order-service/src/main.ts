@@ -88,6 +88,7 @@ import { Webhooks } from './webhooks';
 import {
   checkApiKey,
   checkClientCertificate,
+  edgeCertificate,
   checkDigest,
   checkSignature,
   KeyQuotas,
@@ -372,6 +373,7 @@ function dpopRequest(req: http.IncomingMessage): DpopRequest {
     method: req.method ?? 'GET',
     url: `http://${req.headers.host ?? 'localhost'}${(req.url ?? '/').split('?')[0]}`,
     proof: Array.isArray(proof) ? proof[0] : proof,
+    certificateSha256: edgeCertificate(partner, req.headers)?.fingerprint,
   };
 }
 

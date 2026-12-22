@@ -11,7 +11,14 @@ import {
   type JWK,
 } from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { authConfigFromEnv, challenge, createAuthorizer, normalisedHtu, type Authorizer } from '../src/auth';
+import {
+  authConfigFromEnv,
+  certificateThumbprint,
+  challenge,
+  createAuthorizer,
+  normalisedHtu,
+  type Authorizer,
+} from '../src/auth';
 
 // Every way a bearer token can be wrong, checked without Keycloak: the test signs its own tokens with
 // a key pair it generates, and gives the authorizer that key set in place of the remote JWKS. The
@@ -341,5 +348,54 @@ describe('DPoP-bound tokens (RFC 9449)', () => {
       'http://order-service:8080/products/LAMP-1',
     );
     expect(normalisedHtu('not a url')).toBeUndefined();
+  });
+});
+
+describe('certificate-bound tokens (RFC 8705)', () => {
+  // Fingerprints as the TLS edge sends them: SHA-256 of the certificate's DER bytes, hex.
+  const PARTNER_A = createHash('sha256').update('partner-a certificate').digest('hex');
+  const PARTNER_B = createHash('sha256').update('partner-b certificate').digest('hex');
+  const request = (certificateSha256?: string) => ({
+    method: 'PUT',
+    url: 'http://edge:8444/products/LAMP-1',
+    proof: undefined,
+    ...(certificateSha256 ? { certificateSha256 } : {}),
+  });
+  const boundToken = () => token({ cnf: { 'x5t#S256': certificateThumbprint(PARTNER_A) } });
+
+  it('turns the edge fingerprint into the x5t#S256 Keycloak puts in the token', () => {
+    expect(certificateThumbprint(PARTNER_A)).toBe(Buffer.from(PARTNER_A, 'hex').toString('base64url'));
+    expect(certificateThumbprint(PARTNER_A)).toMatch(/^[\w-]{43}$/);
+  });
+
+  it('lets a bound token through with the certificate it is bound to', async () => {
+    expect(await authorize(`Bearer ${await boundToken()}`, ROLE, request(PARTNER_A))).toEqual({
+      ok: true,
+      subject: 'service-account-catalog-admin-cli',
+    });
+  });
+
+  it('refuses a bound token without a client certificate: a stolen copy is worth nothing', async () => {
+    const t = await boundToken();
+    for (const r of [request(), undefined])
+      expect(await authorize(`Bearer ${t}`, ROLE, r)).toMatchObject({
+        status: 401,
+        error: 'invalid_token',
+        description: 'a certificate-bound token must be sent with its client certificate (mutual TLS)',
+      });
+  });
+
+  it('refuses a bound token presented with another certificate', async () => {
+    expect(await authorize(`Bearer ${await boundToken()}`, ROLE, request(PARTNER_B))).toMatchObject({
+      status: 401,
+      error: 'invalid_token',
+      description: 'the token is bound to another client certificate',
+    });
+  });
+
+  it('leaves an unbound token alone, with or without a certificate', async () => {
+    const t = await token();
+    expect(await authorize(`Bearer ${t}`, ROLE, request(PARTNER_B))).toMatchObject({ ok: true });
+    expect(await authorize(`Bearer ${t}`, ROLE, request())).toMatchObject({ ok: true });
   });
 });

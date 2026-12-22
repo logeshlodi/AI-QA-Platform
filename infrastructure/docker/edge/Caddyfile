@@ -39,10 +39,21 @@ https://localhost:8444, https://edge:8444 {
 		}
 	}
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
-	reverse_proxy order-service:8080 {
-		header_up X-Client-Cert-Subject {http.request.tls.client.subject}
-		header_up X-Client-Cert-Sha256 {http.request.tls.client.fingerprint}
-		header_up X-Edge-Secret {env.EDGE_SHARED_SECRET}
+	# Keycloak's realm behind the same handshake, for tokens bound to the client certificate (RFC 8705):
+	# Keycloak reads the verified certificate from SSL_CLIENT_CERT (base64 DER). Set, not deleted, for
+	# the reason above.
+	handle /realms/* {
+		reverse_proxy keycloak:8080 {
+			header_up SSL_CLIENT_CERT {http.request.tls.client.certificate_der_base64}
+		}
+	}
+	# Everything else goes to the order service.
+	handle {
+		reverse_proxy order-service:8080 {
+			header_up X-Client-Cert-Subject {http.request.tls.client.subject}
+			header_up X-Client-Cert-Sha256 {http.request.tls.client.fingerprint}
+			header_up X-Edge-Secret {env.EDGE_SHARED_SECRET}
+		}
 	}
 }
 
