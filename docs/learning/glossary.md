@@ -200,6 +200,13 @@ A website that keeps a shared copy of a Git repository and adds pull requests, r
 
 Graphical user interface: windows and buttons you click, as opposed to typing commands.
 
+### HAR
+
+_Also: HAR file, HAR files_
+
+HTTP Archive: a file that records a browser's network traffic, requests and answers, so a test can
+replay it later.
+
 ### HTML
 
 _Also: HTML report_
@@ -341,6 +348,11 @@ running it. This repository runs Semgrep and CodeQL.
 ### Screenplay
 
 A way to structure tests: actors with abilities perform tasks and ask questions.
+
+### SOAP
+
+Simple Object Access Protocol: an older style of web API where requests and answers are XML
+documents with a fixed envelope.
 
 ### SDLC
 
