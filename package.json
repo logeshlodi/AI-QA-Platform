@@ -100,6 +100,7 @@
     "docs:plain": "node scripts/learning/plain-english.mjs",
     "deps:guide": "node scripts/check-dependency-guide.mjs",
     "learning:check": "node scripts/learning/repo-guide.mjs --check",
+    "learning:questions": "node scripts/learning/chapter-questions.mjs",
     "learning:lint": "node scripts/learning/chapter-lint.mjs",
     "learning:writing": "node scripts/learning/writing-lint.mjs",
     "docs": "pnpm --filter @aiqa/documentation dev",

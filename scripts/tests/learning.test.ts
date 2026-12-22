@@ -301,3 +301,54 @@ describe('the per-file guide', () => {
     ]);
   });
 });
+
+describe('chapter questions for the interview bank', () => {
+  const chapter = [
+    '# Docker 1: images',
+    '',
+    '- **Difficulty:** Beginner to intermediate',
+    '',
+    '## Concept: images',
+    '',
+    '### Questions',
+    '',
+    '- **Interview:** Image or container: which one runs?',
+    '  <details><summary>Answer</summary>The container.</details>',
+    '- **Scenario:** Tests cannot reach the database. What do you check?',
+    '  <details><summary>Answer</summary>That the port was published.</details>',
+    '',
+    '## Quiz',
+    '',
+    '1. What does `--rm` do? <details><summary>Answer</summary>Deletes the container on exit.</details>',
+  ].join('\n');
+
+  it('reads concept questions and the quiz, with levels from the difficulty line and kinds from the label', async () => {
+    const { questionsIn } = await import('../learning/chapter-questions.mjs');
+    const found = questionsIn('courses/docker/01-images.md', chapter);
+    expect(
+      found.map((q: { question: string; level: string; kind: string }) => [q.question, q.level, q.kind]),
+    ).toEqual([
+      ['Image or container: which one runs?', 'beginner', 'concept'],
+      ['Tests cannot reach the database. What do you check?', 'intermediate', 'scenario'],
+      ['What does `--rm` do?', 'beginner', 'concept'],
+    ]);
+    expect(found[0]).toMatchObject({
+      topic: 'platform',
+      outline: ['The container.'],
+      files: ['docs/learning/courses/docker/01-images.md'],
+    });
+  });
+
+  it('gives a stable id from the chapter and the question', async () => {
+    const { idOf } = await import('../learning/chapter-questions.mjs');
+    expect(idOf('platform', 'a.md', 'Q?')).toBe(idOf('platform', 'a.md', 'Q?'));
+    expect(idOf('platform', 'a.md', 'Q?')).not.toBe(idOf('platform', 'b.md', 'Q?'));
+    expect(idOf('platform', 'a.md', 'Q?')).toMatch(/^platform-\d{7}$/);
+  });
+
+  it('calls a scenario about something going wrong a debugging question', async () => {
+    const { kindOf } = await import('../learning/chapter-questions.mjs');
+    expect(kindOf('Scenario', 'A test fails on CI only. Why?')).toBe('debugging');
+    expect(kindOf('Coding', 'Run one shard.')).toBe('coding');
+  });
+});

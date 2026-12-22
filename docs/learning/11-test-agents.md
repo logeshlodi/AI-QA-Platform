@@ -20,7 +20,7 @@ order, planner then generator then healer ([Playwright Test Agents](https://play
    specs/<plan>.md."_ It replays the steps in a real browser, checks each locator and assertion live,
    and writes a spec under `tests/`.
 4. **Heal.** Break a test on purpose (change one locator in a page object), run it, then ask: _"Use the
-   playwright-test-healer agent to fix the failing test <title>."_ It replays the test, looks for the
+   playwright-test-healer agent to fix the failing test `<title>`."_ It replays the test, looks for the
    same element in the current page, patches the test and runs it again. If it decides the feature
    itself is broken, it skips the test rather than forcing it green.
 5. **Review the diff** with `git diff`. Check every locator is a role, label or test id, every wait is a
