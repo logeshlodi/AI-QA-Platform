@@ -13,15 +13,15 @@ _Also: ADRs, architecture decision record, architecture decision records_
 Architecture decision record: a short document that records one important choice, why it was made,
 what it costs, and what was rejected. This repository keeps them in `docs/adr`.
 
-### AJAX
-
-Asynchronous JavaScript and XML: a page fetching data in the background and updating itself without
-reloading. Today the data is usually JSON, but the name stuck.
-
 ### Agile
 
 A way of working in short cycles (sprints) that each deliver a small, working piece of software,
 instead of one long project with a single release at the end.
+
+### AJAX
+
+Asynchronous JavaScript and XML: a page fetching data in the background and updating itself without
+reloading. Today the data is usually JSON, but the name stuck.
 
 ### API
 
@@ -73,6 +73,12 @@ _Also: bug reports_
 A written description of one bug: title, steps to reproduce it, expected and actual results,
 environment and evidence.
 
+### CD
+
+_Also: continuous delivery_
+
+Continuous delivery: every change that passes CI can be released at any time, often automatically.
+
 ### Charter
 
 _Also: charters_
@@ -87,12 +93,6 @@ _Also: continuous integration_
 Continuous integration: every change is built and tested automatically, usually on every push or
 pull request.
 
-### CD
-
-_Also: continuous delivery_
-
-Continuous delivery: every change that passes CI can be released at any time, often automatically.
-
 ### Commit
 
 _Also: commits_
@@ -106,6 +106,11 @@ The program that checks and translates code before it runs. For TypeScript it is
 ### Conventional Commits
 
 A rule for commit messages: `type(scope): what changed`, such as `fix(cart): show the total`.
+
+### CPU
+
+Central processing unit: the chip that runs programs. Tests slow it down on purpose to act like a
+cheap phone.
 
 ### CSS
 
@@ -232,20 +237,14 @@ _Also: JS_
 
 The programming language of the web, also run outside browsers by Node.js.
 
-### JVM
-
-Java Virtual Machine: the program that runs Java, and other languages built on it such as Kotlin and
-Scala.
-
 ### JSON
 
 JavaScript Object Notation: a text format for data, such as `{ "name": "Backpack", "price": 29.99 }`.
 
-### KPI
+### JVM
 
-_Also: KPIs_
-
-Key performance indicator: a number a team watches to see how it is doing, such as the pass rate.
+Java Virtual Machine: the program that runs Java, and other languages built on it such as Kotlin and
+Scala.
 
 ### Keyword-driven testing
 
@@ -254,11 +253,26 @@ _Also: keyword-driven_
 Tests written as lists of keywords ("Sign in as", "The page title is"), each keyword implemented
 once in code.
 
+### KPI
+
+_Also: KPIs_
+
+Key performance indicator: a number a team watches to see how it is doing, such as the pass rate.
+
 ### Locator
 
 _Also: locators_
 
 In Playwright, a way to find an element on a page, such as `getByRole('button', { name: 'Login' })`.
+
+### MB
+
+Megabyte: about a million bytes. Page weight is often given in MB.
+
+### MCP
+
+Model Context Protocol: an open standard that lets an AI assistant use tools and data from other
+programs, such as a browser or this repository's test tools.
 
 ### Merge conflict
 
@@ -270,6 +284,12 @@ Two branches changed the same lines; Git needs a person to choose the result.
 
 A program that runs JavaScript outside a browser. Test tools such as Playwright run on it.
 
+### OS
+
+_Also: operating system, operating systems_
+
+Operating system: Windows, macOS, Linux, Android or iOS, the software that runs a computer or phone.
+
 ### Page object
 
 _Also: page objects, page object model, POM_
@@ -277,14 +297,20 @@ _Also: page objects, page object model, POM_
 A class that holds one page's locators and the actions a user takes on it, so tests call the class
 instead of repeating selectors.
 
+### PDF
+
+Portable Document Format: a file that looks the same on every computer and printer.
+
 ### Playwright
 
 A tool from Microsoft that drives real browsers (Chromium, Firefox, WebKit) for testing, with its
 own test runner.
 
-### PDF
+### PR
 
-Portable Document Format: a file that looks the same on every computer and printer.
+_Also: PRs, pull request, pull requests_
+
+Pull request: a request to merge a branch into the main line, reviewed and checked before it merges.
 
 ### Precondition
 
@@ -305,12 +331,6 @@ The real system that customers use, as opposed to a test copy.
 _Also: promises_
 
 In JavaScript, a value that will arrive later, such as the result of a click or a page load.
-
-### PR
-
-_Also: PRs, pull request, pull requests_
-
-Pull request: a request to merge a branch into the main line, reviewed and checked before it merges.
 
 ### Quarantine
 
@@ -349,11 +369,6 @@ running it. This repository runs Semgrep and CodeQL.
 
 A way to structure tests: actors with abilities perform tasks and ask questions.
 
-### SOAP
-
-Simple Object Access Protocol: an older style of web API where requests and answers are XML
-documents with a fixed envelope.
-
 ### SDLC
 
 Software development life cycle: the stages software goes through, from plan to maintenance.
@@ -374,6 +389,11 @@ continuing to test after release (monitoring, canary releases).
 _Also: smoke tests, smoke_
 
 A quick check that software is usable at all, run before anything else.
+
+### SOAP
+
+Simple Object Access Protocol: an older style of web API where requests and answers are XML
+documents with a fixed envelope.
 
 ### Sprint
 
@@ -455,6 +475,12 @@ _Also: URLs_
 Uniform resource locator: the address of a page or file on the web, such as
 `https://www.saucedemo.com/`.
 
+### UX
+
+_Also: user experience_
+
+User experience: how easy and pleasant a product is to use, not only whether it works.
+
 ### VS Code
 
 _Also: VS_
@@ -470,6 +496,13 @@ Selenium uses to drive browsers.
 ### Waterfall
 
 A way of working where each SDLC stage runs once, in order, for the whole project.
+
+### WCAG
+
+_Also: AA, AAA_
+
+Web Content Accessibility Guidelines: the rules for accessible web pages, met at level A, AA (the usual
+target, and what many laws ask for) or AAA.
 
 ### XML
 

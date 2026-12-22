@@ -76,10 +76,10 @@ up two folders.
 
 ### Advantages and disadvantages
 
-| Advantages                           | Disadvantages                                         |
-| ------------------------------------ | ----------------------------------------------------- |
-| Relative paths work on every machine | They break if you run the command from another folder |
-| Absolute paths are unambiguous       | They differ per machine and per operating system      |
+| Advantages                           | Disadvantages                                                         |
+| ------------------------------------ | --------------------------------------------------------------------- |
+| Relative paths work on every machine | They break if you run the command from another folder                 |
+| Absolute paths are unambiguous       | They differ per machine and per [operating system](../glossary.md#os) |
 
 ### Common mistakes
 

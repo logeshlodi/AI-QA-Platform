@@ -345,7 +345,7 @@ credentials in CI secrets only; this repository's grid adapter redacts keys from
   <details><summary>Answer</summary>`test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin', colorScheme: 'dark' })`</details>
 - **Scenario:** A layout bug appears only on real iPhones, not in emulation. What do you do?
   <details><summary>Answer</summary>Add the journey to the real-device grid run, and report the bug
-  with the device and its operating system version.</details>
+  with the device and its [operating system](../../glossary.md#os) version.</details>
 
 ## Exercises
 
@@ -391,5 +391,5 @@ In a week, explain from memory how three CI shards become one report.
 ## See also
 
 - [Playwright 5: the network](05-the-network.md).
-- Next in the course: Playwright 7, quality checks.
+- Next: [Playwright 7: accessibility, visual, component and performance checks](07-quality-checks.md).
 - [Cloud device and browser grids](../../../cloud-grids.md); [CI, observability and Kubernetes](../../10-ci-and-platform.md).
