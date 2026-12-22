@@ -55,6 +55,36 @@
       "attributes": {}
     },
     {
+      "clientId": "catalog-admin-dpop",
+      "name": "catalog-admin-dpop",
+      "description": "Like catalog-admin-cli, but every token is DPoP-bound (RFC 9449): the token request and each call carry a proof signed with the client key. The token matrix DPoP row.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "dev-only-catalog-admin-dpop-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "protocolMappers": [
+        {
+          "name": "audience-order-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "order-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ],
+      "attributes": {
+        "dpop.bound.access.tokens": "true"
+      }
+    },
+    {
       "clientId": "catalog-admin-refreshing",
       "name": "catalog-admin-refreshing",
       "description": "Has catalog-admin, and gets a refresh token with its access token, so the data suites can check that only the access token opens the API.",
@@ -427,6 +457,12 @@
       "username": "service-account-catalog-admin-cli",
       "enabled": true,
       "serviceAccountClientId": "catalog-admin-cli",
+      "realmRoles": ["catalog-admin"]
+    },
+    {
+      "username": "service-account-catalog-admin-dpop",
+      "enabled": true,
+      "serviceAccountClientId": "catalog-admin-dpop",
       "realmRoles": ["catalog-admin"]
     },
     {
