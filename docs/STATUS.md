@@ -16,6 +16,19 @@ refused, so a stolen copy is worth nothing; bearer tokens without a binding are 
 the laptop first against Keycloak 26.7. `packages/data-framework/tests/oauth/dpop.spec.ts` and 14
 new unit tests.
 
+## Token matrix part 2d: SAML 2.0 sign-in to the web app (Phase 9, 21 Dec)
+
+The token matrix's SAML row. The web app is a SAML service provider (`aiqa-web-saml`) beside its
+OpenID Connect sign-in: `/auth/saml/login` sends an AuthnRequest to Keycloak, and Keycloak posts a
+signed response to `/auth/saml/acs` (`apps/web/src/lib/saml.ts`, on `@node-saml/node-saml`, MIT).
+The response and the assertion must be signed with the realm key read from Keycloak's SAML
+descriptor, for this audience and issuer, in time, and an answer to a request this app sent and this
+browser started (its id is kept in a sealed cookie). `apps/web/tests/e2e/saml.spec.ts` signs in as
+the viewer (roles from the assertion), and as an account without the role ("no access"); a response
+changed on its way back, one handed to another browser, and an old one sent to finish a newer
+sign-in are all refused. Signing out of a SAML session ends the app's session only (no single
+logout).
+
 ## Token matrix part 2a: API keys, signed requests and HTTP Digest (Phase 9, 21 Dec)
 
 The token matrix's API key, signed request and Digest rows, on three partner routes of the order
