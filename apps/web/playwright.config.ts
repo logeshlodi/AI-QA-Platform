@@ -70,7 +70,7 @@ export default defineConfig({
     {
       // Specs that sign in and out themselves start with no session.
       name: 'auth',
-      testMatch: /auth\.spec\.ts/,
+      testMatch: /(auth|saml)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {

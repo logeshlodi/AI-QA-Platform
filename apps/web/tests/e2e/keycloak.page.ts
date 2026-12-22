@@ -10,10 +10,13 @@ export class KeycloakLoginPage {
   readonly submit = () => this.page.getByRole('button', { name: 'Sign In' });
 
   async expectShown() {
-    // The first form is served from .../protocol/openid-connect/auth; after a failed attempt Keycloak
-    // serves it again from .../login-actions/authenticate.
+    // The first form is served from .../protocol/openid-connect/auth (OpenID Connect) or
+    // .../protocol/saml (a SAML request); after a failed attempt Keycloak serves it again from
+    // .../login-actions/authenticate.
     const realm = ISSUER.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-    await expect(this.page).toHaveURL(new RegExp(`^${realm}/(protocol/openid-connect/auth|login-actions/)`));
+    await expect(this.page).toHaveURL(
+      new RegExp(`^${realm}/(protocol/openid-connect/auth|protocol/saml|login-actions/)`),
+    );
     await expect(this.username()).toBeVisible();
   }
 
