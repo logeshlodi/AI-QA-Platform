@@ -202,7 +202,7 @@ injection. They keep tools read-only by default, cap spend per run, and log ever
 
 ### In this repository
 
-- `packages/ai-agents/src/guardrails/`: `pii.ts` masks [JSON](../../glossary.md#json) Web Tokens (JWTs), bearer tokens, [API](../../glossary.md#api) keys, e-mails, International Bank Account Numbers (IBANs),
+- `packages/ai-agents/src/guardrails/`: `pii.ts` masks [JSON](../../glossary.md#json) Web Tokens ([JWTs](../../glossary.md#jwt)), bearer tokens, [API](../../glossary.md#api) keys, e-mails, International Bank Account Numbers (IBANs),
   card numbers and phone numbers. Card numbers and IBANs are masked only when their check digits say
   they are real, so a 16-digit order id is left alone.
 - `injection.ts` looks for the usual shapes of an attack (ignore-instructions, new role, fake turn,
