@@ -1,3 +1,4 @@
+// Unit tests for release/packages.mjs, which prepares the framework packages for GitHub Packages.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

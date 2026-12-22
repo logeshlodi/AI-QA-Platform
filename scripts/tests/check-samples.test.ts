@@ -1,3 +1,5 @@
+// Unit tests for check-samples.mjs: tokens, private addresses, hosts and laptop paths found in
+// samples.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

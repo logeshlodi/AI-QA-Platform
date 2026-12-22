@@ -1,3 +1,4 @@
+// Kafka tests: the order service's topics and the delivery guarantees they give.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../../src/fixtures';
 import { TOPICS } from '../../src/stack';

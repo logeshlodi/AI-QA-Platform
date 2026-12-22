@@ -1,3 +1,5 @@
+// The package's public entry: settings, the HTTP client, the tracker interface, replay, and each
+// service's adapter.
 export * from './settings';
 export * from './http';
 export * from './tracker';

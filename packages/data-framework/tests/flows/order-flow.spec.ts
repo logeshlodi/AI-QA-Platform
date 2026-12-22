@@ -1,3 +1,5 @@
+// The order flow end to end: Kafka in, Postgres and MongoDB, Kafka out, and the service's
+// observability.
 import { anOrder, orderSchema, type Order } from '@aiqa/test-data-engine';
 import { expect, freshProducts, test } from '../../src/fixtures';
 import { metricValue } from '../../src/metrics';

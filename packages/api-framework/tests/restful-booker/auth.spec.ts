@@ -1,3 +1,4 @@
+// API tests for Restful-Booker's health check and authentication.
 import { expect, test } from '../../src/fixtures';
 import { tokenSchema } from '../../src/schemas/booking.schema';
 import { expectSchema } from '../../src/schemas/expect-schema';

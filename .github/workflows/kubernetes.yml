@@ -1,10 +1,10 @@
-name: Kubernetes
 # The whole stack on a kind cluster, as `pnpm k8s:up` builds it on a laptop, and every suite as a
 # Kubernetes Job. Nightly and on request only: it takes about 30 minutes and needs no secrets.
 # Weekly (Sunday) it runs the long load profiles instead: breakpoint, a 2-hour soak, and the load
 # profile spread over three runner pods by the k6 operator.
 # On a pull request that changes the services, their images or the chart, a preview instead: the stack
 # in a namespace named for the pull request, the data suite and the UI smoke tests in it, then deleted.
+name: Kubernetes
 on:
   pull_request:
     paths:

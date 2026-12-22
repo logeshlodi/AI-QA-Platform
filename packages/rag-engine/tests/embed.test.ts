@@ -1,3 +1,4 @@
+// Unit tests for the vector helpers and the fake, none and Ollama embedders.
 import { describe, expect, it } from 'vitest';
 import { cosine, FakeEmbedder, NoEmbedder, normalize, OllamaEmbedder, purposePrefix } from '@aiqa/rag-engine';
 

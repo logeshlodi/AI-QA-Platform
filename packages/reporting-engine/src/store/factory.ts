@@ -1,3 +1,4 @@
+// Chooses the run store: SQLite when this Node version has it built in, JSON files otherwise.
 import fs from 'node:fs';
 import path from 'node:path';
 import { JsonRunRepository } from './json';

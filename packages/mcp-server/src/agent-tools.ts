@@ -1,3 +1,5 @@
+// The MCP tools that run the agents (plan, generate, heal, review), writing to the repository only
+// when asked.
 import fs from 'node:fs';
 import path from 'node:path';
 import {

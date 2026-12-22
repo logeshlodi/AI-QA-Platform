@@ -1,3 +1,4 @@
+// Unit tests for ci-lock.mjs, which lets one build at a time run on a shared machine.
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';

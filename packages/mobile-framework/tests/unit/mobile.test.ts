@@ -1,3 +1,4 @@
+// Unit tests for the mobile config, the doctor's checks and finding the Android SDK.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

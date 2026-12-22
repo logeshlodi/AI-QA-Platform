@@ -1,3 +1,4 @@
+// A spec in the extension tests' sample workspace, for running the test under the cursor.
 import { expect, test } from '@playwright/test';
 
 test.describe('sign-in', () => {

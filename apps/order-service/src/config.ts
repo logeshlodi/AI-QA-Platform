@@ -1,3 +1,5 @@
+// The order service's configuration, read once from the environment: ports, databases, Kafka,
+// RabbitMQ, rate limits and shutdown.
 export const config = {
   port: Number(process.env.PORT ?? 8080),
   metricsPort: Number(process.env.METRICS_PORT ?? 9464),

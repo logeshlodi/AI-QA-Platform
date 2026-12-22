@@ -1,3 +1,4 @@
+// The history reporter for Playwright: records each run's results in the run history after the run.
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';

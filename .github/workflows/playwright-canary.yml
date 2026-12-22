@@ -1,7 +1,7 @@
-name: Playwright canary
 # Weekly: the journeys, smoke and feature specs on Playwright's next version (the `next` npm tag), so
 # a breaking change shows up here, weeks before the upgrade, instead of in the upgrade's pull request.
 # A failure here does not block anything; read it as "what the next upgrade will need".
+name: Playwright canary
 on:
   schedule: [{ cron: '30 3 * * 1' }] # Monday 09:00 IST
   workflow_dispatch:

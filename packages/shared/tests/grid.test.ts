@@ -1,3 +1,5 @@
+// Unit tests for the cloud grid adapter: reading it from the environment, uploading apps and the
+// grid projects.
 import { describe, expect, it } from 'vitest';
 import {
   appiumGrid,

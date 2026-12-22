@@ -1,3 +1,4 @@
+// Unit tests for several products in one run history, and product analytics side by side.
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PRODUCT,

@@ -1,3 +1,5 @@
+// E-mail notifications: the run's message sent over SMTP with nodemailer, on when NOTIFY_EMAIL_TO
+// is set.
 import { ConfigError, loadEnv, type Env } from '@aiqa/shared';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { maskText } from '../http';

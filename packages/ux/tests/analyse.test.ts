@@ -1,3 +1,5 @@
+// Unit tests for the UX analysis: small targets, overlapping and overflowing boxes, and the
+// keyboard focus walk.
 import { describe as group, expect, it } from 'vitest';
 import {
   againstKnown,

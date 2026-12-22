@@ -1,8 +1,8 @@
-name: Mutation testing
 # Stryker changes the self-healing engine and the triage rules one small way at a time and runs
 # their unit tests against each change (stryker.config.mjs). The score is the share of changes the
 # tests catch. Weekly and on request: a run takes about 10 minutes, and the score moves only when
 # the code or its tests do. It fails below the `break` threshold in stryker.config.mjs.
+name: Mutation testing
 on:
   schedule: [{ cron: '30 2 * * 0' }] # Sundays, 08:00 IST
   workflow_dispatch:

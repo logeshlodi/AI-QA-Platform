@@ -1,3 +1,4 @@
+// Unit tests for the aiqa MCP server and its tools.
 import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SearchFilter } from '@aiqa/rag-engine';

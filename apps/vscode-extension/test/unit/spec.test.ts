@@ -1,3 +1,4 @@
+// Unit tests for finding the test under the cursor in a spec.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { configDirFor, testLineAt, testRunFor } from '../../src/spec';

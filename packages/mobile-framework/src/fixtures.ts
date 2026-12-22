@@ -1,3 +1,5 @@
+// The mobile fixtures: the driver session, the app under test, its screen objects and app controls
+// for each test.
 import path from 'node:path';
 import { test as base, expect } from '@playwright/test';
 import { appiumGrid, gridFromEnv, loadEnv } from '@aiqa/shared';

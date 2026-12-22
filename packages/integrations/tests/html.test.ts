@@ -1,3 +1,4 @@
+// Unit tests for converting the HTML Azure Boards keeps to plain text and back.
 import { describe, expect, it } from 'vitest';
 import { escapeHtml, htmlToText, textToHtml } from '../src';
 

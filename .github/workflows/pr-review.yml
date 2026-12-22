@@ -1,8 +1,8 @@
-name: PR review
 # The spec review agent on every pull request (Phase 12, Sprint I6): `aiqa agents review` reads the
 # specs and page objects the pull request changes against CONTRIBUTING's coding standards, by rules
 # only (CI never calls a model, ADR 0014), and keeps one comment on the pull request up to date.
 # Pull requests from forks and from Dependabot get no comment: their token cannot write.
+name: PR review
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]

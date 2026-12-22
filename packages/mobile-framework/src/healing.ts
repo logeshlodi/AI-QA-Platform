@@ -1,3 +1,4 @@
+// Self-healing for screen objects, on the same engine as the web framework's page objects.
 import path from 'node:path';
 import type { TestInfo } from '@playwright/test';
 import {

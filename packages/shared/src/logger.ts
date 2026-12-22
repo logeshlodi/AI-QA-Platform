@@ -1,3 +1,4 @@
+// The structured JSON logger: one instance per process, with child loggers that carry context.
 import pino, { type Logger } from 'pino';
 import { loadEnv } from './env';
 

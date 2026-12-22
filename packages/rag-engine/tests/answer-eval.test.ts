@@ -1,3 +1,4 @@
+// Unit tests for the answer eval: the low-score guard, medians, running it and sampling questions.
 import { describe, expect, it } from 'vitest';
 import type { CompletionRequest, LlmProvider } from '@aiqa/ai-engine';
 import {

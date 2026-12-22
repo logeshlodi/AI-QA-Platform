@@ -1,3 +1,4 @@
+// Unit tests for similarity, scoring an element and suggesting a locator.
 import { describe, expect, it } from 'vitest';
 import { scoreElement, setSimilarity, suggestLocator, textSimilarity } from '../src';
 import { element } from './helpers';

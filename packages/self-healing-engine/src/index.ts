@@ -1,3 +1,4 @@
+// The package's public entry: the engine, strategies, similarity, suggestions, patches and stores.
 export * from './types';
 export * from './similarity';
 export * from './scoring';

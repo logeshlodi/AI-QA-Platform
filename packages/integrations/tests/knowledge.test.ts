@@ -1,3 +1,5 @@
+// Unit tests for syncing Jira and Confluence into the knowledge sources, incrementally and with a
+// cache.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1,3 +1,5 @@
+// The package's public entry: the provider interface, JSON helpers, prompts, the Ollama and fake
+// providers and the tasks.
 export * from './provider';
 export * from './json';
 export * from './prompts';

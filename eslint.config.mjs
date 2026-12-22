@@ -1,3 +1,5 @@
+// The lint rules for the whole repository, read by ESLint: TypeScript rules and which packages may
+// import what.
 import tseslint from 'typescript-eslint';
 import playwright from 'eslint-plugin-playwright';
 import reactHooks from 'eslint-plugin-react-hooks';

@@ -1,3 +1,5 @@
+// Unit tests for correlation ids: a caller's safe request id is kept, an unsafe or missing one
+// replaced.
 import { describe, expect, it } from 'vitest';
 import {
   currentRequestId,

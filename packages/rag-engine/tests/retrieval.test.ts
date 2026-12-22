@@ -1,3 +1,5 @@
+// Unit tests for retrieval: reciprocal rank fusion, search, building the context and the ask
+// prompt.
 import { describe, expect, it } from 'vitest';
 import type { CompletionRequest, LlmProvider } from '@aiqa/ai-engine';
 import {

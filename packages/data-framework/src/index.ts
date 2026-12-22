@@ -1,3 +1,4 @@
+// The package's public entry: the bus clients, database helpers and fixtures.
 export * from './stack';
 export * from './bus';
 export * from './fixtures';

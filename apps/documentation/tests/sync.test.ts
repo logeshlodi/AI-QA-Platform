@@ -1,3 +1,5 @@
+// Unit tests for the docs sync that copies docs/ into the site, with front matter, links and
+// escaping.
 import { describe, expect, it } from 'vitest';
 import { convert, extractMermaid, slugOf } from '../scripts/sync';
 

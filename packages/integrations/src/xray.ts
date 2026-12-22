@@ -1,3 +1,4 @@
+// The Xray adapter: reads test cases and records a run's results through Xray's API.
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { IntegrationClient, IntegrationHttpError, type ClientOptions, type Outcome } from './http';

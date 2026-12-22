@@ -1,3 +1,4 @@
+// Unit tests for k8s-scale.mjs: the order service at one, three and three-to-one replicas.
 import { describe, expect, it } from 'vitest';
 import {
   confirmedCount,

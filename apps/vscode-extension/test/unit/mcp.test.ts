@@ -1,3 +1,5 @@
+// Unit tests for the extension's MCP client: starting a server, calling its tools, and saying when
+// it cannot start.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { withMcp } from '../../src/mcp';

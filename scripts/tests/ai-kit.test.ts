@@ -1,3 +1,5 @@
+// Unit tests for the AI kit scripts: syncing one source to Copilot, Claude Code and Codex, its
+// hooks, and the domain memory.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

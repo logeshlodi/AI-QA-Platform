@@ -1,3 +1,4 @@
+// Unit tests for k8s-preview.mjs: a pull request deployed to a namespace of its own.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

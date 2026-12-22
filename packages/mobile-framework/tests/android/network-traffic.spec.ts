@@ -1,3 +1,5 @@
+// The app's network traffic seen from outside (MASVS-NETWORK-1): everything leaves encrypted, to
+// the expected hosts.
 import { expect, onGrid, test } from '../../src/fixtures';
 import {
   routeDeviceThrough,

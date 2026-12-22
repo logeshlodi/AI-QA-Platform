@@ -1,3 +1,4 @@
+// Unit tests for the integration HTTP client and for masking secrets in what it logs.
 import { parseEnv } from '@aiqa/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';

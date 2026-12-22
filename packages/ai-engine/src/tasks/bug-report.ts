@@ -1,3 +1,5 @@
+// Drafts a bug report from a failed test, with a model when one is available and from a template
+// otherwise.
 import { prompts } from '../prompts';
 import type { LlmProvider } from '../provider';
 

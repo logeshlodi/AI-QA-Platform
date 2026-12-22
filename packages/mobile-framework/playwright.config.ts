@@ -1,3 +1,5 @@
+// Playwright configuration for the mobile suites: native Android apps through Appium, with
+// Playwright's runner and reports.
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig } from '@playwright/test';
 import { loadEnv } from '@aiqa/shared';

@@ -1,4 +1,3 @@
-name: Security
 # Static analysis, secrets and dependencies, beside the existing licence check, pnpm audit and
 # OSV-Scanner in CI. Findings go to the Security tab (Code scanning), where they are triaged.
 #   CodeQL       JavaScript/TypeScript and the workflows themselves (security-extended queries)
@@ -9,6 +8,7 @@ name: Security
 #   OWASP Dependency-Check weekly and on request, beside OSV: the NVD's view of the same dependencies
 #   MASVS (MobSF)          weekly and on request: a static scan of the Android app under test,
 #                          failing on a high finding not in packages/mobile-framework/masvs-baseline.json
+name: Security
 on:
   push: { branches: [main] }
   pull_request:

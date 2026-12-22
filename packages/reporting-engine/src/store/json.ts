@@ -1,3 +1,4 @@
+// The JSON run store: one file per run, easy to read, diff and upload as a CI artifact.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { StoredRun } from '../types';

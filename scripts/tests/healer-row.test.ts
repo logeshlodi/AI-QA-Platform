@@ -1,3 +1,4 @@
+// Unit tests for healer-row.mjs, which fills the healing row of the comparison table.
 import { describe, expect, it } from 'vitest';
 import { fillHealRow, healCell } from '../healer-row.mjs';
 

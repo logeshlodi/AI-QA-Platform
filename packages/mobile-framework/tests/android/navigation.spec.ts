@@ -1,3 +1,4 @@
+// Getting around the demo app: the bottom tab bar, the side menu and Android's back button.
 import { expect, test } from '../../src/fixtures';
 import type { Tab } from '../../src/screens/demo-app';
 import { requirement } from '@aiqa/shared';

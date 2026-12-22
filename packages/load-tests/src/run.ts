@@ -1,3 +1,4 @@
+// pnpm perf:load: runs one k6 load profile against the order service stack and records the result.
 import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';

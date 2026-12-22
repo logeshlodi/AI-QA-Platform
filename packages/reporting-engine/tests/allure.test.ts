@@ -1,3 +1,4 @@
+// Unit tests for the merged Allure report of every suite, its CI summary and its history.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

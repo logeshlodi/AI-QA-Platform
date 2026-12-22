@@ -1,3 +1,4 @@
+// Unit tests for reading aria snapshots, generating locators and generating data.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { FakeProvider, generateData, generateLocator, NullProvider, parseAriaSnapshot } from '../src';

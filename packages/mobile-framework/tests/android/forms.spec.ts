@@ -1,3 +1,4 @@
+// Form controls in the demo app: text input, switches, dropdowns and buttons.
 import { expect, test } from '../../src/fixtures';
 
 test.describe(

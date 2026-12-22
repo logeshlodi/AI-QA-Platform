@@ -1,3 +1,4 @@
+// The order service's Postgres connection pool, which survives a connection that breaks while idle.
 import pg from 'pg';
 import { MongoClient, type Collection } from 'mongodb';
 import { config } from './config';

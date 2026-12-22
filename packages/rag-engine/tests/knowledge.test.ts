@@ -1,3 +1,4 @@
+// Unit tests for the knowledge sources: which are named, reading them and collecting documents.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

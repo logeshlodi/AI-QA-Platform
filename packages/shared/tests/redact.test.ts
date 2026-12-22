@@ -1,3 +1,4 @@
+// Unit tests for redact, which hides secrets and personal data in text.
 import { describe, expect, it } from 'vitest';
 import { redact, snapshotText } from '../src/redact';
 

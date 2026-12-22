@@ -1,3 +1,5 @@
+// Failure analysis: sorts a failed test into environment, locator, assertion or flaky, by rules and
+// then a model.
 import { z } from 'zod';
 import { completeJson } from '../json';
 import { prompts } from '../prompts';
