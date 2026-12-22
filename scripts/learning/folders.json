@@ -1,0 +1,275 @@
+{
+  "(root)": {
+    "why": "The repository root holds the tool settings that apply to every package at once: ESLint, Vitest (unit, live and mutation runs), Stryker, commitlint, lint-staged and the Allure report. One copy here means every package is checked the same way.",
+    "name": "Each file is named the way its tool looks for it (eslint.config.mjs, vitest.config.ts, commitlint.config.mjs): the tool finds it without being told where.",
+    "ifDeleted": "The tool stops finding its settings: lint, unit tests, mutation tests or the commit-message check fall back to defaults or fail, in every package and in every CI system.",
+    "calledBy": "The pnpm scripts in package.json (pnpm lint, pnpm test:unit, pnpm test:mutation), the Husky git hooks (.husky/) and every CI pipeline.",
+    "flow": "A developer or a pipeline runs a pnpm script; the tool reads its config file from here, then works through the whole workspace."
+  },
+  ".github/actions": {
+    "why": "One composite action that every GitHub Actions job uses to get ready: Node and pnpm at the pinned versions, the pnpm store cache, and a working apt on the Ubuntu runner.",
+    "name": "GitHub's own convention: local composite actions live in .github/actions/<name>/action.yml and are called as uses: ./.github/actions/setup.",
+    "ifDeleted": "Every workflow job that calls it fails at its first step, before any test runs.",
+    "calledBy": "The jobs in .github/workflows.",
+    "flow": "A job checks out the code, calls the setup action (Node, pnpm, cache, apt fix), then runs its own steps."
+  },
+  ".github/workflows": {
+    "why": "The GitHub Actions pipelines: CI on every push and pull request (type-check, lint, unit, UI, API, data, contracts, visual, security), the nightly agents and cluster runs, Kubernetes, Android, docs, release and clean-up.",
+    "name": "GitHub reads workflows only from .github/workflows; each file is one workflow with its triggers.",
+    "ifDeleted": "Nothing runs on GitHub: pull requests merge untested, branch protection's required checks never report, and nothing is released or published.",
+    "calledBy": "GitHub itself, on the triggers each file names (push, pull_request, schedule, workflow_dispatch, workflow_run).",
+    "flow": "An event starts a workflow; its jobs run on runners in parallel or in order (needs:), each checking out the code, setting up through .github/actions/setup and running pnpm scripts; results go to the checks, artifacts and the Security tab."
+  },
+  "ai-kit": {
+    "why": "The single source of the AI assistants' working knowledge: instructions per file type, prompts, agents, skills (with their output checks) and hooks, written once for Claude Code, Codex, GitHub Copilot and others.",
+    "name": "A kit: the parts an assistant needs to work in this repository the way its people do.",
+    "ifDeleted": "pnpm ai-kit:sync has nothing to copy, the assistants lose the repository's rules, and the kit evals in the nightly agents run have nothing to measure.",
+    "calledBy": "scripts/ai-kit (sync and checks), the assistants through the synced copies in .claude/, .codex/ and .github/, and the agents-nightly kit evals.",
+    "flow": "A person edits ai-kit/; pnpm ai-kit:sync copies it into each assistant's layout; the assistant reads its copy; the skills' check-output scripts judge what it produced."
+  },
+  "apps/documentation": {
+    "why": "The docs site: everything in docs/ (learning path, ADRs, architecture, coverage, status) as a searchable Starlight site, with Mermaid drawn, links checked, and the architecture pages printed to a PDF.",
+    "name": "Documentation, as an app: it is built and deployed like the web app, not read as loose files.",
+    "ifDeleted": "No docs site or live demo on GitHub Pages, no architecture PDF on a release, and no check that every internal link resolves.",
+    "calledBy": "pnpm docs, pnpm docs:build and pnpm docs:pdf; the CI docs job and the docs workflow after CI on main.",
+    "flow": "sync.ts copies docs/ into the site's content (titles from headings, links rewritten, Mermaid kept for the browser); Astro builds the pages; check-links.ts fails on a dead link; pdf.ts prints the architecture pages with Playwright."
+  },
+  "apps/order-service": {
+    "why": "The system under test for the data, messaging, API, contract and load suites: it takes orders over HTTP, gRPC, GraphQL and Kafka, writes Postgres and MongoDB, pays through a gateway, publishes events, and guards its API with tokens, partner keys, signatures, Digest and mTLS.",
+    "name": "It is an order service: the smallest shop back end that still has every kind of interface a tester meets.",
+    "ifDeleted": "The data, API, contract, load, chaos and security suites have nothing to test; the stack, the Kubernetes chart and the web app's order pages lose their back end.",
+    "calledBy": "The stack (infrastructure/docker/stack.compose.yml) and the Kubernetes chart run it; the data-framework, contract-tests and load-tests suites call it.",
+    "flow": "main.ts connects to Postgres, MongoDB and Kafka, migrates, creates topics, then serves HTTP (route() in main.ts), gRPC and GraphQL; orders go through Kafka and order-flow.ts decides them; results are written and announced through the outbox."
+  },
+  "apps/vscode-extension": {
+    "why": "A VS Code extension that runs the Playwright test under the cursor, triages the last failure and proposes a heal, through the platform's MCP server.",
+    "name": "A VS Code extension, named for where it runs.",
+    "ifDeleted": "Running, triaging and healing from the editor goes away; the CLI and the web app still do the same work.",
+    "calledBy": "VS Code, once the .vsix is installed; CI packages and tests it in VS Code stable and 1.100.0.",
+    "flow": "extension.ts registers the commands; a command finds the spec under the cursor (spec.ts), runs it, then calls the MCP server's tools (mcp.ts) and shows the result (report.ts)."
+  },
+  "apps/web": {
+    "why": "The platform's web app: run history, trends, flaky tests, heal audit, agent runs and quality, the release page, chat over the MCP tools with approvals, and test case to automation, signed in through Keycloak (OIDC or SAML).",
+    "name": "The web front end of the platform.",
+    "ifDeleted": "No dashboard: the reports, the agents' results and the approvals have no place to be seen; the web e2e, visual, accessibility and security specs have nothing to test.",
+    "calledBy": "People in a browser; the stack and the Kubernetes chart run it; its own e2e specs (tests/e2e) drive it.",
+    "flow": "A request passes src/proxy.ts (no session, no page), then a page in src/app reads the run history and agent logs through src/lib and renders server-side; sign-in goes through src/app/auth to Keycloak and back."
+  },
+  "examples": {
+    "why": "A consumer repository in miniature: it installs the framework packages from GitHub Packages and runs a test with them, proving another team can use them outside this monorepo.",
+    "name": "Examples of using the platform from the outside.",
+    "ifDeleted": "Nothing shows that the published packages work outside the workspace; the CI job that checks it has nothing to run.",
+    "calledBy": "The CI job 'Published packages work outside the monorepo'.",
+    "flow": "The job packs the packages, installs them into examples/package-consumer without the workspace, and runs its test."
+  },
+  "infrastructure/azure-devops": {
+    "why": "The Azure DevOps pipelines that run the suites on the laptop's self-hosted agent: the main run (Windows), the Android emulator and the agents' nightly.",
+    "name": "Named for the CI system that reads it.",
+    "ifDeleted": "Azure DevOps runs nothing: one of the three CI systems the platform proves it runs in goes dark.",
+    "calledBy": "Azure DevOps, on its triggers, with the agent in C:\\azagent.",
+    "flow": "Azure DevOps starts a run on the self-hosted agent; it takes the CI lock (scripts/ci-lock.mjs), installs, runs the suites, publishes Allure and the summaries, then releases the lock."
+  },
+  "infrastructure/docker": {
+    "why": "Everything the local stack needs to run in Docker: the test image, the compose files (the stack and the test runner), Keycloak's realm, the TLS edge, the mTLS certificates, WireMock, Toxiproxy and monitoring settings.",
+    "name": "Named for the tool that runs it: Docker and Docker Compose.",
+    "ifDeleted": "pnpm stack:up has nothing to start: no Postgres, Kafka, Keycloak, order service or edge, so the data, contract and web suites cannot run anywhere.",
+    "calledBy": "pnpm stack:up, pnpm stack:test, the CI jobs that need the stack, Jenkins and Azure DevOps.",
+    "flow": "docker compose -f infrastructure/docker/stack.compose.yml up starts the services in dependency order (health checks), seeds Keycloak's realm and the certificates, and the suites run against the published ports or from the data-tests container."
+  },
+  "infrastructure/jenkins": {
+    "why": "The Jenkins pipelines run on the laptop: the main suites (Windows), the performance suite and the agents' nightly.",
+    "name": "Named for the CI system that reads it.",
+    "ifDeleted": "Jenkins runs nothing: one of the three CI systems goes dark.",
+    "calledBy": "The Jenkins jobs AI-QA-Platform, AI-QA-Platform-performance and AI-QA-Platform-agents-nightly, which read these Jenkinsfiles from main.",
+    "flow": "Jenkins checks out main into a short workspace, takes the CI lock, runs each stage (install, quality, API, UI, data, Android), publishes the reports and releases the lock."
+  },
+  "infrastructure/kubernetes": {
+    "why": "The Helm chart that runs the whole stack and the suites in a kind cluster: the services, Keycloak, monitoring, and the suites as Jobs; plus the scale and chaos settings.",
+    "name": "Named for where it runs.",
+    "ifDeleted": "pnpm k8s:up has no chart, and the Kubernetes workflow, the preview environment per pull request and the scale and chaos checks cannot run.",
+    "calledBy": "pnpm k8s:up and k8s:test (scripts/k8s.mjs), the Kubernetes workflow and the preview job.",
+    "flow": "scripts/k8s.mjs makes a kind cluster, loads the images and installs the chart with the realm file; the suites run as Jobs; the results are collected and the cluster stopped."
+  },
+  "packages/ai-agents": {
+    "why": "The test agents on one small runtime: planner, generator, healing review, triage, flaky hunter, API tester, test data, accessibility, reporter, requirement, execution, bug and release agents, the orchestrator, test case to automation, and their evals.",
+    "name": "Agents that work on tests, built on the platform's AI layer.",
+    "ifDeleted": "aiqa agents, orchestrate and automate stop working, the MCP server loses its agent tools, the nightly agent evals have nothing to measure, and the web app's agent pages go empty.",
+    "calledBy": "The CLI (packages/cli), the MCP server, the web app's chat and automate pages, and the agents-nightly pipelines.",
+    "flow": "A command builds an agent with its tools and budget; the runtime calls the model (through ai-engine) step by step, asks for approval before a write, logs every step to the run log and traces it; evals replay recorded cases and score the answers."
+  },
+  "packages/ai-engine": {
+    "why": "The AI layer the rest of the platform uses: one provider interface over Ollama, hosted models and a fake model for tests, the prompts and the JSON-answer handling.",
+    "name": "The engine that talks to models, so nothing else does.",
+    "ifDeleted": "Self-healing's model strategy, failure analysis and every agent lose their way to a model.",
+    "calledBy": "packages/ai-agents, packages/self-healing-engine and packages/reporting-engine's failure analysis.",
+    "flow": "A caller asks the factory for a provider (the environment picks Ollama, a hosted model or the fake one), sends a task's prompt, and gets back text or JSON checked with zod."
+  },
+  "packages/api-framework": {
+    "why": "The API test framework: one client class per service on Playwright's APIRequestContext, every response checked with zod, and the specs for the public demo APIs (Restful-Booker, GraphQL countries, SOAP).",
+    "name": "The framework for API tests.",
+    "ifDeleted": "pnpm test:api has no specs or clients; the CI 'API specs' job, a required check, fails.",
+    "calledBy": "pnpm test:api and the CI API job.",
+    "flow": "A spec takes a client from the fixtures, calls an operation, the client checks the response's schema and returns typed data, and the spec asserts on it."
+  },
+  "packages/cli": {
+    "why": "aiqa, the platform's command line: generate page objects and specs, read run history, print test data, run the agents, orchestrate, automate a test case, the RAG commands, Jira, notifications, release check and the interview quiz.",
+    "name": "The command-line interface.",
+    "ifDeleted": "Every pnpm aiqa command fails, and the pipelines that call it (nightly agents, notifications, release check) stop.",
+    "calledBy": "People at a terminal (pnpm aiqa ...), the VS Code extension and the CI pipelines.",
+    "flow": "src/index.ts reads the command line, loads the repository's .env, and hands the command to its module in src/commands, which calls the packages that do the work."
+  },
+  "packages/contract-tests": {
+    "why": "Consumer-driven contracts for the order service with Pact (a storefront over HTTP, notifications over Kafka), the bidirectional check against the OpenAPI document, and the OpenAPI, AsyncAPI and proto breaking-change checks.",
+    "name": "Tests of the contracts between the order service and its consumers.",
+    "ifDeleted": "A change to the order service's API could break a consumer unnoticed; can-i-deploy has nothing to decide on.",
+    "calledBy": "pnpm test:contract and the CI 'Contracts' job (with the Pact broker in the stack).",
+    "flow": "Consumer tests write pacts; the provider check replays them against the running service; the broker records them; can-i-deploy answers; the breaking-change check compares the API document with main's."
+  },
+  "packages/dashboard": {
+    "why": "The React components the web app is built from (shell, tables, charts, chat, admin), each with a story that Playwright's component tests render, check with axe and compare visually.",
+    "name": "The dashboard's building blocks.",
+    "ifDeleted": "The web app does not build, and the component tests have nothing to render.",
+    "calledBy": "apps/web imports the components; pnpm test:components runs their stories.",
+    "flow": "A page in apps/web renders a component with data; in tests, Playwright mounts its story in a real browser and checks it."
+  },
+  "packages/data-framework": {
+    "why": "The suites against the order service and its stack: HTTP, OAuth and OIDC, partner credentials, gRPC, GraphQL, Postgres, MongoDB, Kafka, RabbitMQ, faults, observability and environments, with fixtures that check every answer against the OpenAPI document.",
+    "name": "The framework for data and service tests.",
+    "ifDeleted": "pnpm test:data has no specs; the CI data jobs, Jenkins' and Azure's data stages, and the Kubernetes Jobs have nothing to run.",
+    "calledBy": "pnpm test:data, the data-tests container in the stack, the CI data jobs and the Kubernetes suites.",
+    "flow": "The stack project checks the stack is up; each spec gets a service client, a database, a seed and fresh data from the fixtures, calls the service and asserts on what it answered and what it wrote."
+  },
+  "packages/doc-compare": {
+    "why": "Compares a document with its baseline and says what differs, in words: PDF (text, pages as pictures, metadata, fonts, tags), Excel and CSV, Word, e-mail.",
+    "name": "Document comparison.",
+    "ifDeleted": "The export, PDF report and e-mail baseline tests lose their way to say what changed.",
+    "calledBy": "The web app's export and notification e-mail specs, and the data suites' report checks.",
+    "flow": "A spec downloads the real output, hands it and the baseline to compare(), and asserts the list of differences is empty (or what it expects)."
+  },
+  "packages/examples": {
+    "why": "Break-it labs for the learning path: specs with one planted mistake each, a README that names the symptom, and a verified solution.",
+    "name": "Worked examples to learn from by fixing.",
+    "ifDeleted": "The learning path's 'Do' step has nothing to do; the CI 'Lab solutions' job has nothing to check.",
+    "calledBy": "Learners (pnpm lab <n>) and the CI job that runs every solution.",
+    "flow": "run-lab.mjs runs a lab's spec (it fails) or its solution (it passes); CI runs the solutions."
+  },
+  "packages/expect": {
+    "why": "Playwright matchers for this platform's checks: toasts, table rows, downloads, API responses against a schema, accessibility.",
+    "name": "Named for what it extends: Playwright's expect.",
+    "ifDeleted": "Specs that use the custom matchers fail to compile.",
+    "calledBy": "The frameworks' fixtures, which hand specs an expect with these matchers.",
+    "flow": "A fixture file extends expect with the matchers; a spec calls expect(...).toHaveToast() and the matcher polls until it passes or times out."
+  },
+  "packages/integrations": {
+    "why": "One way to reach the trackers and chat tools a team already uses: Jira, Azure Boards, TestRail, Xray, Zephyr, Confluence, the GitHub Wiki, Slack, Teams and e-mail, with a dry run before any write and a replay server for the tests.",
+    "name": "Integrations with other tools.",
+    "ifDeleted": "Bugs cannot be filed in a tracker, results cannot reach a test-management tool, run summaries are not sent, and the knowledge index loses Jira, Confluence and the wiki.",
+    "calledBy": "The CLI (agents bug --file, notify, jira), the CI pipelines' summary steps and the RAG sources.",
+    "flow": "A command builds the tool's client from the settings, plans the request, shows it as a dry run, and sends it only with --send; tests replay recorded answers instead of calling the vendor."
+  },
+  "packages/interview-learning": {
+    "why": "The interview question bank behind pnpm aiqa quiz: each answer points at the code that shows it, by topic of the learning path.",
+    "name": "Learning for interviews.",
+    "ifDeleted": "The learning path's 'Check' step and the quiz command stop working.",
+    "calledBy": "packages/cli (aiqa quiz) and the learning path.",
+    "flow": "The quiz picks questions by topic with a seeded generator, asks one, waits, then shows the answer and the files that hold it."
+  },
+  "packages/langgraph-compare": {
+    "why": "The comparison of the platform's own agent runtime with LangGraph.js on one workflow (a failure to a bug report), scored the same way, behind ADR 0021.",
+    "name": "Named for what it compares against: LangGraph.",
+    "ifDeleted": "The weekly runtime comparison in the agents-nightly pipeline has nothing to run, and the ADR's evidence cannot be reproduced.",
+    "calledBy": "The agents-nightly pipeline (weekly) and pnpm agents:compare.",
+    "flow": "The same cases run through both runtimes; their answers are scored by the same judge and written side by side."
+  },
+  "packages/load-tests": {
+    "why": "k6 load tests of the order service, one script per shape (smoke, load, stress, spike, soak, breakpoint), with thresholds, the latency objectives and the results recorded in the run history.",
+    "name": "Load tests: the tests that put the order service under load, as opposed to the functional suites that send one request at a time.",
+    "ifDeleted": "No load, stress or soak testing; the CI k6 smoke and the performance pipeline have nothing to run.",
+    "calledBy": "pnpm perf:load <profile>, the CI 'Load test' job and the Jenkins performance pipeline.",
+    "flow": "k6 runs a script against the stack's order service at the profile's arrival rate; thresholds decide pass or fail; the summary is recorded and charted."
+  },
+  "packages/mcp-server": {
+    "why": "The platform's MCP server: run history, flaky tests, performance trends, heal audit, test data, triage and every agent as tools an assistant can call; and the settings for Playwright's own MCP server.",
+    "name": "An MCP (Model Context Protocol) server.",
+    "ifDeleted": "Assistants and the VS Code extension lose their tools; the web app's chat has nothing to call.",
+    "calledBy": "AI assistants configured for it, the VS Code extension and the web app's chat.",
+    "flow": "A client connects over stdio, lists the tools, and calls one; the tool reads the platform's data or runs an agent, asking for approval before any write."
+  },
+  "packages/mobile-framework": {
+    "why": "Native Android apps through Appium and WebdriverIO, run by Playwright Test: screen objects, a fake driver for CI without a device, the emulator, cloud grids, performance, network and MASVS checks.",
+    "name": "The framework for mobile tests.",
+    "ifDeleted": "The Android suite and the fake-driver CI job have nothing to run; Jenkins' and Azure's Android stages fail.",
+    "calledBy": "pnpm mobile ..., the Android workflow, the Jenkins and Azure Android stages and the cloud-grid workflow.",
+    "flow": "pnpm mobile doctor checks the SDK and drivers, the emulator starts, Appium starts, and each spec gets a session from the fixtures and drives the app through screen objects."
+  },
+  "packages/payments": {
+    "why": "Cards and payments messages from public standards: ISO 8583 authorisations (build, parse, bitmaps, field checks) and ISO 20022 pain.001 and pacs.008, used by the order service's payment flow and its tests.",
+    "name": "Payments: the messages a card or bank payment is made of, kept apart from the order service that sends them.",
+    "ifDeleted": "The order service's payment messages and the payments specs lose their builder and parser.",
+    "calledBy": "apps/order-service and the payments specs.",
+    "flow": "A caller builds a message from typed fields, the module encodes it (bitmap and fields, or XML) and checks it; a parser does the reverse."
+  },
+  "packages/playwright-framework": {
+    "why": "The UI test framework: page objects, components and flows for the demo sites, fixtures with roles and test data, the specs (smoke, journeys, accessibility, visual, performance, healing), the healing reporter and the quarantine.",
+    "name": "The framework for Playwright UI tests.",
+    "ifDeleted": "pnpm test:ui has no specs; the CI UI shards, smoke in real browsers, visual and performance jobs fail.",
+    "calledBy": "pnpm test:ui, test:smoke and the other UI scripts, and the CI UI jobs.",
+    "flow": "playwright.config.ts sets projects and reporters; a spec takes page objects from src/fixtures, acts as a user, and asserts what the user sees; the reporters write the run history and Allure."
+  },
+  "packages/rag-engine": {
+    "why": "Retrieval over the repository's own knowledge: sources (docs, code, Jira, Confluence, wiki, a library of PDFs and Word files), chunkers, embeddings, a local index and pgvector, hybrid search, reranking and the RAG evals.",
+    "name": "Retrieval-augmented generation.",
+    "ifDeleted": "aiqa rag commands, the agents' retrieval hint, Ask the docs in the web app and the nightly RAG gate stop working.",
+    "calledBy": "packages/cli (rag index, search, ask), the agents with retrieval on, the web app and the agents-nightly pipeline.",
+    "flow": "Sources are loaded and cleaned, chunked by heading, embedded and indexed (only what changed); a query is rewritten, searched (domain records first, then vectors), reranked, and answered with citations."
+  },
+  "packages/reporting-engine": {
+    "why": "Run history, trends and flaky detection for the suites: a Playwright reporter that records every run, the stores (SQLite or JSON), KPIs, failure analysis and the pushes to Prometheus.",
+    "name": "An engine for reporting: it turns every run into history the dashboard, the trends and the release check read.",
+    "ifDeleted": "No run history: the web app's dashboard, the trends, flaky detection, the KPI page and the release check lose their data.",
+    "calledBy": "Every Playwright config (as a reporter), the CLI's history commands and the web app.",
+    "flow": "The HistoryReporter gets each test's result from Playwright, writes the run to the store at the end, and rebuilds the dashboard data; the analyses read the store."
+  },
+  "packages/self-healing-engine": {
+    "why": "Finds an element whose locator broke after a UI change, by strategies in order (test id, role and name, text, attribute, a model last), scores the candidates, and records each heal for review.",
+    "name": "Self-healing for locators.",
+    "ifDeleted": "A changed page fails its tests with no suggestion; the heal audit in the web app goes empty.",
+    "calledBy": "The playwright-framework's healing fixture and reporter, and the healing review agent.",
+    "flow": "A locator fails; the engine tries each strategy on the live page, scores what it finds, uses the best one above the threshold, and stores the decision as a patch to review."
+  },
+  "packages/shared": {
+    "why": "What every package needs and nothing more: environment loading, the logger with redaction, correlation ids, errors, tags, the demo targets, the quarantine list and the cloud-grid adapter.",
+    "name": "Shared by everything; it imports nothing of the platform's own.",
+    "ifDeleted": "Almost every package fails to build: it is the bottom of the dependency graph.",
+    "calledBy": "Every other package.",
+    "flow": "A package imports loadEnv, the logger or a helper; nothing here runs on its own."
+  },
+  "packages/templates": {
+    "why": "Starter projects for aiqa new project and aiqa init: a UI suite, an API suite or both, on this platform's patterns, checked by generating them in CI and running their own tests.",
+    "name": "Templates: the starting files of a new project, filled in by the CLI with the answers given.",
+    "ifDeleted": "aiqa new project and the init wizard have nothing to generate; the CI 'Generated project' jobs fail.",
+    "calledBy": "packages/cli (new project, init) and the CI jobs that generate and test each template.",
+    "flow": "The CLI renders a template with the answers given, writes the files, and the generated project installs and runs its own smoke tests."
+  },
+  "packages/test-data-engine": {
+    "why": "E-commerce test data that is random, valid and reproducible: zod schemas for customers, products and orders, builders, and a seed that replays a failure.",
+    "name": "An engine for test data: one place that makes valid, repeatable data for every suite.",
+    "ifDeleted": "Specs lose their builders and seeds; aiqa data prints nothing.",
+    "calledBy": "The frameworks' fixtures and the CLI.",
+    "flow": "A fixture takes the test's seed, a builder makes valid data from it, and the same seed makes the same data again (AIQA_SEED)."
+  },
+  "packages/ux": {
+    "why": "UX checks for any page: responsive layout, touch targets, overlaps, clipped text, contrast in both themes, keyboard, reflow and zoom, text spacing, pseudo-locale and right-to-left, reduced motion and layout-shift budgets.",
+    "name": "User experience checks.",
+    "ifDeleted": "The UX specs and the UX scorecard have nothing to run.",
+    "calledBy": "The web app's and the UI framework's UX specs.",
+    "flow": "A spec opens a page and calls a check; the check measures the page in the browser and returns its findings, which the spec compares with the known list."
+  },
+  "scripts": {
+    "why": "The repository's own tooling, one script a job: the CI lock, the stack and Kubernetes helpers, the scale and chaos checks, reports, samples, the release, the case study, ai-kit sync, licence and snapshot checks, and the learning track's guide and chapter lint.",
+    "name": "Scripts: commands that are not part of any package's API.",
+    "ifDeleted": "Many pnpm scripts in package.json point at nothing; CI steps and the laptop pipelines that call them fail.",
+    "calledBy": "The pnpm scripts in package.json and the CI pipelines.",
+    "flow": "A pnpm script runs a script with node; it reads the repository or the stack, does its one job, and exits 0 or 1 with a message saying what to do."
+  }
+}

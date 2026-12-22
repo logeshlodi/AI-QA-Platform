@@ -43,3 +43,6 @@ memories/requirements/
 apps/vscode-extension/out/
 apps/vscode-extension/dist/
 apps/vscode-extension/.vscode-test/
+
+# The folder and file guide, generated at docs build (pnpm learning:guide).
+docs/learning/repo-guide/
