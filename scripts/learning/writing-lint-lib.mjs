@@ -22,9 +22,9 @@ export function slugOf(heading) {
 export function parseGlossary(markdown) {
   const entries = [];
   for (const line of markdown.split('\n')) {
-    const heading = /^### (.+?)\s*$/.exec(line);
-    if (heading) {
-      entries.push({ term: heading[1], slug: slugOf(heading[1]), forms: [heading[1]] });
+    if (line.startsWith('### ')) {
+      const term = line.slice(4).trim();
+      entries.push({ term, slug: slugOf(term), forms: [term] });
       continue;
     }
     const also = /^_Also: (.+)_\s*$/.exec(line);
@@ -61,7 +61,9 @@ export function proseLines(markdown) {
       commented = !line.includes('-->');
       return;
     }
-    if (/^#{1,6}\s/.test(line) || /^\s*\|?\s*-{3,}/.test(line) || /^Chapter-template:/.test(line)) return;
+    // Headings, table separator rows (| --- |) and the template marker are not prose.
+    const separator = /^[\s|:-]+$/.test(line) && line.includes('---');
+    if (/^#{1,6} /.test(line) || separator || line.startsWith('Chapter-template:')) return;
     out.push({ text: line, line: index + 1 });
   });
   return out;
@@ -70,7 +72,8 @@ export function proseLines(markdown) {
 /** A line cut into plain text, inline code, and links (with their text and target). */
 export function segmentsOf(line) {
   const segments = [];
-  const pattern = /(`[^`]*`)|\[([^\]]*)\]\(([^)\s]*)\)/g;
+  // Inline code, or a link: [text](target). Each part stops at its own closing mark, so it cannot backtrack.
+  const pattern = /(`[^`\n]*`)|\[([^\]\n]*)\]\(([^)\s]*)\)/g;
   let at = 0;
   for (const match of line.matchAll(pattern)) {
     if (match.index > at) segments.push({ kind: 'text', text: line.slice(at, match.index) });
@@ -82,7 +85,7 @@ export function segmentsOf(line) {
   return segments;
 }
 
-const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
 /** All matches of every glossary form in a piece of text, longest first where two overlap. */
 function glossaryMatches(text, glossary) {
@@ -91,7 +94,7 @@ function glossaryMatches(text, glossary) {
     for (const form of entry.forms) {
       // An all-capital form (CI, PR) must match its case; a word matches in any case.
       const flags = /^[A-Z0-9/]+s?$/.test(form) ? 'g' : 'gi';
-      const pattern = new RegExp(`(?<![\\w-])${escape(form)}(?![\\w-])`, flags);
+      const pattern = new RegExp(String.raw`(?<![\w-])${escape(form)}(?![\w-])`, flags);
       for (const m of text.matchAll(pattern))
         found.push({ entry, start: m.index, end: m.index + m[0].length, text: m[0] });
     }
@@ -146,75 +149,97 @@ export function sentencesOf(text) {
 /** A word is counted when it has a letter or a digit in it. */
 const wordCount = (sentence) => sentence.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 
-/** Problems in one chapter. `glossaryHref` is the relative path from the chapter to glossary.md. */
-export function lintWriting(file, markdown, glossary, glossaryHref) {
-  const problems = [];
-  const report = (line, what, rule, consequence, fix) =>
-    problems.push(`${file}:${line} — ${what} breaks "${rule}": ${consequence}. ${fix}.`);
-  const lines = proseLines(markdown);
-
+/** Sentences over the limit, as [line, words, sentence]. */
+function longSentences(lines) {
+  const found = [];
   for (const unit of units(lines))
     for (const sentence of sentencesOf(unit.text)) {
       const words = wordCount(sentence);
-      if (words > MAX_SENTENCE_WORDS)
-        report(
-          unit.line,
-          `a ${words}-word sentence ("${sentence.slice(0, 60)}…")`,
-          'short sentences',
-          `a beginner loses the thread past ${MAX_SENTENCE_WORDS} words`,
-          'Split it in two',
-        );
+      if (words > MAX_SENTENCE_WORDS) found.push({ line: unit.line, words, sentence });
     }
+  return found;
+}
 
+/** The first use of each glossary term that is not a link to its entry. */
+function unlinkedTerms(lines, glossary, glossaryHref) {
+  const found = [];
   const seen = new Set();
-  for (const { text, line } of lines) {
+  for (const { text, line } of lines)
     for (const segment of segmentsOf(text)) {
       // A link to another page names that page ("Writing a test case"): not a use of the word.
-      if (segment.kind === 'code' || (segment.kind === 'link' && !segment.url.includes('glossary.md')))
-        continue;
+      const otherLink = segment.kind === 'link' && !segment.url.includes('glossary.md');
+      if (segment.kind === 'code' || otherLink) continue;
       for (const m of glossaryMatches(segment.text, glossary)) {
         if (seen.has(m.entry.slug)) continue;
         seen.add(m.entry.slug);
-        const linkedHere = segment.kind === 'link' && segment.url === `${glossaryHref}#${m.entry.slug}`;
-        if (!linkedHere)
-          report(
-            line,
-            `"${m.text}" (first use)`,
-            'terms linked to the glossary at first use',
-            'a reader who does not know the word has nowhere to look it up',
-            `Link it: [${m.text}](${glossaryHref}#${m.entry.slug}), or run pnpm learning:writing --fix`,
-          );
+        const href = `${glossaryHref}#${m.entry.slug}`;
+        if (!(segment.kind === 'link' && segment.url === href)) found.push({ line, text: m.text, href });
       }
     }
-  }
+  return found;
+}
 
+/** Whether an abbreviation is written out where it is first used: "SUT (system …)" or "… (SUT)". */
+function writtenOut(before, after) {
+  return /^\s*\(\s*\p{L}/u.test(after) || (/\(\s*$/.test(before) && /^\s*\)/.test(after));
+}
+
+/** The first use of each abbreviation that is neither written out nor in the glossary. */
+function unexplainedAbbreviations(lines, glossary) {
+  const found = [];
   const known = new Set(glossary.flatMap((entry) => entry.forms));
-  const explained = new Set();
+  const checked = new Set();
   for (const { text, line } of lines) {
     const plain = segmentsOf(text)
-      .filter((s) => s.kind !== 'code' && !(s.kind === 'link' && /^[./`]|https?:/.test(s.text)))
+      .filter((s) => s.kind !== 'code' && !(s.kind === 'link' && /^(?:[./`]|https?:)/.test(s.text)))
       .map((s) => s.text)
       .join(' ');
     for (const m of plain.matchAll(/(?<![\w.-])([A-Z][A-Z0-9]{1,6})s?(?![\w-])/g)) {
       const abbreviation = m[1];
-      if (explained.has(abbreviation) || NOT_ABBREVIATIONS.has(abbreviation) || known.has(abbreviation))
+      if (checked.has(abbreviation) || NOT_ABBREVIATIONS.has(abbreviation) || known.has(abbreviation))
         continue;
-      explained.add(abbreviation);
-      const after = plain.slice(m.index + m[0].length);
-      const before = plain.slice(0, m.index);
-      const expandedAfter = /^\s*\(\s*\p{L}/u.test(after);
-      const expandedBefore = /\(\s*$/.test(before) && /^\s*\)/.test(after);
-      if (!expandedAfter && !expandedBefore)
-        report(
-          line,
-          `"${abbreviation}" (first use)`,
-          'no unexplained abbreviation',
-          'a beginner cannot guess what the letters stand for',
-          `Write it out at first use, "${abbreviation} (…)" or "… (${abbreviation})", or add it to the glossary`,
-        );
+      checked.add(abbreviation);
+      if (!writtenOut(plain.slice(0, m.index), plain.slice(m.index + m[0].length)))
+        found.push({ line, abbreviation });
     }
   }
-  return problems;
+  return found;
+}
+
+/** Problems in one chapter. `glossaryHref` is the relative path from the chapter to glossary.md. */
+export function lintWriting(file, markdown, glossary, glossaryHref) {
+  const lines = proseLines(markdown);
+  const problem = (line, what, rule, consequence, fix) =>
+    `${file}:${line} — ${what} breaks "${rule}": ${consequence}. ${fix}.`;
+  return [
+    ...longSentences(lines).map((s) =>
+      problem(
+        s.line,
+        `a ${s.words}-word sentence ("${s.sentence.slice(0, 60)}…")`,
+        'short sentences',
+        `a beginner loses the thread past ${MAX_SENTENCE_WORDS} words`,
+        'Split it in two',
+      ),
+    ),
+    ...unlinkedTerms(lines, glossary, glossaryHref).map((t) =>
+      problem(
+        t.line,
+        `"${t.text}" (first use)`,
+        'terms linked to the glossary at first use',
+        'a reader who does not know the word has nowhere to look it up',
+        `Link it: [${t.text}](${t.href}), or run pnpm learning:writing --fix`,
+      ),
+    ),
+    ...unexplainedAbbreviations(lines, glossary).map((a) =>
+      problem(
+        a.line,
+        `"${a.abbreviation}" (first use)`,
+        'no unexplained abbreviation',
+        'a beginner cannot guess what the letters stand for',
+        `Write it out at first use, "${a.abbreviation} (…)" or "… (${a.abbreviation})", or add it to the glossary`,
+      ),
+    ),
+  ];
 }
 
 /** The chapter with the first use of each glossary term linked, where it is in plain text. */
