@@ -1,3 +1,5 @@
+// The package's public entry: the Android SDK helpers, Appium server, apps, capabilities, fixtures
+// and screens.
 export * from './android-sdk';
 export * from './appium-server';
 export * from './apps';

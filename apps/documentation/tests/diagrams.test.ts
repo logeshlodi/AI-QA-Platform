@@ -1,3 +1,4 @@
+// Checks that every Mermaid diagram in docs/ parses.
 import fs from 'node:fs';
 import path from 'node:path';
 import mermaid from 'mermaid';

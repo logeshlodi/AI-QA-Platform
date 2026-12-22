@@ -1,3 +1,5 @@
+// A spec written by the generator agent and reviewed: sorting products by price and adding one to
+// the cart, through the page objects.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo' });

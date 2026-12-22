@@ -1,3 +1,4 @@
+// Exports the runs list as a CSV or Excel download, with the query parameters checked by zod.
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { runsOfProduct } from '@aiqa/reporting-engine';

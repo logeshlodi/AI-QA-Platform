@@ -1,3 +1,5 @@
+// A GraphQL client on Playwright's request context, so its calls show in traces like any other
+// request.
 import type { APIRequestContext } from '@playwright/test';
 
 export interface GraphQlResult<T> {

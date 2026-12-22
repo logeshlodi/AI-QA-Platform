@@ -1,3 +1,5 @@
+// Runs the triage eval: the labelled failures through triage, scored for accuracy, with or without
+// the rules.
 import { runEval, type EvalReport } from '../eval';
 import type { RunLog } from '../log';
 import type { ModelChoice } from '../model';

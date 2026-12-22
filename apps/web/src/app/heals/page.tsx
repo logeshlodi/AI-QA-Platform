@@ -1,3 +1,4 @@
+// The heal audit page: every locator the self-healing engine replaced or refused to replace.
 import type { Metadata } from 'next';
 import { HealTable } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';

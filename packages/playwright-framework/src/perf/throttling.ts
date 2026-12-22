@@ -1,3 +1,5 @@
+// Network throttling through the Chrome DevTools Protocol: slow networks such as 3G, for testing a
+// page under poor conditions.
 import type { CDPSession, Page } from '@playwright/test';
 
 export interface NetworkConditions {

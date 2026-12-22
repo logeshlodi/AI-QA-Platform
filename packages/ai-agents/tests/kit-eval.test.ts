@@ -1,3 +1,5 @@
+// Unit tests for the AI kit eval: every skill's and prompt's sample answer fits its schema and
+// passes its eval.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

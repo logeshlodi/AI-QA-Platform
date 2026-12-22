@@ -1,3 +1,4 @@
+// aiqa quarantine: prints the tests in quarantine and how close each is to being released.
 import type { QuarantineReview } from '@aiqa/ai-agents';
 import type { QuarantinedTest } from '@aiqa/shared';
 

@@ -1,3 +1,5 @@
+// The package's public entry: fixtures, paths, demo users, the healer, the checks and the page
+// objects other packages import.
 export * from './fixtures';
 export * from './paths';
 export * from './data/users';

@@ -1,3 +1,4 @@
+// The flaky tests page: tests that passed only on a retry, or went green, red, green across runs.
 import type { Metadata } from 'next';
 import { FlakyTable } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';

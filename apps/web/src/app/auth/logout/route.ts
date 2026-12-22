@@ -1,3 +1,4 @@
+// Signs out of the app and then Keycloak, only when the person asked for it.
 import * as client from 'openid-client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { config } from '@/lib/config';

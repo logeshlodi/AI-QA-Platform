@@ -1,3 +1,5 @@
+// Mouse and keyboard: hover revealing hidden content, key presses reaching the focused element, and
+// picking from a dropdown.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

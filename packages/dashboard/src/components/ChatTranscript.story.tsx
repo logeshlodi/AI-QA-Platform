@@ -1,3 +1,5 @@
+// Stories for the chat: answered, streaming and stopped answers, changes waiting for approval, and
+// the composer.
 import { useState } from 'react';
 import type { ChatItem } from '../types';
 import { ChatComposer } from './ChatComposer';

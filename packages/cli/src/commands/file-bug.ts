@@ -1,3 +1,5 @@
+// aiqa agents file-bug: files the bug agent's report as an issue in a tracker and records the issue
+// beside the report.
 import { BUG_SEVERITIES, maskPii, type BugReport, type BugSeverity } from '@aiqa/ai-agents';
 import {
   AzureBoardsTracker,

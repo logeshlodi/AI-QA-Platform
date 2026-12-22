@@ -1,3 +1,5 @@
+// The adapter between Playwright and the self-healing engine: finds a broken locator's element
+// again and, by heal mode, fails with a fix or carries on.
 import type { Locator, Page, TestInfo } from '@playwright/test';
 import { formatHealReport, type HealingEngine, type HealRepository } from '@aiqa/self-healing-engine';
 import type { HealMode } from '@aiqa/shared';

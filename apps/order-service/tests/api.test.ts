@@ -1,3 +1,5 @@
+// Unit tests for the OpenAPI document, the amounts the database can hold, auth, and the published
+// events.
 import { Validator } from '@seriousme/openapi-schema-validator';
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';

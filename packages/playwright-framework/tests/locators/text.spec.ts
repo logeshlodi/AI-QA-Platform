@@ -1,3 +1,5 @@
+// getByText: whitespace and non-breaking spaces that defeat XPath, and exact or regex matches that
+// narrow a substring match.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

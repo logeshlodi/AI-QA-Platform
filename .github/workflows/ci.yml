@@ -1,3 +1,5 @@
+# The main pipeline on every push to main, every pull request and nightly: quality checks, then
+# every suite (UI, API, data, contracts, mobile, web app, load and more) and the reports.
 name: CI
 on:
   push: { branches: [main] }

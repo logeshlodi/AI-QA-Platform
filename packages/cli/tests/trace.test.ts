@@ -1,3 +1,4 @@
+// Unit tests for aiqa trace: uncovered requirements are marked and coverage is counted.
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { formatTrace, trace } from '../src/commands/trace';

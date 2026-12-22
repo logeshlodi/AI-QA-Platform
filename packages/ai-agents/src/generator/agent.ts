@@ -1,3 +1,5 @@
+// The generator agent: writes one Playwright spec for a planned scenario or test case, then repairs
+// and checks it.
 import { z } from 'zod';
 import type { RunLog, ToolCallRecord } from '../log';
 import type { Ungrounded } from '../grounding';

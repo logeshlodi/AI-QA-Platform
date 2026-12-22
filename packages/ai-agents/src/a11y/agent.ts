@@ -1,3 +1,5 @@
+// The accessibility agent: ranks axe-core findings as fix now, fix soon or later, by rules first
+// and a model for the rest.
 import { z } from 'zod';
 import { askModel, type AgentCallOptions } from '../agent-call';
 import { promptRef } from '../prompt-versions';

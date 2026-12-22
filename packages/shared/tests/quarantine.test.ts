@@ -1,3 +1,4 @@
+// Unit tests for quarantine.json and matching tests against it.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

@@ -1,3 +1,5 @@
+// The login form at phone, tablet and desktop widths, and the page's navigation timing held to a
+// budget.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo' });

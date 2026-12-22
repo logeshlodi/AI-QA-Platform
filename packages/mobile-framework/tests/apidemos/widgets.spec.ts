@@ -1,3 +1,5 @@
+// Native Android widgets in ApiDemos: check boxes, radio buttons, toggles, a spinner and text
+// fields.
 import { expect, test } from '../../src/fixtures';
 import { ACTIVITY, ControlsScreen } from '../../src/screens/apidemos';
 

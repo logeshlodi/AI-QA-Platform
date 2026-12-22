@@ -1,3 +1,4 @@
+// Slack notifications: the run's message posted to an incoming webhook as Block Kit sections.
 import { z } from 'zod';
 import { IntegrationClient, type ClientOptions, type Outcome } from '../http';
 import type { ServiceSettings } from '../settings';

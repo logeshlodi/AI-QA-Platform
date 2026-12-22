@@ -1,3 +1,5 @@
+// Healing strategies, one small class for each way of finding a lost element: test id, role and
+// name, text, attributes, a model.
 import { pickElement, type LlmProvider } from '@aiqa/ai-engine';
 import { textSimilarity } from './similarity';
 import type { ElementDescriptor, Fingerprint } from './types';

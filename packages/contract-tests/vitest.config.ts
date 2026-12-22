@@ -1,3 +1,5 @@
+// Vitest configuration for the contract tests: the order service's modules resolved to their
+// source.
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 

@@ -1,3 +1,4 @@
+// A live event stream of one orchestrated workflow run: one event each time a step finishes.
 import { config } from '@/lib/config';
 import { progressStream, SSE_HEADERS, streamViewer } from '@/lib/live';
 import { workflowProgress } from '@/lib/workflows';

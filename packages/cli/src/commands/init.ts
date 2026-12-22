@@ -1,3 +1,5 @@
+// aiqa init: scaffolds a new test project from answers or flags, so a pipeline can run it without a
+// terminal.
 import {
   CI_SYSTEMS,
   DEFAULT_API_URL,

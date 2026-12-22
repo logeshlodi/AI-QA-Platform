@@ -1,3 +1,4 @@
+// Unit tests for the fast judge and how its timing is reported.
 import { describe, expect, it } from 'vitest';
 import {
   formatJudgeTiming,

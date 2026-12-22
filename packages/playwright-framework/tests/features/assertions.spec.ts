@@ -1,3 +1,5 @@
+// Assertions: web-first waiting, expect.poll, toPass, soft assertions and a custom matcher with a
+// readable failure message.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

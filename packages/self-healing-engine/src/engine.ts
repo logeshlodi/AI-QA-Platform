@@ -1,3 +1,5 @@
+// The healing engine: scores candidate elements against a lost element's fingerprint and picks the
+// best one.
 import { scoreElement } from './scoring';
 import { defaultStrategies, type HealingStrategy } from './strategies';
 import { suggestLocator } from './suggestion';

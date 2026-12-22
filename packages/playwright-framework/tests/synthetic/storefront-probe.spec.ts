@@ -1,3 +1,5 @@
+// Synthetic monitoring: a shopper's short journey run on a schedule against the live site, with a
+// time budget per step.
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '../../src/fixtures';
 

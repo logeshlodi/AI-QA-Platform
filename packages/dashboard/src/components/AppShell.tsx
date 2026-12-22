@@ -1,3 +1,5 @@
+// AppShell: the frame around every page, with the skip link, navigation, current page and the
+// signed-in user.
 import type { ReactNode } from 'react';
 import type { NavItem } from '../types';
 

@@ -1,3 +1,4 @@
+// Test helpers that build element fingerprints for the healing engine's tests.
 import type { ElementDescriptor, Fingerprint } from '../src';
 
 export const element = (over: Partial<ElementDescriptor> = {}): ElementDescriptor => ({

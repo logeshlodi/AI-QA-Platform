@@ -1,3 +1,4 @@
+// Unit tests for check-snapshots.mjs: the snapshot lint and the snapshots changed on a branch.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

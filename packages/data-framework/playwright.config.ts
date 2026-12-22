@@ -1,3 +1,5 @@
+// Playwright configuration for the data suites: no browser, Playwright's runner pointed at
+// databases and brokers.
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig } from '@playwright/test';
 import { loadEnv } from '@aiqa/shared';

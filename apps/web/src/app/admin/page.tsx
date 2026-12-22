@@ -1,3 +1,5 @@
+// The admin area: chat settings, change requests waiting for approval, and quarantined tests an
+// admin can release.
 import type { Metadata } from 'next';
 import { chooseModel } from '@aiqa/ai-agents';
 import { formatTime } from '@aiqa/dashboard';

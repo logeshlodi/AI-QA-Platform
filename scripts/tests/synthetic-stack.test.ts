@@ -1,3 +1,4 @@
+// Unit tests for synthetic-stack.mjs, the scheduled probe of our own stack.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { metricsText, runSteps } from '../synthetic-stack.mjs';

@@ -1,3 +1,5 @@
+// The planner agent: turns a page's accessibility tree into a test plan in Markdown, and reads a
+// plan back.
 import { z } from 'zod';
 import type { RunLog, ToolCallRecord } from '../log';
 import type { Ungrounded } from '../grounding';

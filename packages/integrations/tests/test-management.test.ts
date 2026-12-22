@@ -1,3 +1,4 @@
+// Unit tests for turning a Playwright report into results for a test management tool.
 import { describe, expect, it } from 'vitest';
 import { checkedTestManagement, resultsFromPlaywright, type TestManagementAdapter } from '../src';
 

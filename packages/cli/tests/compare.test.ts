@@ -1,3 +1,4 @@
+// Unit tests for scoring a test plan against the page: a plan that invents elements fails.
 import { describe, expect, it } from 'vitest';
 import { assertionsChanged, HEAL_TASK, scoreHeal, scorePlan } from '../src/commands/compare';
 

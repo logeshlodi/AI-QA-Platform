@@ -1,3 +1,4 @@
+// Unit tests for the PDF report's input: every run or one suite, and the report's title.
 import { describe, expect, it } from 'vitest';
 import { renderDashboard, reportInput } from '../src';
 import { run } from './helpers';

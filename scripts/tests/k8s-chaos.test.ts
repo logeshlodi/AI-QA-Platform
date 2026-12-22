@@ -1,3 +1,5 @@
+// Unit tests for k8s-chaos.mjs: faults in the Kubernetes stack, and the steady state held through
+// them.
 import { describe, expect, it } from 'vitest';
 import {
   EXPERIMENTS,

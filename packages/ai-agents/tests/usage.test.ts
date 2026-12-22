@@ -1,3 +1,4 @@
+// Unit tests for token usage, the cost of a run on each model, and how costs are printed.
 import { describe, expect, it } from 'vitest';
 import { costOnEachModel, formatCost, PRICE_LIST, tokenUsage, type UsageRecord } from '../src';
 

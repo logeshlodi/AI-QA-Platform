@@ -1,7 +1,7 @@
-name: Docs site
 # Builds apps/documentation from docs/ and publishes it to GitHub Pages
 # (https://logeshlodi.github.io/AI-QA-Platform/). Pages must be switched on once in the repository's
 # settings with "GitHub Actions" as the source.
+name: Docs site
 on:
   push:
     branches: [main]

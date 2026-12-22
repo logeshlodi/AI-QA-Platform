@@ -1,3 +1,4 @@
+// Unit tests for review --staged: only staged files, read as the next commit will record them.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

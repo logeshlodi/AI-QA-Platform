@@ -1,3 +1,5 @@
+// Next.js configuration for the web app: compiles the workspace packages it imports, sets the base
+// path and output mode, and adds the security headers.
 import path from 'node:path';
 import type { NextConfig } from 'next';
 

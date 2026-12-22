@@ -1,3 +1,4 @@
+// StatTile: one figure with its label and an optional hint, for the rows of tiles on the overview.
 export function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="aiqa-stat">

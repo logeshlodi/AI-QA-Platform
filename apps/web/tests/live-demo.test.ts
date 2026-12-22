@@ -1,3 +1,5 @@
+// Unit tests for the static live demo build: scripts taken out, a banner added, forms disabled and
+// links rewritten.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {

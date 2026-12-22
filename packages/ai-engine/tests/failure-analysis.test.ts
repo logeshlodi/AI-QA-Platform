@@ -1,3 +1,4 @@
+// Unit tests for failure analysis, by rules and with a model.
 import { describe, expect, it } from 'vitest';
 import { analyzeFailure, classifyByRules, FakeProvider } from '../src';
 

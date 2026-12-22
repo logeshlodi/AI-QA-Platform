@@ -1,3 +1,5 @@
+// Browser state: a session cookie that clearing signs the user out, and local storage that survives
+// a reload.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

@@ -1,3 +1,4 @@
+// Unit tests for stack.mjs: which services to explain when the local stack does not come up.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { notHealthy } from '../stack.mjs';

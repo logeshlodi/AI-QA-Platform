@@ -1,3 +1,4 @@
+// Component tests for the chat transcript and composer, mounted from their stories.
 import { expect, test } from '@playwright/test';
 import type { Composer } from '../../src/components/ChatTranscript.story';
 

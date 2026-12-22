@@ -1,3 +1,5 @@
+// RabbitMQ tests: the order notifications the service sends, and the delivery guarantees a consumer
+// relies on.
 import { anOrder, type Order } from '@aiqa/test-data-engine';
 import { expect, freshProducts, test } from '../../src/fixtures';
 import { NOTIFICATIONS } from '../../src/rabbit';

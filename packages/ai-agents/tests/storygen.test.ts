@@ -1,3 +1,5 @@
+// Unit tests for the story generator, which writes a bug as a scenario the story parser can read
+// back.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

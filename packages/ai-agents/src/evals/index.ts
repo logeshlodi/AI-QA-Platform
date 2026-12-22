@@ -1,3 +1,5 @@
+// The list of agent evals: each agent's labelled cases, how its answer is scored, and what it needs
+// to run.
 import { rankA11yFindings } from '../a11y/agent';
 import { planApiTests } from '../api/agent';
 import { reportBug } from '../bug/agent';

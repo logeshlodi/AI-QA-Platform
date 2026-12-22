@@ -1,3 +1,4 @@
+// aiqa trace: maps requirements to the specs that cover them and marks the ones nothing covers.
 import fs from 'node:fs';
 import path from 'node:path';
 import { traceability, type TaggedSource } from '@aiqa/shared';

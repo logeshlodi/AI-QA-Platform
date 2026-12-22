@@ -1,3 +1,4 @@
+// Finding screens in a long native list with UiScrollable.
 import { expect, test } from '../../src/fixtures';
 import { ACTIVITY } from '../../src/screens/apidemos';
 

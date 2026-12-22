@@ -1,3 +1,4 @@
+// MongoDB tests: the order audit trail the service writes.
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { expect, test } from '../../src/fixtures';

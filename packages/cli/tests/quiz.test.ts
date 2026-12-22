@@ -1,3 +1,4 @@
+// Unit tests for aiqa quiz: asking, revealing the outline and scoring the marks the learner gives.
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
 import { formatList, runQuiz } from '../src';

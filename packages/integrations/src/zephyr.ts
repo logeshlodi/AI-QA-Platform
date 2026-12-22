@@ -1,3 +1,4 @@
+// The Zephyr adapter: reads test cases and records a run's results through Zephyr's API.
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { htmlToText } from './html';

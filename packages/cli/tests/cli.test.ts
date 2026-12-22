@@ -1,3 +1,5 @@
+// Unit tests for the CLI helpers: page objects from a snapshot, writing files, history, flaky, perf
+// and test data.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

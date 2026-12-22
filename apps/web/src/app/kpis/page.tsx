@@ -1,3 +1,5 @@
+// The KPIs page: pass rate by pipeline, run time by suite, why tests fail, flaky tests and the UX
+// scorecard, over thirty days.
 import type { Metadata } from 'next';
 import { EmptyState, formatDuration, formatTime, StatTile, TrendChart } from '@aiqa/dashboard';
 import { computeKpis, readUxScorecard } from '@aiqa/reporting-engine';

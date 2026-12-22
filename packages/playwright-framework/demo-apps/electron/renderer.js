@@ -1,3 +1,5 @@
+// The demo Electron app's window script: lists, adds and clears notes through the preload bridge,
+// so the desktop specs have a real app to drive.
 const list = document.getElementById('notes');
 const error = document.getElementById('error');
 

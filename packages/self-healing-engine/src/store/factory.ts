@@ -1,3 +1,4 @@
+// Chooses the heal store: SQLite when this Node version has it built in, JSON files otherwise.
 import path from 'node:path';
 import { JsonHealRepository } from './json';
 import type { HealRepository } from './repository';

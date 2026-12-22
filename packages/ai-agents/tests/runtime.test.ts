@@ -1,3 +1,4 @@
+// Unit tests for runAgent, chooseModel and the JSONL run log.
 import fs from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';

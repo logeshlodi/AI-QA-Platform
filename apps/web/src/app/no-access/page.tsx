@@ -1,3 +1,5 @@
+// Shown to a signed-in person whose role does not allow the area they opened, saying which role it
+// needs.
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { currentSession } from '@/lib/auth';

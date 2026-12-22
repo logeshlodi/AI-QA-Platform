@@ -1,3 +1,5 @@
+// UX checks on every page of the web app: widths, themes, keyboard, zoom, text spacing, translation
+// and right to left.
 import { expect, test } from '@playwright/test';
 import { requirement } from '@aiqa/shared';
 import {

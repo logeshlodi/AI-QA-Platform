@@ -1,3 +1,4 @@
+// Unit tests for the agent usage view: tokens per night and the price on each model.
 import { describe, expect, it } from 'vitest';
 import { agentUsageView } from '../src/lib/agent-usage';
 

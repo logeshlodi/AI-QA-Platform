@@ -1,3 +1,4 @@
+// Deep links on Android: a wdio:// link opens the screen it names without going through Home.
 import { expect, test } from '../../src/fixtures';
 
 test.describe('Deep links', { tag: ['@mobile', '@android', '@regression', '@team-mobile'] }, () => {

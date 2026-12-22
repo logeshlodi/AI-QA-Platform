@@ -1,3 +1,5 @@
+// The triage agent: decides why a test failed (product, test, flaky or environment) and suggests
+// the next step.
 import { z } from 'zod';
 import type { RunLog } from '../log';
 import { recallTriage, type DecisionStore, type TriageDecision } from '../memory';

@@ -1,3 +1,4 @@
+// Unit tests for reading each integration's settings from the environment.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { describe, expect, it } from 'vitest';
 import { allowedHosts, integrationSettings } from '../src';

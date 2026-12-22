@@ -1,3 +1,5 @@
+// The data fixtures: database and broker clients, the service's OpenAPI document, fresh products
+// and webhook deliveries.
 import { test as base, expect, type APIRequestContext } from '@playwright/test';
 import { aProduct, type Product } from '@aiqa/test-data-engine';
 import { correlated, testCorrelation, type Correlation, type ApiCallLog } from '@aiqa/shared';

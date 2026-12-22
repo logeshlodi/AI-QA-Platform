@@ -1,3 +1,5 @@
+// Unit tests for the traffic recorder, run for real against a local site over HTTP and a CONNECT
+// tunnel.
 import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';

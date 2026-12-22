@@ -1,3 +1,5 @@
+// ChatComposer: the box a question is typed in, whose Send button becomes Stop while an answer
+// streams.
 'use client';
 import { useState } from 'react';
 

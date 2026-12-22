@@ -1,3 +1,5 @@
+// The frame every page shares: the navigation list, the signed-in header, the page heading and the
+// suite picker.
 import { AppShell, type NavItem } from '@aiqa/dashboard';
 import type { ReactNode } from 'react';
 import { requireAdmin, requireViewer } from '@/lib/auth';

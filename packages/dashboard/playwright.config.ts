@@ -1,3 +1,5 @@
+// Playwright configuration for the dashboard's component tests, which mount stories from the
+// gallery Vite serves.
 import { defineConfig, devices } from '@playwright/test';
 
 const GALLERY = 'http://localhost:3100/playwright/gallery/index.html';

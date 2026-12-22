@@ -1,3 +1,4 @@
+// Unit tests for PartitionWorkers, which handle Kafka messages in order within each partition.
 import { describe, expect, it } from 'vitest';
 import { PartitionWorkers } from '../src/partitions';
 

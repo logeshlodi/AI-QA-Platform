@@ -1,3 +1,5 @@
+// Unit tests for feature flags: stable variants per person, weighted splits and rollouts, targets,
+// and invalid flag files.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

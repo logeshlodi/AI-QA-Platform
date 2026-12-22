@@ -1,3 +1,5 @@
+// Chooses the model an agent uses (a local Ollama model, a hosted provider or none) from the
+// environment.
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import type { Env } from '@aiqa/shared';
 import type { LanguageModel } from 'ai';

@@ -1,3 +1,5 @@
+// The Jira tracker: reads stories and their acceptance criteria and files bugs through the Jira
+// Cloud REST API.
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { adfToText, textToAdf } from './adf';

@@ -1,3 +1,4 @@
+// Unit tests for aiqa release check: go when every gate passed, no-go on a red gate.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

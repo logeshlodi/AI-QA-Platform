@@ -1,3 +1,5 @@
+// The aiqa MCP server: read-only tools over runs, failures, flaky tests and heals, with injected
+// data for tests.
 import {
   buildTriageContexts,
   huntFlaky,

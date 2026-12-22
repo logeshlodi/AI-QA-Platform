@@ -1,3 +1,4 @@
+// Unit tests for converting Atlassian Document Format to plain text and back.
 import { describe, expect, it } from 'vitest';
 import { adfToText, textToAdf, type AdfDoc } from '../src';
 

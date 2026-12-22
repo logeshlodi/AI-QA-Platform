@@ -1,3 +1,4 @@
+// Unit tests for load results: numbers per endpoint, run-to-run comparison and the profiles.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

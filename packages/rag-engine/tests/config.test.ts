@@ -1,3 +1,4 @@
+// Unit tests for choosing the embedder and opening the vector store from the settings.
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { parseEnv } from '@aiqa/shared';
 import { chooseEmbedder, openStore, OllamaEmbedder } from '@aiqa/rag-engine';

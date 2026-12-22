@@ -1,3 +1,5 @@
+// End-to-end tests of the runs exports (CSV, Excel and e-mail), each file compared cell by cell
+// with a baseline.
 import path from 'node:path';
 import { expect as docExpect } from '@aiqa/doc-compare/playwright';
 import { expect, test } from '@playwright/test';

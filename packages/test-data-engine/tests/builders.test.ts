@@ -1,3 +1,4 @@
+// Unit tests for the builders, orders and the shop scenario.
 import { describe, expect, it } from 'vitest';
 import {
   aCustomer,

@@ -1,3 +1,5 @@
+// The Ask the docs route: answers one question from the knowledge index with checked citations,
+// read-only.
 import { chooseModel, JsonlRunLog, runRecord } from '@aiqa/ai-agents';
 import { loadEnv } from '@aiqa/shared';
 import { apiViewer } from '@/lib/api';

@@ -1,3 +1,5 @@
+// The smoke gate for every browser and device project: a standard user signs in and sees the
+// products, and a locked-out user is told why.
 import { expect, test } from '../../src/fixtures';
 import { requirement } from '@aiqa/shared';
 

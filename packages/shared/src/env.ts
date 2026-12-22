@@ -1,3 +1,4 @@
+// The environment variables every package reads, defined once with zod and parsed once per process.
 import { z } from 'zod';
 import { ConfigError } from './errors';
 

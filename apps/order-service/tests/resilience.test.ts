@@ -1,3 +1,4 @@
+// Unit tests for resilience: transient errors, retries, the circuit breaker and the bulkhead.
 import { describe, expect, it } from 'vitest';
 import { Bulkhead, CircuitBreaker, isTransient, RejectedError, retryTransient } from '../src/resilience';
 

@@ -1,3 +1,4 @@
+// Unit tests for the reading order: what a screen reader says on a screen, in order.
 import { describe, expect, it } from 'vitest';
 import { readingOrder } from '../../src/a11y';
 

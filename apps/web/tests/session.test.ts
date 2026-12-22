@@ -1,3 +1,5 @@
+// Unit tests for the session cookie: sealing and reading it, its flags, safe return addresses and
+// roles.
 import { describe, expect, it } from 'vitest';
 import {
   openSession,

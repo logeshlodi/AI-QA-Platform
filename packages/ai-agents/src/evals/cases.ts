@@ -1,3 +1,5 @@
+// Labelled cases for the agents' evals, one set per agent; the labels are a QA engineer's
+// judgement.
 import type { A11yFinding, A11yPriority } from '../a11y/agent';
 import type { BugInput, BugSeverity } from '../bug/agent';
 import type { GatesRelease } from '../handoffs';

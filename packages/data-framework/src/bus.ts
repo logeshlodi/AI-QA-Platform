@@ -1,3 +1,4 @@
+// A Kafka test client: publishes messages and collects what a topic receives until a test stops it.
 import { randomUUID } from 'node:crypto';
 import {
   Admin,

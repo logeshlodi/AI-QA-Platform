@@ -1,3 +1,4 @@
+// Unit tests for the parsers that compare k6, JMeter, Gatling and Locust on the same scenario.
 import { describe, expect, it } from 'vitest';
 import { fromGatling, fromJtl, fromLocust, p95, table } from '../src/tools';
 
