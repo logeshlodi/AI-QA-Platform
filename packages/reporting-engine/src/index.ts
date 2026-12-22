@@ -1,3 +1,5 @@
+// The package's public entry: run types, products, analysis, the dashboard, the stores and the
+// Playwright reporter.
 export * from './types';
 export * from './products';
 export * from './analysis';

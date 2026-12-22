@@ -1,3 +1,4 @@
+// Unit tests for what the extension's commands show.
 import { describe, expect, it } from 'vitest';
 import { code, lastFailedRun, patchStillApplies, proposalLabel, triageMarkdown } from '../../src/report';
 

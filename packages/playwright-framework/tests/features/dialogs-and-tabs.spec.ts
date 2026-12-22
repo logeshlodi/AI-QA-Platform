@@ -1,3 +1,5 @@
+// Dialogs and new tabs: alert, confirm and prompt, a right-click menu, and a link that opens a new
+// tab.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

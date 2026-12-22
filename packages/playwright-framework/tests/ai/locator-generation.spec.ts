@@ -1,3 +1,5 @@
+// Locator generation: an element described in words becomes a getByRole locator chosen from the
+// page's own accessibility tree, so it always exists and is unique.
 import { createProvider, generateLocator } from '@aiqa/ai-engine';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../../src/fixtures';

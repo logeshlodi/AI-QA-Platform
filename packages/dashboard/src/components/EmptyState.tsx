@@ -1,3 +1,4 @@
+// EmptyState: what a page shows, as a status message, when it has nothing to list yet.
 import type { ReactNode } from 'react';
 
 export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {

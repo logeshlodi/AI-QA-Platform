@@ -1,3 +1,4 @@
+// Unit tests for release/changelog.mjs: release notes built from changesets.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { changelogSection, parseChangeset, prependSection, sectionOf } from '../release/changelog.mjs';

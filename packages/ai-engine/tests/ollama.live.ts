@@ -1,3 +1,4 @@
+// Live checks against a real local Ollama model; not part of pnpm test:unit.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { parseEnv } from '@aiqa/shared';
 import { z } from 'zod';

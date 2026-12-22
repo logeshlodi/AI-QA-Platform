@@ -1,3 +1,5 @@
+// The root Vitest configuration: workspace packages resolved to their source, the unit test files,
+// and coverage.
 import { defineConfig } from 'vitest/config';
 import path from 'node:path';
 

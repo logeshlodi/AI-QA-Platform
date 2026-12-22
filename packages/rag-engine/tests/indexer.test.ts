@@ -1,3 +1,4 @@
+// Unit tests for the indexer: planning what changed, indexing documents and the index status.
 import { describe, expect, it } from 'vitest';
 import {
   FakeEmbedder,

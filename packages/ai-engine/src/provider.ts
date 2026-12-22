@@ -1,3 +1,4 @@
+// The LLM provider interface every model sits behind, and the request it takes.
 export interface CompletionRequest {
   system: string;
   prompt: string;

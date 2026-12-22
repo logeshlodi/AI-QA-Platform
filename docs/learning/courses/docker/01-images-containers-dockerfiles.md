@@ -81,10 +81,10 @@ internal registry that mirrors the public ones.
 
 ### Advantages and disadvantages
 
-| Advantages                                     | Disadvantages                                                  |
-| ---------------------------------------------- | -------------------------------------------------------------- |
-| Same versions everywhere; start in seconds     | Images take disk space and download time                       |
-| Throw-away: a broken container is just deleted | On Windows and macOS containers run in a small virtual machine |
+| Advantages                                     | Disadvantages                                                                          |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Same versions everywhere; start in seconds     | Images take disk space and download time                                               |
+| Throw-away: a broken container is just deleted | On Windows and macOS containers run in a small [virtual machine](../../glossary.md#vm) |
 
 ### Common mistakes
 

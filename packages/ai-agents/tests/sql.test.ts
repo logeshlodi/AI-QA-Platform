@@ -1,3 +1,4 @@
+// Unit tests for the SQL validation generator and running a generated check.
 import { describe, expect, it } from 'vitest';
 import { POSTGRES_SCHEMA } from '../../../apps/order-service/src/schema';
 import {

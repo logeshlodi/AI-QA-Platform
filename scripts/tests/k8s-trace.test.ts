@@ -1,3 +1,4 @@
+// Unit tests for k8s-trace.mjs: one request followed to Loki and Tempo through Grafana.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { grafanaUrls, lokiLines, newProbe, tempoSpans } from '../k8s-trace.mjs';

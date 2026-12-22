@@ -1,3 +1,5 @@
+// Page object for SauceDemo's login page: the username and password fields, the login button and
+// the error message.
 import type { Locator, Page } from '@playwright/test';
 import { BasePage } from '../base.page';
 import { SAUCE_PASSWORD } from '../../data/users';

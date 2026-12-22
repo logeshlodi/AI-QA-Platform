@@ -1,3 +1,4 @@
+// Checks that every feature in docs/features.md has a stability label.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

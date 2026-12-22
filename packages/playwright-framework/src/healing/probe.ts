@@ -1,3 +1,5 @@
+// Runs inside the browser to describe elements (role, name, text, attributes, what is near them),
+// the fingerprint the healing engine compares.
 import type { ElementDescriptor } from '@aiqa/self-healing-engine';
 
 export interface ProbeArgs {

@@ -1,3 +1,5 @@
+// The chat panel in the browser: sends the conversation, shows the streamed answer and tool calls,
+// and the approval buttons.
 'use client';
 import { ChatComposer, ChatTranscript, type ChatItem } from '@aiqa/dashboard';
 import { useRef, useState } from 'react';

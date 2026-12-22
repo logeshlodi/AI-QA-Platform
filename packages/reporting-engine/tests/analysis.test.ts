@@ -1,3 +1,5 @@
+// Unit tests for run analysis: outcomes with retries collapsed, summaries, flaky and slowest tests,
+// and the dashboard.
 import { describe, expect, it } from 'vitest';
 import { detectFlaky, outcomesOf, renderDashboard, slowest, summarize } from '../src';
 import { run } from './helpers';

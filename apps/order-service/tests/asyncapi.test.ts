@@ -1,3 +1,5 @@
+// Unit tests for the AsyncAPI document, checked against the AsyncAPI 3.0 structure and its
+// references.
 import Ajv2020 from 'ajv/dist/2020';
 import addFormats from 'ajv-formats';
 import { z } from 'zod';

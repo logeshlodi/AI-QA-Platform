@@ -1,3 +1,5 @@
+// The agent runs page: tokens used per night by each agent, what they cost on each model, and the
+// quality and task trends.
 import type { Metadata } from 'next';
 import { AgentRunTable, TrendChart } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';

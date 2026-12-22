@@ -1,3 +1,4 @@
+// Unit tests for the Ollama provider, choosing a provider, JSON completions and picking an element.
 import { describe, expect, it, vi } from 'vitest';
 import {
   completeJson,

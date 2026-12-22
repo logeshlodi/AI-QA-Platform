@@ -1,8 +1,8 @@
-name: Performance (every type)
 # Every kind of performance test in one run, on request: browser performance and Lighthouse, each k6
 # load profile against the order service (one runner per profile, so they do not slow each other),
 # breakpoint and soak with the capacity note, and the same scenario in k6, JMeter, Gatling and Locust.
 # The per-push CI keeps its quick `smoke`/`pr` load job; this is the full set, chosen as a whole.
+name: Performance (every type)
 on:
   workflow_dispatch:
     inputs:

@@ -1,3 +1,5 @@
+// StatusBadge: a test's status as an icon and a word, never colour alone, and the status of a whole
+// run.
 import type { ReactNode } from 'react';
 import type { TestStatus } from '../types';
 

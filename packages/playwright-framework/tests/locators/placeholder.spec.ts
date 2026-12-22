@@ -1,3 +1,4 @@
+// getByPlaceholder: finding inputs that have no label, by the placeholder text the user sees.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo' });

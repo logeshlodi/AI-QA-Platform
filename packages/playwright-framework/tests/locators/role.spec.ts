@@ -1,3 +1,5 @@
+// getByRole, the first choice: finding headings, buttons, links and fields the way users and
+// assistive technology do.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

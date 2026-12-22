@@ -1,9 +1,9 @@
-name: Demo GIF
 # Makes the README's demo GIF from real runs (scripts/demo-frames.mjs): a run fails, triage, the bug
 # report, a heal on a live page, the heal-review patch, and the dashboard, about 5 seconds a frame.
 # The GIF and its frames are kept as an artifact; a person looks at them, then commits
 # docs/assets/demo.gif. Runs by hand, and on a pull request that changes the script or this file, so
 # a change to the story is seen before it merges. No model is used: every step takes its rules path.
+name: Demo GIF
 on:
   workflow_dispatch:
   pull_request:

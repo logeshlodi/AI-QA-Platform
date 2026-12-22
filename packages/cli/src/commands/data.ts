@@ -1,3 +1,4 @@
+// aiqa data: seeded test data for customers, products, orders and shops, printed as JSON.
 import { aCustomer, anOrder, aProduct, shop } from '@aiqa/test-data-engine';
 
 export const ENTITIES = ['customer', 'product', 'order', 'shop'] as const;

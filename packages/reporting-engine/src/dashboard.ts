@@ -1,3 +1,5 @@
+// Renders the static HTML dashboard from the run history, escaping every string because titles and
+// errors are untrusted.
 import {
   detectFlaky,
   metricTrends,

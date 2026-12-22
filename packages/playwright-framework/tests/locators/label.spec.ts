@@ -1,3 +1,4 @@
+// getByLabel: filling a form through its visible labels, the way a person reads it.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

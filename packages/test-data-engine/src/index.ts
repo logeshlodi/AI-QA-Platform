@@ -1,3 +1,4 @@
+// The package's public entry: builders, scenarios and file readers for test data.
 export * from './schemas';
 export * from './random';
 export * from './builders';

@@ -1,3 +1,4 @@
+// Unit tests for run notifications: the message, and sending it to Slack, Teams and e-mail.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import nodemailer from 'nodemailer';
 import path from 'node:path';

@@ -1,3 +1,5 @@
+// RunTable: a captioned table of runs, newest first, each with its status in words and an optional
+// link.
 import { formatDuration, formatTime } from '../format';
 import type { RunRow } from '../types';
 import { EmptyState } from './EmptyState';

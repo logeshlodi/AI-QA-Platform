@@ -1,3 +1,4 @@
+// Playwright configuration for the API suites: no browser, one api project, reports and retries.
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig } from '@playwright/test';
 import { loadEnv } from '@aiqa/shared';

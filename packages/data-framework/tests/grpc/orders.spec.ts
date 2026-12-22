@@ -1,3 +1,4 @@
+// Tests of the order service's gRPC API.
 import { randomUUID } from 'node:crypto';
 import { anOrder, type Order } from '@aiqa/test-data-engine';
 import { expect, freshProducts, test } from '../../src/fixtures';

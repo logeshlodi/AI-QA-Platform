@@ -1,3 +1,4 @@
+// Unit tests for the replay server that answers integration calls from recorded requests.
 import { parseEnv } from '@aiqa/shared';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

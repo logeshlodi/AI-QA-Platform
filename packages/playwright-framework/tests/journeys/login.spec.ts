@@ -1,3 +1,5 @@
+// The login journey: valid users sign in, and a data-driven table of invalid logins each gets its
+// own message.
 import { expect, test } from '../../src/fixtures';
 import { sauceUsers } from '../../src/data/users';
 import { requirement } from '@aiqa/shared';

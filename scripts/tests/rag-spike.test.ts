@@ -1,3 +1,4 @@
+// Unit tests for the RAG spike: what it indexes, how it chunks, and search and scoring.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import * as spikeModule from '../rag/spike.mjs';

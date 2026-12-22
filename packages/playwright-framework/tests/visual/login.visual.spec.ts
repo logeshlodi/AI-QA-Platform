@@ -1,3 +1,5 @@
+// Visual comparison of the login page with Playwright's own engine, against baselines made per
+// browser and operating system.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo', viewport: { width: 1280, height: 720 } });

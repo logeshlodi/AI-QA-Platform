@@ -1,3 +1,5 @@
+// Scoping a locator to a region: chaining searches inside the previous match, such as a cell inside
+// one table row.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

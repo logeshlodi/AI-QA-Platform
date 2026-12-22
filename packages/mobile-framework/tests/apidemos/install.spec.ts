@@ -1,3 +1,4 @@
+// Installing and removing the ApiDemos app: gone when uninstalled, and working after a reinstall.
 import { APP_STATE, expect, test } from '../../src/fixtures';
 import { APPS, appPath } from '../../src/apps';
 import { mobileConfig } from '../../src/config';

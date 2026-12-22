@@ -1,3 +1,4 @@
+// Unit tests for aiqa jira login: the stored account entry, against recorded Jira answers.
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import path from 'node:path';

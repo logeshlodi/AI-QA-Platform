@@ -1,3 +1,5 @@
+// Unit tests for aiqa --product and aiqa products: runs per product, and unsafe product names
+// refused.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

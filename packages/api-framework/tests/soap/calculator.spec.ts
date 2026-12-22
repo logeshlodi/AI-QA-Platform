@@ -1,3 +1,4 @@
+// API tests for a public SOAP calculator service through the SOAP client.
 import { expect, test } from '../../src/fixtures';
 
 test.describe('SOAP: calculator service', () => {

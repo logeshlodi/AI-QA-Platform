@@ -1,3 +1,5 @@
+// Accessibility scanning with axe-core for specs: runs WCAG rules on a page and returns the
+// violations in a short, readable form.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 

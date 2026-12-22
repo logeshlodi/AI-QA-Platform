@@ -1,3 +1,4 @@
+// Unit tests for quickstart.mjs: one command from a fresh clone to a green run.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { nodeSupported, parseVersion, plan, TOOLS } from '../quickstart.mjs';

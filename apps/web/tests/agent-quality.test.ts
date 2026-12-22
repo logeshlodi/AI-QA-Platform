@@ -1,3 +1,4 @@
+// Unit tests for the agent quality charts built from the nightly agents-quality runs.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { StoredRun } from '@aiqa/reporting-engine';

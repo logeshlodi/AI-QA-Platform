@@ -1,3 +1,4 @@
+// Stories for StatusBadge: every test status side by side.
 import { StatusBadge } from './StatusBadge';
 
 export const AllStatuses = () => (

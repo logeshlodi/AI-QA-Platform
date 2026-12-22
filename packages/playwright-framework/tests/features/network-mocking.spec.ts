@@ -1,3 +1,5 @@
+// Network mocking with page.route: observing a real response, replacing it, changing it and
+// aborting a request.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

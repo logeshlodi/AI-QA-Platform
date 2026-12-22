@@ -25,13 +25,13 @@ check('its three commands are registered', async () => {
 
 check('runs the test under the cursor by its file and line', async () => {
   const editor = await open('tests/example.spec.ts');
-  // Inside the second test (line 9), on its second line.
-  editor.selection = new vscode.Selection(10, 4, 10, 4);
+  // Inside the second test (line 10), on its second line.
+  editor.selection = new vscode.Selection(11, 4, 11, 4);
   const run = (await vscode.commands.executeCommand('aiqa.runTestAtCursor', { dryRun: true })) as {
     cwd: string;
     commandLine: string;
   };
-  assert.equal(run.commandLine, 'npx playwright test tests/example.spec.ts:9');
+  assert.equal(run.commandLine, 'npx playwright test tests/example.spec.ts:10');
   assert.equal(vscode.Uri.file(run.cwd).fsPath, root().fsPath);
   // Above every test: the whole file.
   editor.selection = new vscode.Selection(0, 0, 0, 0);
@@ -51,8 +51,8 @@ check('triages the newest failed run through the MCP server and shows it', async
 });
 
 const ready = (items: HealProposal[]) => Promise.resolve(items.find((p) => p.status === 'ready'));
-const lineThree = async () =>
-  (await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root(), 'src/pages/login.page.ts'))).lineAt(2)
+const submitLine = async () =>
+  (await vscode.workspace.openTextDocument(vscode.Uri.joinPath(root(), 'src/pages/login.page.ts'))).lineAt(3)
     .text;
 
 check('a declined heal changes nothing', async () => {
@@ -64,8 +64,8 @@ check('a declined heal changes nothing', async () => {
     return false;
   });
   assert.equal(await vscode.commands.executeCommand('aiqa.proposeHeal'), 'declined');
-  assert.equal(asked, 'Apply the heal for LoginPage.submit to src/pages/login.page.ts:3?');
-  assert.equal(await lineThree(), "  readonly submit = this.page.locator('#login-button');");
+  assert.equal(asked, 'Apply the heal for LoginPage.submit to src/pages/login.page.ts:4?');
+  assert.equal(await submitLine(), "  readonly submit = this.page.locator('#login-button');");
 });
 
 check('an approved heal changes that one line, in the editor', async () => {
@@ -73,7 +73,7 @@ check('an approved heal changes that one line, in the editor', async () => {
   a.setPicker(ready);
   a.setApprover(async () => true);
   assert.equal(await vscode.commands.executeCommand('aiqa.proposeHeal'), 'applied');
-  assert.equal(await lineThree(), "  readonly submit = this.page.getByRole('button', { name: 'Login' });");
+  assert.equal(await submitLine(), "  readonly submit = this.page.getByRole('button', { name: 'Login' });");
   // Not saved: the person saves, or undoes it.
   assert.equal(vscode.window.activeTextEditor?.document.isDirty, true);
 });

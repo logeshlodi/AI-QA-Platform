@@ -1,3 +1,5 @@
+// Unit tests for the healing engine, a model as tie-breaker, the heal report and the model's
+// prompt.
 import { describe, expect, it } from 'vitest';
 import { FakeProvider } from '@aiqa/ai-engine';
 import { formatHealReport, HealingEngine, LlmStrategy } from '../src';

@@ -1,3 +1,5 @@
+// Files and drag and drop: uploading a file made in memory, downloading and saving one, and
+// dragging one box onto another.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 import fs from 'node:fs';

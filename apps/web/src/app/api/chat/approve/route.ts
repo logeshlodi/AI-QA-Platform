@@ -1,3 +1,5 @@
+// The approval route: the only place a change the chat asked for is carried out, by an admin, with
+// a sealed token.
 import { JsonlRunLog, runRecord } from '@aiqa/ai-agents';
 import { apiViewer, isAdmin } from '@/lib/api';
 import { ApprovalRequest, type PendingWrite } from '@/lib/chat/protocol';

@@ -1,3 +1,5 @@
+// Unit tests for Ask the docs: answering with a stub model, checking the question, and the
+// citations and excerpts.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

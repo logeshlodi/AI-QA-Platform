@@ -1,3 +1,5 @@
+// The checkout journey: a signed-in customer buys two products, with the totals and the
+// confirmation checked at each step.
 import { expect, test } from '../../src/fixtures';
 import { requirement } from '@aiqa/shared';
 

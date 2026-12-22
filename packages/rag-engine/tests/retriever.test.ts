@@ -1,3 +1,4 @@
+// Unit tests for the retrievers agents use: passages from the store and from the knowledge sources.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

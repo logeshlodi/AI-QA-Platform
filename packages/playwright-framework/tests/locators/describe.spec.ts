@@ -1,3 +1,5 @@
+// describe(): naming a locator so traces, reports and errors show the name instead of the raw
+// selector.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo' });

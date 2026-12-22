@@ -1,3 +1,4 @@
+// Unit tests for pr-review-comment.mjs, which posts the review findings as a pull-request comment.
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations

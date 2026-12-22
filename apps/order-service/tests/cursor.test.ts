@@ -1,3 +1,4 @@
+// Unit tests for page cursors, which round-trip the last order of a page.
 import { describe, expect, it } from 'vitest';
 import { decodeCursor, encodeCursor } from '../src/db';
 

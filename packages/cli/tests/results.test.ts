@@ -1,3 +1,5 @@
+// Unit tests for aiqa results publish: a dry run, and results recorded with --send, against a
+// recorded TestRail.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { mkdtempSync, writeFileSync } from 'node:fs';

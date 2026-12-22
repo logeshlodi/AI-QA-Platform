@@ -1,3 +1,5 @@
+// HAR record and replay: real traffic recorded once, edited, then replayed so the test is fast and
+// works offline for that API.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 import fs from 'node:fs';

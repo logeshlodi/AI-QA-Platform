@@ -1,3 +1,4 @@
+// Unit tests for filing a bug report in Jira, against recorded Jira answers.
 import type { BugReport } from '@aiqa/ai-agents';
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { ConfigError, parseEnv } from '@aiqa/shared';

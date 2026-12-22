@@ -1,3 +1,4 @@
+// Unit tests for the TestRail adapter, reading and publishing against recorded answers.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';

@@ -1,3 +1,5 @@
+// runAgent: the loop every agent runs in, with tools, a step limit, guardrails and a record in the
+// run log.
 import { randomUUID } from 'node:crypto';
 import { generateText, isStepCount, Output, tool, type LanguageModel, type ToolSet } from 'ai';
 import type { z } from 'zod';

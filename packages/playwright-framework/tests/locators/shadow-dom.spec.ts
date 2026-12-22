@@ -1,3 +1,4 @@
+// Shadow DOM: CSS and getBy locators pierce open shadow roots, while XPath does not.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

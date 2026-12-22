@@ -1,3 +1,5 @@
+// Page object for SauceDemo's checkout steps: the customer form, the overview totals and finishing
+// the order.
 import type { Locator, Page } from '@playwright/test';
 import type { Customer } from '../../data/users';
 import { BasePage } from '../base.page';

@@ -1,3 +1,5 @@
+// Nielsen's ten usability heuristics on every screen of the web app: checkable ones fail the test,
+// model advice is attached.
 import { expect, test, type Page } from '@playwright/test';
 import {
   chooseModel,

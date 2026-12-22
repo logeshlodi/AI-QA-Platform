@@ -1,3 +1,5 @@
+// Checks the packaged .vsix: a reproducible zip, the manifest VS Code reads, and no command a
+// workspace setting can set.
 import fs from 'node:fs';
 import zlib from 'node:zlib';
 import { describe, expect, it } from 'vitest';

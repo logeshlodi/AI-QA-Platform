@@ -1,3 +1,4 @@
+# Grafana provisioning: loads the platform's dashboards from files into an AI-QA-Platform folder.
 apiVersion: 1
 providers:
   - name: aiqa

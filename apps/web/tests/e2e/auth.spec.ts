@@ -1,3 +1,5 @@
+// End-to-end tests of signing in and out through Keycloak, including returning to the page asked
+// for.
 import { expect, test } from '@playwright/test';
 import { KeycloakLoginPage } from './keycloak.page';
 import { USERS } from './users';

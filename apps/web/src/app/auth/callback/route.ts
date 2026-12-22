@@ -1,3 +1,5 @@
+// Where Keycloak sends the browser back after sign-in: the code is exchanged for tokens and becomes
+// the app's session.
 import * as client from 'openid-client';
 import { NextResponse, type NextRequest } from 'next/server';
 import { config } from '@/lib/config';

@@ -1,3 +1,4 @@
+# Grafana provisioning: Prometheus as the data source the dashboards read.
 apiVersion: 1
 datasources:
   - name: Prometheus

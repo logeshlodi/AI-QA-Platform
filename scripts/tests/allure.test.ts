@@ -1,3 +1,4 @@
+// Unit tests for the Allure configuration in allurerc.mjs and the failure categories it uses.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

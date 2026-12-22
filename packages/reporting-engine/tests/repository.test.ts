@@ -1,3 +1,5 @@
+// Unit tests for the run stores: JSON file names, choosing a store, read-only history and SQLite
+// upgrades.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';

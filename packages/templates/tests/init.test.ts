@@ -1,3 +1,5 @@
+// Unit tests for the aiqa init templates: suites per project type, addresses, the pipeline file and
+// the agents.
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { CI_SYSTEMS, INIT_TYPES, renderInit, urlProblem, type InitAnswers } from '../src';

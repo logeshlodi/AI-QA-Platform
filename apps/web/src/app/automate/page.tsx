@@ -1,3 +1,5 @@
+// The automate page: paste a manual test case and follow it as it becomes a reviewed Playwright
+// spec.
 import type { Metadata } from 'next';
 import { formatTime } from '@aiqa/dashboard';
 import { Frame, PageHead } from '../_components/Frame';

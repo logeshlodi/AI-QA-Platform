@@ -1,3 +1,5 @@
+// Unit tests for grounding: finding names in an answer that are not on the page, and counting them
+// across runs.
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {

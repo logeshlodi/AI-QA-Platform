@@ -1,3 +1,4 @@
+// A small, consistent shop: customers, products and orders that all refer to each other.
 import { aCustomer, anOrder, aProduct } from './builders';
 import { defaultSeed } from './random';
 import type { Customer, Order, Product } from './schemas';

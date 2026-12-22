@@ -1,3 +1,4 @@
+// Unit tests for the usability heuristics checked on a screen.
 import { describe, expect, it } from 'vitest';
 import {
   HEURISTICS,

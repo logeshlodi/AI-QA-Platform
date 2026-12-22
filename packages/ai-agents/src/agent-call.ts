@@ -1,3 +1,5 @@
+// askModel: one structured question to a model, with the run log, a timeout and the guardrails
+// applied.
 import type { z } from 'zod';
 import type { RunLog } from './log';
 import type { ModelChoice } from './model';

@@ -1,3 +1,4 @@
+// Unit tests for chunking Markdown, TypeScript, JSONL and documents.
 import { describe, expect, it } from 'vitest';
 import { chunkDocument, chunkJsonl, chunkMarkdown, chunkTypeScript, embeddingText } from '@aiqa/rag-engine';
 import type { SourceDocument } from '@aiqa/rag-engine';

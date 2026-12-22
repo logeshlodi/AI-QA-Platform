@@ -1,3 +1,4 @@
+# The Helm chart for the test stack on Kubernetes: its name, version and description.
 apiVersion: v2
 name: aiqa-stack
 description: >-

@@ -1,3 +1,5 @@
+// The framework's Playwright configuration: projects per browser, device and special suite, the
+// reporters, timeouts and retries, all read from the validated environment.
 import { consoleReporter, historyReporter } from '@aiqa/reporting-engine';
 import { defineConfig, devices } from '@playwright/test';
 import { loadEnv, playwrightGridProjects, playwrightQuarantine, targetUrl } from '@aiqa/shared';

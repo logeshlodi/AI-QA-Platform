@@ -1,3 +1,4 @@
+// Unit tests for the tracker interface, through the in-memory tracker.
 import { describe, expect, it } from 'vitest';
 import { MemoryTracker, checkedTracker, type BugDraft } from '../src';
 

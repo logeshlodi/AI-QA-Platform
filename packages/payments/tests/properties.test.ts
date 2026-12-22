@@ -1,3 +1,4 @@
+// Property-based tests for ISO 8583, card numbers and IBANs, checked against hundreds of inputs.
 import { forAll } from '@aiqa/test-data-engine';
 import { describe, expect, it } from 'vitest';
 import {

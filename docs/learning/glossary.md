@@ -58,6 +58,11 @@ Tests run by a program instead of a person. They repeat the same checks quickly 
 Behaviour-driven development: the team describes how software should behave in examples everyone
 can read, often in Gherkin, and those examples become tests.
 
+### BM25
+
+Best Matching 25: the usual way search engines rank documents by the words they share with the
+question, giving more weight to rare words.
+
 ### Boundary value analysis
 
 _Also: boundary value, boundary values_
@@ -247,6 +252,13 @@ _Also: interfaces_
 
 In TypeScript, a description of the shape of an object: which named values it has, and their types.
 
+### IP address
+
+_Also: IP_
+
+Internet Protocol address: the number that identifies a machine or container on a network, such as
+`10.244.0.12`.
+
 ### JavaScript
 
 _Also: JS_
@@ -363,6 +375,13 @@ is a large part of it.
 A list of tests that cannot be trusted right now: they are left out of the gate, not deleted, until
 someone fixes them.
 
+### RAG
+
+_Also: retrieval-augmented generation_
+
+Retrieval-augmented generation: finding the passages that answer a question first, then giving them to a
+language model so its answer is based on them.
+
 ### README
 
 The file a folder's documentation starts with, `README.md`. GitHub shows it on the folder's page.
@@ -466,6 +485,11 @@ _Also: pyramid_
 
 A picture of a healthy test suite: many fast unit tests, fewer API tests, few slow E2E tests.
 
+### TLS
+
+Transport Layer Security: the encryption behind `https://`, so nobody on the way can read or change
+the traffic.
+
 ### Trace
 
 _Also: traces, trace.zip_
@@ -509,6 +533,12 @@ Uniform resource locator: the address of a page or file on the web, such as
 _Also: user experience_
 
 User experience: how easy and pleasant a product is to use, not only whether it works.
+
+### VM
+
+_Also: virtual machine_
+
+Virtual machine: a computer simulated in software, with its own operating system, running on a real one.
 
 ### VS Code
 

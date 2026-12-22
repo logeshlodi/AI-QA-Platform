@@ -1,3 +1,5 @@
+// Dynamic attributes: why id and class locators rot when they change on every load, and why role
+// and name survive.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 
