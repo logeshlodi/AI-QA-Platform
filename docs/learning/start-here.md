@@ -26,8 +26,8 @@ Whatever your path, keep two things open beside you:
 
 You know a little programming, perhaps none of testing.
 
-- **Read first:** [what this project solves](../../README.md#what-problem-does-this-solve), then
-  [testing types](../testing-types.md) and [the testing pyramid](../testing-pyramid.md).
+- **Read first:** [Level 0](level-0/README.md), nine chapters that assume nothing, then
+  [what this project solves](../../README.md#what-problem-does-this-solve).
 - **Run first:** the Quick start in the [README](../../README.md#quick-start-windows-cmd-macos-linux),
   then `pnpm test:smoke`. Open the report with `pnpm report:html`.
 - **Then:** learning-path stops 1 to 6, one a week, with each stop's lab in
@@ -50,8 +50,8 @@ You have a job, a laptop and a codebase you did not write.
 
 You know how to find bugs and write test cases; code is the new part.
 
-- **Read first:** [test strategy](../test-strategy.md) and [testing types](../testing-types.md), to see
-  your existing skills named. Then [locators](01-locators.md): a locator is how code "sees" a page.
+- **Read first:** [Level 0](level-0/README.md) chapters 6 to 9 (terminal, Git, JavaScript,
+  TypeScript); skim 1 to 5 to see your existing skills named. Then [locators](01-locators.md): a locator is how code "sees" a page.
 - **Run first:** `pnpm test:smoke`, then the first lab in `packages/examples/labs`.
 - **Then:** stops 1 to 7, then stop 10 (contracts). The `testcase-to-automation` skill turns one of
   your manual cases into a spec you can compare with your own steps.
