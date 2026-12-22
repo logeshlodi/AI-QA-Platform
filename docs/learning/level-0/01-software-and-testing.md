@@ -8,9 +8,9 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** none. You need only to have used an app or a website.
 - **Learning objectives:** by the end you can
-  - explain what software is, and what a bug is, in your own words;
+  - explain what software is, and what a [bug](../glossary.md#bug) is, in your own words;
   - say why teams test, and what testing can and cannot prove;
-  - point at a real test in this repository and say what it checks.
+  - point at a real test in this [repository](../glossary.md#repository) and say what it checks.
 
 ## Concept: software
 
@@ -22,7 +22,7 @@ and the program that runs a cash machine are all software.
 ### Why we need it
 
 A computer does nothing on its own. Software turns it into a shop, a bank or a game. Because people
-rely on it for money, health and work, it must do what it promises.
+rely on it for money, health and work, it must do what it says it does.
 
 ### Simple explanation
 
@@ -52,7 +52,7 @@ the rider. Each part is software, written by different people.
 
 A bank runs hundreds of programs (**services**: small programs that each do one job) that talk to
 each other. A payment passes through a website, a fraud check, an account service and a message to
-another bank. "Production" means the real system that customers use, as opposed to a test copy.
+another bank. "[Production](../glossary.md#production)" means the real system that customers use, as opposed to a test copy.
 
 ### In this repository
 
@@ -147,7 +147,7 @@ cards that work and cards that are declined, and check each result.
 
 ### Enterprise and production example
 
-A large team runs thousands of automated tests on every change (**automated** means a program
+A large team runs thousands of [automated tests](../glossary.md#automation) on every change (**automated** means a program
 runs the checks instead of a person). Testers still explore by hand, because a program only checks
 what someone thought of in advance.
 
@@ -184,7 +184,7 @@ six products are shown. Another signs in as a locked-out user and checks the err
 
 ### Production recommendations
 
-Run the most important tests (a **smoke** test: "is it usable at all?") on every change, and the
+Run the most important tests (a **[smoke](../glossary.md#smoke-test)** test: "is it usable at all?") on every change, and the
 full set before each release. In this repository `pnpm test:smoke` is that quick first check.
 
 ### Told three ways
@@ -214,14 +214,14 @@ full set before each release. In this repository `pnpm test:smoke` is that quick
 
 ## Hands-on lab
 
-Run `pnpm test:smoke` (the README's Quick start shows how to install first). Then open
+Run `pnpm test:smoke` (the [README](../glossary.md#readme)'s Quick start shows how to install first). Then open
 `saucedemo.smoke.spec.ts` and change `'Products'` to `'Product'`. Run it again: it fails. Read the
 message, then put the word back. You have just seen a test catch a "bug".
 
 ## Mini project
 
 Write, on paper, five checks for the SauceDemo login page (<https://www.saucedemo.com>): what you
-do and what you expect to see. Keep it: chapter 4 turns it into proper test cases.
+do and what you expect to see. Keep it: chapter 4 turns it into proper [test cases](../glossary.md#test-case).
 
 ## Quiz
 

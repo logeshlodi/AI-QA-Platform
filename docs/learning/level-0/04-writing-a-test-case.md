@@ -8,15 +8,15 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [Manual testing basics](02-manual-testing-basics.md), [SDLC and STLC](03-sdlc-and-stlc.md)
 - **Learning objectives:** by the end you can
-  - write a test case with every part another person needs to run it;
-  - link a test case to the requirement it checks (traceability);
-  - compare a written case with the automated test made from it in this repository.
+  - write a [test case](../glossary.md#test-case) with every part another person needs to run it;
+  - link a test case to the requirement it checks ([traceability](../glossary.md#traceability));
+  - compare a written case with the [automated test](../glossary.md#automation) made from it in this [repository](../glossary.md#repository).
 
 ## Concept: the test case
 
 ### What it is
 
-A **test case** is a written check: an id, a title, the starting conditions (**preconditions**),
+A **test case** is a written check: an id, a title, the starting conditions (**[preconditions](../glossary.md#precondition)**),
 numbered steps, and the expected result of each step. Anyone can run it and reach the same verdict.
 
 ### Why we need it
@@ -46,13 +46,13 @@ flowchart TB
 
 ### Real-world example
 
-A bank's case "Transfer more than the daily limit" has the precondition "an account with 10,000
-in it and a 5,000 daily limit", steps to send 5,001, and the expected message and unchanged balance.
+A bank's case "Transfer more than the daily limit" starts from "an account with 10,000 in it and a
+5,000 daily limit". Its steps send 5,001. It expects a message, and a balance that has not changed.
 
 ### Enterprise and production example
 
 Teams keep cases in a **test management tool** (TestRail, Xray, Zephyr), grouped into suites, each
-with a priority and a link to its requirement. A **test run** records who ran what, on which build,
+with a [priority](../glossary.md#priority) and a link to its requirement. A **test run** records who ran what, on which build,
 with which result.
 
 ### In this repository
@@ -60,13 +60,13 @@ with which result.
 [`docs/examples/testcases/add-to-cart.md`](../../examples/testcases/add-to-cart.md) is a case
 written in plain text (id `SD-101`). [`testrail-login.csv`](../../examples/testcases/testrail-login.csv)
 holds two cases in TestRail's export format. The `testcase-to-automation` skill turns such a case into
-a Playwright test; [`saucedemo.smoke.spec.ts`](../../../packages/playwright-framework/tests/smoke/saucedemo.smoke.spec.ts)
+a [Playwright](../glossary.md#playwright) test; [`saucedemo.smoke.spec.ts`](../../../packages/playwright-framework/tests/smoke/saucedemo.smoke.spec.ts)
 contains the automated form of the locked-out case.
 
 ### When to use it and when not to
 
 - Write cases for anything that must be checked the same way more than once.
-- Do not write a case for a one-off exploratory idea; write a charter and notes instead.
+- Do not write a case for a one-off [exploratory](../glossary.md#exploratory-testing) idea; write a [charter](../glossary.md#charter) and notes instead.
 
 ### Advantages and disadvantages
 
@@ -151,12 +151,12 @@ result on the release build, before a regulator allows the device on sale.
 
 ### Enterprise and production example
 
-Requirements live in Jira, cases in Xray or TestRail, and results come from CI. Each automated test
+Requirements live in Jira, cases in Xray or TestRail, and results come from [CI](../glossary.md#ci). Each automated test
 carries its requirement's key, so the matrix is built from the test results, not maintained by hand.
 
 ### In this repository
 
-The smoke spec annotates its tests with `requirement('SHOP-1', 'SHOP-2')`. The tag and annotation
+The [smoke](../glossary.md#smoke-test) spec annotates its tests with `requirement('SHOP-1', 'SHOP-2')`. The tag and annotation
 rules are in [`docs/tags-and-traceability.md`](../../tags-and-traceability.md), and the
 `requirements-checker` skill reports each acceptance criterion as tested or missing.
 
@@ -192,7 +192,7 @@ was checked on that build.
 - **To a senior engineer:** generate traceability from annotations in the test results; use it for
   gaps and change impact, not as a quality score.
 - **In an interview:** "I tag each test with its requirement key, as the smoke spec here does with
-  SHOP-1, and build the matrix from CI results, so a requirement with no passing test is visible."
+  SHOP-1. I build the matrix from CI results, so a requirement with no passing test is visible."
 
 ### Questions
 

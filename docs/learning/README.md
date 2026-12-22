@@ -2,7 +2,8 @@
 
 New here? [Start here](start-here.md) picks a path for you: student, fresher, manual tester,
 automation engineer or architect. New to testing or programming? Begin with [Level 0](level-0/README.md).
-Chapters follow the [chapter template](chapter-template.md).
+Chapters follow the [chapter template](chapter-template.md); words they use are
+explained in the [glossary](glossary.md).
 
 This repository is built to be learned from. The route below takes you through it in nineteen stops, from
 running your first spec to tests running as Kubernetes Jobs. Each stop has four parts:

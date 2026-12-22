@@ -11,6 +11,7 @@ Whatever your path, keep two things open beside you:
   what it holds and what calls it (it is generated when the docs site builds: run
   `pnpm learning:guide` to make it locally);
 - the [cheat sheet](../cheat-sheet.md), for commands you will type often.
+- the [glossary](glossary.md), for any word you do not know yet.
 
 ## Which path is yours?
 

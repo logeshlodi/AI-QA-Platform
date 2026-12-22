@@ -8,9 +8,9 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [Computer and terminal basics](06-computer-and-terminal.md)
 - **Learning objectives:** by the end you can
-  - explain what Git records, and make a commit on a branch;
-  - explain what GitHub adds: a shared copy, pull requests and checks;
-  - follow this repository's rules for commit messages and pull requests.
+  - explain what [Git](../glossary.md#git) records, and make a [commit](../glossary.md#commit) on a branch;
+  - explain what [GitHub](../glossary.md#github) adds: a shared copy, [pull requests](../glossary.md#pr) and checks;
+  - follow this [repository](../glossary.md#repository)'s rules for commit messages and pull requests.
 
 ## Concept: Git, commits and branches
 
@@ -63,17 +63,17 @@ gitGraph
 ### Real-world example
 
 Two testers add tests to the same project in the same week. Each works on a branch; Git combines
-their commits, and stops only if both changed the same lines (a **merge conflict**) for a person to
+their commits, and stops only if both changed the same lines (a **[merge conflict](../glossary.md#merge-conflict)**) for a person to
 decide.
 
 ### Enterprise and production example
 
-Every change to production software goes through Git. A release is a named commit (a **tag**), so a
+Every change to [production](../glossary.md#production) software goes through Git. A release is a named commit (a **tag**), so a
 team can say exactly what code a customer is running, and roll back to the previous tag if needed.
 
 ### In this repository
 
-Commit messages follow **Conventional Commits**: `type(scope): what changed`, in lower case, such as
+Commit messages follow **[Conventional Commits](../glossary.md#conventional-commits)**: `type(scope): what changed`, in lower case, such as
 `fix(edge): the mtls site sends the client certificate headers it sets`. The rule is in
 [`commitlint.config.mjs`](../../../commitlint.config.mjs), and the hook in
 [`.husky/commit-msg`](../../../.husky/commit-msg) refuses a commit whose message breaks it. The
@@ -131,8 +131,8 @@ Protect `main` so nothing reaches it without review and passing checks, scan com
 ### What it is
 
 **GitHub** is a website that keeps a shared copy of a Git repository (the **remote**). A **pull
-request** (PR) asks to merge your branch into `main`; teammates review it there, and automated
-**checks** (CI) run on it.
+request** (PR) asks to merge your branch into `main`; teammates review it there, and [automated](../glossary.md#automation)
+**checks** ([CI](../glossary.md#ci)) run on it.
 
 ### Why we need it
 
@@ -180,9 +180,9 @@ Some teams also need a linked ticket, signed commits, or a code owner's approval
 
 ### In this repository
 
-`main` is protected: a PR merges only when the required checks pass (type-check, lint and unit tests,
-CodeQL, the API specs, gitleaks and Semgrep). [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
-defines the checks. Bug reports and feature requests use the forms in
+`main` is protected: a PR merges only when the required checks pass (type-check, lint and [unit tests](../glossary.md#unit-test),
+CodeQL, the [API](../glossary.md#api) specs, gitleaks and Semgrep). [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml)
+defines the checks. [Bug reports](../glossary.md#bug-report) and feature requests use the forms in
 [`.github/ISSUE_TEMPLATE`](../../../.github/ISSUE_TEMPLATE). [`CONTRIBUTING.md`](../../../CONTRIBUTING.md)
 says how to propose a change.
 
@@ -221,7 +221,7 @@ requirement so the history explains itself.
   description that a reader in a year can understand.
 - **In an interview:** "Every change goes through a pull request with required checks and review.
   Here, main only accepts a PR when type-checks, lint, unit tests, CodeQL, the API specs and the
-  secret and SAST scans are green."
+  secret and [SAST](../glossary.md#sast) scans are green."
 
 ### Questions
 
@@ -240,8 +240,8 @@ requirement so the history explains itself.
 
 ## Hands-on lab
 
-Fork this repository on GitHub, clone your fork, make a branch, fix a typo in any doc, commit with a
-Conventional Commit message, push, and open a PR to your own fork. Watch the checks run.
+Fork this repository on GitHub, clone your fork and make a branch. Fix a typo in any doc and commit it
+with a Conventional Commit message. Push, and open a PR to your own fork. Watch the checks run.
 
 ## Mini project
 

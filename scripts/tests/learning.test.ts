@@ -5,6 +5,13 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lintChapter, sectionsOf } from '../learning/chapter-lint-lib.mjs';
 import {
+  fixWriting,
+  lintWriting,
+  MAX_SENTENCE_WORDS,
+  parseGlossary,
+  slugOf,
+} from '../learning/writing-lint-lib.mjs';
+import {
   areaOf,
   importsOf,
   isCovered,
@@ -117,5 +124,78 @@ describe('folder guide summaries', () => {
       "const f = require('f');",
     ].join('\n');
     expect(importsOf(text)).toEqual(['./a.js', './b', './d', './e', './side-effect.css', 'f']);
+  });
+});
+
+describe('writing rules', () => {
+  const glossary = parseGlossary(
+    [
+      '### CI',
+      '',
+      '_Also: continuous integration_',
+      '',
+      'Continuous integration: …',
+      '',
+      '### Test case',
+      '',
+      '_Also: test cases_',
+      '',
+      '### Bug',
+      '',
+      '### Bug report',
+      '',
+      '### Node.js',
+    ].join('\n'),
+  );
+  const HREF = '../glossary.md';
+  const lint = (md: string) => lintWriting('c.md', `Chapter-template: v1\n\n${md}`, glossary, HREF);
+
+  it('reads glossary entries, their other forms and their anchors', () => {
+    expect(glossary.map((e) => e.slug)).toEqual(['ci', 'test-case', 'bug', 'bug-report', 'nodejs']);
+    expect(glossary[0]!.forms).toEqual(['CI', 'continuous integration']);
+    expect(slugOf('Data-driven testing')).toBe('data-driven-testing');
+  });
+
+  it('passes a chapter whose terms are linked at first use and whose sentences are short', () => {
+    const md = `A [test case](${HREF}#test-case) runs in [CI](${HREF}#ci). Another test case runs in CI too.`;
+    expect(lint(md)).toEqual([]);
+  });
+
+  it('asks for a link at the first use of a glossary term, in the error template', () => {
+    const [problem] = lint('Write a test case. Then a second test case.');
+    expect(problem).toMatch(
+      /^c\.md:3 — "test case" \(first use\) breaks "terms linked to the glossary at first use": .*\. Link it: \[test case\]\(\.\.\/glossary\.md#test-case\)/,
+    );
+  });
+
+  it('takes the longest term at a place: a bug report is not a use of "bug"', () => {
+    const problems = lint(`Write a [bug report](${HREF}#bug-report).`);
+    expect(problems).toEqual([]);
+  });
+
+  it('does not count a term in code, a heading, or a link to another page', () => {
+    const md = '## Test case\n\n`test case` and [Writing a test case](04-writing.md).';
+    expect(lint(md)).toEqual([]);
+  });
+
+  it('flags a sentence over the limit, and counts a table cell on its own', () => {
+    const long = Array.from({ length: MAX_SENTENCE_WORDS + 1 }, (_, i) => `w${i}`).join(' ');
+    expect(lint(`${long}.`)[0]).toContain(`a ${MAX_SENTENCE_WORDS + 1}-word sentence`);
+    const row = `| ${Array.from({ length: 20 }, () => 'a').join(' ')} | ${Array.from({ length: 20 }, () => 'b').join(' ')} |`;
+    expect(lint(row)).toEqual([]);
+  });
+
+  it('wants an abbreviation written out at first use, unless the glossary has it', () => {
+    expect(lint('Use the SUT first.')[0]).toContain('"SUT" (first use) breaks "no unexplained abbreviation"');
+    expect(lint('Use the SUT (system under test) first. The SUT again.')).toEqual([]);
+    expect(lint('The system under test (SUT) first.')).toEqual([]);
+    expect(lint('Ids such as SHOP-1 and .NET are not abbreviations to explain.')).toEqual([]);
+  });
+
+  it('links the first use of each term with --fix, and leaves code and other links alone', () => {
+    const md = 'Chapter-template: v1\n\nA test case in CI, on Node.js. `test case`. [Bug](x.md). A bug.';
+    expect(fixWriting(md, glossary, HREF)).toBe(
+      `Chapter-template: v1\n\nA [test case](${HREF}#test-case) in [CI](${HREF}#ci), on [Node.js](${HREF}#nodejs). \`test case\`. [Bug](x.md). A [bug](${HREF}#bug).`,
+    );
   });
 });

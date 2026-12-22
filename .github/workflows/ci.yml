@@ -34,6 +34,9 @@ jobs:
       # The learning track: chapters on the template have every part, and every folder in the
       # folder guide has an entry while the list of files without a purpose comment only shrinks.
       - run: pnpm learning:lint
+      # Writing rules for the chapters on the template: short sentences, abbreviations written out,
+      # glossary terms linked at first use (pnpm learning:writing --fix adds the links).
+      - run: pnpm learning:writing
       - run: pnpm learning:check
       # Unit tests with coverage; fails below the thresholds in vitest.config.ts (they only go up).
       - run: pnpm test:coverage

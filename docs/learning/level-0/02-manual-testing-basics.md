@@ -8,9 +8,9 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [What software and testing are](01-software-and-testing.md)
 - **Learning objectives:** by the end you can
-  - explain scripted and exploratory testing, and when to use each;
-  - choose test values with equivalence partitions and boundary values;
-  - find the boundaries in a real rule from this repository.
+  - explain scripted and [exploratory testing](../glossary.md#exploratory-testing), and when to use each;
+  - choose test values with [equivalence partitions](../glossary.md#equivalence-partitioning) and [boundary values](../glossary.md#boundary-value-analysis);
+  - find the boundaries in a real rule from this [repository](../glossary.md#repository).
 
 ## Concept: scripted and exploratory testing
 
@@ -22,7 +22,7 @@ time, steered by what you notice.
 
 ### Why we need it
 
-Scripts make sure the important checks are done the same way every time. Exploration finds the bugs
+Scripts make sure the important checks are done the same way every time. Exploration finds the [bugs](../glossary.md#bug)
 nobody thought to write down. You need both.
 
 ### Simple explanation
@@ -56,7 +56,7 @@ codes at once.
 
 ### Enterprise and production example
 
-Large teams write exploratory **charters**: one line saying what to explore, with what, to find what
+Large teams write exploratory **[charters](../glossary.md#charter)**: one line saying what to explore, with what, to find what
 ("explore checkout with an expired card to find unclear errors"). Each session is time-boxed and its
 notes are kept with the release.
 
@@ -71,7 +71,7 @@ can explore without a person's judgement.
 
 - Script what must be checked identically on every release (sign-in, payment).
 - Explore new features, unclear requirements, and anything that changed a lot.
-- Do not run a long manual script by hand on every change: that is what automation is for.
+- Do not run a long manual script by hand on every change: that is what [automation](../glossary.md#automation) is for.
 
 ### Advantages and disadvantages
 
@@ -193,7 +193,7 @@ test are 0, 1, 99, 100, and also 1.5 (not a whole number) and `"2"` (text, not a
 ### Production recommendations
 
 Keep boundary cases as automated tests, because boundaries are where a later change (99 becomes 100)
-quietly breaks things. Test the rule where it is enforced, usually the API, not only the screen.
+quietly breaks things. Test the rule where it is enforced, usually the [API](../glossary.md#api), not only the screen.
 
 ### Told three ways
 
@@ -201,7 +201,7 @@ quietly breaks things. Test the rule where it is enforced, usually the API, not 
 - **To a senior engineer:** partitions minimise cases per field; boundaries target off-by-one
   errors; pair them with a combination technique for multi-field rules.
 - **In an interview:** "For a range such as quantity 1 to 99, I test one value per partition and
-  the boundaries 0, 1, 99 and 100, plus wrong types. In this repository that rule is a zod schema
+  the boundaries 0, 1, 99 and 100, plus wrong types. In this repository that rule is a [zod](../glossary.md#zod) schema
   in the order service's contract, so I would test it at the API."
 
 ### Questions
@@ -212,7 +212,7 @@ quietly breaks things. Test the rule where it is enforced, usually the API, not 
   <details><summary>Answer</summary>Below 1 refused; 1 up to `MAX_DB_INTEGER` (the
   largest whole number the database column holds) accepted; above it refused. Test 0, 1,
   `MAX_DB_INTEGER` and one more than it.</details>
-- **Scenario:** A bug report says orders of 99 items fail. Where do you look first?
+- **Scenario:** A [bug report](../glossary.md#bug-report) says orders of 99 items fail. Where do you look first?
   <details><summary>Answer</summary>The rule's edge: whether the check uses "less than 99" instead
   of "up to 99".</details>
 
@@ -228,8 +228,8 @@ Run your charter on <https://www.saucedemo.com> for 20 minutes as `standard_user
 
 ## Mini project
 
-For the SauceDemo checkout form (first name, last name, postal code), write a table of partitions and
-boundary values for each field, then try them all by hand and record the results.
+The SauceDemo checkout form asks for a first name, a last name and a postal code. Write a table of
+partitions and boundary values for each field. Then try them all by hand and record the results.
 
 ## Quiz
 
