@@ -9,7 +9,12 @@ if (!version) {
   console.log('::warning::@playwright/test not found in pnpm-workspace.yaml');
   process.exit(0);
 }
-const files = ['infrastructure/docker/Dockerfile', '.github/workflows/ci.yml', 'azure-pipelines.yml'];
+const files = [
+  'infrastructure/docker/Dockerfile',
+  '.github/workflows/ci.yml',
+  'azure-pipelines.yml',
+  '.devcontainer/devcontainer.json',
+];
 let stale = 0;
 for (const file of files) {
   const lines = readFileSync(file, 'utf8').split('\n');

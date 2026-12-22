@@ -3,6 +3,9 @@
 From nothing to a green Playwright test that you wrote yourself. You need a computer with Windows,
 macOS or Linux, an internet connection, and the README's Quick start done (Node.js, pnpm and Git
 installed; the repository cloned). If any word here is new, [Level 0](level-0/README.md) explains it.
+No installing at all: open the repository in a Codespace
+([installation, step 0](../setup/installation.md#0-or-install-nothing-open-it-in-a-dev-container)) and
+start at step 3.
 
 | Minutes | Step                                                                                                   |
 | ------- | ------------------------------------------------------------------------------------------------------ |
