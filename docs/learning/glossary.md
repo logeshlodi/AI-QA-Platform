@@ -324,14 +324,9 @@ _Also: operating system, operating systems_
 
 Operating system: Windows, macOS, Linux, Android or iOS, the software that runs a computer or phone.
 
-<<<<<<< HEAD
-=======
-
 ### OTLP
 
 OpenTelemetry Protocol: how programs send traces, metrics and logs to a collector or backend.
-
-> > > > > > > origin/main
 
 ### OWASP
 
