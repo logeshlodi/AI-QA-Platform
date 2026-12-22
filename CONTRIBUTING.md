@@ -42,7 +42,9 @@ pre-commit hook and CI apply them. If something does not install or start, see
 6. Update `docs/STATUS.md` with what ran, where and the result. Claims without a run do not go in.
 
 Versions live in one place, the catalog in `pnpm-workspace.yaml`; packages refer to `catalog:`. Every
-new dependency must pass the licence gate (`pnpm security:licences`): open-source licences only.
+new dependency must pass the licence gate (`pnpm security:licences`): open-source licences only. It also
+needs an entry in the [dependency guide](docs/dependency-guide.md) saying why it is here; `pnpm deps:guide`
+fails until it has one.
 
 ## Coding standards for specs
 

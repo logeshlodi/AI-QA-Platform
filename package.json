@@ -97,6 +97,7 @@
     "test:components": "pnpm --filter @aiqa/dashboard test",
     "gallery": "pnpm --filter @aiqa/dashboard gallery",
     "learning:guide": "node scripts/learning/repo-guide.mjs",
+    "deps:guide": "node scripts/check-dependency-guide.mjs",
     "learning:check": "node scripts/learning/repo-guide.mjs --check",
     "learning:lint": "node scripts/learning/chapter-lint.mjs",
     "learning:writing": "node scripts/learning/writing-lint.mjs",
