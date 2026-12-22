@@ -31,6 +31,10 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm typecheck
       - run: pnpm lint
+      # The learning track: chapters on the template have every part, and every folder in the
+      # folder guide has an entry while the list of files without a purpose comment only shrinks.
+      - run: pnpm learning:lint
+      - run: pnpm learning:check
       # Unit tests with coverage; fails below the thresholds in vitest.config.ts (they only go up).
       - run: pnpm test:coverage
       - name: Coverage summary

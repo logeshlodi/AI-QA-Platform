@@ -1,3 +1,5 @@
+// Unit tests for the order service's token checks (auth.ts): roles, audience, expiry and DPoP
+// proofs, against keys made in the test.
 import { createHash } from 'node:crypto';
 import {
   calculateJwkThumbprint,

@@ -1,3 +1,4 @@
+// Starts a SAML 2.0 sign-in with Keycloak (the token matrix's SAML row).
 import { NextResponse, type NextRequest } from 'next/server';
 import { requestIdOf, SAML_COOKIE, SAML_REQUEST_MINUTES, samlClient } from '@/lib/saml';
 import { safeReturnTo, seal } from '@/lib/session';

@@ -1,3 +1,5 @@
+// The SAML assertion consumer service: Keycloak posts the signed response here; it is checked
+// against the sign-in this browser started, and a session cookie is set for the person it names.
 import { NextResponse, type NextRequest } from 'next/server';
 import { config } from '@/lib/config';
 import { answeredRequest, SAML_COOKIE, samlClient, sessionFromProfile } from '@/lib/saml';
