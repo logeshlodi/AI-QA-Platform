@@ -16,7 +16,12 @@ on:
         type: boolean
         default: false
 
-concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+# A newer push or pull-request run replaces an older one on the same branch. The nightly run has a
+# group of its own, so a merge in the morning does not cancel it: the seven-green-nights count needs
+# every nightly run to finish (two were cancelled by merges, on 16 and 22 Dec).
+concurrency:
+  group: "ci-${{ github.event_name == 'schedule' && 'nightly' || 'change' }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
 
 # Read-only by default; nothing in CI writes to the repository.
 permissions: { contents: read }
