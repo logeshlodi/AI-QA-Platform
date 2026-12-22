@@ -58,6 +58,11 @@ overrides:
   # Transformers.js imports sharp for image models; the reranker reads text only. sharp's libvips
   # binaries are LGPL-3.0, outside the licence allow-list, so a stub that throws if called stands in.
   '@huggingface/transformers>sharp': link:./packages/rag-engine/stubs/sharp
+  # GHSA-wp8c-jm64-5g84 (high: denial of service on bad surrogate pairs), through WebdriverIO's
+  # cheerio, which still asks for parse5 7. parse5 8 keeps the parse and serialize API cheerio uses.
+  'cheerio>parse5': ^8.1.1
+  'parse5-htmlparser2-tree-adapter>parse5': ^8.1.1
+  'parse5-parser-stream>parse5': ^8.1.1
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
   # exceljs 4.4's unzipper 0.10 pulls in binary -> buffers, which has no licence at all. exceljs only uses
   # unzipper for its streaming reader (not used here); 0.12 has the same API and drops binary.
