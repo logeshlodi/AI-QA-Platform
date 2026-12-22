@@ -421,6 +421,6 @@ and test-id locators.
 
 ## See also
 
-- Next in the course: Playwright 2, the runner (config, projects, timeouts, retries).
+- Next: [Playwright 2: the runner](02-the-runner.md).
 - [Locators](../../01-locators.md) and [Playwright features](../../02-playwright-features.md), the
   shorter guides on the learning path.
