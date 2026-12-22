@@ -25,6 +25,9 @@ regexes = [
   # The Standard Webhooks specification's example message id, in the order service's signing test.
   # Commit af542c7 had it on one line beside `exampleKey`, which the generic-api-key rule matched.
   '''msg_p5jXN8AQM9LWM0D4loKWxJek''',
+  # base64 of "dev-only-example", the Secret in the Kubernetes course (chapter 2). Encoding hides the
+  # dev-only- prefix from the rule above; commit 14b6ab3 has it, so the value itself is allowed.
+  '''ZGV2LW9ubHktZXhhbXBsZQ==''',
 ]
 
 # A fake GitHub token planted in this test to check that a kit eval fails a model answer that
