@@ -239,6 +239,69 @@ describe('the plain-English check of every docs page', () => {
   });
 });
 
+describe('repository diagrams', () => {
+  it('draws workspace packages in their group with an arrow to each workspace dependency', async () => {
+    const { workspaceGraph } = await import('../learning/repo-guide-lib.mjs');
+    const graph = workspaceGraph([
+      { name: '@aiqa/web', dir: 'apps/web', deps: ['@aiqa/shared', 'left-pad'] },
+      { name: '@aiqa/shared', dir: 'packages/shared', deps: [] },
+    ]);
+    expect(graph).toContain('subgraph apps');
+    expect(graph).toContain('n__aiqa_shared["@aiqa/shared"]');
+    expect(graph).toContain('n__aiqa_web --> n__aiqa_shared');
+    expect(graph).not.toContain('left_pad');
+  });
+
+  it('draws the top-level folders with their areas, leaving the root files out', async () => {
+    const { folderGraph } = await import('../learning/repo-guide-lib.mjs');
+    const graph = folderGraph(['(root)', 'docs', 'packages/shared']);
+    expect(graph).toContain('root --> n_docs["docs/"]');
+    expect(graph).toContain('n_packages --> n_packages_shared["shared"]');
+    expect(graph).not.toContain('(root)');
+  });
+});
+
+describe('the per-file guide', () => {
+  it('walks through the exports in order, with the first sentence of each doc comment', async () => {
+    const { walkthroughOf } = await import('../learning/repo-guide-lib.mjs');
+    const text = [
+      '/** Reads the config. Then more detail. */',
+      'export function readConfig() {}',
+      'export const LIMIT = 3;',
+      '/**',
+      ' * Builds the page.',
+      ' * @param x the thing',
+      ' */',
+      'export class Page {}',
+    ].join('\n');
+    expect(walkthroughOf(text)).toEqual([
+      { name: 'readConfig', doc: 'Reads the config. Then more detail.' },
+      { name: 'LIMIT', doc: '' },
+      { name: 'Page', doc: 'Builds the page.' },
+    ]);
+  });
+
+  it('reads each question with the files it points at from a bank source', async () => {
+    const { questionsOf } = await import('../learning/repo-guide-lib.mjs');
+    const source = [
+      'export const QUESTIONS = [',
+      '  {',
+      "    id: 'framework-1',",
+      "    question: 'What is a fixture, and why isn\\'t beforeEach enough?',",
+      "    files: ['packages/a.ts', 'docs/b.md'],",
+      '  },',
+      '];',
+    ].join('\n');
+    expect(questionsOf(source)).toEqual([
+      {
+        id: 'framework-1',
+        question: "What is a fixture, and why isn't beforeEach enough?",
+        files: ['packages/a.ts', 'docs/b.md'],
+      },
+    ]);
+  });
+});
+
 describe('chapter questions for the interview bank', () => {
   const chapter = [
     '# Docker 1: images',
