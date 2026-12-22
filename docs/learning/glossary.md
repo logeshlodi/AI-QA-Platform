@@ -58,6 +58,11 @@ Tests run by a program instead of a person. They repeat the same checks quickly 
 Behaviour-driven development: the team describes how software should behave in examples everyone
 can read, often in Gherkin, and those examples become tests.
 
+### BM25
+
+Best Matching 25: the usual way search engines rank documents by the words they share with the
+question, giving more weight to rare words.
+
 ### Boundary value analysis
 
 _Also: boundary value, boundary values_
@@ -352,6 +357,13 @@ is a large part of it.
 
 A list of tests that cannot be trusted right now: they are left out of the gate, not deleted, until
 someone fixes them.
+
+### RAG
+
+_Also: retrieval-augmented generation_
+
+Retrieval-augmented generation: finding the passages that answer a question first, then giving them to a
+language model so its answer is based on them.
 
 ### README
 
