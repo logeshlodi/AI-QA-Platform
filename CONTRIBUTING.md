@@ -91,6 +91,9 @@ comes from outside (environment, files, HTTP, model output).
 - **An interview question**: `packages/interview-learning/src/bank.ts`; its unit test checks every
   file it points at exists.
 - **A lab**: `packages/examples/labs/NN-name/` with `exercise.spec.ts` (broken) and `solution.spec.ts`.
+- **A docs page**: plain English, no sentence over 30 words; `pnpm docs:plain` checks every page in
+  `docs/` (older pages have an allowance in `scripts/learning/plain-english-baseline.json` that may only
+  shrink), and chapters on the template also pass `pnpm learning:writing`.
 
 ## How to extend the platform
 

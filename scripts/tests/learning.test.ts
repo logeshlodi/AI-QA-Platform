@@ -209,3 +209,32 @@ describe('writing rules', () => {
     );
   });
 });
+
+describe('the plain-English check of every docs page', () => {
+  it('counts sentences over the limit, outside code and tables', async () => {
+    const { longSentencesIn } = await import('../learning/writing-lint-lib.mjs');
+    const long = Array.from({ length: 31 }, (_, i) => `word${i}`).join(' ') + '.';
+    const md = ['# A page', '', `Short one. ${long}`, '', '```', long, '```'].join('\n');
+    expect(longSentencesIn(md)).toHaveLength(1);
+  });
+
+  it('fails a page that got worse, a new page with long sentences, and a spare allowance', async () => {
+    const { compareToBaseline } = await import('../learning/writing-lint-lib.mjs');
+    const problems = compareToBaseline(
+      { 'docs/a.md': 3, 'docs/new.md': 1, 'docs/b.md': 0 },
+      { 'docs/a.md': 2, 'docs/b.md': 1, 'docs/gone.md': 4 },
+      'baseline.json',
+    );
+    expect(problems.map((p) => p.match(/breaks "([^"]+)"/)![1])).toEqual([
+      'plain English',
+      'plain English',
+      'the list only shrinks',
+      'the list only shrinks',
+    ]);
+  });
+
+  it('passes when every page is within its allowance', async () => {
+    const { compareToBaseline } = await import('../learning/writing-lint-lib.mjs');
+    expect(compareToBaseline({ 'docs/a.md': 2 }, { 'docs/a.md': 2 }, 'baseline.json')).toEqual([]);
+  });
+});

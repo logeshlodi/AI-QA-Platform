@@ -38,6 +38,8 @@ jobs:
       # glossary terms linked at first use (pnpm learning:writing --fix adds the links).
       - run: pnpm learning:writing
       - run: pnpm learning:check
+      # Plain English on every other docs page: no new sentence over 30 words (the baseline only shrinks).
+      - run: pnpm docs:plain
       # Unit tests with coverage; fails below the thresholds in vitest.config.ts (they only go up).
       - run: pnpm test:coverage
       - name: Coverage summary
