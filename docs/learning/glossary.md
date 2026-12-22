@@ -18,6 +18,11 @@ what it costs, and what was rejected. This repository keeps them in `docs/adr`.
 A way of working in short cycles (sprints) that each deliver a small, working piece of software,
 instead of one long project with a single release at the end.
 
+### AI
+
+Artificial intelligence: here, mostly large language models that read and write text and code, used
+to plan, write and repair tests, always with a person reviewing the result.
+
 ### AJAX
 
 Asynchronous JavaScript and XML: a page fetching data in the background and updating itself without
