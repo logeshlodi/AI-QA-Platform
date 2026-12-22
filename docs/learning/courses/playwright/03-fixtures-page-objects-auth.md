@@ -440,5 +440,5 @@ In a week, write from memory a fixture with clean-up and a set-up test that save
 ## See also
 
 - [Playwright 2: the runner](02-the-runner.md).
-- Next in the course: Playwright 4, debugging and reports.
+- Next: [Playwright 4: debugging and reports](04-debugging-and-reports.md).
 - [Framework design](../../03-framework-design.md); [Test frameworks and testing concepts](../../level-0/10-frameworks-and-concepts.md).

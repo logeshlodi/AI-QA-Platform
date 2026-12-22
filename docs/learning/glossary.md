@@ -234,6 +234,12 @@ Scala.
 
 JavaScript Object Notation: a text format for data, such as `{ "name": "Backpack", "price": 29.99 }`.
 
+### KPI
+
+_Also: KPIs_
+
+Key performance indicator: a number a team watches to see how it is doing, such as the pass rate.
+
 ### Keyword-driven testing
 
 _Also: keyword-driven_
@@ -436,6 +442,13 @@ _Also: URLs_
 
 Uniform resource locator: the address of a page or file on the web, such as
 `https://www.saucedemo.com/`.
+
+### VS Code
+
+_Also: VS_
+
+Visual Studio Code: a free code editor from Microsoft, with extensions for Playwright, ESLint and
+more.
 
 ### W3C
 
