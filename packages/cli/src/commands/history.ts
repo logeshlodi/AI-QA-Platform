@@ -1,3 +1,5 @@
+// aiqa history, flaky, perf and products: reads the run history and prints runs, flaky tests and
+// performance trends.
 import {
   detectFlaky,
   formatMetric,

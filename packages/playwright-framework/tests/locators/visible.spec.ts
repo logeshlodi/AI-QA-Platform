@@ -1,3 +1,4 @@
+// What Playwright means by visible: eight ways to hide a button, and which of them count as hidden.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

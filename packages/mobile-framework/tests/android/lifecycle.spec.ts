@@ -1,3 +1,5 @@
+// The app being stopped, started and sent to the background: what it keeps, and a clean start for
+// each test.
 import { APP_STATE, expect, test } from '../../src/fixtures';
 
 test.describe(

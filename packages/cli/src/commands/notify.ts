@@ -1,3 +1,4 @@
+// aiqa notify: sends a suite's latest run as one message to Slack, Teams and e-mail.
 import {
   CHANNELS,
   notify,

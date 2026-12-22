@@ -1,3 +1,4 @@
+// A Pact contract for the storefront consumer: the order service requests and answers it relies on.
 import path from 'node:path';
 import { MatchersV3, PactV4 } from '@pact-foundation/pact';
 import { describe, expect, it } from 'vitest';

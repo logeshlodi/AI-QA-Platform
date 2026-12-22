@@ -1,3 +1,4 @@
+// Unit tests for the service's HTTP behaviour, such as strong ETags for response bodies.
 import { describe, expect, it } from 'vitest';
 import {
   clientIdFrom,

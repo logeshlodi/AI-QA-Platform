@@ -1,3 +1,4 @@
+// The TestRail adapter: reads test cases and records a run's results through TestRail's API.
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { IntegrationClient, type ClientOptions, type IntegrationRequest, type Outcome } from './http';

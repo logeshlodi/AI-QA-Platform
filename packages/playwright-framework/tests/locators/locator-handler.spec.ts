@@ -1,3 +1,5 @@
+// addLocatorHandler: closing an overlay that appears at an unpredictable moment, then retrying the
+// action it blocked.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

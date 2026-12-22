@@ -1,3 +1,4 @@
+// Suggests the locator a person should paste in for a healed element, best practice first.
 import type { ElementDescriptor } from './types';
 
 const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;

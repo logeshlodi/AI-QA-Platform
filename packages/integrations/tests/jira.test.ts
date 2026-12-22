@@ -1,3 +1,5 @@
+// Unit tests for the Jira tracker (reads, stories, writes) and acceptance criteria, against
+// recorded answers.
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

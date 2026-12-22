@@ -1,3 +1,5 @@
+// Sends a change a viewer's chat asked for to the admins, checking the token was sealed for this
+// viewer's session.
 import { JsonlRunLog, runRecord } from '@aiqa/ai-agents';
 import { z } from 'zod';
 import { apiViewer } from '@/lib/api';

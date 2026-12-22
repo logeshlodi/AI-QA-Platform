@@ -1,3 +1,5 @@
+// A custom selector engine with its own prefix syntax: rarely needed now, but worth recognising in
+// older suites.
 import { expect, test } from '../../src/fixtures';
 
 test.use({ targetName: 'saucedemo' });

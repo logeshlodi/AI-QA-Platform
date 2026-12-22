@@ -1,3 +1,5 @@
+// The mobile doctor: checks the Android SDK, memory, drivers and app path are ready, and prints
+// what is missing.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

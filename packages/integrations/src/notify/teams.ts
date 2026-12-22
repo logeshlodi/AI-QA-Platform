@@ -1,3 +1,5 @@
+// Microsoft Teams notifications: the run's message posted to an incoming webhook as an Adaptive
+// Card.
 import { z } from 'zod';
 import { IntegrationClient, type ClientOptions, type Outcome } from '../http';
 import type { ServiceSettings } from '../settings';

@@ -247,6 +247,13 @@ _Also: interfaces_
 
 In TypeScript, a description of the shape of an object: which named values it has, and their types.
 
+### IP address
+
+_Also: IP_
+
+Internet Protocol address: the number that identifies a machine or container on a network, such as
+`10.244.0.12`.
+
 ### JavaScript
 
 _Also: JS_
@@ -468,6 +475,11 @@ _Also: pyramid_
 
 A picture of a healthy test suite: many fast unit tests, fewer API tests, few slow E2E tests.
 
+### TLS
+
+Transport Layer Security: the encryption behind `https://`, so nobody on the way can read or change
+the traffic.
+
 ### Trace
 
 _Also: traces, trace.zip_
@@ -511,6 +523,12 @@ Uniform resource locator: the address of a page or file on the web, such as
 _Also: user experience_
 
 User experience: how easy and pleasant a product is to use, not only whether it works.
+
+### VM
+
+_Also: virtual machine_
+
+Virtual machine: a computer simulated in software, with its own operating system, running on a real one.
 
 ### VS Code
 

@@ -1,3 +1,4 @@
+// Swipe, scroll and drag gestures in the demo app.
 import { expect, test } from '../../src/fixtures';
 import { HIDDEN_LOGO_CAPTION, PUZZLE_PIECES } from '../../src/screens/demo-app';
 

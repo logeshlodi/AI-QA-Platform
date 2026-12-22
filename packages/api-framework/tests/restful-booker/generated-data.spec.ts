@@ -1,3 +1,5 @@
+// Schema-driven test data for Restful-Booker: a model writes a booking that fits the schema when AI
+// is on.
 import { createProvider, generateData } from '@aiqa/ai-engine';
 import { loadEnv } from '@aiqa/shared';
 import { z } from 'zod';

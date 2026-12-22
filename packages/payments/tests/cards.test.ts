@@ -1,3 +1,4 @@
+// Unit tests for card helpers: the Luhn check, test card numbers and masking a PAN.
 import { describe, expect, it } from 'vitest';
 import { luhnCheckDigit, luhnValid, maskPan } from '../src';
 

@@ -1,3 +1,5 @@
+// The package's public entry: errors, environment, env files, targets, the logger and the other
+// shared helpers.
 export * from './errors';
 export * from './env';
 export * from './env-file';

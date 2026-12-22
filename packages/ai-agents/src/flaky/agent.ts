@@ -1,3 +1,5 @@
+// The flaky hunter: finds tests that flip between pass and fail and names the likely cause, by
+// rules then a model.
 import { z } from 'zod';
 import { detectFlaky, type FlakyTest, type StoredRun } from '@aiqa/reporting-engine';
 import { askModel, type AgentCallOptions } from '../agent-call';

@@ -1,3 +1,4 @@
+// Unit tests for aiqa agents jira-story: the story Jira receives, and nothing sent without --send.
 import { parseStory, storyFromBug, storyFromGap } from '@aiqa/ai-agents';
 import { acceptanceCriteriaFrom, loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { ConfigError, parseEnv } from '@aiqa/shared';

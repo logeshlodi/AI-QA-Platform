@@ -1,3 +1,5 @@
+// A builder for Restful-Booker bookings: valid by default, with only the field a test cares about
+// set.
 import { faker } from '@faker-js/faker';
 import type { Booking } from '../schemas/booking.schema';
 

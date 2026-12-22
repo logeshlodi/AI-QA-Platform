@@ -1,3 +1,5 @@
+// The overview page, the app's start page: the latest run of each suite and the main suite's pass-
+// rate trend.
 import { formatPercent, RunTable, StatTile, TrendChart } from '@aiqa/dashboard';
 import { summarize } from '@aiqa/reporting-engine';
 import { Frame, PageHead } from './_components/Frame';

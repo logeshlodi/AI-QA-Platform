@@ -1,3 +1,5 @@
+// Builds what triage needs for each failure from the run history: the error, its signature and past
+// outcomes.
 import { outcomesOf, type AttemptStatus, type StoredRun } from '@aiqa/reporting-engine';
 import type { TraceSummary } from '../trace/summary';
 

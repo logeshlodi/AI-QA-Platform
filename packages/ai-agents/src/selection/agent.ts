@@ -1,3 +1,5 @@
+// The test selection agent: picks the specs a change affects by the import graph, and lets a model
+// add a few.
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';

@@ -1,3 +1,4 @@
+// Reusing a saved login (storageState): a test that starts already signed in, with no login step.
 import { expect, test } from '../../src/fixtures';
 import { SAUCE_AUTH_FILE } from '../../src/paths';
 

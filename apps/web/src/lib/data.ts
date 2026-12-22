@@ -1,3 +1,5 @@
+// Read-only views of the platform's own data (runs, heals, flaky tests), shaped for the dashboard
+// components.
 import fs from 'node:fs';
 import type { AgentRunRow, FlakyRow, HealRow, RunRow, TestRow, TrendPoint } from '@aiqa/dashboard';
 import type { UsageRecord } from '@aiqa/ai-agents';

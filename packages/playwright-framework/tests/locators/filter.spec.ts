@@ -1,3 +1,4 @@
+// locator.filter: narrowing a list by text, by a child element, or by what it does not contain.
 import { expect, test } from '../../src/fixtures';
 import { SAUCE_AUTH_FILE } from '../../src/paths';
 

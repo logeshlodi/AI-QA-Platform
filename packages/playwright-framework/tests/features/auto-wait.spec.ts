@@ -1,3 +1,5 @@
+// Auto-waiting: a slow page, late client content, a real mouse click and a covered field, each
+// handled without a fixed wait.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

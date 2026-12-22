@@ -1,3 +1,5 @@
+// The VS Code extension: run the test under the cursor, triage the last failure and propose a heal,
+// through the MCP server.
 import path from 'node:path';
 import * as vscode from 'vscode';
 import { withMcp, type McpOptions } from './mcp';

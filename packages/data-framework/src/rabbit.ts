@@ -1,3 +1,5 @@
+// A RabbitMQ test client for the order service's notification exchange: listens for messages by
+// routing key.
 import { randomUUID } from 'node:crypto';
 import amqp, {
   type Channel,

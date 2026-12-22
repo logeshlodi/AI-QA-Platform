@@ -1,3 +1,4 @@
+// The package's public entry: the clients, builders, schemas and fixtures.
 export * from './fixtures';
 export * from './clients/booking.client';
 export * from './clients/graphql.client';

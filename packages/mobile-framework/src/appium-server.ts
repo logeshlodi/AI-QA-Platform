@@ -1,3 +1,5 @@
+// Starts one Appium server per Playwright worker on a free port, with the drivers installed in this
+// package.
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';

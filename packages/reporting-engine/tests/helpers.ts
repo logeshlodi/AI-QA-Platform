@@ -1,3 +1,5 @@
+// Test helpers that build stored runs from each test's attempt statuses, on a clock that moves
+// forward.
 import type { AttemptStatus, ResultRecord, StoredRun } from '../src';
 
 let clock = Date.parse('2026-11-01T10:00:00Z');

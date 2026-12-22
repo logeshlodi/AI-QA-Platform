@@ -1,3 +1,4 @@
+// Stories for TrendChart: pass rate, run duration, and a chart with a single point.
 import { DURATION, PASS_RATE } from '../stories/sample';
 import { TrendChart } from './TrendChart';
 

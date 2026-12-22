@@ -1,3 +1,5 @@
+// aiqa quiz: lists interview questions with their answers, or asks them one by one and scores the
+// answers.
 import readline from 'node:readline';
 import {
   formatAnswer,

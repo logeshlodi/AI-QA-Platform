@@ -1,3 +1,5 @@
+// Unit tests for the GraphQL API: depth and cost limits, field authorisation, persisted queries,
+// mutations and subscriptions.
 import { createHash } from 'node:crypto';
 import { parse } from 'graphql';
 import { describe, expect, it } from 'vitest';

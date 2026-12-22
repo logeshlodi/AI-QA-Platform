@@ -1,3 +1,4 @@
+// Similarity measures for healing: text similarity on character pairs, and set similarity.
 const normalise = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 
 const bigrams = (s: string): Map<string, number> => {

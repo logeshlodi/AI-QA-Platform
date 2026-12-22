@@ -1,3 +1,4 @@
+// Stories for HealTable: a mix of heal outcomes, and none.
 import { HEALS } from '../stories/sample';
 import { HealTable } from './HealTable';
 

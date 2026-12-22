@@ -1,3 +1,4 @@
+// Unit tests for the flame graph made from a load run's profile.
 import { describe, expect, it } from 'vitest';
 import { callTree, flameGraphSvg, type CpuProfile } from '../src/flame';
 

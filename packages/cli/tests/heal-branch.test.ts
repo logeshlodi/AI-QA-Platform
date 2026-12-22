@@ -1,3 +1,4 @@
+// Unit tests for heal patches and branches: names from locator keys, and patches git can apply.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';

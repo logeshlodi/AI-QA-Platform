@@ -1,3 +1,4 @@
+// Unit tests for the UX scorecard built from the ux projects' Allure results.
 import { describe, expect, it } from 'vitest';
 import type { AllureResult } from '../src/allure';
 import fs from 'node:fs';

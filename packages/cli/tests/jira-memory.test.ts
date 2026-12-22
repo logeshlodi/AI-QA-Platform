@@ -1,3 +1,5 @@
+// Unit tests for aiqa jira pull: the query for a sprint or epic and the requirement records it
+// writes.
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { execFileSync } from 'node:child_process';

@@ -1,3 +1,5 @@
+// The prompt library: every agent prompt with its version and hash, checked against a lock file so
+// changes are reviewed.
 import { createHash } from 'node:crypto';
 import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';

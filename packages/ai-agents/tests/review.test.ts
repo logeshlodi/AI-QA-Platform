@@ -1,3 +1,4 @@
+// Unit tests for the spec review agent, by rules and by the model.
 import { describe, expect, it } from 'vitest';
 import { formatReviewMarkdown, MemoryRunLog, REVIEW_RULE_IDS, reviewByRules, reviewSpec } from '../src';
 import { scriptedModel } from './mock';

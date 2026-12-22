@@ -1,3 +1,5 @@
+// Unit tests for risk-based test selection: the rules, history and budget, and what the model may
+// add.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

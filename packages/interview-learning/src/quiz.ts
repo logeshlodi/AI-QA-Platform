@@ -1,3 +1,5 @@
+// Quiz helpers: picks questions by seed, level and topic, and formats questions, answers, coverage
+// and scores.
 import { QUESTIONS } from './bank';
 import { LEVELS, TOPICS, type Level, type Question, type Topic } from './types';
 

@@ -1,3 +1,4 @@
+// Unit tests for running in parallel over a pool of Android devices.
 import { describe, expect, it } from 'vitest';
 import { APPS, parsePackageInfo } from '../../src/apps';
 import { androidCapabilities, deviceSlot } from '../../src/capabilities';

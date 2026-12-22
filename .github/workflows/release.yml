@@ -1,9 +1,9 @@
-name: Release
 # A pushed tag vX.Y.Z (after pnpm release:version, docs/releasing.md) becomes a GitHub release: its
 # notes are that version's section of CHANGELOG.md, and a CycloneDX SBOM of every dependency is
 # attached. The tag must match package.json's version, or nothing is published. The same tag pushes the
 # order service and web app images to GitHub Container Registry, signed with cosign (keyless: GitHub's
 # OIDC token, no key to keep) and with the SBOM attached as a signed attestation.
+name: Release
 on:
   push: { tags: ['v*.*.*'] }
 

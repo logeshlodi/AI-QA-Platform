@@ -1,3 +1,5 @@
+// The release readiness page: every gate's latest result, and the release agent's go or no-go from
+// them.
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@aiqa/dashboard';

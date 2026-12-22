@@ -1,3 +1,4 @@
+// Component tests for the run, test, flaky, heal and agent run tables, mounted from their stories.
 import { expect, test } from '@playwright/test';
 
 test.describe('RunTable', () => {

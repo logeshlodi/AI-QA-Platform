@@ -1,3 +1,4 @@
+// Unit tests for the document sources: the file allow-list, folders and record sources.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

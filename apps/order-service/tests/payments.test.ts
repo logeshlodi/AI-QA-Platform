@@ -1,3 +1,5 @@
+// Unit tests for the payment gateway client: approvals, ISO 8583 declines, retries, the circuit
+// breaker and voids.
 import { describe, expect, it } from 'vitest';
 import { createPaymentGateway, paymentConfigFromEnv, type PaymentConfig } from '../src/payments';
 

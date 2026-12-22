@@ -1,3 +1,4 @@
+// Unit tests for ISO 20022 messages: identifiers, pain.001 and pacs.008.
 import { describe, expect, it } from 'vitest';
 import {
   bicValid,

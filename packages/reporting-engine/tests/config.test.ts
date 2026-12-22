@@ -1,3 +1,4 @@
+// Unit tests for consoleReporter: the list reporter unless PW_CONSOLE_REPORTER picks another.
 import { describe, expect, it } from 'vitest';
 import { consoleReporter } from '../src';
 

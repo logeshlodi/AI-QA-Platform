@@ -1,3 +1,5 @@
+// Unit tests for rendering project templates: UI, API or both, pinned versions, and never writing
+// over a folder.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

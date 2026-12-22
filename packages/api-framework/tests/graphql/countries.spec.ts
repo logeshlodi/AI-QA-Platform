@@ -1,3 +1,4 @@
+// API tests for a public GraphQL countries API through the GraphQL client.
 import { z } from 'zod';
 import { expect, test } from '../../src/fixtures';
 import { expectSchema } from '../../src/schemas/expect-schema';

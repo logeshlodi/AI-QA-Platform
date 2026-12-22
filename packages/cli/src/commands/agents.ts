@@ -1,3 +1,5 @@
+// Helpers for the aiqa agents commands: formatting triage verdicts, heal reviews and the agent log,
+// and rerunning a test.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';

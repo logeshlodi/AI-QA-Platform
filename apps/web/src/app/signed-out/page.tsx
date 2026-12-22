@@ -1,3 +1,5 @@
+// The page shown after signing out, or when signing in failed, with the reason and a way to try
+// again.
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = { title: 'Signed out' };

@@ -1,3 +1,4 @@
+// The Azure Boards tracker: reads work items and files bugs through the Azure DevOps REST API.
 import { ConfigError } from '@aiqa/shared';
 import { z } from 'zod';
 import { acceptanceCriteriaFrom, bugText, splitCriteria } from './criteria';

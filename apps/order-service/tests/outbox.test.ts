@@ -1,3 +1,4 @@
+// Unit tests for the outbox relay against the in-memory store, and for enqueueing events.
 import { describe, expect, it, vi } from 'vitest';
 import {
   enqueue,

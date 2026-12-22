@@ -1,3 +1,4 @@
+// The Ollama embedder: turns passages into vectors through a local model, in batches.
 import type { EmbeddingProvider, EmbedPurpose } from './provider';
 import { normalize } from './provider';
 

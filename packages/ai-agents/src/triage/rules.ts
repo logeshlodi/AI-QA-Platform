@@ -1,3 +1,5 @@
+// Triage rules: failures that a pattern can place without a model, such as a network error or a
+// pass on retry.
 import type { TriageContext, TriageLabel } from './context';
 
 export interface RuleVerdict {

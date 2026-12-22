@@ -1,3 +1,4 @@
+// The PDF test report: the run history, or one suite's, printed as a PDF.
 import { renderDashboard } from './dashboard';
 import type { StoredRun } from './types';
 

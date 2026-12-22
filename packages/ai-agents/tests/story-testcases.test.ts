@@ -1,3 +1,4 @@
+// Unit tests for writing test cases from a story, compared with a labelled set.
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

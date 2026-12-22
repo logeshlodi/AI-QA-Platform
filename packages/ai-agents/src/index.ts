@@ -1,3 +1,5 @@
+// The package's public entry: the agents, tools, run log, memory, model choice, providers and
+// guardrails.
 export * from './tools';
 export * from './log';
 export * from './memory';

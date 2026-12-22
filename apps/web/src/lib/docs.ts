@@ -1,3 +1,5 @@
+// Ask the docs on the server: checks the question, searches the knowledge index and asks a model to
+// answer with citations.
 import fs from 'node:fs';
 import type { ModelChoice } from '@aiqa/ai-agents';
 import {

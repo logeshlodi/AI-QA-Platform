@@ -1,3 +1,5 @@
+// A model-led exploratory crawl of the web app as the viewer, failing on page errors, server errors
+// or broken links.
 import { expect, test, type Page } from '@playwright/test';
 import {
   chooseModel,

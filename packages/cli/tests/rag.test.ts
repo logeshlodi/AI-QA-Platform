@@ -1,3 +1,5 @@
+// Unit tests for aiqa rag index: the report of what changed, what was embedded and how long it
+// took.
 import { describe, expect, it } from 'vitest';
 import {
   formatAnswerEval,

@@ -1,3 +1,4 @@
+// Unit tests for triage: the eval set, the agent's verdicts and building the triage contexts.
 import { describe, expect, it } from 'vitest';
 import type { ResultRecord, StoredRun } from '@aiqa/reporting-engine';
 import {

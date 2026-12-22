@@ -1,3 +1,4 @@
+// Generates a test data record that fits a zod schema, from a plain description of what it is for.
 import { z } from 'zod';
 import { completeJson } from '../json';
 import { prompts } from '../prompts';

@@ -1,3 +1,4 @@
+// The Ollama provider: asks a local model through Ollama's HTTP API, with a timeout per request.
 import type { CompletionRequest, LlmProvider } from '../provider';
 
 export interface OllamaOptions {

@@ -1,3 +1,5 @@
+// Test data builders for customers, products and orders: random but valid defaults, with() for the
+// fields a test sets.
 import type { Faker } from '@faker-js/faker';
 import type { z } from 'zod';
 import { defaultSeed, seededFaker } from './random';

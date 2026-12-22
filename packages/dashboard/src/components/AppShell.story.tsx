@@ -1,3 +1,4 @@
+// Stories for AppShell: the signed-in frame with navigation around a page.
 import { NAV, RUNS } from '../stories/sample';
 import { AppShell } from './AppShell';
 import { RunTable } from './RunTable';

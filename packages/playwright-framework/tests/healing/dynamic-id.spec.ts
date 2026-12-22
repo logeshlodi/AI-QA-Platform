@@ -1,3 +1,5 @@
+// Self-healing on a live page that changes a button's id on every load: the id locator breaks and
+// the healer finds the button again.
 import { HealingEngine, MemoryHealRepository } from '@aiqa/self-healing-engine';
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';

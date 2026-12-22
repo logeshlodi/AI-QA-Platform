@@ -1,3 +1,5 @@
+// Asks a model which candidate element is the one a broken locator lost, for the self-healing
+// engine.
 import { z } from 'zod';
 import { completeJson } from '../json';
 import { prompts } from '../prompts';

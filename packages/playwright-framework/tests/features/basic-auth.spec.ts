@@ -1,3 +1,5 @@
+// HTTP basic authentication through httpCredentials, which answers the browser's own prompt that no
+// locator can reach.
 import { targetUrl } from '@aiqa/shared';
 import { expect, test } from '../../src/fixtures';
 

@@ -1,3 +1,4 @@
+// A SOAP 1.1 client: builds the envelope, posts it and returns the parsed body.
 import type { APIRequestContext } from '@playwright/test';
 import { XMLParser } from 'fast-xml-parser';
 

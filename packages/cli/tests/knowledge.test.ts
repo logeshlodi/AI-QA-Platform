@@ -1,3 +1,4 @@
+// Unit tests for aiqa rag sync: fetching the sources RAG_SOURCES names, against recorded answers.
 import { loadRecordings, startReplay, type ReplayServer } from '@aiqa/integrations';
 import { ConfigError, parseEnv } from '@aiqa/shared';
 import { mkdtempSync } from 'node:fs';

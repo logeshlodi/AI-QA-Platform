@@ -1,3 +1,4 @@
+// TestTable: a run's tests with filters by status (all, failed, flaky and more).
 'use client';
 import { useState } from 'react';
 import { formatDuration } from '../format';

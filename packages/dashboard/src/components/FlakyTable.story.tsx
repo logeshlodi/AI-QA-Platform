@@ -1,3 +1,4 @@
+// Stories for FlakyTable: some flaky tests, and none.
 import { FLAKY } from '../stories/sample';
 import { FlakyTable } from './FlakyTable';
 

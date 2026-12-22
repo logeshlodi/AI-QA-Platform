@@ -1,3 +1,5 @@
+// A scripted model for the unit tests: answers, tool calls and failures in a fixed order, with no
+// network.
 import { MockLanguageModelV4 } from 'ai/test';
 
 const usage = {

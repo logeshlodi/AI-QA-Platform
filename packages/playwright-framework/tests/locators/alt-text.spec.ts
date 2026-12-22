@@ -1,3 +1,4 @@
+// getByAltText: finding an image by its text alternative.
 import { expect, test } from '../../src/fixtures';
 import { SAUCE_AUTH_FILE } from '../../src/paths';
 

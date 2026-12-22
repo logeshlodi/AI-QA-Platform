@@ -1,3 +1,4 @@
+// Tabs and long lists in ApiDemos: each tab's content, and how a fling differs from a scroll.
 import { expect, test } from '../../src/fixtures';
 import { ACTIVITY } from '../../src/screens/apidemos';
 

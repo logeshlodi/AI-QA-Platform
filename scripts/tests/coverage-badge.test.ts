@@ -1,3 +1,4 @@
+// Unit tests for coverage-badge.mjs: the line coverage read to one decimal and coloured by band.
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- a plain ESM script with no type declarations
 import { badgeColor, coverageBadge } from '../coverage-badge.mjs';

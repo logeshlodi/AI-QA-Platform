@@ -1,3 +1,4 @@
+// Unit tests for the exploratory crawler that a model steers through the app's screens.
 import { describe, expect, it } from 'vitest';
 import {
   chooseNextAction,

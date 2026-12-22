@@ -1,3 +1,4 @@
+// The API fixtures: the clients for each service, including a booking client already signed in.
 import { test as base } from '@playwright/test';
 import { correlated, resolveTarget, testCorrelation } from '@aiqa/shared';
 import { BookingClient } from './clients/booking.client';

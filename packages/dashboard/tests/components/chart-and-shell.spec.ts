@@ -1,3 +1,4 @@
+// Component tests for TrendChart and AppShell, mounted from their stories.
 import { expect, test } from '@playwright/test';
 import type { SignedIn } from '../../src/components/AppShell.story';
 

@@ -1,3 +1,4 @@
+// Unit tests for the tag taxonomy and checking the tags a test uses.
 import { describe, expect, it } from 'vitest';
 import { ALL_TAGS, requirement, scanSpec, traceability, unknownTags } from '../src/tags';
 

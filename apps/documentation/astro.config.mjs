@@ -1,3 +1,5 @@
+// Astro and Starlight configuration for the documentation site: the base path, the sidebar and the
+// GitHub link.
 // @ts-check
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';

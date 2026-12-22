@@ -1,3 +1,4 @@
+// Unit tests for parsing the environment and resolving a test target.
 import { describe, expect, it } from 'vitest';
 import { ConfigError, parseEnv, resolveTarget } from '../src';
 

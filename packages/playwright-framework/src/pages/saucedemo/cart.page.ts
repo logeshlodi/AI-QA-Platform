@@ -1,3 +1,4 @@
+// Page object for SauceDemo's cart: its items, their names and the checkout button.
 import type { Locator, Page } from '@playwright/test';
 import { BasePage } from '../base.page';
 

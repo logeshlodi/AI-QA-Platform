@@ -1,3 +1,4 @@
+// Unit tests for the KPIs computed from the run history.
 import { describe, expect, it } from 'vitest';
 import { computeKpis, type StoredRun } from '../src';
 import { run } from './helpers';

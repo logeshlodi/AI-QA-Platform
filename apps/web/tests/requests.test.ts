@@ -1,3 +1,4 @@
+// Unit tests for the store of change requests waiting for an admin.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
