@@ -527,6 +527,11 @@ target, and what many laws ask for) or AAA.
 
 Extensible Markup Language: a text format for data written with tags, such as `<price>29.99</price>`.
 
+### YAML
+
+YAML Ain't Markup Language: a text format for settings, written with indentation, such as
+`ci.yml` and `stack.compose.yml`.
+
 ### zod
 
 A TypeScript library that checks, while the program runs, that data from outside has the expected
