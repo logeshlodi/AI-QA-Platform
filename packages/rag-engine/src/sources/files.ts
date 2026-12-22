@@ -20,11 +20,20 @@ export interface FileSource {
 }
 
 /**
- * Never indexed, whatever a source's roots or pattern say: secrets, dependencies, generated output
- * (including the folder and file guide, docs/learning/repo-guide, which the docs build writes).
+ * Never indexed, whatever a source's roots or pattern say. One pattern per reason, so each stays
+ * simple to read and to check.
  */
-const NEVER =
-  /(^|\/)(node_modules|\.git|\.aiqa|\.next|dist|build|coverage|reports|test-results|playwright-report|allure-results|\.stryker-tmp|_to_delete)(\/|$)|^docs\/learning\/repo-guide\/|(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)(id_rsa|id_ed25519)/;
+const NEVER: readonly RegExp[] = [
+  // Dependencies and generated output.
+  /(^|\/)(node_modules|\.git|\.aiqa|\.next|dist|build|coverage|reports)(\/|$)/,
+  /(^|\/)(test-results|playwright-report|allure-results|\.stryker-tmp|_to_delete)(\/|$)/,
+  // The folder and file guide, which the docs build writes from the repository itself.
+  /^docs\/learning\/repo-guide\//,
+  // Secrets: environment files, private keys and certificates.
+  /(^|\/)\.env(\.|$)/,
+  /\.(pem|key|p12|pfx)$/,
+  /(^|\/)(id_rsa|id_ed25519)/,
+];
 
 /** Plain code-point order: the same on every machine, unlike localeCompare. */
 function byCodePoint(a: string, b: string): number {
@@ -34,7 +43,8 @@ function byCodePoint(a: string, b: string): number {
 
 /** True when a repository-relative path may ever be indexed. */
 export function isIndexable(relPath: string): boolean {
-  return !NEVER.test(relPath.replaceAll('\\', '/'));
+  const normalised = relPath.replaceAll('\\', '/');
+  return !NEVER.some((pattern) => pattern.test(normalised));
 }
 
 /**
