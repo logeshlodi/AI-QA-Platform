@@ -98,6 +98,12 @@ _Also: continuous integration_
 Continuous integration: every change is built and tested automatically, usually on every push or
 pull request.
 
+### CLI
+
+_Also: command-line interface_
+
+Command-line interface: a program you use by typing commands, such as `pnpm aiqa quiz`.
+
 ### Commit
 
 _Also: commits_
@@ -336,6 +342,11 @@ The real system that customers use, as opposed to a test copy.
 _Also: promises_
 
 In JavaScript, a value that will arrive later, such as the result of a click or a page load.
+
+### QA
+
+Quality assurance: the work of making sure software is good enough before and after it ships. Testing
+is a large part of it.
 
 ### Quarantine
 

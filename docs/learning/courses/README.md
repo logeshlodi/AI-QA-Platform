@@ -8,5 +8,5 @@ on this repository.
 | ---------------------------------- | -------- | --------------------- |
 | [Playwright](playwright/README.md) | 9        | Beginner to architect |
 
-More courses (TypeScript for QA, CI/CD, Docker, Kubernetes, AI, testing types, reporting and
+More courses (CI/CD, Docker, Kubernetes, AI, testing types, reporting and
 observability) are added here as they are written.
