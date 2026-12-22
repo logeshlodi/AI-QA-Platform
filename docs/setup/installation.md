@@ -1,7 +1,29 @@
 # Installation
 
 From nothing to a green test in about 15 minutes. You need two programs, Node.js and Git, and an
-internet connection; nothing here costs money.
+internet connection; nothing here costs money. To skip the installing, use a dev container (step 0).
+
+## 0. Or install nothing: open it in a dev container
+
+A **dev container** is the repository with everything it needs (Node.js, pnpm's dependencies and the
+three browsers) already set up inside a container. [`.devcontainer/devcontainer.json`](../../.devcontainer/devcontainer.json)
+describes it; it starts from the same Playwright image CI uses.
+
+| Where                 | How                                                                                                                               |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| In the browser        | On the repository's GitHub page: **Code** > **Codespaces** > **Create codespace on main**. Free hours come with a GitHub account. |
+| In VS Code on your PC | Install Docker Desktop and the **Dev Containers** extension, open the folder, then **Reopen in Container**.                       |
+
+The first start installs the dependencies (a few minutes); the terminal then says what to run:
+
+```bash
+npx pnpm lab 00        # your first test: docs/learning/first-test-in-15-minutes.md
+npx pnpm test:unit     # the unit tests, no browser
+npx pnpm test:smoke    # the SauceDemo smoke in the three browsers
+```
+
+The Docker stack (`pnpm stack:up`) does not run inside the container; for the data suites, install
+on your machine as below.
 
 ## 1. Install Node.js 24 and Git
 
