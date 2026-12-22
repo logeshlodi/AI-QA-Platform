@@ -46,3 +46,6 @@ apps/vscode-extension/.vscode-test/
 
 # The folder and file guide, generated at docs build (pnpm learning:guide).
 docs/learning/repo-guide/
+
+# The stack's dev-only mTLS certificates (infrastructure/docker/mtls/make-certs.sh), made at start-up
+infrastructure/docker/mtls/out/
