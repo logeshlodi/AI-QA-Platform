@@ -1,5 +1,5 @@
-// Unit tests for the architecture PDF: serving dist/ under the base path, and comparing a print
-// with its baseline.
+// Unit tests for the PDF books: serving dist/ under the base path, the book list, and comparing
+// each print with its baseline.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
