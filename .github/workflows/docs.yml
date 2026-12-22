@@ -30,8 +30,8 @@ jobs:
       - run: pnpm case-study
       - run: pnpm --filter @aiqa/documentation build
         env: { DOCS_BASE: /AI-QA-Platform }
-      # The architecture pages as one PDF, served at /architecture.pdf (apps/documentation/scripts/pdf.ts).
-      - name: Architecture PDF
+      # The PDF books, served at /architecture.pdf and /books/<slug>.pdf (apps/documentation/scripts/pdf.ts).
+      - name: PDF books
         env: { DOCS_BASE: /AI-QA-Platform }
         run: pnpm --filter @aiqa/documentation pdf
       # The live demo at /demo/: the web app's pages rendered from the fixture set, as plain files with no

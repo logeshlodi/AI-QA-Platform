@@ -1,30 +1,25 @@
 ---
 /**
- * The architecture pages on one page, for `pnpm docs:pdf` to print: a cover, the contents, then each
- * page from a new sheet of paper, with its diagrams drawn in the light theme. Not in the sidebar; the
- * site links the PDF, not this page.
+ * One PDF book on one page, for `pnpm docs:pdf` to print: a cover, the contents, then each docs page
+ * from a new sheet of paper, with its diagrams drawn in the light theme. The books and their pages are
+ * in src/books.ts. Not in the sidebar; the site links the PDFs, not these pages.
  */
 import { getCollection, render } from 'astro:content';
+import { BOOKS, type Book } from '../../books';
 
-/** In reading order: the overview, then the parts as the sidebar lists them. */
-const PAGES = [
-  'architecture',
-  'architecture/framework',
-  'architecture/ai-and-healing',
-  'architecture/observability',
-  'architecture/ci-cd',
-  'architecture/mobile',
-  'architecture/rag',
-  'architecture/integrations',
-];
+export function getStaticPaths() {
+  return BOOKS.map((book) => ({ params: { book: book.slug }, props: { book } }));
+}
 
-const entries = await getCollection('docs', (e) => PAGES.includes(e.id));
+const { book } = Astro.props as { book: Book };
+const entries = await getCollection('docs', (e) => book.pages.includes(e.id));
 const sections = await Promise.all(
-  PAGES.map(async (id) => {
+  book.pages.map(async (id, index) => {
     const entry = entries.find((e) => e.id === id);
-    if (!entry) throw new Error(`No docs page "${id}" for the architecture PDF`);
+    if (!entry) throw new Error(`No docs page "${id}" for the ${book.slug} PDF (src/books.ts)`);
     const { Content } = await render(entry);
-    return { id, title: entry.data.title, Content };
+    // A page can be in a book twice only by mistake, but the anchor stays unique either way.
+    return { anchor: `${id.replaceAll('/', '-')}-${index}`, title: entry.data.title, Content };
   }),
 );
 const built = new Date().toISOString().slice(0, 10);
@@ -35,7 +30,7 @@ const built = new Date().toISOString().slice(0, 10);
   <head>
     <meta charset="utf-8" />
     <meta name="robots" content="noindex" />
-    <title>AI-QA-Platform: architecture</title>
+    <title>{book.title}</title>
     <style is:global>
       @page {
         size: A4;
@@ -108,21 +103,25 @@ const built = new Date().toISOString().slice(0, 10);
       img {
         max-width: 100%;
       }
+      /* The site's heading anchors ("Section titled …") mean nothing on paper. */
+      .sl-anchor-link {
+        display: none;
+      }
     </style>
   </head>
   <body>
     <div class="cover">
-      <h1>AI-QA-Platform</h1>
-      <p>Architecture: the framework, AI and self-healing, reporting, CI/CD, mobile, retrieval and integrations.</p>
+      <h1>{book.title}</h1>
+      <p>{book.subtitle}</p>
       <p>Printed from the docs site on {built}. The site's pages are the current version.</p>
     </div>
     <nav class="contents">
       <h1>Contents</h1>
-      <ol>{sections.map((s) => <li><a href={`#${s.id.replace('/', '-')}`}>{s.title}</a></li>)}</ol>
+      <ol>{sections.map((s) => <li><a href={`#${s.anchor}`}>{s.title}</a></li>)}</ol>
     </nav>
     {
-      sections.map(({ id, title, Content }) => (
-        <section id={id.replace('/', '-')}>
+      sections.map(({ anchor, title, Content }) => (
+        <section id={anchor} data-title={title}>
           <h1>{title}</h1>
           <Content />
         </section>

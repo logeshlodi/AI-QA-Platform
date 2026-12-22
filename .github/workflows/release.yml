@@ -28,15 +28,19 @@ jobs:
           output-file: ai-qa-platform-${{ github.ref_name }}.cdx.json
           upload-artifact: false
           upload-release-assets: false
-      # The architecture pages as one PDF, printed from this tag's docs (apps/documentation/scripts/pdf.ts).
+      # The PDF books (architecture, the guides and one per course), printed from this tag's docs
+      # (apps/documentation/scripts/pdf.ts, the list in apps/documentation/src/books.ts).
       - uses: ./.github/actions/setup
         with: { browsers: chromium }
-      - name: Architecture PDF
+      - name: PDF books
         env: { DOCS_BASE: /AI-QA-Platform }
         run: |
           pnpm --filter @aiqa/documentation build
           pnpm --filter @aiqa/documentation pdf
           cp apps/documentation/dist/architecture.pdf "ai-qa-platform-$GITHUB_REF_NAME-architecture.pdf"
+          for book in apps/documentation/dist/books/*.pdf; do
+            cp "$book" "ai-qa-platform-$GITHUB_REF_NAME-$(basename "$book")"
+          done
       - name: Publish the release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: >-
@@ -44,7 +48,7 @@ jobs:
           --title "AI-QA-Platform $GITHUB_REF_NAME"
           --notes-file release-notes.md
           "ai-qa-platform-$GITHUB_REF_NAME.cdx.json"
-          "ai-qa-platform-$GITHUB_REF_NAME-architecture.pdf"
+          ai-qa-platform-"$GITHUB_REF_NAME"-*.pdf
 
   packages:
     name: Framework packages on GitHub Packages
