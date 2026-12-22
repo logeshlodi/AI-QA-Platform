@@ -27,7 +27,9 @@ https://localhost:8443, https://edge:8443 {
 # (mtls/make-certs.sh); the order service then decides which certificate names may read stock. It is
 # told the certificate's subject and SHA-256 fingerprint in headers, with the edge's secret, so the
 # same headers sent to the order service directly count for nothing. Whatever a client sent in those
-# headers is removed first.
+# headers is replaced: setting a header overwrites it. (There is no "-X-..." line here on purpose:
+# Caddy runs header deletions after the sets, whatever their order in this file, so a delete would
+# remove the values the edge has just set.)
 https://localhost:8444, https://edge:8444 {
 	tls internal {
 		protocols tls1.2 tls1.3
@@ -38,9 +40,6 @@ https://localhost:8444, https://edge:8444 {
 	}
 	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	reverse_proxy order-service:8080 {
-		header_up -X-Client-Cert-Subject
-		header_up -X-Client-Cert-Sha256
-		header_up -X-Edge-Secret
 		header_up X-Client-Cert-Subject {http.request.tls.client.subject}
 		header_up X-Client-Cert-Sha256 {http.request.tls.client.fingerprint}
 		header_up X-Edge-Secret {env.EDGE_SHARED_SECRET}
