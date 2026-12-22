@@ -374,6 +374,9 @@ _Also: test runner_
 
 The part of a test framework that finds tests, runs them (often in parallel) and reports the results.
 
+In CI, a runner is something else: the machine a pipeline's job runs on, such as GitHub's
+`ubuntu-latest`.
+
 ## S to Z
 
 ### SAST

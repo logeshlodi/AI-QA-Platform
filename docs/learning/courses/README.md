@@ -9,6 +9,6 @@ on this repository.
 | [Playwright](playwright/README.md)        | 9        | Beginner to architect    |
 | [TypeScript for QA](typescript/README.md) | 4        | Beginner to advanced     |
 | [The framework](framework/README.md)      | 2        | Intermediate to advanced |
+| [CI/CD](ci-cd/README.md)                  | 2        | Beginner to intermediate |
 
-More courses (CI/CD, Docker, Kubernetes, AI, testing types, reporting and
-observability) are added here as they are written.
+More courses (Docker, Kubernetes, AI, testing types, reporting and observability) are added here as they are written.
