@@ -23,10 +23,12 @@ import {
   importsOf,
   isCovered,
   pageName,
+  questionsOf,
   purposeOf,
   renderArea,
   resolveImport,
   summary,
+  walkthroughOf,
   workspaceGraph,
 } from './repo-guide-lib.mjs';
 
@@ -73,11 +75,21 @@ for (const file of covered) {
   facts.set(file, {
     purpose: purposeOf(file, text),
     exports: isCode(file) ? exportsOf(text) : [],
+    walkthrough: isCode(file) ? walkthroughOf(text) : [],
+    questions: [],
     imports: isCode(file) ? importsOf(text) : [],
     usedBy: [],
     testedBy: [],
   });
 }
+// Each file's interview questions: the hand-written bank, and the chapter questions once they exist.
+for (const bank of [
+  'packages/interview-learning/src/bank.ts',
+  'packages/interview-learning/src/chapter-questions.ts',
+])
+  if (fs.existsSync(path.join(ROOT, bank)))
+    for (const q of questionsOf(read(bank)))
+      for (const file of q.files) facts.get(file)?.questions.push({ id: q.id, question: q.question });
 const areaDeps = new Map();
 for (const [file, f] of facts) {
   const area = areaOf(file);

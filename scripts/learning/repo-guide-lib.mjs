@@ -260,7 +260,15 @@ export function renderArea({ area, entry, files, facts, dependsOn, dependents })
     if (f.exports.length) out.push(`- **Exports:** ${list(f.exports, '')}`);
     if (f.imports.length) out.push(`- **Depends on:** ${list(f.imports, '')}`);
     if (f.usedBy.length) out.push(`- **Used by:** ${list(f.usedBy, '')}`);
-    if (f.testedBy.length) out.push(`- **Tested by:** ${list(f.testedBy, '')}`);
+    if (f.testedBy.length) out.push(`- **Tested by (examples of use):** ${list(f.testedBy, '')}`);
+    if (f.walkthrough?.some((s) => s.doc)) {
+      out.push('', '**Walkthrough**, in the order the file declares it:', '');
+      for (const s of f.walkthrough) out.push(`1. \`${s.name}\`${s.doc ? `: ${s.doc}` : ''}`);
+    }
+    if (f.questions?.length) {
+      out.push('', '**Interview questions** this file answers (`pnpm aiqa quiz` asks them):', '');
+      for (const q of f.questions) out.push(`- ${q.question} (\`${q.id}\`)`);
+    }
     out.push('');
   }
   return `${out
@@ -308,4 +316,45 @@ export function folderGraph(areas) {
       lines.push(`  ${nodeId(top)} --> ${nodeId(area)}["${area.slice(top.length + 1)}"]`);
   }
   return lines.join('\n');
+}
+
+/**
+ * A walkthrough of a code file: each exported declaration, in the order it appears, with the first
+ * sentence of the doc comment just above it (or nothing, when it has none).
+ */
+export function walkthroughOf(text) {
+  const steps = [];
+  const pattern =
+    /(?:\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*)?^export\s+(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:function\*?|class|const|let|var|interface|type|enum)\s+([A-Za-z_$][\w$]*)/gm;
+  for (const m of text.matchAll(pattern)) {
+    if (steps.some((s) => s.name === m[2])) continue;
+    const doc = (m[1] ?? '')
+      .split('\n')
+      .map((line) => line.replace(/^\s*\*\s?/, '').trim())
+      .filter((line) => line && !line.startsWith('@'))
+      .join(' ');
+    steps.push({ name: m[2], doc: doc ? summary(doc, 200) : '' });
+  }
+  return steps;
+}
+
+/**
+ * The interview questions in a question-bank source file, with the files each points at: read from
+ * the TypeScript source by pattern, so this script needs no build. Used to list, for every file, the
+ * questions whose answers it shows.
+ */
+export function questionsOf(source) {
+  const found = [];
+  for (const block of source.split(/\n\s*\{\s*\n/).slice(1)) {
+    const id = /\bid:\s*['"]([^'"]+)['"]/.exec(block)?.[1];
+    const question = /\bquestion:\s*(['"`])((?:\\.|(?!\1).)*)\1/s.exec(block)?.[2];
+    const files = /\bfiles:\s*\[([^\]]*)\]/s.exec(block)?.[1];
+    if (!id || !question || !files) continue;
+    found.push({
+      id,
+      question: question.replaceAll(/\\(['"`])/g, '$1').replaceAll(/\s+/g, ' '),
+      files: [...files.matchAll(/['"]([^'"]+)['"]/g)].map((f) => f[1]),
+    });
+  }
+  return found;
 }

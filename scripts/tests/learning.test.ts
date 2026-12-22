@@ -260,3 +260,44 @@ describe('repository diagrams', () => {
     expect(graph).not.toContain('(root)');
   });
 });
+
+describe('the per-file guide', () => {
+  it('walks through the exports in order, with the first sentence of each doc comment', async () => {
+    const { walkthroughOf } = await import('../learning/repo-guide-lib.mjs');
+    const text = [
+      '/** Reads the config. Then more detail. */',
+      'export function readConfig() {}',
+      'export const LIMIT = 3;',
+      '/**',
+      ' * Builds the page.',
+      ' * @param x the thing',
+      ' */',
+      'export class Page {}',
+    ].join('\n');
+    expect(walkthroughOf(text)).toEqual([
+      { name: 'readConfig', doc: 'Reads the config. Then more detail.' },
+      { name: 'LIMIT', doc: '' },
+      { name: 'Page', doc: 'Builds the page.' },
+    ]);
+  });
+
+  it('reads each question with the files it points at from a bank source', async () => {
+    const { questionsOf } = await import('../learning/repo-guide-lib.mjs');
+    const source = [
+      'export const QUESTIONS = [',
+      '  {',
+      "    id: 'framework-1',",
+      "    question: 'What is a fixture, and why isn\\'t beforeEach enough?',",
+      "    files: ['packages/a.ts', 'docs/b.md'],",
+      '  },',
+      '];',
+    ].join('\n');
+    expect(questionsOf(source)).toEqual([
+      {
+        id: 'framework-1',
+        question: "What is a fixture, and why isn't beforeEach enough?",
+        files: ['packages/a.ts', 'docs/b.md'],
+      },
+    ]);
+  });
+});
