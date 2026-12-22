@@ -6,25 +6,25 @@ Chapter-template: v1
 
 - **Read time:** 35 minutes
 - **Difficulty:** Beginner
-- **Prerequisites:** [Computer and terminal basics](06-computer-and-terminal.md); Node.js installed
-  (the README's Quick start installs it)
+- **Prerequisites:** [Computer and terminal basics](06-computer-and-terminal.md); [Node.js](../glossary.md#nodejs) installed
+  (the [README](../glossary.md#readme)'s Quick start installs it)
 - **Learning objectives:** by the end you can
   - write values, variables, arrays, objects and functions, and run them with Node.js;
   - explain why tests write `await`, and what happens without it;
-  - read the first lines of a Playwright test in this repository.
+  - read the first lines of a [Playwright](../glossary.md#playwright) test in this [repository](../glossary.md#repository).
 
 ## Concept: values, variables and functions
 
 ### What it is
 
-**JavaScript** is a programming language: a way to write instructions for a computer. **Node.js**
+**[JavaScript](../glossary.md#javascript)** is a programming language: a way to write instructions for a computer. **Node.js**
 runs JavaScript outside a browser, which is how test tools run. A **value** is a piece of data
 (`42`, `'standard_user'`, `true`); a **variable** is a name for a value; a **function** is a named,
 reusable set of steps.
 
 ### Why we need it
 
-Playwright, and most web test tools, are driven by JavaScript or TypeScript (JavaScript with types,
+Playwright, and most web test tools, are driven by JavaScript or [TypeScript](../glossary.md#typescript) (JavaScript with types,
 next chapter). Every test you will read is made of these few pieces.
 
 ### Simple explanation
@@ -78,7 +78,7 @@ way; fix it once and every page is fixed.
 ### Enterprise and production example
 
 Large codebases split functions into **modules** (files that `export` functions and `import` them
-from other files), each with **unit tests** that call a function with inputs and check its output.
+from other files), each with **[unit tests](../glossary.md#unit-test)** that call a function with inputs and check its output.
 
 ### In this repository
 
@@ -93,10 +93,10 @@ has a function `login(username, password)` that fills two fields and clicks a bu
 
 ### Advantages and disadvantages
 
-| Advantages                             | Disadvantages                                      |
-| -------------------------------------- | -------------------------------------------------- |
-| Runs everywhere: browsers, servers, CI | Very forgiving: many mistakes appear only when run |
-| Huge number of libraries and examples  | `==` and `===` differ, and other surprises         |
+| Advantages                                                  | Disadvantages                                      |
+| ----------------------------------------------------------- | -------------------------------------------------- |
+| Runs everywhere: browsers, servers, [CI](../glossary.md#ci) | Very forgiving: many mistakes appear only when run |
+| Huge number of libraries and examples                       | `==` and `===` differ, and other surprises         |
 
 ### Common mistakes
 
@@ -112,7 +112,7 @@ has a function `login(username, password)` that fills two fields and clicks a bu
 ### Production recommendations
 
 Use a formatter (Prettier) and a linter (ESLint) so code looks the same and common mistakes are
-caught before it runs; this repository runs both on every commit.
+caught before it runs; this repository runs both on every [commit](../glossary.md#commit).
 
 ### Told three ways
 
@@ -120,7 +120,7 @@ caught before it runs; this repository runs both on every commit.
 - **To a senior engineer:** small pure functions in modules, each unit tested, with lint and format
   enforced.
 - **In an interview:** "JavaScript code is values, variables, arrays, objects and functions. In this
-  repository the login page object wraps the sign-in steps in one function, login(), which every test
+  repository the login [page object](../glossary.md#page-object) wraps the sign-in steps in one function, login(), which every test
   reuses."
 
 ### Questions
@@ -137,7 +137,7 @@ caught before it runs; this repository runs both on every commit.
 ### What it is
 
 Some steps take time: loading a page, waiting for a server. JavaScript does not stop and wait for
-them; it gets a **promise**, a value that will arrive later. A function marked `async` can use
+them; it gets a **[promise](../glossary.md#promise)**, a value that will arrive later. A function marked `async` can use
 `await` to pause until a promise has its value.
 
 ### Why we need it
@@ -155,7 +155,7 @@ async function signIn(page) {
 }
 ```
 
-Each `await` means "finish this before the next line". Forgetting one is the most common beginner bug
+Each `await` means "finish this before the next line". Forgetting one is the most common beginner [bug](../glossary.md#bug)
 in Playwright tests.
 
 ### Analogy
@@ -192,12 +192,12 @@ Every action in [`saucedemo.smoke.spec.ts`](../../../packages/playwright-framewo
 is awaited, and each test is an `async` function. Lab 04 in
 [`packages/examples/labs/04-missing-await`](../../../packages/examples/labs/04-missing-await) is a
 test with one `await` missing, for you to find. The lint in [`eslint.config.mjs`](../../../eslint.config.mjs)
-uses eslint-plugin-playwright, whose `missing-playwright-await` rule flags an assertion that is not
+uses eslint-plugin-playwright, whose `missing-playwright-await` rule flags an [assertion](../glossary.md#assertion) that is not
 awaited.
 
 ### When to use it and when not to
 
-- `await` every Playwright action and every `expect` on a page or locator.
+- `await` every Playwright action and every `expect` on a page or [locator](../glossary.md#locator).
 - Do not `await` plain values such as `1 + 1`; it does nothing useful.
 
 ### Advantages and disadvantages
@@ -221,7 +221,7 @@ awaited.
 ### Production recommendations
 
 Run the Playwright lint rules in CI, and consider typescript-eslint's `no-floating-promises` for
-other code; a forgotten `await` that passes on a fast laptop is a flaky test on a slow CI runner.
+other code. A forgotten `await` that passes on a fast laptop is a [flaky test](../glossary.md#flaky-test) on a slow CI [runner](../glossary.md#runner).
 
 ### Told three ways
 

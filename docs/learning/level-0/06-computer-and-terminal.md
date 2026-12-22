@@ -8,9 +8,9 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** a computer with Windows, macOS or Linux
 - **Learning objectives:** by the end you can
-  - explain files, folders and paths, and read a path in this repository;
-  - open a terminal and move around, list, create and read files;
-  - run a command from this repository's README and read what it prints.
+  - explain files, folders and paths, and read a path in this [repository](../glossary.md#repository);
+  - open a [terminal](../glossary.md#terminal) and move around, list, create and read files;
+  - run a command from this repository's [README](../glossary.md#readme) and read what it prints.
 
 ## Concept: files, folders and paths
 
@@ -22,14 +22,14 @@ reach it, separated by `/` (macOS, Linux, the web) or `\` (Windows).
 
 ### Why we need it
 
-Every tool you will use names files by their path: the test runner, the editor, the error messages.
+Every tool you will use names files by their path: the [test runner](../glossary.md#runner), the editor, the error messages.
 "Cannot find `tests/login.spec.ts`" only makes sense if you can read a path.
 
 ### Simple explanation
 
 `packages/playwright-framework/tests/smoke/saucedemo.smoke.spec.ts` means: in the `packages` folder,
 then `playwright-framework`, then `tests`, then `smoke`, the file `saucedemo.smoke.spec.ts`. The part
-after the last dot (`.ts`) is the **extension**: it says what kind of file it is (TypeScript).
+after the last dot (`.ts`) is the **extension**: it says what kind of file it is ([TypeScript](../glossary.md#typescript)).
 
 An **absolute** path starts at the top of the disk (`C:\Users\you\…` or `/home/you/…`). A **relative**
 path starts where you are now: `tests/smoke` means "the `tests` folder here, then `smoke`". `..` means
@@ -59,13 +59,13 @@ When you download a file, the browser saves it to a path such as `C:\Users\you\D
 
 ### Enterprise and production example
 
-On servers and in CI, nobody clicks through folders: scripts name paths. A CI job that fails with
+On servers and in [CI](../glossary.md#ci), nobody clicks through folders: scripts name paths. A CI job that fails with
 "no such file or directory" usually has a relative path that assumed a different starting folder.
 
 ### In this repository
 
 The [folder and file guide](../repo-guide/README.md) explains every folder. The top level holds
-`apps` (the demo apps), `packages` (the test frameworks and tools), `docs`, `infrastructure` (Docker,
+`apps` (the demo apps), `packages` (the [test frameworks](../glossary.md#test-framework) and tools), `docs`, `infrastructure` (Docker,
 Kubernetes, Jenkins, Azure) and `scripts`. Links in these chapters are relative paths: `../../` goes
 up two folders.
 
@@ -84,7 +84,7 @@ up two folders.
 ### Common mistakes
 
 1. Spaces in paths. `Playwright Workplace` must be quoted in a terminal: `cd "Playwright Workplace"`.
-2. Mixing `\` and `/`. Node.js accepts `/` on Windows too; write `/` in code.
+2. Mixing `\` and `/`. [Node.js](../glossary.md#nodejs) accepts `/` on Windows too; write `/` in code.
 3. Case: `Tests` and `tests` are different folders on Linux (and so in CI), even if Windows ignores it.
 
 ### Best practices
@@ -124,8 +124,8 @@ clicking. Windows has PowerShell; macOS and Linux have a shell called bash or zs
 
 ### Why we need it
 
-Test tools, Git, Docker and CI are all driven by commands. A command is also easy to copy into a
-guide or a bug report, where a series of clicks is not.
+Test tools, [Git](../glossary.md#git), Docker and CI are all driven by commands. A command is also easy to copy into a
+guide or a [bug report](../glossary.md#bug-report), where a series of clicks is not.
 
 ### Simple explanation
 
@@ -163,18 +163,18 @@ sequenceDiagram
 ### Real-world example
 
 A tester copies `npx playwright show-trace trace.zip` from a colleague's message, pastes it, and the
-failed test opens in the Trace Viewer: no instructions needed beyond the command.
+failed test opens in the [Trace](../glossary.md#trace) Viewer: no instructions needed beyond the command.
 
 ### Enterprise and production example
 
-CI systems are terminals without a person: each step in a pipeline is a command, and the **exit code**
+CI systems are terminals without a person: each step in a pipeline is a command, and the **[exit code](../glossary.md#exit-code)**
 (the number a program returns when it stops; 0 means success) decides whether the step passed. That
 is why every test command must exit non-zero when a test fails.
 
 ### In this repository
 
 The README's Quick start is a list of commands. `pnpm` is the package manager here: `pnpm install`
-downloads what the project needs, and `pnpm test:smoke` runs the smoke tests (the names after `pnpm`
+downloads what the project needs, and `pnpm test:smoke` runs the [smoke tests](../glossary.md#smoke-test) (the names after `pnpm`
 are defined in `package.json` under `scripts`). On Windows, `scripts\install-windows.ps1` is a
 PowerShell script for the first install.
 
@@ -210,7 +210,7 @@ nobody has to remember flags. CI then calls the same script.
 ### Told three ways
 
 - **To a junior engineer:** type a command, press Enter, read the last lines; Ctrl+C stops it.
-- **To a senior engineer:** commands are the interface CI uses; exit codes are the contract, so a
+- **To a senior engineer:** commands are how CI drives every tool; exit codes are the contract, so a
   failing test must exit non-zero.
 - **In an interview:** "I work from the terminal for tests, Git and Docker because the same commands
   run in CI. Here, named scripts in package.json, such as pnpm test:smoke, hide the flags."
@@ -221,7 +221,7 @@ nobody has to remember flags. CI then calls the same script.
   <details><summary>Answer</summary>The number a program returns when it ends; 0 means success.
   CI marks a step failed when it is not 0.</details>
 - **Coding:** Open `package.json`. What command does `test:smoke` really run?
-  <details><summary>Answer</summary>Playwright in the playwright-framework package, with `--grep @smoke`.</details>
+  <details><summary>Answer</summary>[Playwright](../glossary.md#playwright) in the playwright-framework package, with `--grep @smoke`.</details>
 - **Scenario:** A command seems to hang. What do you do?
   <details><summary>Answer</summary>Read what it last printed; press Ctrl+C to stop it.</details>
 

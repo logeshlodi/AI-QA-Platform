@@ -8,9 +8,9 @@ Chapter-template: v1
 - **Difficulty:** Beginner
 - **Prerequisites:** [Manual testing basics](02-manual-testing-basics.md)
 - **Learning objectives:** by the end you can
-  - name the stages software goes through, from idea to release (SDLC);
-  - name the stages of testing inside it (STLC), and what each produces;
-  - say where testing starts in this repository's own workflow.
+  - name the stages software goes through, from idea to release ([SDLC](../glossary.md#sdlc));
+  - name the stages of testing inside it ([STLC](../glossary.md#stlc)), and what each produces;
+  - say where testing starts in this [repository](../glossary.md#repository)'s own workflow.
 
 ## Concept: the software development life cycle (SDLC)
 
@@ -46,23 +46,23 @@ flowchart LR
 
 ### Real-world example
 
-A ride app wants tipping. Product managers plan it, write a requirement ("a rider can tip 0 to 50 %
-after a ride"), designers draw the screen, developers build it, testers check it, it is released to
-5 % of users first, and complaints feed the next version.
+A ride app wants tipping. Product managers plan it and write a requirement ("a rider can tip 0 to
+50 % after a ride"). Designers draw the screen, developers build it and testers check it. It is
+released to 5 % of users first, and their complaints feed the next version.
 
 ### Enterprise and production example
 
-Two common models: **Waterfall** runs each stage once, in order, for the whole project (common where
-rules demand full documents first, such as some banking or medical systems). **Agile** runs the whole
-cycle in short **sprints** of one to four weeks, releasing small pieces often. Most teams today are
-agile, with **CI/CD** (continuous integration and delivery: every change is built and tested
+Two common models: **[Waterfall](../glossary.md#waterfall)** runs each stage once, in order, for the whole project (common where
+rules demand full documents first, such as some banking or medical systems). **[Agile](../glossary.md#agile)** runs the whole
+cycle in short **[sprints](../glossary.md#sprint)** of one to four weeks, releasing small pieces often. Most teams today are
+agile, with **[CI](../glossary.md#ci)/[CD](../glossary.md#cd)** (continuous integration and delivery: every change is built and tested
 automatically) running the test stage many times a day.
 
 ### In this repository
 
-Each change here goes round a small cycle: a roadmap item (plan and requirement), a branch with the
-code (build), the CI checks in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) (test),
-and a merge to `main` (release). [`docs/STATUS.md`](../../STATUS.md) records what each cycle delivered.
+Each change here goes round a small cycle. A roadmap item is the plan and requirement; a branch with
+the code is the build. The CI checks in [`.github/workflows/ci.yml`](../../../.github/workflows/ci.yml) are the test, and a merge to
+`main` is the release. [`docs/STATUS.md`](../../STATUS.md) records what each cycle delivered.
 
 ### When to use it and when not to
 
@@ -79,11 +79,11 @@ and a merge to `main` (release). [`docs/STATUS.md`](../../STATUS.md) records wha
 ### Common mistakes
 
 1. Treating "test" as a stage that starts only after "build". Testers can review requirements and
-   designs too, which is where the cheapest bugs are found.
+   designs too, which is where the cheapest [bugs](../glossary.md#bug) are found.
 
 ### Best practices
 
-- Agree a **definition of done** (the checks a piece of work must pass) before building starts.
+- Agree a **[definition of done](../glossary.md#definition-of-done)** (the checks a piece of work must pass) before building starts.
 - Keep cycles small, so feedback arrives in days, not months.
 
 ### Production recommendations
@@ -95,7 +95,7 @@ quickly. Maintenance is a stage, not an afterthought.
 
 - **To a junior engineer:** plan, requirements, design, build, test, release, maintain; then round again.
 - **To a senior engineer:** pick the model for the risk and the rules; shift testing left into
-  requirements and design, and right into monitoring production.
+  requirements and design, and right into monitoring [production](../glossary.md#production).
 - **In an interview:** "The SDLC is the stages from plan to maintenance. In agile teams it runs in
   short sprints, with CI running the test stage on every change, as the CI workflow in this
   repository does before anything merges."
@@ -114,7 +114,7 @@ quickly. Maintenance is a stage, not an afterthought.
 ### What it is
 
 The **STLC** (software testing life cycle) is the series of testing stages inside the SDLC:
-requirement analysis, test planning, test case design, environment set-up, test execution, and test
+requirement analysis, test planning, [test case](../glossary.md#test-case) design, environment set-up, test execution, and test
 closure.
 
 ### Why we need it
@@ -143,14 +143,15 @@ flowchart LR
 
 ### Real-world example
 
-For the tipping feature: testers ask "can a tip be zero?" (analysis), decide to test amounts and
-payment failures (planning), write cases with boundary values (design), get a test account with a
-fake card (environment), run them (execution) and report "tested; 2 bugs open, low risk" (closure).
+For the tipping feature, testers ask "can a tip be zero?" (analysis). They decide to test amounts
+and payment failures (planning), and write cases with [boundary values](../glossary.md#boundary-value-analysis) (design). They get a
+test account with a fake card (environment) and run the cases (execution). Then they report
+"tested; 2 bugs open, low risk" (closure).
 
 ### Enterprise and production example
 
 Each stage has an output that others can check: a **test plan** (scope, risks, schedule), test cases,
-an environment that matches production, bug reports, and a **test summary report**. Entry and exit
+an environment that matches production, [bug reports](../glossary.md#bug-report), and a **test summary report**. Entry and exit
 criteria say when a stage may start and when it is finished ("all critical cases pass").
 
 ### In this repository
@@ -158,7 +159,7 @@ criteria say when a stage may start and when it is finished ("all critical cases
 The [`story-to-test-plan`](../../../ai-kit/prompts/story-to-test-plan.prompt.md) prompt and the
 `test-planner` agent in [`ai-kit/agents`](../../../ai-kit/agents) turn a user story into a risk-based
 plan (planning and design). [`infrastructure/docker/stack.compose.yml`](../../../infrastructure/docker/stack.compose.yml)
-is the environment: `pnpm stack:up` starts it. CI is execution; the HTML and Allure reports are the
+is the environment: `pnpm stack:up` starts it. CI is execution; the [HTML](../glossary.md#html) and Allure reports are the
 closure.
 
 ### When to use it and when not to
@@ -168,10 +169,10 @@ closure.
 
 ### Advantages and disadvantages
 
-| Advantages                                       | Disadvantages                                           |
-| ------------------------------------------------ | ------------------------------------------------------- |
-| Testing is planned, so effort goes where risk is | Can become paperwork if every output is a long document |
-| Clear exit criteria: you know when you are done  | Needs time agreed in the project plan                   |
+| Advantages                                                                      | Disadvantages                                           |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Testing is planned, so effort goes where risk is                                | Can become paperwork if every output is a long document |
+| Clear [exit criteria](../glossary.md#exit-criteria): you know when you are done | Needs time agreed in the project plan                   |
 
 ### Common mistakes
 
@@ -186,8 +187,8 @@ closure.
 
 ### Production recommendations
 
-Automate the environment (as the Docker stack here does) so every run starts the same way, and keep
-the closure report with the release so an auditor or a later team can see what was checked.
+Automate the environment, as the Docker stack here does, so every run starts the same way. Keep the
+closure report with the release, so an auditor or a later team can see what was checked.
 
 ### Told three ways
 
@@ -215,7 +216,7 @@ the closure report with the release so an auditor or a later team can see what w
 
 ## Hands-on lab
 
-Open a merged pull request in this repository on GitHub. Find its plan (the description), its build
+Open a merged [pull request](../glossary.md#pr) in this repository on [GitHub](../glossary.md#github). Find its plan (the description), its build
 (the changed files), its tests (the checks) and its closure (the "Checks run" section).
 
 ## Mini project
