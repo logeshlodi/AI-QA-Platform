@@ -551,7 +551,8 @@ export function openApiDocument({ serverUrl, auth }: DocumentOptions = {}) {
               catalogAdmin: {
                 type: 'oauth2',
                 description:
-                  'A Keycloak access token for this service (audience order-service) with the catalog-admin realm role.',
+                  'A Keycloak access token for this service (audience order-service) with the catalog-admin realm role. ' +
+                  'A DPoP-bound token (cnf.jkt) is sent as "Authorization: DPoP <token>" with a DPoP proof header (RFC 9449).',
                 flows: {
                   clientCredentials: { tokenUrl: `${auth.issuer}/protocol/openid-connect/token`, scopes: {} },
                 },

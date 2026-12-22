@@ -1,6 +1,15 @@
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWK } from 'jose';
+import { createHash } from 'node:crypto';
+import {
+  calculateJwkThumbprint,
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+  type CryptoKey,
+  type JWK,
+} from 'jose';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { authConfigFromEnv, challenge, createAuthorizer, type Authorizer } from '../src/auth';
+import { authConfigFromEnv, challenge, createAuthorizer, normalisedHtu, type Authorizer } from '../src/auth';
 
 // Every way a bearer token can be wrong, checked without Keycloak: the test signs its own tokens with
 // a key pair it generates, and gives the authorizer that key set in place of the remote JWKS. The
@@ -200,5 +209,135 @@ describe('auth configuration', () => {
       audience: 'order-service',
       jwksUrl: `${ISSUER}/protocol/openid-connect/certs`,
     });
+  });
+});
+
+describe('DPoP-bound tokens (RFC 9449)', () => {
+  const URL_CALLED = 'http://order-service:8080/products/LAMP-1';
+  let client: { privateKey: CryptoKey; jwk: JWK };
+  let thumbprint: string;
+
+  beforeAll(async () => {
+    const pair = await generateKeyPair('ES256');
+    client = { privateKey: pair.privateKey, jwk: await exportJWK(pair.publicKey) };
+    thumbprint = await calculateJwkThumbprint(client.jwk, 'sha256');
+  });
+
+  /** A DPoP-bound access token, as Keycloak issues one: typ DPoP and cnf.jkt. */
+  const boundToken = (jkt = thumbprint) => token({ typ: 'DPoP', cnf: { jkt } });
+
+  async function proof(
+    accessToken: string,
+    o: Partial<{
+      htm: string;
+      htu: string;
+      iat: number;
+      jti: string;
+      typ: string;
+      key: CryptoKey;
+      jwk: JWK;
+      ath: string;
+    }> = {},
+  ): Promise<string> {
+    return new SignJWT({
+      htm: o.htm ?? 'PUT',
+      htu: o.htu ?? URL_CALLED,
+      jti: o.jti ?? crypto.randomUUID(),
+      ath: o.ath ?? createHash('sha256').update(accessToken).digest('base64url'),
+    })
+      .setProtectedHeader({ alg: 'ES256', typ: o.typ ?? 'dpop+jwt', jwk: o.jwk ?? client.jwk })
+      .setIssuedAt(o.iat ?? Math.floor(Date.now() / 1000))
+      .sign(o.key ?? client.privateKey);
+  }
+
+  const call = async (accessToken: string, dpop: string | undefined, scheme = 'DPoP') =>
+    authorize(`${scheme} ${accessToken}`, ROLE, { method: 'PUT', url: URL_CALLED, proof: dpop });
+
+  it('lets a bound token through with a fresh proof from its key', async () => {
+    const t = await boundToken();
+    expect(await call(t, await proof(t))).toEqual({ ok: true, subject: 'service-account-catalog-admin-cli' });
+  });
+
+  it('refuses a bound token sent as a plain bearer token: a stolen copy is worth nothing', async () => {
+    const t = await boundToken();
+    expect(await call(t, await proof(t), 'Bearer')).toMatchObject({
+      status: 401,
+      error: 'invalid_token',
+      description: 'a DPoP-bound token must be sent with the DPoP scheme and a proof',
+    });
+  });
+
+  it('refuses the DPoP scheme for a token that is not bound', async () => {
+    const t = await token();
+    expect(await call(t, await proof(t))).toMatchObject({
+      description: 'the DPoP scheme needs a DPoP-bound token',
+    });
+  });
+
+  it('answers a missing or wrong proof in the DPoP scheme, with invalid_dpop_proof', async () => {
+    const t = await boundToken();
+    const refused = await call(t, undefined);
+    expect(refused).toMatchObject({
+      status: 401,
+      error: 'invalid_dpop_proof',
+      description: 'a DPoP proof is required with a DPoP-bound token',
+    });
+    expect(challenge(refused as Extract<typeof refused, { ok: false }>)).toBe(
+      'DPoP realm="order-service", algs="ES256 ES384 RS256 PS256 EdDSA", error="invalid_dpop_proof", ' +
+        'error_description="a DPoP proof is required with a DPoP-bound token"',
+    );
+  });
+
+  it.each([
+    ['another method', { htm: 'DELETE' }, 'the DPoP proof is for DELETE, not PUT'],
+    ['another URL', { htu: 'http://order-service:8080/products/OTHER' }, 'the DPoP proof is for another URL'],
+    [
+      'an old proof',
+      { iat: Math.floor(Date.now() / 1000) - 120 },
+      'the DPoP proof was not made within 60 seconds',
+    ],
+    ['another access token', { ath: 'x'.repeat(43) }, 'the DPoP proof is for another access token'],
+    ['the wrong type', { typ: 'JWT' }, 'the DPoP proof must have typ dpop+jwt'],
+  ])('refuses a proof for %s', async (_name, change, description) => {
+    const t = await boundToken();
+    expect(await call(t, await proof(t, change))).toMatchObject({ error: 'invalid_dpop_proof', description });
+  });
+
+  it('refuses a proof from another key than the token is bound to', async () => {
+    const other = await generateKeyPair('ES256');
+    const t = await boundToken();
+    const fromOtherKey = await proof(t, { key: other.privateKey, jwk: await exportJWK(other.publicKey) });
+    expect(await call(t, fromOtherKey)).toMatchObject({
+      description: 'the DPoP proof is signed with another key than the token is bound to',
+    });
+  });
+
+  it('refuses a proof whose signature does not match the key in its header', async () => {
+    const other = await generateKeyPair('ES256');
+    const t = await boundToken();
+    expect(await call(t, await proof(t, { key: other.privateKey }))).toMatchObject({
+      description: 'the DPoP proof signature is invalid',
+    });
+  });
+
+  it('refuses the same proof twice: a replay', async () => {
+    const t = await boundToken();
+    const once = await proof(t);
+    expect(await call(t, once)).toMatchObject({ ok: true });
+    expect(await call(t, once)).toMatchObject({ description: 'the DPoP proof was already used' });
+  });
+
+  it('refuses a bound token where no proof can be checked (the GraphQL route)', async () => {
+    const t = await boundToken();
+    expect(await authorize(`DPoP ${t}`, ROLE)).toMatchObject({
+      description: 'a DPoP-bound token is not accepted here',
+    });
+  });
+
+  it('compares the URL with scheme and host in any case, and the path as written', () => {
+    expect(normalisedHtu('HTTP://Order-Service:8080/products/LAMP-1?x=1#y')).toBe(
+      'http://order-service:8080/products/LAMP-1',
+    );
+    expect(normalisedHtu('not a url')).toBeUndefined();
   });
 });
