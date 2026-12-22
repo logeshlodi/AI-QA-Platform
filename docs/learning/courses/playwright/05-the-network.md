@@ -417,5 +417,5 @@ In a week, write from memory a test that mocks an empty list and checks the "no 
 ## See also
 
 - [Playwright 4: debugging and reports](04-debugging-and-reports.md).
-- Next in the course: Playwright 6, running at scale.
+- Next: [Playwright 6: running at scale](06-at-scale.md).
 - [API testing](../../04-api-testing.md); [Contracts](../../08-contracts.md).
