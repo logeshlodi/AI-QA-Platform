@@ -318,7 +318,7 @@ boundary. Errors in `catch` are `unknown` too, and are narrowed with `instanceof
 
 - `unknown` for anything from outside: [HTTP](../../glossary.md#http), files, `JSON.parse`, `catch`.
 - A type guard when the same check is needed in several places.
-- Not `as Booking` to silence the compiler: that is a [promise](../../glossary.md#promise), not a check.
+- Not `as Booking` to silence the compiler: that is a claim, not a check.
 
 ### Advantages and disadvantages
 
