@@ -115,12 +115,12 @@ test.describe('Partner HTTP Digest', { tag: ['@auth', '@security', '@regression'
     const [product] = await stockProducts(freshProducts(seed, 1));
     const uri = `/partner/legacy/stock/${product!.sku}`;
     const params = await challenge(service, uri);
-    const [issued] = params.nonce!.split('.');
+    const [issued, unique] = params.nonce!.split('.');
     await expectRefused(
       await service.get(uri, {
         headers: {
           authorization: digestAuthorization({
-            challenge: { ...params, nonce: `${issued}.${'0'.repeat(32)}` },
+            challenge: { ...params, nonce: `${issued}.${unique}.${'0'.repeat(32)}` },
             method: 'GET',
             uri,
           }),

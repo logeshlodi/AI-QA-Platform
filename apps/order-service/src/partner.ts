@@ -352,9 +352,12 @@ export const DIGEST_REALM = 'aiqa-partner';
 export const DIGEST_NONCE_SECONDS = 300;
 
 /** A nonce the server can check without storing it: when it was made, and an HMAC over that. */
-export function digestNonce(secret: string, now: number): string {
+export function digestNonce(secret: string, now: number, unique = randomBytes(12).toString('hex')): string {
+  // When it was made, random bytes, and an HMAC over both. The random part keeps two challenges in
+  // the same second apart: with the time alone they shared a nonce, and so one nonce count, so the
+  // second client's nc=00000001 was taken for a replay.
   const issued = String(Math.floor(now / 1000));
-  return `${issued}.${hex(hmac(secret, `nonce:${issued}`)).slice(0, 32)}`;
+  return `${issued}.${unique}.${hex(hmac(secret, `nonce:${issued}.${unique}`)).slice(0, 32)}`;
 }
 
 export function digestChallenge(secret: string, now: number, stale = false): string {
@@ -449,8 +452,14 @@ export function checkDigest(
   if ((p.algorithm ?? 'MD5').toUpperCase() !== 'SHA-256') return refuse('only algorithm SHA-256 is accepted');
   if (p.qop !== 'auth') return refuse('qop must be auth');
   if (!/^[0-9a-f]{8}$/i.test(p.nc!)) return refuse('nc must be 8 hexadecimal digits');
-  const [issued, mac] = p.nonce!.split('.');
-  if (!issued || !mac || !sameSecret(mac, hex(hmac(config.digestSecret, `nonce:${issued}`)).slice(0, 32)))
+  const [issued, unique, mac, ...extra] = p.nonce!.split('.');
+  if (
+    !issued ||
+    !unique ||
+    !mac ||
+    extra.length > 0 ||
+    !sameSecret(mac, hex(hmac(config.digestSecret, `nonce:${issued}.${unique}`)).slice(0, 32))
+  )
     return refuse('the nonce was not issued by this server');
   // Checked before the response: a stale nonce with the right password is what a client retries.
   if (now / 1000 - Number(issued) > DIGEST_NONCE_SECONDS)

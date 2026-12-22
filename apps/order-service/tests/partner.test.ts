@@ -314,7 +314,7 @@ describe('HTTP Digest', () => {
       parseDigest((refused as { headers: Record<string, string> }).headers['www-authenticate'])!,
     );
     expect(challenge).toMatchObject({ realm: 'aiqa-partner', qop: 'auth', algorithm: 'SHA-256' });
-    expect(challenge.nonce).toMatch(/^\d+\.[0-9a-f]{32}$/);
+    expect(challenge.nonce).toMatch(/^\d+\.[0-9a-f]{24}\.[0-9a-f]{32}$/);
   });
 
   it('accepts the right answer, proven without the password crossing the wire', () => {
@@ -347,7 +347,9 @@ describe('HTTP Digest', () => {
   });
 
   it('refuses a nonce it never issued, and marks an old one stale so the client retries', () => {
-    expect(check(authorization({ nonce: `${NOW / 1000}.${'0'.repeat(32)}` }))).toMatchObject({
+    expect(
+      check(authorization({ nonce: `${NOW / 1000}.${'a'.repeat(24)}.${'0'.repeat(32)}` })),
+    ).toMatchObject({
       error: 'the nonce was not issued by this server',
     });
     const stale = check(authorization(), new NonceCounts(), NOW + 301_000);
@@ -359,11 +361,21 @@ describe('HTTP Digest', () => {
 
   it('refuses a nonce count that does not go up: a replayed request', () => {
     const counts = new NonceCounts();
-    expect(check(authorization({ nc: '00000001' }), counts)).toMatchObject({ ok: true });
-    expect(check(authorization({ nc: '00000002' }), counts)).toMatchObject({ ok: true });
-    expect(check(authorization({ nc: '00000002' }), counts)).toMatchObject({
+    const nonce = digestNonce(config.digestSecret, NOW);
+    expect(check(authorization({ nonce, nc: '00000001' }), counts)).toMatchObject({ ok: true });
+    expect(check(authorization({ nonce, nc: '00000002' }), counts)).toMatchObject({ ok: true });
+    expect(check(authorization({ nonce, nc: '00000002' }), counts)).toMatchObject({
       error: 'the nonce count was already used',
     });
+  });
+
+  it('gives two challenges in the same second different nonces, each with its own count', () => {
+    const first = digestNonce(config.digestSecret, NOW);
+    const second = digestNonce(config.digestSecret, NOW);
+    expect(first).not.toBe(second);
+    const counts = new NonceCounts();
+    expect(check(authorization({ nonce: first }), counts)).toMatchObject({ ok: true });
+    expect(check(authorization({ nonce: second }), counts)).toMatchObject({ ok: true });
   });
 
   it('reads quoted and bare parameters, with escapes', () => {
