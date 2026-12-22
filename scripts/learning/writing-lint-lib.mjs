@@ -272,3 +272,34 @@ export function fixWriting(markdown, glossary, glossaryHref) {
     })
     .join('\n');
 }
+
+/** Sentences over the word limit in any Markdown page, for the plain-English check of all docs. */
+export function longSentencesIn(markdown) {
+  return longSentences(proseLines(markdown));
+}
+
+/**
+ * Compares long-sentence counts per page with the baseline: a page may not get worse, a page not in
+ * the baseline must have none, and a page that got better must lower its number, so the list only
+ * shrinks. Returns problems in the what/rule/consequence/fix shape.
+ */
+export function compareToBaseline(counts, baseline, baselineFile) {
+  const problems = [];
+  for (const [file, count] of Object.entries(counts)) {
+    const allowed = baseline[file] ?? 0;
+    if (count > allowed)
+      problems.push(
+        `${file} — ${count} sentence(s) over ${MAX_SENTENCE_WORDS} words (allowed ${allowed}) breaks "plain English": long sentences lose a beginner. Split the new ones; \`pnpm docs:plain --list ${file}\` shows them.`,
+      );
+    else if (count < allowed)
+      problems.push(
+        `${file} (${baselineFile}) — now ${count}, listed as ${allowed}, breaks "the list only shrinks": the spare allowance would let a long sentence back in. Set it to ${count}${count ? '' : ' (remove the line)'}.`,
+      );
+  }
+  for (const file of Object.keys(baseline))
+    if (!(file in counts))
+      problems.push(
+        `${file} (${baselineFile}) — no such page any more, which breaks "the list only shrinks": the entry hides nothing and confuses readers. Remove it.`,
+      );
+  return problems;
+}
