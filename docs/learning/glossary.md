@@ -13,6 +13,11 @@ _Also: ADRs, architecture decision record, architecture decision records_
 Architecture decision record: a short document that records one important choice, why it was made,
 what it costs, and what was rejected. This repository keeps them in `docs/adr`.
 
+### AJAX
+
+Asynchronous JavaScript and XML: a page fetching data in the background and updating itself without
+reloading. Today the data is usually JSON, but the name stuck.
+
 ### Agile
 
 A way of working in short cycles (sprints) that each deliver a small, working piece of software,
@@ -102,6 +107,13 @@ The program that checks and translates code before it runs. For TypeScript it is
 
 A rule for commit messages: `type(scope): what changed`, such as `fix(cart): show the total`.
 
+### CSS
+
+_Also: CSS selector, CSS selectors_
+
+Cascading Style Sheets: the language that styles web pages. A CSS selector such as `.btn-primary`
+finds elements by their styling classes, which change when the design changes.
+
 ### CSV
 
 Comma-separated values: a text file of rows, with commas between the fields. Spreadsheets can
@@ -118,6 +130,10 @@ One test body run once for each row of a data file or table.
 ### Definition of done
 
 The checks a piece of work must pass before the team calls it finished.
+
+### DOM
+
+Document Object Model: the page as a tree of elements that scripts and test tools read and change.
 
 ### DSL
 
