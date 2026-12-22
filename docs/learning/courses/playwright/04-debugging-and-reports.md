@@ -387,5 +387,5 @@ In a week, open a trace without help and name the five tabs that matter.
 ## See also
 
 - [Playwright 3: fixtures, page objects and signing in](03-fixtures-page-objects-auth.md).
-- Next in the course: Playwright 5, the network.
+- Next: [Playwright 5: the network](05-the-network.md).
 - [Reports: Allure, the report hub, KPIs and correlation ids](../../../reports.md).
