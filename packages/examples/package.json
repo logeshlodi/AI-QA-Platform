@@ -5,10 +5,12 @@
   "description": "Break-it labs: specs with one planted mistake to find and fix, with verified solutions",
   "scripts": {
     "lab": "node run-lab.mjs",
-    "test:solutions": "playwright test --project=solution"
+    "test:solutions": "bddgen && playwright test --project=solution --project=styles --project=styles-bdd"
   },
   "dependencies": {
     "@playwright/test": "catalog:",
-    "jose": "catalog:"
+    "jose": "catalog:",
+    "playwright-bdd": "catalog:",
+    "zod": "catalog:"
   }
 }

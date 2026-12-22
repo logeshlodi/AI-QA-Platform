@@ -21,5 +21,8 @@ pnpm test:labs         # run every solution (what CI does)
 | [07-api-chaining](labs/07-api-chaining)       | A hard-coded record id                             | Restful-Booker    | [API testing](../../docs/learning/04-api-testing.md)                 |
 | [08-jwt-trust](labs/08-jwt-trust)             | A token check that never verifies the signature    | none (local keys) | [Security](../../docs/learning/09-security.md)                       |
 
+[`styles/login`](styles/login) is one login test written five ways (plain, page object, BDD with
+Gherkin, data-driven, keyword-driven), side by side; `pnpm test:labs` runs them with the solutions.
+
 Try each exercise before opening its solution. Labs 01 to 07 use public practice sites; lab 08 runs
 entirely on your machine.

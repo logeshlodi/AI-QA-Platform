@@ -1,0 +1,21 @@
+[
+  {
+    "case": "a standard user signs in and sees the products",
+    "username": "standard_user",
+    "sees": "title",
+    "text": "Products"
+  },
+  {
+    "case": "a locked-out user is told why",
+    "username": "locked_out_user",
+    "sees": "error",
+    "text": "Sorry, this user has been locked out."
+  },
+  {
+    "case": "a wrong password is refused",
+    "username": "standard_user",
+    "password": "not-the-password",
+    "sees": "error",
+    "text": "Username and password do not match"
+  }
+]
