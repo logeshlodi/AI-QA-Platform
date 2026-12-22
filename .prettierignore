@@ -61,3 +61,6 @@ apps/vscode-extension/.vscode-test
 
 # Reviewed e-mail baselines: compared line by line, so kept exactly as the notifier writes them
 apps/web/tests/e2e/baselines/notify-email.*
+
+# Specs playwright-bdd generates from .feature files (packages/examples); written by the tool, not by hand
+**/.features-gen/**
