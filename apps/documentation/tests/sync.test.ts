@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { convert, extractMermaid, slugOf } from '../scripts/sync';
+import { convert, escapeMarkup, extractMermaid, slugOf } from '../scripts/sync';
 
 describe('docs sync', () => {
   it('turns file paths into the site slugs Astro gives them', () => {
@@ -52,5 +52,24 @@ describe('docs sync', () => {
     const { text, diagrams } = extractMermaid('a\n```mermaid\nflowchart LR');
     expect(diagrams).toEqual([]);
     expect(text).toBe('a\n```mermaid\nflowchart LR');
+  });
+});
+
+describe('escapeMarkup', () => {
+  it('shows a planted tag as text, outside code only', () => {
+    const md = [
+      'The page said <script>window.__xss=3</script> here.',
+      'In code: `<script>` stays.',
+      '```html',
+      '<script>ok()</script>',
+      '```',
+    ].join('\n');
+    expect(escapeMarkup(md).split('\n')).toEqual([
+      'The page said &lt;script>window.__xss=3&lt;/script> here.',
+      'In code: `<script>` stays.',
+      '```html',
+      '<script>ok()</script>',
+      '```',
+    ]);
   });
 });
