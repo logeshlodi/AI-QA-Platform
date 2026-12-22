@@ -46,7 +46,7 @@ const HASH_COMMENT = /\.(sh|ps1|ya?ml)$|(^|\/)(Dockerfile|Jenkinsfile)[^/]*$/;
  */
 export function purposeOf(file, text) {
   const lines = text
-    .replace(/\r\n/g, '\n')
+    .replaceAll('\r\n', '\n')
     .replace(/^#!.*\n/, '')
     .split('\n');
   const comment = [];
@@ -61,7 +61,7 @@ export function purposeOf(file, text) {
         comment.push(body);
         continue;
       }
-      if (/^<#/.test(line)) continue;
+      if (line.startsWith('<#')) continue;
       break;
     }
   } else {
@@ -71,7 +71,7 @@ export function purposeOf(file, text) {
       const preamble =
         line === '' ||
         /^(import\b|export \* from|export \{[^}]*\} from|['"]use (client|server)['"])/.test(line) ||
-        /^\} from /.test(line) ||
+        line.startsWith('} from ') ||
         /^[A-Za-z_$][\w$]*,?$/.test(line) ||
         /^type [\w{ ,}]+ from /.test(line);
       if (preamble) {
@@ -109,11 +109,13 @@ export function purposeOf(file, text) {
 
 /** The first one or two sentences of a purpose: what an index line has room for. */
 export function summary(purpose, max = 280) {
-  const sentences = purpose.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [purpose];
+  // A sentence ends at '.', '!' or '?' before a space or the end; splitting there keeps the end marks.
+  const sentences = purpose.split(/(?<=[.!?])\s+/);
   let out = '';
   for (const sentence of sentences) {
-    if (out && (out + sentence).length > max) break;
-    out += sentence;
+    const next = out ? `${out} ${sentence}` : sentence;
+    if (out && next.length > max) break;
+    out = next;
   }
   out = out.trim() || purpose;
   return out.length > max ? `${out.slice(0, max - 1).trimEnd()}…` : out;
@@ -123,12 +125,14 @@ export function summary(purpose, max = 280) {
 export function importsOf(text) {
   const found = new Set();
   const patterns = [
-    /\bimport\s+(?:type\s+)?(?:[\w*{}\s,$]+\s+from\s+)?['"]([^'"]+)['"]/g,
+    // `import … from 'x'` and `import 'x'`: the [^'";]* part cannot run past the quote it ends at.
+    /\bimport\s[^'";]*?\bfrom\s*['"]([^'"]+)['"]/g,
+    /\bimport\s*['"]([^'"]+)['"]/g,
     /\bexport\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/g,
     /\b(?:require|import)\(\s*['"]([^'"]+)['"]\s*\)/g,
   ];
   for (const pattern of patterns) for (const m of text.matchAll(pattern)) found.add(m[1]);
-  return [...found].sort();
+  return [...found].sort((a, b) => a.localeCompare(b));
 }
 
 /** The names a file exports (functions, classes, constants, types), in the order they appear. */
@@ -181,8 +185,10 @@ export function treeOf(root, files, depth = 3) {
   const lines = [`${root}/`];
   const walk = (current, prefix, level) => {
     const entries = [
-      ...[...current.dirs.keys()].sort().map((name) => ({ name: `${name}/`, dir: current.dirs.get(name) })),
-      ...current.files.sort().map((name) => ({ name })),
+      ...[...current.dirs.keys()]
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ name: `${name}/`, dir: current.dirs.get(name) })),
+      ...current.files.sort((a, b) => a.localeCompare(b)).map((name) => ({ name })),
     ];
     entries.forEach((entry, index) => {
       const last = index === entries.length - 1;

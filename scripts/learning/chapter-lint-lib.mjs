@@ -58,10 +58,13 @@ export function sectionsOf(markdown) {
       return;
     }
     if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const heading = !fenced && /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line);
+    // A heading is #-signs, a space and its title; trailing spaces and closing #-signs are trimmed
+    // after the match, which keeps the expression linear.
+    const heading = !fenced && /^(#{1,6}) (.+)$/.exec(line);
     if (heading) {
       sections.push(current);
-      current = { level: heading[1].length, title: heading[2], line: index + 1, body: [] };
+      const title = heading[2].trim().replace(/\s#+$/, '').trim();
+      current = { level: heading[1].length, title, line: index + 1, body: [] };
     } else current.body.push(line);
   });
   sections.push(current);

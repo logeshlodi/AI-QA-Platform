@@ -11,6 +11,7 @@ import {
   pageName,
   purposeOf,
   resolveImport,
+  summary,
 } from '../learning/repo-guide-lib.mjs';
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -94,5 +95,27 @@ describe('chapter lint', () => {
       (s) => s.title,
     );
     expect(titles).toEqual(['', 'A', 'Real']);
+  });
+});
+
+describe('folder guide summaries', () => {
+  it('keeps whole sentences that fit, and cuts one long sentence with an ellipsis', () => {
+    expect(summary('Builds the client. Reads the config! Then more?', 40)).toBe(
+      'Builds the client. Reads the config!',
+    );
+    expect(summary('One sentence only', 100)).toBe('One sentence only');
+    expect(summary('x'.repeat(50), 10)).toBe(`${'x'.repeat(9)}…`);
+  });
+
+  it('finds static, side-effect, dynamic and re-exported imports', () => {
+    const text = [
+      "import type { A } from './a.js';",
+      'import B, {\n  c,\n} from "./b";',
+      "import './side-effect.css';",
+      "export * from './d';",
+      "const e = await import('./e');",
+      "const f = require('f');",
+    ].join('\n');
+    expect(importsOf(text)).toEqual(['./a.js', './b', './d', './e', './side-effect.css', 'f']);
   });
 });

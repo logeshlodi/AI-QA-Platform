@@ -38,7 +38,7 @@ const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' })
   .split('\n')
   .filter((file) => file && fs.existsSync(path.join(ROOT, file)));
-const covered = tracked.filter(isCovered).sort();
+const covered = tracked.filter(isCovered).sort((a, b) => a.localeCompare(b));
 const fileSet = new Set(covered);
 const isCode = (file) => /\.(ts|tsx|mjs|cjs|js)$/.test(file);
 const isTest = (file) => /(\.(test|spec|setup)\.[cm]?[jt]sx?$)|(^|\/)tests?\//.test(file);
@@ -86,7 +86,7 @@ for (const [file, f] of facts) {
 
 const folders = JSON.parse(fs.readFileSync(FOLDERS, 'utf8'));
 const baseline = new Set(JSON.parse(fs.readFileSync(BASELINE, 'utf8')).files);
-const areas = [...new Set(covered.map(areaOf))].sort();
+const areas = [...new Set(covered.map(areaOf))].sort((a, b) => a.localeCompare(b));
 
 if (process.argv.includes('--baseline')) {
   // Only to start the list: afterwards it may only shrink, by giving files their opening comment.
@@ -162,13 +162,13 @@ for (const area of areas) {
       entry,
       files,
       facts,
-      dependsOn: [...(areaDeps.get(area) ?? [])].sort(),
-      dependents: [...(dependents.get(area) ?? [])].sort(),
+      dependsOn: [...(areaDeps.get(area) ?? [])].sort((a, b) => a.localeCompare(b)),
+      dependents: [...(dependents.get(area) ?? [])].sort((a, b) => a.localeCompare(b)),
     }),
   );
   const missing = files.filter((file) => !facts.get(file).purpose).length;
   index.push(
-    `| [${area}](${pageName(area)}) | ${summary(entry.why, 160).replaceAll('|', '\\|')} | ${files.length} | ${missing} |`,
+    `| [${area}](${pageName(area)}) | ${summary(entry.why, 160).replaceAll('|', String.raw`\|`)} | ${files.length} | ${missing} |`,
   );
 }
 fs.writeFileSync(path.join(OUT, 'README.md'), `${index.join('\n')}\n`);
