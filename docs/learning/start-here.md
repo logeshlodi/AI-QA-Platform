@@ -26,7 +26,7 @@ Whatever your path, keep two things open beside you:
 
 You know a little programming, perhaps none of testing.
 
-- **Read first:** [Level 0](level-0/README.md), nine chapters that assume nothing, then
+- **Read first:** [Level 0](level-0/README.md), ten chapters that assume nothing, then
   [what this project solves](../../README.md#what-problem-does-this-solve).
 - **Run first:** the Quick start in the [README](../../README.md#quick-start-windows-cmd-macos-linux),
   then [your first test in 15 minutes](first-test-in-15-minutes.md).
