@@ -1,7 +1,7 @@
 # Kubernetes
 
-Two chapters on Kubernetes for testers, with this repository's Helm chart and kind cluster as the
-examples: how a cluster works, then how the test suites and Playwright run inside it. Start after the
+Two chapters on Kubernetes for testers: how a cluster works, then how the test suites and Playwright
+run inside it. This repository's Helm chart and kind cluster are the examples. Start after the
 [Docker course](../docker/README.md).
 
 | #   | Chapter                                                                             | Covers                                                                                         |
