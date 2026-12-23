@@ -33,6 +33,9 @@ flowchart LR
 
 ## The pieces every pipeline shares
 
+- **Only what a change needs:** when a change touches documentation pages alone, `ci.yml` runs the
+  quality job and the docs build and skips the suites (`scripts/ci-scope.mjs`). The nightly run
+  always runs everything.
 - **Stages:** install, type-check, lint, unit tests, API, UI (sharded), then the heavier suites
   (data, contracts, load, security, Android) where the machine can run them.
 - **Reports:** JUnit for the CI system's own test tab, the Playwright HTML report, the run history

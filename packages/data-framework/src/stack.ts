@@ -30,9 +30,9 @@ export const stack = {
   /** Keycloak's token endpoint for the local test realm (client credentials). */
   tokenUrl: process.env.AUTH_TOKEN_URL ?? 'http://localhost:8180/realms/aiqa/protocol/openid-connect/token',
   /**
-   * The host name the order service can reach this test run on, for webhook deliveries. Set only in
-   * the data-tests container (its compose service name); unset, the webhook specs skip, because the
-   * service cannot call back into a run on the host machine.
+   * The host name the order service can reach this test run on, for webhook deliveries. Set in the
+   * data-tests container (its compose service name) and in CI, where the suites run on the machine
+   * itself (host.docker.internal). Unset, the webhook specs skip: a firewall may block the call back.
    */
   webhookHost: process.env.AIQA_WEBHOOK_HOST || undefined,
   /**

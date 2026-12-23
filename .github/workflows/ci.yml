@@ -31,11 +31,16 @@ jobs:
     name: Type-check, lint, unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # code is 'false' when only documentation pages changed; the suites below are then skipped.
+    outputs: { code: '${{ steps.scope.outputs.code }}' }
     steps:
       # Two commits: on a pull request, HEAD is the merge commit and HEAD^1 the base, for the snapshot check.
       - uses: actions/checkout@v7
         with: { fetch-depth: 2 }
       - uses: ./.github/actions/setup
+      - name: What this change needs
+        id: scope
+        run: node scripts/ci-scope.mjs
       - run: pnpm typecheck
       - run: pnpm lint
       # The learning track: chapters on the template have every part, and every folder in the
@@ -110,6 +115,7 @@ jobs:
   api:
     name: API specs
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -161,6 +167,7 @@ jobs:
   data:
     name: Postgres, MongoDB and Kafka suites
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -177,19 +184,22 @@ jobs:
             aiqa-history-data-main-
       # When this job started: the notification below sends only a run recorded since then.
       - run: echo "AIQA_JOB_START=$(date +%s%3N)" >> "$GITHUB_ENV"
-      # One command: build the order service, start Postgres, MongoDB, Kafka, run the suites in a container.
-      - run: pnpm stack:test
-        env: { AIQA_DEMO_FAILURE: "${{ inputs.demo_failure && '1' || '' }}" }
+      # Build the order service and start Postgres, MongoDB and Kafka; the suites then run on the runner,
+      # which has everything installed. Their container (pnpm stack:test) takes 2.5 minutes to build and
+      # unpack; the Kafka 4.2 job below runs it every night.
+      - run: pnpm stack:up
+      - name: Data suites
+        run: pnpm test:data
+        env:
+          AIQA_DEMO_FAILURE: "${{ inputs.demo_failure && '1' || '' }}"
+          AIQA_WEBHOOK_HOST: host.docker.internal
+          AIQA_PUSHGATEWAY: http://localhost:9091
       # Back up both databases as the suites left them, restore each beside the original and compare,
       # then restart each under the running service and check it still confirms an order.
       - name: Backup, restore and failover
         run: pnpm stack:backup-check
       # Keycloak rotates refresh tokens realm-wide, so it is on only for this step, after the suites:
       # the rotation specs, then the web app's sign-in suite, then the realm's settings put back.
-      # The suites above ran as root in the test container; the rotation specs run on the runner and
-      # write to the same report folders, so those are handed back first.
-      - name: Give the suites' output back to the runner user
-        run: sudo chown -R "$(id -u):$(id -g)" .aiqa packages/data-framework
       - name: Refresh-token rotation (on for these tests only)
         run: pnpm test:rotation
       - name: Order service logs
@@ -200,10 +210,6 @@ jobs:
         run: pnpm stack:logs
       - if: always()
         run: pnpm stack:down
-      # The test container runs as root, so what it wrote (history, reports) is root-owned.
-      - name: Give the test output back to the runner user
-        if: always()
-        run: sudo chown -R "$(id -u):$(id -g)" .aiqa packages/data-framework 2>/dev/null || true
       - name: Summary
         if: always()
         continue-on-error: true # a reporting glitch must never fail the tests' job
@@ -242,13 +248,26 @@ jobs:
     # are not kept in the run history: the data job above records the suite.
     name: Data suites on Kafka 4.2
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env: { KAFKA_VERSION: 4.2.2 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
-      - run: pnpm stack:test
+      # Every night with the suites in their container, as `pnpm stack:test` runs them for anyone with
+      # only Docker; on a change, on the runner, which is faster.
+      - name: Data suites in their container
+        if: github.event_name == 'schedule'
+        run: pnpm stack:test
+      - if: github.event_name != 'schedule'
+        run: pnpm stack:up
+      - name: Data suites
+        if: github.event_name != 'schedule'
+        run: pnpm test:data
+        env:
+          AIQA_WEBHOOK_HOST: host.docker.internal
+          AIQA_PUSHGATEWAY: http://localhost:9091
       - name: Order service logs
         if: failure()
         run: docker compose -f infrastructure/docker/stack.compose.yml logs order-service kafka
@@ -265,6 +284,7 @@ jobs:
   contracts:
     name: Contracts (Pact, broker, can-i-deploy)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -348,6 +368,7 @@ jobs:
   dast:
     name: ZAP API scan of the order service (authenticated)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -365,6 +386,7 @@ jobs:
   branded:
     name: Smoke in real ${{ matrix.channel }}
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -389,6 +411,7 @@ jobs:
   lighthouse:
     name: Lighthouse audit
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -408,6 +431,7 @@ jobs:
   perf:
     name: Browser performance (Web Vitals, page weight, memory)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -435,6 +459,7 @@ jobs:
   load:
     name: Load test (k6 smoke against the order service)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -473,6 +498,7 @@ jobs:
   visual:
     name: Visual comparison (Linux baselines)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Same image that created the baselines (docker compose ... run --rm snapshots), so fonts and
@@ -492,6 +518,7 @@ jobs:
   components:
     name: Component tests (stories, axe, visual)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The image the visual baselines were made in, as for the UI suite's visual job.
@@ -509,6 +536,7 @@ jobs:
   web:
     name: Web app (Keycloak sign-in, end to end, accessibility)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -538,6 +566,7 @@ jobs:
     # for its sandbox, which the runner's AppArmor restricts by default.
     name: Desktop app and browser extension
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -563,6 +592,7 @@ jobs:
     # workflow > update_web_baselines remakes every one.
     name: Web app pages (visual)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -634,6 +664,7 @@ jobs:
   templates:
     name: Generated ${{ matrix.kind }} project passes its own tests
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -664,6 +695,7 @@ jobs:
   init:
     name: aiqa init ${{ matrix.type }} project passes its smoke tests
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -701,6 +733,7 @@ jobs:
   vscode:
     name: VS Code extension in VS Code ${{ matrix.vscode }}, packaged as a .vsix
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -727,6 +760,7 @@ jobs:
   packages:
     name: Published packages work outside the monorepo
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -755,6 +789,7 @@ jobs:
   labs:
     name: Lab solutions
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -772,7 +807,7 @@ jobs:
     # Pull requests only: the specs this change touches (and the specs that import changed files),
     # run three times in a row in Chromium with no retries. A new spec that passes once and fails once
     # is caught here, before it reaches main and becomes everyone's flaky test.
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.quality.outputs.code == 'true'
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -798,6 +833,7 @@ jobs:
   ui:
     name: UI specs (shard ${{ matrix.shard }}/3)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -836,6 +872,7 @@ jobs:
     # `aiqa quarantine review` reads to release a test after 10 green runs in a row.
     name: Quarantined tests (not blocking)
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -915,6 +952,7 @@ jobs:
     # The mobile framework on Appium's fake driver (the same workflow runs on its own for every push),
     # here so its Allure results are part of this run's report.
     needs: quality
+    if: needs.quality.outputs.code == 'true'
     uses: ./.github/workflows/mobile-fake.yml
 
   allure:

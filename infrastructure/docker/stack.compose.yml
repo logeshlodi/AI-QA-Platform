@@ -187,9 +187,9 @@ services:
       # only these certificate names (CN) may read stock.
       EDGE_SHARED_SECRET: dev-only-edge-shared-secret
       PARTNER_MTLS_CLIENTS: partner-a
-      # Webhooks may only be delivered to the data-tests container, where the webhook specs listen,
-      # and to WireMock, which stands in for a receiver that fails in ways a test sets up.
-      WEBHOOK_ALLOWED_HOSTS: data-tests,wiremock
+      # Webhooks may only be delivered to where the webhook specs listen (the data-tests container, or
+      # this machine when the suites run on it), and to WireMock, which stands in for a receiver that fails in ways a test sets up.
+      WEBHOOK_ALLOWED_HOSTS: data-tests,host.docker.internal,wiremock
       # The payment gateway is WireMock (wiremock/mappings/payments.json) behind Toxiproxy, so the fault
       # specs can slow it down or cut it off. Small timeouts so a slow gateway trips the breaker in seconds.
       PAYMENT_URL: http://toxiproxy:18080
@@ -201,6 +201,9 @@ services:
       PAYMENT_MAX_QUEUED: '200'
     # Host port 8088, not 8080: Jenkins and many dev tools already listen on 8080.
     ports: ['8088:8080', '9464:9464', '50051:50051']
+    # The machine itself, for the webhook specs when the suites run on it and not in a container. Docker
+    # Desktop has this name already; Linux gets it here.
+    extra_hosts: ['host.docker.internal:host-gateway']
     depends_on:
       postgres: { condition: service_healthy }
       mongo: { condition: service_healthy }

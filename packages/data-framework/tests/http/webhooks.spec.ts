@@ -31,7 +31,10 @@ test.describe(
   { tag: ['@http', '@security', '@regression', '@team-orders'] },
   () => {
     test.beforeEach(() => {
-      test.skip(!stack.webhookHost, 'the service can only call back into the data-tests container');
+      test.skip(
+        !stack.webhookHost,
+        'AIQA_WEBHOOK_HOST is not set: the service has no name to call this run back on',
+      );
     });
 
     test('a decided order is delivered, signed, to the registered URL', async ({
