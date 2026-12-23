@@ -58,11 +58,10 @@ overrides:
   # Transformers.js imports sharp for image models; the reranker reads text only. sharp's libvips
   # binaries are LGPL-3.0, outside the licence allow-list, so a stub that throws if called stands in.
   '@huggingface/transformers>sharp': link:./packages/rag-engine/stubs/sharp
-  # GHSA-wp8c-jm64-5g84 (high: denial of service on bad surrogate pairs), through WebdriverIO's
-  # cheerio, which still asks for parse5 7. parse5 8 keeps the parse and serialize API cheerio uses.
-  'cheerio>parse5': ^8.1.1
-  'parse5-htmlparser2-tree-adapter>parse5': ^8.1.1
-  'parse5-parser-stream>parse5': ^8.1.1
+  # WebdriverIO loads cheerio only for getHTML(), which the native-app suites never call. cheerio needs
+  # domutils 3, with two high advisories and no fix in that major, so a stub that throws if called
+  # stands in (packages/mobile-framework/stubs/cheerio says when to drop it).
+  'webdriverio>cheerio': link:./packages/mobile-framework/stubs/cheerio
   'typed-rest-client>qs': ^6.17.1 # four qs advisories, through Stryker's dashboard reporter (not used here)
   # exceljs 4.4's unzipper 0.10 pulls in binary -> buffers, which has no licence at all. exceljs only uses
   # unzipper for its streaming reader (not used here); 0.12 has the same API and drops binary.
@@ -70,8 +69,11 @@ overrides:
   # GHSA-w5hq-g745-h8pq in uuid 8. exceljs only calls v4, which uuid 11 still exports to CommonJS.
   'exceljs>uuid': ^11.1.1
   # Three css-what advisories (GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff), through
-  # cheerio (webdriverio) and svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
+  # svgo. css-what 8 ships ESM only; Node 22.12+ loads it from CommonJS too.
   'css-what': ^8.1.0
+  # GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr (high: excessive CPU on crafted documents) in domutils 3,
+  # through svgo (astro). css-select 7 is the release that uses domutils 4, where both are fixed.
+  'svgo>css-select': ^7.0.0
 
 # Versions are pinned once here; packages refer to them as "catalog:".
 catalog:
