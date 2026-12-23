@@ -152,6 +152,8 @@ pipeline {
 
     stage('Install') {
       steps {
+        // Models still loaded from an earlier run left no memory for the install (build 31, 22 Dec).
+        bat(returnStatus: true, script: 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\free-memory.ps1')
         powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
         bat 'node_modules\\.bin\\pnpm.cmd browsers'
         // Only this run's agent results in its Allure report; the history is kept.
@@ -395,6 +397,9 @@ pipeline {
 
   post {
     always {
+      // Unload the models before the machine is given up: the next build needs their 15 GB (build 172 of
+      // the main job failed at its install right after this one).
+      bat(returnStatus: true, script: 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\free-memory.ps1')
       bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-agents-${env.BUILD_NUMBER}")
       // After an abort these steps once hung until the job's own limit and the archive was lost, so
       // they get 15 minutes together, and the archive runs after them whatever happens.
