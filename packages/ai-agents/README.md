@@ -209,4 +209,5 @@ per night with its gate as a dashed line (`src/evals/quality-trend.ts`).
 `aiqa agents judge all --fast` scores with thinking off and a shorter prompt (`judge-fast@1`), and
 ends with the run's minutes against the goal of 20 and the number of rubrics on which the judge
 still told the good sample from the poor one. It stays off in the nightly (`JUDGE_FAST`) until both
-hold on the laptop; then it becomes the default.
+hold on the laptop; then it becomes the default. Measured on 23 December: trusted on 6 of 6 rubrics,
+but 56.8 minutes, so the full judge is still the default.
