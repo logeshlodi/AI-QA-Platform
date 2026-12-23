@@ -90,7 +90,12 @@ services:
       # VM took 2 to 3.3 CPUs with every queue empty and slowed the order service beside it (30 Nov).
       RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: '+sbwt none +sbwtdcpu none +sbwtdio none'
     healthcheck:
-      test: ['CMD', 'rabbitmq-diagnostics', '-q', 'check_port_connectivity']
+      # Only once the server has written its Erlang cookie: this check runs as root, and when it came
+      # first it created the cookie itself, owned by root, so the server could not read it and stopped
+      # ("Error when reading .erlang.cookie: eacces", twice in CI on 22 Dec).
+      test:
+        - CMD-SHELL
+        - test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity
       interval: 5s
       timeout: 10s
       retries: 30

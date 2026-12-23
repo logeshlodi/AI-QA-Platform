@@ -26,7 +26,13 @@ spec:
             - { name: amqp, containerPort: 5672 }
             - { name: management, containerPort: 15672 }
           readinessProbe:
-            exec: { command: ['rabbitmq-diagnostics', '-q', 'check_port_connectivity'] }
+            # Only once the server has written its Erlang cookie: a check that comes first creates it as
+            # root, and the server then cannot read it (the same check as in stack.compose.yml).
+            exec:
+              command:
+                - sh
+                - -c
+                - test -s /var/lib/rabbitmq/.erlang.cookie && rabbitmq-diagnostics -q check_port_connectivity
             periodSeconds: 5
             timeoutSeconds: 10
             failureThreshold: 30
