@@ -153,7 +153,7 @@ pipeline {
     stage('Install') {
       steps {
         // Models still loaded from an earlier run left no memory for the install (build 31, 22 Dec).
-        bat(returnStatus: true, script: 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\free-memory.ps1')
+        freeMemory()
         powershell 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\install-windows.ps1'
         bat 'node_modules\\.bin\\pnpm.cmd browsers'
         // Only this run's agent results in its Allure report; the history is kept.
@@ -384,6 +384,7 @@ pipeline {
         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
           timeout(time: 60, unit: 'MINUTES') {
             // The table goes to the log and to a file archived with the other results.
+            freeMemory()
             powershell '''
               New-Item -ItemType Directory -Force .aiqa/agents | Out-Null
               node --import tsx packages/langgraph-compare/src/bin.ts --model | Tee-Object -FilePath .aiqa/agents/agents-compare.md
@@ -399,7 +400,7 @@ pipeline {
     always {
       // Unload the models before the machine is given up: the next build needs their 15 GB (build 172 of
       // the main job failed at its install right after this one).
-      bat(returnStatus: true, script: 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\free-memory.ps1')
+      freeMemory()
       bat(returnStatus: true, script: "node scripts\\ci-lock.mjs release jenkins-agents-${env.BUILD_NUMBER}")
       // After an abort these steps once hung until the job's own limit and the archive was lost, so
       // they get 15 minutes together, and the archive runs after them whatever happens.
@@ -446,9 +447,19 @@ def notifyNightly(String suites) {
   }
 }
 
+// Unloads Ollama's models, which load again by themselves in seconds. A loaded model keeps a cache of
+// earlier prompts that grows to 8 GB beside the model itself, so in build 30 (21 Dec) two models reached
+// 15 GB and every stage after "Judged quality" died with "out of memory". Never fails the build.
+def freeMemory() {
+  bat(returnStatus: true, script: 'powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\free-memory.ps1')
+}
+
 // `pnpm aiqa …` without pnpm.cmd: one node process with tsx loaded (see the Install stage for why).
-// With report set, a failure only prints, for the post steps.
+// With report set, a failure only prints, for the post steps. Each stage starts with the memory free.
 def aiqa(String args, boolean report = false) {
+  if (!report) {
+    freeMemory()
+  }
   def command = "node --import tsx packages\\cli\\src\\bin.ts ${args}"
   if (report) {
     bat(returnStatus: true, script: command)
