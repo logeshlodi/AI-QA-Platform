@@ -25,12 +25,11 @@ A wrong answer has two possible causes, and they need different fixes. Either th
 - **Retrieval** is deterministic, so it gets ordinary [assertions](glossary.md#assertion). `packages/rag-engine/eval/golden.jsonl`
   holds 40 questions, each with the files that answer it. `pnpm rag:eval` scores how often one of them
   is in the top five (recall@5) and how high the first one sits (MRR). [CI](glossary.md#ci) runs it on keywords alone,
-  with no model, and fails under 0.75 (`ci.yml#quality`); today it is 0.85.
+  with no model, and fails under 0.75 (`ci.yml#quality`); on 24 December 2026 it was exactly 0.75. It was 0.85 when there were fewer documents: each new page competes for the same five places.
 - **Generation** varies, so it gets measured, not asserted. `rag eval --answers --judge` asks the model every golden question and eight that the docs cannot answer (`eval/not-in-docs.jsonl`). It reports how many answers had valid citations, how many cited an expected file, and how many unanswerable questions were declined. A judge model adds scores for faithfulness and relevance. That runs weekly on the laptop with `--gate`. The run fails if any measure fell below the last passing one, so a change that makes retrieval or answers worse shows up.
 
 The questions are split by kind: exact names, questions in other words, code, records. The split
-shows where to look. Keywords find every exact name (100 %) and miss questions phrased in other words
-(76 %); those misses are what the vectors are for.
+shows where to look. Keywords find most exact names (94 %) and fewer of the questions phrased in other words (71 %). Those misses are what the vectors are for.
 
 ## 2. The answer must point at its evidence, and code checks the pointing
 
