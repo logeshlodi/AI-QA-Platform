@@ -83,6 +83,7 @@ import {
   sseEvent,
 } from './http-behaviour';
 import { PROBLEM_TYPE, problem, wantsProblem } from './problem';
+import { keepIdleConnections } from './keep-alive';
 import { trackConnections } from './shutdown';
 import { Webhooks } from './webhooks';
 import {
@@ -948,6 +949,7 @@ server.on('upgrade', (req, socket, head) => {
 
 observeRuntime(pool);
 const drainHttp = trackConnections(server);
+keepIdleConnections(server);
 server.listen(config.port);
 let stopGrpc: (() => Promise<void>) | undefined;
 startGrpc(config.grpcPort, {
