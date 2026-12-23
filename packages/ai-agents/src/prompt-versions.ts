@@ -33,7 +33,7 @@ export const PROMPT_VERSIONS = {
   sql: 1,
   /** Test cases from a story (Phase 12, I6): the model only rewords the rules' cases. */
   testcases: 1,
-  triage: 1,
+  triage: 2,
   usability: 1,
 } as const;
 
