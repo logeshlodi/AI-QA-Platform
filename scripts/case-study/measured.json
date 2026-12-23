@@ -77,6 +77,13 @@
       "model": "qwen2.5-coder:7b judged by qwen3:8b, thinking off",
       "when": "23 Dec 2026",
       "source": "The fast judge, measured on the laptop"
+    },
+    {
+      "what": "Generator eval on a second model, spec passes 3 runs in a row",
+      "result": "passed on its second attempt, after the check learned to explain dropdown text",
+      "model": "qwen3:8b, thinking off, CPU",
+      "when": "24 Dec 2026",
+      "source": "The generator on `qwen3:8b`, thinking off"
     }
   ],
   "pending": [
