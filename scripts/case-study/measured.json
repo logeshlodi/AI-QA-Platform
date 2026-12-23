@@ -70,6 +70,13 @@
       "model": "no model",
       "when": "23 Nov 2026",
       "source": "After Phase 5: six improvements"
+    },
+    {
+      "what": "Fast judge over every agent, timed against 20 minutes",
+      "result": "56.8 minutes, goal missed; judge trusted on 6 of 6 rubrics",
+      "model": "qwen2.5-coder:7b judged by qwen3:8b, thinking off",
+      "when": "23 Dec 2026",
+      "source": "The fast judge, measured on the laptop"
     }
   ],
   "pending": [
@@ -80,10 +87,6 @@
     {
       "what": "Test case to automation, 20 labelled test cases (target 15 of 20)",
       "run": "pnpm aiqa agents eval automate --record"
-    },
-    {
-      "what": "Fast judge over every agent, timed against 20 minutes",
-      "run": "pnpm aiqa agents judge all --fast"
     },
     {
       "what": "KPI benchmarks from the laptop's own history: healing success rate, mean triage time, flaky reduction since quarantine",
