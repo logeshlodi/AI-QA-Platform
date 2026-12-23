@@ -1,0 +1,12 @@
+{
+  "name": "cheerio",
+  "version": "0.0.0-aiqa-stub",
+  "private": true,
+  "description": "Stands in for cheerio under WebdriverIO: only getHTML() uses it, which the mobile suites never call",
+  "license": "MIT",
+  "main": "./index.cjs",
+  "exports": {
+    "import": "./index.mjs",
+    "require": "./index.cjs"
+  }
+}
