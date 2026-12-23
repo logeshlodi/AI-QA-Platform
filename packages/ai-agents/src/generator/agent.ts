@@ -235,7 +235,7 @@ export function errorSummary(errors: string | undefined): string {
   const lines = (errors ?? '')
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => l && !/^(ESLint|TypeScript|Playwright):$/.test(l) && !/^[─-]+$/.test(l));
+    .filter((l) => l && !/^(ESLint|TypeScript|Playwright):$|^How to fix it:/.test(l) && !/^[─-]+$/.test(l));
   const useful = lines.filter((l) =>
     /error|expected|received|timeout|locator|not found|failed|does not exist/i.test(l),
   );

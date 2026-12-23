@@ -55,6 +55,19 @@ export const slug = (title: string): string =>
 const tail = (text: string, lines: number) => text.split('\n').slice(-lines).join('\n');
 
 /**
+ * What to change, for a Playwright error that does not say it. The model gets this above the error:
+ * on 24 Dec `qwen3:8b` read "toHaveText failed" on a dropdown and wrote the same line again.
+ */
+export function failureAdvice(output: string): string {
+  if (/toHaveText\(\w*\) failed/.test(output) && /locator resolved to <select\b/.test(output))
+    return (
+      'How to fix it: toHaveText on a <select> reads the text of every option, not the chosen one. ' +
+      "Check the chosen option by its value instead: await expect(locator).toHaveValue('<the option value>').\n"
+    );
+  return '';
+}
+
+/**
  * The generator's check: write the spec, lint it, then run it `runs` times in Chromium with no
  * retries. Lint and test output on failure go back to the model as its errors. With `runs` at 0 it
  * stops after the type-check: `aiqa automate --generate` checks a spec before any browser opens.
@@ -119,7 +132,10 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
       ],
       { cwd: framework, encoding: 'utf8', env: { ...process.env, FORCE_COLOR: '0' }, timeout: 600_000 },
     );
-    if (run.status !== 0) return { ok: false, errors: `Playwright:\n${tail(run.stdout + run.stderr, 60)}` };
+    if (run.status !== 0) {
+      const output = run.stdout + run.stderr;
+      return { ok: false, errors: `${failureAdvice(output)}Playwright:\n${tail(output, 60)}` };
+    }
     return { ok: true };
   };
 }
