@@ -71,7 +71,7 @@ describe('the failure-to-bug workflow on LangGraph.js', () => {
     const t = task('orders-500');
     const theirs = await runFailureToBugTaskOnLangGraph(t, { model: oracleModel(t) });
     expect(theirs.records.map((r) => [r.agent, r.source, r.prompt, r.steps])).toEqual([
-      ['triage', 'model', 'triage@1', 2],
+      ['triage', 'model', 'triage@2', 2],
       ['bug', 'model', 'bug@1', 1],
     ]);
     expect(theirs.records[0]!.toolCalls.map((c) => [c.tool, c.status])).toEqual([['test_history', 'ok']]);
