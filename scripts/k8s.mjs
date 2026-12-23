@@ -169,6 +169,18 @@ function startStoppedNode() {
   ]);
 }
 
+/**
+ * Docker must not start the node by itself. kind creates it with "restart on failure", and stopping it
+ * counts as a failure, so it came back with the next restart of Windows and took 4 CPUs and 4 GB with
+ * nobody using it (23 Dec). Only `pnpm k8s:up` starts it.
+ */
+function neverRestartNode() {
+  run('docker', ['update', '--restart', 'no', `${CLUSTER}-control-plane`], {
+    capture: true,
+    allowFail: true,
+  });
+}
+
 /** A cluster made before Keycloak and the web app joined the chart lacks their node ports. */
 function missingPorts() {
   const config = run(
@@ -188,6 +200,7 @@ function up() {
     console.log(`> creating kind cluster "${CLUSTER}"`);
     run('kind', ['create', 'cluster', '--name', CLUSTER, '--config', writeKindConfig(), '--wait', '120s']);
   } else startStoppedNode();
+  neverRestartNode();
   const missing = missingPorts();
   if (missing.length)
     console.warn(
@@ -428,6 +441,7 @@ function status() {
  */
 function stop() {
   const node = `${CLUSTER}-control-plane`;
+  neverRestartNode();
   const state = run('docker', ['inspect', '-f', '{{.State.Running}}', node], {
     capture: true,
     allowFail: true,
