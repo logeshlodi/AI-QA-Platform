@@ -15,6 +15,21 @@ export const OUT = 'packages/interview-learning/src/chapter-questions.ts';
 /** The quiz topic for a chapter, from where it lives. */
 export function topicOf(file) {
   const byFile = {
+    '01-locators.md': 'locators',
+    '02-playwright-features.md': 'network',
+    '04-api-testing.md': 'api',
+    '05-self-healing-and-ai.md': 'ai',
+    '06-data-and-messaging.md': 'data',
+    '07-performance.md': 'performance',
+    '08-contracts.md': 'contracts',
+    '09-security.md': 'security',
+    '10-ci-and-platform.md': 'platform',
+    '11-test-agents.md': 'agents',
+    '13-testing-ai-features.md': 'ai',
+    '14-rag-for-testers.md': 'rag',
+    '15-agentic-ai-for-testers.md': 'agents',
+    '16-integrations-and-delivery.md': 'integrations',
+    '17-showing-your-work.md': 'portfolio',
     'courses/playwright/01-locators-actions-assertions.md': 'locators',
     'courses/playwright/04-debugging-and-reports.md': 'waiting',
     'courses/playwright/05-the-network.md': 'network',
