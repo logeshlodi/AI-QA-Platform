@@ -3,6 +3,17 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## The fast judge, measured on the laptop (Phase 12, 23 Dec)
+
+`aiqa agents judge all --fast` ran once over all six rubrics: `qwen2.5-coder:7b` judged by `qwen3:8b`
+with thinking off.
+
+- **Trust holds:** the judge told the good sample from the poor one on 6 of 6 rubrics.
+- **Time does not:** 56.8 minutes, against a goal of 20. One judgement took about 50 seconds.
+  Eclipse was open for most of the run, so an idle laptop may be somewhat faster.
+- **Decision:** the full judge stays the default in the nightly (`JUDGE_FAST` is off).
+- **Not tried yet:** a smaller judge model, or fewer cases per rubric.
+
 ## Token matrix part 2f: tokens bound to a client certificate (Phase 9, 22 Dec)
 
 The second half of the token matrix's mTLS row (RFC 8705). The realm's `catalog-admin-mtls` client
@@ -302,8 +313,8 @@ service and no model. What is left is on the laptop, with your accounts where on
   request already, and the prompt regression's planted drop is caught in the unit tests.
 - **Each adapter once against a real account**, so the recordings are known to still match: Jira,
   Azure Boards, TestRail, Xray, Zephyr Scale, Confluence, Teams (open question 3 in the plan).
-- **The model runs:** `pwsh scripts/healer-comparison.ps1`; `aiqa agents judge all --fast`, timed
-  against 20 minutes; `aiqa agents compare-models` on two models; the generator with thinking off on
+- **The model runs:** `pwsh scripts/healer-comparison.ps1`; `aiqa agents judge all --fast` is done
+  (23 Dec, 56.8 minutes); `aiqa agents compare-models` on two models; the generator with thinking off on
   `qwen3:8b`; optionally one call to a hosted model with your own key.
 - **The I8 gate:** the MCP inspector lists and runs every agent; one automate request passes in
   Chromium, Firefox and WebKit (`--browsers all`); `/workflows/<id>` fills in while a run goes.
