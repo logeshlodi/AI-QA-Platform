@@ -42,7 +42,7 @@ no network beyond Ollama on `localhost` (ADR 0004, ADR 0014).
 - **Eval** (`src/eval.ts`, `eval/golden.jsonl`): 40 questions with the files that answer them, by kind
   (exact names, meaning, code, records), scored by recall@5 and MRR, and by context precision (the
   share of the top five that are expected files) and context recall (the share of expected files
-  found). CI runs it on keywords alone with a floor of 0.75 (today 0.85); the R2 gate with the
+  found). CI runs it on keywords alone with a floor of 0.75 (0.80 on 24 December); the R2 gate with the
   model is 0.80.
 - **Answer eval** (`src/answer-eval.ts`, `eval/not-in-docs.jsonl`): `rag eval --answers` asks the
   model every golden question and 8 questions the docs do not cover. It reports the share answered
@@ -141,16 +141,13 @@ on only where `pnpm rag:eval` shows it raises a measure.
   the similarity `rag ask` compares with its floor. Measured on the golden set: keyword-only, rules
   give the same recall@5 (82.5 %) and MRR 0.561 against 0.56; with the fake embedder, recall@5 goes
   from 65 % to 67.5 %. Too small a change to switch it on; `model` waits for a laptop run with Ollama.
-- **Domain lookups first** (`src/lookup.ts`, `--lookup` on `rag search` and `rag eval`, off by
-  default): a question that names a kind of record (endpoints, rules, tables, jobs, topics) is looked
+- **Domain lookups first** (`src/lookup.ts`, `rag search`, `rag eval` and the MCP server; on by itself when the search runs on keywords alone, `--lookup` with vectors, `--no-lookup` never): a question that names a kind of record (endpoints, rules, tables, jobs, topics) is looked
   up in `memories/repo/domain` before the search runs. Up to three records come first and the
   search's hits fill the rest. When the question names a service (`@aiqa/web`, "the web app"), only
   that service's records count; otherwise only records that share a word with the question. Each
   record is cited by its JSONL file and line, and its text names the code it was taken from. A
   question with no kind word is left to the search. On the golden set, keyword-only: recall@5 from
-  82.5 % to 85 %, MRR from 0.56 to 0.617; with the fake embedder: 65 % to 70 %, 0.452 to 0.519. No
-  measure drops, but only three golden questions are about records, so it stays off by default
-  until there are more.
+  82.5 % to 85 %, MRR from 0.56 to 0.617; with the fake embedder: 65 % to 70 %, 0.452 to 0.519. It was off until 24 December, when a second, held-out set of 36 questions showed the gain too (75 % to 77.8 %, and 83.3 % with one passage per file, which these searches also use). With vectors it has not been measured, so there it waits for `--lookup`.
 - **Reranker** (`src/rerank.ts`, `--rerank model` on `rag search` and `rag eval`, off by default): a
   cross-encoder reads the question with each of the search's twenty candidates and puts them in order
   of how well each answers it, before the list is cut to topK. It runs on the CPU through
@@ -178,6 +175,7 @@ pnpm aiqa rag search "which endpoints does the web app have" --lookup   # record
 pnpm aiqa rag search "how do I retry a flaky test" --rerank model   # reordered by the cross-encoder
 pnpm aiqa rag ask "Will healing ever edit my page object?"
 pnpm rag:eval                  # recall@5 and MRR on the golden set (--embedder none for keywords alone)
+pnpm rag:eval --questions holdout --embedder none   # questions the search is never tuned on
 pnpm rag:eval --store pgvector # the same on pgvector (RAG_DATABASE_URL, e.g. the stack's rag-db)
 pnpm rag:eval --answers --judge --record   # plus the answers, judged, saved to the run history
 RAG_ENABLED=true pnpm aiqa agents eval all --ab   # the agents with and without the retrieve tool

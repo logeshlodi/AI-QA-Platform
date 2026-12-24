@@ -12,6 +12,7 @@ import {
   escapeMarkers,
   FakeEmbedder,
   GOLDEN_FILE,
+  HOLDOUT_FILE,
   indexDocuments,
   MemoryVectorStore,
   NoEmbedder,
@@ -307,12 +308,20 @@ describe('retrieval eval', () => {
     expect(() => parseGolden('{"id":"x","question":"short","expect":[],"kind":"keyword"}')).toThrow(/line 1/);
   });
 
-  it('keeps the golden set valid: every expected path exists in the repo', () => {
-    const questions = readGolden(GOLDEN_FILE);
-    expect(questions.length).toBeGreaterThanOrEqual(40);
+  it.each([
+    ['golden', GOLDEN_FILE, 40],
+    ['held-out', HOLDOUT_FILE, 36],
+  ])('keeps the %s set valid: every expected path exists in the repo', (_name, file, atLeast) => {
+    const questions = readGolden(file);
+    expect(questions.length).toBeGreaterThanOrEqual(atLeast);
     expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length);
     const root = path.resolve(path.dirname(GOLDEN_FILE), '..', '..', '..');
     const missing = questions.flatMap((q) => q.expect).filter((p) => !fs.existsSync(path.join(root, p)));
     expect(missing).toEqual([]);
+  });
+
+  it('asks nothing twice: no held-out question is a golden one', () => {
+    const golden = new Set(readGolden(GOLDEN_FILE).map((q) => q.question));
+    expect(readGolden(HOLDOUT_FILE).filter((q) => golden.has(q.question))).toEqual([]);
   });
 });

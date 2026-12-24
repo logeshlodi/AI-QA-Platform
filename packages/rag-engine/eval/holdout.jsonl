@@ -1,0 +1,36 @@
+{"id": "dpop", "question": "Is there a test that a stolen access token bound to a key cannot be replayed?", "expect": ["packages/data-framework/tests/oauth/dpop.spec.ts"], "kind": "code"}
+{"id": "mtls", "question": "Where do we test that a partner must show a client certificate?", "expect": ["packages/data-framework/tests/partner/mtls.spec.ts"], "kind": "code"}
+{"id": "payment-faults", "question": "Which spec makes the payment provider slow or broken?", "expect": ["packages/data-framework/tests/faults/payment-faults.spec.ts"], "kind": "code"}
+{"id": "migration-rollback", "question": "Where is the test that rolls a database migration back?", "expect": ["packages/data-framework/tests/postgres/migrations-up-down.spec.ts"], "kind": "code"}
+{"id": "event-order", "question": "Which test proves that events of one order arrive in sequence?", "expect": ["packages/data-framework/tests/flows/event-ordering.spec.ts", "packages/data-framework/tests/kafka/topics.spec.ts"], "kind": "code"}
+{"id": "app-upgrade", "question": "Is there a mobile test for installing a newer version over an old one?", "expect": ["packages/mobile-framework/tests/android/upgrade.spec.ts"], "kind": "code"}
+{"id": "gestures", "question": "Where are swipe and long press tested on Android?", "expect": ["packages/mobile-framework/tests/android/gestures.spec.ts"], "kind": "code"}
+{"id": "web-email", "question": "How do we check the e-mail that the web app sends?", "expect": ["apps/web/tests/e2e/email.spec.ts"], "kind": "code"}
+{"id": "webhook", "question": "Which spec receives webhooks from another system?", "expect": ["packages/data-framework/tests/virtualisation/webhook-receiver.spec.ts"], "kind": "code"}
+{"id": "prometheus-spec", "question": "Is there a test that the service's metrics can be scraped?", "expect": ["packages/data-framework/tests/observability/prometheus.spec.ts"], "kind": "code"}
+{"id": "inventory-page", "question": "Which page object sorts the product list?", "expect": ["packages/playwright-framework/src/pages/saucedemo/inventory.page.ts"], "kind": "code"}
+{"id": "login-flow", "question": "Which helper signs a standard user in for a UI test?", "expect": ["packages/playwright-framework/src/flows/login.flow.ts"], "kind": "code"}
+{"id": "install-windows", "question": "What do I need to install on a new Windows laptop?", "expect": ["docs/setup/installation.md", "docs/setup/local.md"], "kind": "semantic"}
+{"id": "trouble", "question": "The browser download fails behind a proxy. Where is help for common errors?", "expect": ["docs/troubleshooting.md", "docs/faq.md"], "kind": "keyword"}
+{"id": "models-use", "question": "Which language model does each part of the platform use, and how do I change it?", "expect": ["docs/models.md"], "kind": "keyword"}
+{"id": "pyramid", "question": "How many unit, API and UI tests do we have, and why that shape?", "expect": ["docs/testing-pyramid.md"], "kind": "semantic"}
+{"id": "coverage", "question": "Which requirement or feature has no test yet?", "expect": ["docs/coverage-matrix.md", "docs/tags-and-traceability.md"], "kind": "semantic"}
+{"id": "stable-features", "question": "Which features are stable and which are experimental?", "expect": ["docs/features.md"], "kind": "keyword"}
+{"id": "demo", "question": "What should I show in a ten-minute demo?", "expect": ["docs/walkthrough.md", "docs/demo-scenarios.md"], "kind": "semantic"}
+{"id": "capability", "question": "Which Playwright features does the repository not use yet?", "expect": ["docs/capability-audit.md"], "kind": "semantic"}
+{"id": "why-dependency", "question": "Why do we depend on a given npm package, and what does it do for us?", "expect": ["docs/dependency-guide.md"], "kind": "semantic"}
+{"id": "hosted-models", "question": "Can I use a paid cloud model, and will I see what each call costs?", "expect": ["docs/adr/0023-hosted-providers-behind-the-switch.md", "docs/models.md"], "kind": "semantic"}
+{"id": "dry-run", "question": "Why does nothing reach Jira or Slack unless I ask for it?", "expect": ["docs/adr/0022-integrations-dry-run-first.md", "docs/learning/16-integrations-and-delivery.md", "docs/architecture/integrations.md"], "kind": "semantic"}
+{"id": "security-gates", "question": "What happens in CI when a package gets a known vulnerability?", "expect": ["docs/adr/0013-security-gates-in-ci.md", "docs/learning/09-security.md"], "kind": "semantic"}
+{"id": "stories", "question": "How are React components tested without starting the whole app?", "expect": ["docs/adr/0015-one-nextjs-app-and-stories-for-components.md", "docs/learning/12-web-and-component-testing.md"], "kind": "semantic"}
+{"id": "why-local-index", "question": "Why is the search index kept in a local file instead of a vector database service?", "expect": ["docs/adr/0020-rag-local-hybrid-search.md", "docs/architecture/rag.md"], "kind": "semantic"}
+{"id": "supervisor", "question": "How does one agent hand work to others, and who checks the result?", "expect": ["docs/adr/0021-agent-runtime-patterns.md", "docs/learning/15-agentic-ai-for-testers.md", "docs/architecture/ai-and-healing.md"], "kind": "semantic"}
+{"id": "jenkins-setup", "question": "How do I set up Jenkins on my own machine for this repository?", "expect": ["docs/setup/ci-cd.md"], "kind": "keyword"}
+{"id": "kind-start", "question": "How do I start the local Kubernetes cluster?", "expect": ["docs/setup/kubernetes.md"], "kind": "keyword"}
+{"id": "compose-ports", "question": "Which ports do the Docker containers use?", "expect": ["docs/setup/docker.md"], "kind": "keyword"}
+{"id": "mobile-arch", "question": "How is the mobile framework put together?", "expect": ["docs/architecture/mobile.md"], "kind": "keyword"}
+{"id": "logs-traces", "question": "Where do logs, metrics and traces go?", "expect": ["docs/architecture/observability.md"], "kind": "keyword"}
+{"id": "cheats", "question": "Give me a one-page list of the most used Playwright commands.", "expect": ["docs/cheat-sheet.md"], "kind": "semantic"}
+{"id": "topics-list", "question": "Which Kafka topics exist and who writes to them?", "expect": ["memories/repo/domain/topic.jsonl", "memories/repo/domain/event-schema.jsonl"], "kind": "record"}
+{"id": "roles", "question": "Which role may cancel an order or change a price?", "expect": ["memories/repo/domain/permission.jsonl"], "kind": "record"}
+{"id": "flags", "question": "Which environment setting turns the AI features on?", "expect": ["memories/repo/domain/config-flag.jsonl", "docs/adr/0004-ai-optional-local-and-checked.md", "docs/models.md"], "kind": "record"}

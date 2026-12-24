@@ -6,17 +6,21 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   DOMAIN_DIR,
+  FakeEmbedder,
   indexDocuments,
   lookupRecords,
   lookupThenSearch,
   MemoryVectorStore,
   NoEmbedder,
+  onePerFile,
   planLookup,
   readDomainRecords,
   recordHit,
   search,
   stems,
   type DomainRecord,
+  type EmbeddingProvider,
+  type Hit,
 } from '@aiqa/rag-engine';
 
 const record = (over: Partial<DomainRecord> & Pick<DomainRecord, 'id' | 'kind' | 'name'>): DomainRecord => ({
@@ -134,9 +138,8 @@ describe('reading the records', () => {
 });
 
 describe('lookup, then search', () => {
-  async function index() {
+  async function index(embedder: EmbeddingProvider = new NoEmbedder()) {
     const store = new MemoryVectorStore();
-    const embedder = new NoEmbedder();
     await indexDocuments({
       store,
       embedder,
@@ -164,6 +167,15 @@ describe('lookup, then search', () => {
     ]);
   });
 
+  it('looks up by itself on keywords only; with vectors it waits to be asked', async () => {
+    const query = 'Which endpoints does the order service have?';
+    const keyword = await index();
+    expect((await lookupThenSearch({ ...keyword, query, records, lookup: false })).lookedUp).toBe(0);
+    const hybrid = await index(new FakeEmbedder());
+    expect((await lookupThenSearch({ ...hybrid, query, records })).lookedUp).toBe(0);
+    expect((await lookupThenSearch({ ...hybrid, query, records, lookup: true })).lookedUp).toBe(1);
+  });
+
   it('is the plain search when nothing is looked up, or the filter leaves the domain out', async () => {
     const { store, embedder } = await index();
     const plain = await search({ store, embedder, query: 'order service', topK: 2 });
@@ -178,5 +190,30 @@ describe('lookup, then search', () => {
       filter: { sources: ['docs'] },
     });
     expect(filtered.lookedUp).toBe(0);
+  });
+});
+
+describe('one passage per file', () => {
+  const hit = (path: string, kind: 'markdown' | 'jsonl', n: number): Hit => ({
+    chunk: {
+      id: `${path}#${n}`,
+      path,
+      source: 'docs',
+      heading: '',
+      text: 'x',
+      hash: 'h',
+      trust: 'trusted',
+      kind,
+    },
+    score: 10 - n,
+  });
+
+  it('keeps the best passage of a page and leaves the next places to other files', () => {
+    const hits = [hit('long.md', 'markdown', 0), hit('long.md', 'markdown', 1), hit('b.md', 'markdown', 2)];
+    expect(onePerFile(hits).map((h) => h.chunk.id)).toEqual(['long.md#0', 'b.md#2']);
+  });
+
+  it('keeps every line of a record file, since each is a fact of its own', () => {
+    expect(onePerFile([hit('topic.jsonl', 'jsonl', 0), hit('topic.jsonl', 'jsonl', 1)])).toHaveLength(2);
   });
 });

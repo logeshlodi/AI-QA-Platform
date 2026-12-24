@@ -9,6 +9,12 @@ import type { Hit } from './types';
 
 export const GOLDEN_FILE = path.resolve(__dirname, '..', 'eval', 'golden.jsonl');
 
+/**
+ * Questions nobody tunes the search on: written from page and test titles before any of them was
+ * searched. A change that raises the golden set but not this one only fits the golden set.
+ */
+export const HOLDOUT_FILE = path.resolve(__dirname, '..', 'eval', 'holdout.jsonl');
+
 export const goldenQuestion = z.object({
   id: z.string().min(1),
   question: z.string().min(10),
@@ -25,7 +31,7 @@ export function parseGolden(jsonl: string): GoldenQuestion[] {
     .filter((l) => l.trim())
     .map((line, i) => {
       const parsed = goldenQuestion.safeParse(JSON.parse(line));
-      if (!parsed.success) throw new Error(`golden.jsonl line ${i + 1}: ${parsed.error.message}`);
+      if (!parsed.success) throw new Error(`question set line ${i + 1}: ${parsed.error.message}`);
       return parsed.data;
     });
 }
