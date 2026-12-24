@@ -21,6 +21,8 @@ set of 36 questions was written from page and test titles before any of them was
   `rag ask` is as it was too, since an answer may need two parts of one page.
 - **Tried and dropped:** words from the file path, synonym rewriting, and leaving out the portfolio
   pages. Passages of 1,500 characters helped the golden set (80 %) and hurt the held-out one (72.2 %).
+- **Read 83.3 % with care.** One passage per file was chosen because the held-out set rose with it, and
+  the golden set did not move. So that figure is not a fully unseen result.
 - **Both sets are small.** One question is about 2.5 points. CI fails under 75 % on either set, and
   nobody tunes on the held-out one.
 
