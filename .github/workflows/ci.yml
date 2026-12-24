@@ -93,8 +93,10 @@ jobs:
       # Every domain-knowledge record is valid and points at a real file and line.
       - run: pnpm knowledge:check
       # Retrieval eval on keywords alone (CI never calls a model, ADR 0014): the golden questions must
-      # still find their files. 0.75 sits under today's 0.85 so a doc rename warns before it fails.
+      # still find their files. 0.75 sits two questions under today's 0.8 (24 Dec).
       - run: pnpm rag:eval --embedder none --min-recall 0.75
+      # Questions the search is never tuned on, so a gain on the golden set alone does not pass for one.
+      - run: pnpm rag:eval --embedder none --questions holdout --min-recall 0.75
       # Warns when a Playwright Docker image tag lags @playwright/test (Dependabot cannot bump both).
       - run: node scripts/check-playwright-image.mjs
 

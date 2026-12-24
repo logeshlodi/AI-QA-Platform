@@ -1,7 +1,15 @@
+// Where the MCP server's tools read their data: the run history, heals, specs and knowledge index on this
+// machine. Tests pass their own data instead.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chooseModel, JsonlDecisionStore, JsonlRunLog } from '@aiqa/ai-agents';
-import { chooseEmbedder, knowledgeRetriever, openStore, search, type SearchFilter } from '@aiqa/rag-engine';
+import {
+  chooseEmbedder,
+  knowledgeRetriever,
+  lookupThenSearch,
+  openStore,
+  type SearchFilter,
+} from '@aiqa/rag-engine';
 import { HISTORY_DIR, openRunHistory } from '@aiqa/reporting-engine';
 import { createHealRepository, readPatchableSources, type SourceFile } from '@aiqa/self-healing-engine';
 import { loadEnv } from '@aiqa/shared';
@@ -72,7 +80,7 @@ async function searchIndex(query: string, topK: number, filter: SearchFilter) {
   const store = openStore();
   try {
     const { embedder } = await chooseEmbedder('auto');
-    return await search({ store, embedder, query, topK, filter });
+    return await lookupThenSearch({ store, embedder, query, topK, filter });
   } finally {
     await store.close();
   }

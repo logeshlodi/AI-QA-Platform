@@ -3,6 +3,27 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## The docs search, measured on the index people use (Phase 11, 24 Dec)
+
+Recall@5 on keywords had slipped to 75 %, exactly on its CI floor, as the documents grew. A second
+set of 36 questions was written from page and test titles before any of them was searched.
+
+| Search (keywords alone, 800 characters a passage)   | Golden set (40) | Held-out set (36) |
+| --------------------------------------------------- | --------------- | ----------------- |
+| In-memory store, whole words only: what CI measured | 75 %            | 69.4 %            |
+| SQLite, the index that people search                | 75 %            | 75 %              |
+| Record lookups first                                | 80 %            | 77.8 %            |
+| One passage per file as well: now the default       | 80 %            | 83.3 %            |
+
+- **The eval measured a stand-in.** SQLite also matches word endings ("test" finds "tests"), and the
+  in-memory store does not. `rag:eval` now builds a SQLite index by default.
+- **Keywords only.** With vectors the two changes are unmeasured, so hybrid search is as it was.
+  `rag ask` is as it was too, since an answer may need two parts of one page.
+- **Tried and dropped:** words from the file path, synonym rewriting, and leaving out the portfolio
+  pages. Passages of 1,500 characters helped the golden set (80 %) and hurt the held-out one (72.2 %).
+- **Both sets are small.** One question is about 2.5 points. CI fails under 75 % on either set, and
+  nobody tunes on the held-out one.
+
 ## The generator on `qwen3:8b`, thinking off (Phase 12, 24 Dec)
 
 `aiqa agents eval generator` with `AGENT_THINK=false`: one scenario, and its spec must pass three runs.

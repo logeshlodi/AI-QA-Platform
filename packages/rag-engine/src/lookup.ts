@@ -4,8 +4,8 @@
 //
 // Why: the records are already the answer, one fact per line with the file and line it came from.
 // A text search over the JSONL finds the file but ranks single lines by word counts; a lookup by
-// service and kind returns exactly the records asked for. Off by default (`--lookup`), like every
-// A5 option, and kept on only where `pnpm rag:eval` shows it helps.
+// service and kind returns exactly the records asked for. On by default for keyword-only search, where
+// `pnpm rag:eval` measured a gain on both question sets (24 Dec); hybrid search needs `--lookup`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -198,6 +198,11 @@ export interface LookupSearchOptions extends MultiQueryOptions {
   records?: readonly DomainRecord[];
   /** At most this many records before the search hits (default 3), so the search keeps room. */
   maxRecords?: number;
+  /**
+   * true: always look records up. false: never. Left out: only when the search ran on keywords alone,
+   * where the eval showed a gain; with vectors it has not been measured, so the search stands.
+   */
+  lookup?: boolean;
 }
 
 export interface LookupSearchResult extends MultiQueryResult {
@@ -206,16 +211,35 @@ export interface LookupSearchResult extends MultiQueryResult {
 }
 
 /**
+ * The best passage of each file, in order: five results then name five files, not one long guide
+ * three times. A JSONL file keeps every hit, since each of its lines is a fact of its own.
+ */
+export function onePerFile(hits: readonly Hit[]): Hit[] {
+  const seen = new Set<string>();
+  return hits.filter(({ chunk }) => {
+    if (chunk.kind === 'jsonl') return true;
+    if (seen.has(chunk.path)) return false;
+    seen.add(chunk.path);
+    return true;
+  });
+}
+
+/**
  * Looks the question up in the domain records, then searches, and returns the records first and
  * the search hits after them, each place once. A filter that leaves out the domain source leaves the
  * lookup out too, so `--source` means the same with it on. The records are trusted repository text.
  */
 export async function lookupThenSearch(options: LookupSearchOptions): Promise<LookupSearchResult> {
-  const { records, maxRecords, ...base } = options;
+  const { records, maxRecords, lookup, ...base } = options;
   const topK = base.topK ?? 6;
   // With a rewriter the search runs over every wording; without one it is the plain search.
-  const found = await multiQuerySearch(base);
-  const allowed = !base.filter?.sources?.length || base.filter.sources.includes('domain');
+  // On keywords alone the list is made from more candidates, with one passage per file: measured on both
+  // question sets (24 Dec). `rag ask` does not come this way: a model may need two parts of one page.
+  const wide = await multiQuerySearch({ ...base, topK: Math.max(base.candidates ?? 20, topK) });
+  const listed = wide.mode === 'keyword' ? onePerFile(wide.hits) : wide.hits;
+  const found = { ...wide, hits: listed.slice(0, topK) };
+  const wanted = lookup ?? found.mode === 'keyword';
+  const allowed = wanted && (!base.filter?.sources?.length || base.filter.sources.includes('domain'));
   const picked = allowed
     ? lookupRecords(base.query, records ?? readDomainRecords(), Math.min(maxRecords ?? 3, topK))
     : [];

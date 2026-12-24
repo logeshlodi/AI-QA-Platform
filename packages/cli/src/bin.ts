@@ -87,9 +87,12 @@ import {
   indexStatus,
   knowledgeRetriever,
   MemoryVectorStore,
+  SqliteVectorStore,
   openStore,
   parseFilterFlags,
   PgVectorStore,
+  GOLDEN_FILE,
+  HOLDOUT_FILE,
   readGolden,
   readNegatives,
   runAnswerEval,
@@ -97,7 +100,6 @@ import {
   sampleEvalQuestions,
   lookupThenSearch,
   readDomainRecords,
-  multiQuerySearch,
   chooseRewriter,
   REWRITE_MODES,
   type RewriteMode,
@@ -2624,9 +2626,10 @@ program
     },
   );
 
-/** `--lookup` on search and eval: the domain records a question names, before the search's hits. */
+/** `--lookup` on search and eval: the domain records a question names, before the search's hits. Without
+ * a flag it runs only when the search is on keywords alone (see LookupSearchOptions.lookup). */
 const LOOKUP_HELP =
-  'look the question up in memories/repo/domain first (service, endpoints, events, rules, jobs), then search';
+  'look the question up in memories/repo/domain first (endpoints, events, rules, jobs), then search; on by itself for a keyword-only search';
 
 const rag = program
   .command('rag')
@@ -2764,6 +2767,7 @@ withFilterFlags(ragSearchCommand)
   .addOption(rewriteOption())
   .addOption(rerankOption())
   .option('--lookup', LOOKUP_HELP)
+  .option('--no-lookup', 'never look up domain records')
   .option('--json', 'print the hits as JSON')
   .action(
     async (
@@ -2790,7 +2794,7 @@ withFilterFlags(ragSearchCommand)
           rewriter: chooseRewriter(opts.rewrite, createProvider(env), { timeoutMs: env.OLLAMA_TIMEOUT_MS }),
           reranker: chooseReranker(opts.rerank, env.RAG_RERANK_MODEL),
         };
-        const result = opts.lookup ? await lookupThenSearch(query) : await multiQuerySearch(query);
+        const result = await lookupThenSearch({ ...query, lookup: opts.lookup });
         if (!opts.json && result.queries.length > 1)
           console.log(`Also searched: ${result.queries.slice(1).join(' | ')}\n`);
         if (!opts.json && result.reranked) console.log(`Reranked by ${result.reranked}.\n`);
@@ -2907,14 +2911,23 @@ rag
   )
   .option('-k <n>', 'how many results count', (v) => Number.parseInt(v, 10), 5)
   .addOption(
-    new Option('--store <kind>', 'where the eval builds its index: memory, or pgvector (RAG_DATABASE_URL)')
-      .choices(['memory', 'pgvector'])
-      .default('memory'),
+    new Option(
+      '--store <kind>',
+      'where the eval builds its index: sqlite (the store people search), memory, or pgvector (RAG_DATABASE_URL)',
+    )
+      .choices(['sqlite', 'memory', 'pgvector'])
+      .default('sqlite'),
+  )
+  .addOption(
+    new Option('--questions <set>', 'golden, or holdout: the questions the search is never tuned on')
+      .choices(['golden', 'holdout'])
+      .default('golden'),
   )
   .option('--min-recall <ratio>', 'exit 1 below this recall, e.g. 0.8', (v) => Number.parseFloat(v))
   .addOption(rewriteOption())
   .addOption(rerankOption())
   .option('--lookup', LOOKUP_HELP)
+  .option('--no-lookup', 'never look up domain records')
   .option(
     '--answers',
     'also ask the local model every golden question and the not-in-the-docs ones (needs a model)',
@@ -2948,7 +2961,8 @@ rag
       record?: boolean;
       gate?: boolean;
       out?: string;
-      store: 'memory' | 'pgvector';
+      store: 'sqlite' | 'memory' | 'pgvector';
+      questions: 'golden' | 'holdout';
       rewrite: RewriteMode;
       rerank: RerankMode;
       lookup?: boolean;
@@ -2975,8 +2989,11 @@ rag
       const { embedder, reason } = await chooseEmbedder(opts.embedder, env);
       // A fresh index: the eval measures the pipeline on the repository as it is, and leaves the
       // person's own index alone. Run history and decisions are left out so CI and laptop agree.
+      // The default is SQLite in memory: the store `rag index` writes, with its word stemming. The memory
+      // store matches exact words only, so it scored 7.5 points below what people get (24 Dec).
       // --store pgvector measures Postgres full-text and pgvector search in a schema of its own.
-      let store: VectorStore = new MemoryVectorStore();
+      let store: VectorStore =
+        opts.store === 'sqlite' ? new SqliteVectorStore(':memory:') : new MemoryVectorStore();
       if (opts.store === 'pgvector') {
         if (!env.RAG_DATABASE_URL) throw new Error('--store pgvector needs RAG_DATABASE_URL.');
         store = new PgVectorStore(env.RAG_DATABASE_URL, 'rag_eval');
@@ -2988,9 +3005,10 @@ rag
         documents: await collectDocuments({ runHistory: false, decisions: false }),
         chunkSize: env.RAG_CHUNK_SIZE,
       });
-      const golden = readGolden();
+      const golden = readGolden(opts.questions === 'holdout' ? HOLDOUT_FILE : GOLDEN_FILE);
       const rewriter = chooseRewriter(opts.rewrite, llm, { timeoutMs: env.OLLAMA_TIMEOUT_MS });
-      const records = opts.lookup ? readDomainRecords() : [];
+      const records = opts.lookup === false ? [] : readDomainRecords();
+      let lookedUp = 0;
       const reranker = chooseReranker(opts.rerank, env.RAG_RERANK_MODEL);
       // A reranker that fails keeps the search order, which would measure the search, not the
       // reranker: the eval stops on the first failure instead.
@@ -2998,9 +3016,8 @@ rag
         golden,
         async (question) => {
           const query = { store, embedder, query: question, topK: opts.k, rewriter, reranker };
-          const found = opts.lookup
-            ? await lookupThenSearch({ ...query, records })
-            : await multiQuerySearch(query);
+          const found = await lookupThenSearch({ ...query, records, lookup: opts.lookup });
+          if (found.lookedUp) lookedUp++;
           if (found.rerankError) throw new Error(found.rerankError);
           return found.hits;
         },
@@ -3008,7 +3025,7 @@ rag
       );
       if (opts.rewrite !== 'none') console.log(`Query rewriting: ${opts.rewrite}.`);
       if (reranker) console.log(`Reranked by ${reranker.label}.`);
-      if (opts.lookup) console.log(`Domain lookup first: ${records.length} records.`);
+      if (lookedUp) console.log(`Domain lookup first: used for ${lookedUp} questions.`);
       console.log(formatRetrievalEval(report, reason));
 
       let answers: Awaited<ReturnType<typeof runAnswerEval>> | undefined;
@@ -3068,8 +3085,8 @@ rag
         );
       }
       const belowFloor = opts.minRecall !== undefined && report.recall < opts.minRecall;
-      // The gate compares runs with the same set-up, so rewriting and lookups are part of it.
-      const environment = `${embedder.model}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${opts.lookup ? ', lookup' : ''}${reranker ? `, rerank ${reranker.label}` : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
+      // The gate compares runs with the same set-up, so the store, rewriting and lookups are part of it.
+      const environment = `${embedder.model}, ${opts.store}${opts.questions === 'golden' ? '' : `, ${opts.questions}`}${opts.rewrite === 'none' ? '' : `, rewrite ${opts.rewrite}`}${lookedUp ? ', lookup' : ''}${reranker ? `, rerank ${reranker.label}` : ''}${opts.judge ? `, judged by ${judgeModel.label}` : ''}`;
       const retrievalMetrics = {
         recall: report.recall,
         mrr: report.mrr,

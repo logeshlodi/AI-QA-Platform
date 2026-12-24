@@ -141,8 +141,7 @@ between agents has a valid and an invalid example; and a workflow stopped after 
 the same results. Real-model scores, per agent and per whole task, come from the agents nightly.
 
 Retrieval is tested in two halves (guide [14](learning/14-rag-for-testers.md)). Finding the right
-passage is deterministic, so CI scores 40 golden questions on keywords alone and fails under recall@5
-0.75 (`pnpm rag:eval --embedder none`). Answering from it varies, so the citation check is unit-tested
+passage is deterministic, so CI scores 40 golden questions on keywords alone and fails under recall@5 0.75 (`pnpm rag:eval --embedder none`). It then scores 36 held-out questions that nobody tunes the search on, with the same floor. Answering from it varies, so the citation check is unit-tested
 with a scripted model, the "Ask the docs" panel runs end to end on a seeded index with the stub model,
 and real-model answers are judged nightly on the laptop. The pgvector store runs the same contract as
 SQLite in the data suite, against the stack's `rag-db`.

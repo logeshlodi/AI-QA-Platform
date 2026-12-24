@@ -25,7 +25,7 @@ A wrong answer has two possible causes, and they need different fixes. Either th
 - **Retrieval** is deterministic, so it gets ordinary [assertions](glossary.md#assertion). `packages/rag-engine/eval/golden.jsonl`
   holds 40 questions, each with the files that answer it. `pnpm rag:eval` scores how often one of them
   is in the top five (recall@5) and how high the first one sits (MRR). [CI](glossary.md#ci) runs it on keywords alone,
-  with no model, and fails under 0.75 (`ci.yml#quality`); on 24 December 2026 it was exactly 0.75. It was 0.85 when there were fewer documents: each new page competes for the same five places.
+  with no model, and fails under 0.75 (`ci.yml#quality`); on 24 December 2026 it was 0.80.
 - **Generation** varies, so it gets measured, not asserted. `rag eval --answers --judge` asks the model every golden question and eight that the docs cannot answer (`eval/not-in-docs.jsonl`). It reports how many answers had valid citations, how many cited an expected file, and how many unanswerable questions were declined. A judge model adds scores for faithfulness and relevance. That runs weekly on the laptop with `--gate`. The run fails if any measure fell below the last passing one, so a change that makes retrieval or answers worse shows up.
 
 The questions are split by kind: exact names, questions in other words, code, records. The split
@@ -128,6 +128,7 @@ describes real use better than anything invented at the start.
 - [`not-in-docs.jsonl`](../../packages/rag-engine/eval/not-in-docs.jsonl) holds questions the documents cannot
   answer.
 - `pnpm rag:eval --embedder none` is what CI runs, with a lowest score of 0.75.
+- [`holdout.jsonl`](../../packages/rag-engine/eval/holdout.jsonl) holds 36 questions that nobody tunes the search on (`--questions holdout`).
 
 ### When to use it and when not to
 

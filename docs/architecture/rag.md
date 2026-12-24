@@ -126,7 +126,7 @@ gone; Confluence drops a deleted page on every sync, since the page list is comp
 | Chunkers, sources, indexer, search, ask | Vitest, with the fake embedder and a fake model                                         | CI (`ci.yml#quality`)      |
 | Prompt injection                        | Planted instructions in chunks; the markers are escaped and the answer is still checked | CI                         |
 | Store contract                          | Seven checks on memory and SQLite; on pgvector against `rag-db`                         | CI, `pnpm stack:test`, k8s |
-| Retrieval quality                       | Recall@5 on the golden set, keywords alone, floor 0.75                                  | CI                         |
+| Retrieval quality                       | Recall@5, keywords alone: golden and held-out sets, floor 0.75 each                     | CI                         |
 | Retrieval and answers with the model    | `rag:eval`, `rag eval --answers --judge --record`                                       | Laptop, Jenkins nightly    |
 | Agents with and without retrieval       | `aiqa agents eval all --ab --record`                                                    | Laptop, Jenkins nightly    |
 | The web panel                           | Unit tests of the route logic; Playwright on a seeded keyword index with the stub model | CI (`ci.yml#web`)          |
