@@ -1,11 +1,18 @@
-# Deletes branches whose work is already on main: a branch goes only when a merged pull request came
-# from it, no open pull request uses it (as head or base), and its last commit is that merged pull
-# request's head, or a squash of a merged pull request (a stacked branch, "... (#N)"). Anything else,
-# such as a branch restarted with new work after its pull request merged, is left and listed.
-# The pull request keeps the changes for reference, and GitHub's "Restore branch" button on it brings
-# a deleted branch back.
+# Branch clean-up: deletes branches whose work is already in the default branch, and nothing else.
 #
-# Weekly on Sunday. Run it by hand from the Actions tab to see the list first: dry run is the default.
+# A branch is deleted only when every commit on it is already in the default branch, or when its
+# last commit is the head of a pull request that was merged (a squash or rebase merge).
+# It is always kept when:
+#   - it is the default branch, or named main, master, develop, release/*, hotfix/* or keep/*
+#   - branch protection is on for it
+#   - an open pull request uses it
+#   - it has any commit that is not in the default branch (for example a pull request that was
+#     closed without merging, or work added after a merge), or shares no history with it
+# GitHub's "Restore branch" button on a merged pull request brings a deleted branch back.
+#
+# Runs every Sunday at 02:00 IST. A run started by hand from the Actions tab only lists what it
+# would delete unless "Only list" is unticked. A pull request that changes this file runs a list-only
+# check, so the list can be reviewed before merging. The run summary shows every branch and why.
 name: Branch clean-up
 
 on:
@@ -17,6 +24,8 @@ on:
         description: 'Only list the branches that would be deleted'
         type: boolean
         default: true
+  pull_request:
+    paths: ['.github/workflows/branch-cleanup.yml']
 
 permissions: { contents: write, pull-requests: read }
 concurrency: { group: branch-cleanup, cancel-in-progress: false }
@@ -24,50 +33,61 @@ concurrency: { group: branch-cleanup, cancel-in-progress: false }
 jobs:
   clean:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - name: Delete branches whose pull request is merged
+      - name: Delete branches that are fully merged
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          # A scheduled run has no inputs, so it deletes; a manual run lists unless told otherwise.
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+          # Scheduled runs delete. Manual runs list unless told otherwise. Pull requests only list.
+          DRY_RUN: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
         run: |
           set -euo pipefail
-          open_refs=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
-            --jq '.[] | .head.ref, .base.ref' | sort -u)
-          # Merged pull requests from this repository (not forks): number, branch, head commit.
+          # Inputs: REPO (owner/name), DEFAULT_BRANCH, DRY_RUN (true/false), GH_TOKEN.
+          summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
+          enc() { jq -rn --arg s "$1" '$s|@uri'; }
+          open_refs=$(gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" --jq '.[] | .head.ref, .base.ref' | sort -u)
           gh api --paginate "repos/$REPO/pulls?state=closed&per_page=100" \
-            --jq ".[] | select(.merged_at != null and .head.repo.full_name == \"$REPO\")
-                  | [.number, .head.ref, .head.sha] | @tsv" > merged.tsv
-          merged_numbers=$(cut -f1 merged.tsv | sort -u)
-          deleted=0; kept=0
+            --jq ".[] | select(.merged_at != null and .head.repo.full_name == \"$REPO\") | [.number, .head.ref, .head.sha] | @tsv" > merged.tsv
+          gh api --paginate "repos/$REPO/branches?per_page=100" \
+            --jq '.[] | [.name, .commit.sha, (.protected | tostring)] | @tsv' > branches.tsv
+          : > delete.txt; : > keep.txt
           while IFS=$'\t' read -r branch sha protected; do
             [ "$branch" = "$DEFAULT_BRANCH" ] && continue
-            [ "$protected" = "true" ] && continue
-            grep -qxF "$branch" <<<"$open_refs" && continue
-            awk -F'\t' -v b="$branch" '$2 == b { found = 1 } END { exit !found }' merged.tsv || continue
-            safe=false
-            if awk -F'\t' -v b="$branch" -v s="$sha" '$2 == b && $3 == s { found = 1 } END { exit !found }' merged.tsv; then
-              safe=true
+            if [[ "$branch" =~ ^(main|master|develop|release/.*|hotfix/.*|keep/.*)$ ]]; then
+              echo "$branch|protected name" >> keep.txt; continue; fi
+            if [ "$protected" = "true" ]; then echo "$branch|branch protection is on" >> keep.txt; continue; fi
+            if grep -qxF "$branch" <<<"$open_refs"; then echo "$branch|an open pull request uses it" >> keep.txt; continue; fi
+            status=$(gh api "repos/$REPO/compare/$(enc "$DEFAULT_BRANCH")...$(enc "$branch")" --jq .status 2>/dev/null || echo none)
+            pr=$(awk -F'\t' -v b="$branch" -v s="$sha" '$2 == b && $3 == s { print $1; exit }' merged.tsv)
+            if [ "$status" = "behind" ] || [ "$status" = "identical" ]; then
+              reason="every commit is already in $DEFAULT_BRANCH"
+            elif [ -n "$pr" ]; then
+              reason="pull request #$pr merged it (squash or rebase), and nothing was added after"
             else
-              # A stacked branch: its last commit is the squash of a pull request merged into it.
-              subject=$(gh api "repos/$REPO/commits/$sha" --jq '.commit.message | split("\n")[0]')
-              n=$(sed -nE 's/.*\(#([0-9]+)\)$/\1/p' <<<"$subject")
-              if [ -n "$n" ] && grep -qxF "$n" <<<"$merged_numbers"; then safe=true; fi
-            fi
-            if [ "$safe" != true ]; then
-              echo "::notice::Kept $branch: it has commits that no merged pull request holds."
-              kept=$((kept + 1)); continue
+              case "$status" in
+                none) why="no shared history with $DEFAULT_BRANCH" ;;
+                *) why="has commits that are not in $DEFAULT_BRANCH" ;;
+              esac
+              echo "$branch|$why" >> keep.txt; continue
             fi
             if [ "$DRY_RUN" = "true" ]; then
-              echo "Would delete $branch"
+              echo "$branch|$reason" >> delete.txt
+            elif gh api -X DELETE "repos/$REPO/git/refs/heads/$(enc "$branch" | sed "s/%2F/\//g")" >/dev/null; then
+              echo "$branch|$reason" >> delete.txt
             else
-              gh api -X DELETE "repos/$REPO/git/refs/heads/$branch" && echo "Deleted $branch"
+              echo "$branch|delete failed" >> keep.txt
             fi
-            deleted=$((deleted + 1))
-          done < <(gh api --paginate "repos/$REPO/branches?per_page=100" \
-                     --jq '.[] | [.name, .commit.sha, (.protected | tostring)] | @tsv')
-          verb=$([ "$DRY_RUN" = "true" ] && echo "would be deleted" || echo "deleted")
-          echo "::notice::$deleted branch(es) $verb; $kept kept with new work."
+          done < branches.tsv
+          nd=$(wc -l < delete.txt); nk=$(wc -l < keep.txt)
+          verb=$([ "$DRY_RUN" = "true" ] && echo "Would delete" || echo "Deleted")
+          {
+            echo "## Branch clean-up: $REPO"
+            echo; echo "$verb **$nd** branch(es). Kept **$nk** (plus $DEFAULT_BRANCH)."
+            echo; echo "### $verb"; echo; echo "| Branch | Why |"; echo "|---|---|"
+            sed 's/^\(.*\)|\(.*\)$/| `\1` | \2 |/' delete.txt
+            echo; echo "### Kept"; echo; echo "| Branch | Why |"; echo "|---|---|"
+            sed 's/^\(.*\)|\(.*\)$/| `\1` | \2 |/' keep.txt
+          } >> "$summary"
+          echo "::notice::$verb $nd branch(es); kept $nk."
