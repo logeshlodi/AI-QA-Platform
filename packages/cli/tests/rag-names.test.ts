@@ -5,20 +5,21 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(__dirname, '..', '..', '..');
-const help = (...args: string[]) =>
-  spawnSync(process.execPath, ['--import', 'tsx', 'packages/cli/src/bin.ts', ...args, '--help'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    env: { ...process.env, FORCE_COLOR: '0' },
-  });
 
 describe('rag command names', () => {
   it('takes ingest for index and query for ask', { timeout: 60_000 }, () => {
-    const ingest = help('rag', 'ingest');
-    expect(ingest.status, ingest.stderr).toBe(0);
-    expect(ingest.stdout).toContain('Usage: aiqa rag index|ingest [options]');
-    const query = help('rag', 'query');
-    expect(query.status, query.stderr).toBe(0);
-    expect(query.stdout).toContain('Usage: aiqa rag ask|query [options] <question...>');
+    // One start of the CLI shows both names: each start loads every command, about ten seconds on a laptop.
+    const help = spawnSync(
+      process.execPath,
+      ['--import', 'tsx', 'packages/cli/src/bin.ts', 'rag', '--help'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, FORCE_COLOR: '0' },
+      },
+    );
+    expect(help.status, help.stderr).toBe(0);
+    expect(help.stdout).toContain('index|ingest [options]');
+    expect(help.stdout).toContain('ask|query [options] <question...>');
   });
 });
