@@ -171,6 +171,16 @@ export interface SpecWriter<O> {
   title: string;
 }
 
+/** The check's verdict, or, for an answer that cannot be used, its own problems without a check. */
+async function verdictOn(
+  spec: { code: string; problems?: string[] },
+  check: SpecCheck,
+  attempt: number,
+): ReturnType<SpecCheck> {
+  if (!spec.problems?.length) return check(spec.code, attempt);
+  return { ok: false, errors: `The answer cannot be used:\n${spec.problems.join('\n')}` };
+}
+
 /**
  * Asks the model for a spec and checks it. A failed check goes back to the model with the errors,
  * up to `maxAttempts`; after that the loop stops and reports what failed.
@@ -222,10 +232,8 @@ export async function writeSpec<O>(
       if (NoObjectGeneratedError.isInstance(error)) continue;
       break;
     }
-    const { code, problems } = spec;
-    const verdict = problems?.length
-      ? { ok: false as const, errors: `The answer cannot be used:\n${problems.join('\n')}` }
-      : await check(code, attempts);
+    const { code } = spec;
+    const verdict = await verdictOn(spec, check, attempts);
     if (verdict.ok) {
       result = { status: 'passed', code: verdict.code ?? code, attempts };
       break;

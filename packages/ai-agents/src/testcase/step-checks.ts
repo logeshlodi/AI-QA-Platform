@@ -1,0 +1,198 @@
+// Whether each step of a generated spec does and checks what its test case says, in plain code. A spec
+// can pass its run and prove nothing: the checks here caught a sorted list "checked" by a row found by
+// its name, and a step "checked" by the error of the next one (28 Dec 2026). Where the test case gives
+// a text word for word, the right check is written here instead of asked for again.
+import { testCaseScenario } from './assertions';
+import type { TestCase, TestStep } from './schema';
+import { usesUnknownMember } from './site-api';
+
+/** Steps that do something to the page; "Look at …" and "Read …" only check it. */
+export const ACTS = new RegExp(
+  String.raw`^\W*(?:(?:I|the user) )?(?:${[
+    ...['click', 'double-click', 'press', 'tap', 'add', 'remove', 'open', 'type', 'enter', 'fill'],
+    ...[
+      'tick',
+      'untick',
+      'select',
+      'choose',
+      'sort',
+      'check out',
+      'send',
+      'clear',
+      'change',
+      'edit',
+      'delete',
+    ],
+  ].join('|')})s?\b`,
+  'i',
+);
+/** An expected result about a place in a list: "the first product is …", but not "a first name". */
+const PLACE = /\bthe (first|last) (?!name\b)\w+/i;
+const CHECKS_PLACE = /\.(?:first|last|nth)\(|toHaveText\(\s*\[/;
+const TICKS = /\b(?:un)?tick(?:ed|s)?\b/i;
+const USES_BOX = /\.(?:un)?check\(|'checkbox'/;
+/** Every box on the page, or a box inside a text, which holds none. */
+const WRONG_BOX = /page\.getByRole\('checkbox'\)\.|getByText\([^)\n]*\)\.getByRole\('checkbox'/;
+/** A statement that acts: neither a check nor only a wait. */
+const does = (code: string): boolean =>
+  code.split('\n').some((l) => /\bawait\b/.test(l) && !/\bexpect\b|\.waitFor/.test(l));
+
+/** Exact values an expected result names: a price ("$29.99") or a text in quotes. */
+const VALUES = /\$\d+(?:\.\d+)?|"([^"]+)"/g;
+/** What something says, shows or is called, without quotes: "the counter says 2 items left". */
+const SAID = [
+  /\b(?:says|reads) ([^"].*)$/,
+  /\bshows (\d+)\b/,
+  /\bthe title ([A-Z].*)$/,
+  /\blists ([A-Z][^"]*)$/,
+];
+/** "Both todos", "six products": words about the list, not the name of something in it. */
+const NOT_A_NAME = /^(?:both|all|every|each|no|none|the|an?|one|two|three|four|five|six)\b/i;
+
+/** The names in "Buy milk and Walk the dog are listed"; names in quotes are among the values above. */
+function listedNames(expected: string): string[] {
+  const end = Math.max(expected.indexOf(' is listed'), expected.indexOf(' are listed'));
+  if (end < 0 || expected.includes('"')) return [];
+  return expected
+    .slice(0, end)
+    .replace(/^only /i, '')
+    .split(' and ')
+    .filter((n) => /^[A-Z]/.test(n) && !NOT_A_NAME.test(n));
+}
+
+function namedValues(expected: string): string[] {
+  const values = [...expected.matchAll(VALUES)].map((m) => m[1] ?? m[0]);
+  const said = SAID.flatMap((pattern) => pattern.exec(expected)?.[1] ?? []);
+  return [...values, ...said, ...listedNames(expected)];
+}
+
+/** Texts to look for as they stand on the page: a named value with letters, a price with its label. */
+function exactTexts(expected: string): string[] {
+  // "The overview shows Item total: $29.99 and Tax: $2.40": each price with the words before its colon.
+  const labelled = expected
+    .split(/ and |\bshows /)
+    .map((part) => part.trim())
+    .filter((part) => /^[A-Z][^$:]*: \$\d+(?:\.\d+)?$/.test(part));
+  const named = namedValues(expected).filter((v) => /[a-z]/i.test(v));
+  return [...new Set([...labelled, ...named])];
+}
+
+const quote = (text: string): string =>
+  `'${text.replaceAll('\\', String.raw`\\`).replaceAll("'", String.raw`\'`)}'`;
+
+/** All the words of a step. */
+export const aboutStep = (step: TestStep, expected: readonly string[]): string =>
+  [step.action, step.data ?? '', ...expected].join('\n');
+
+/** The texts the code compares the page with (toHaveText, toContainText) that the step does not have. */
+const inventedTexts = (code: string, about: string): string[] =>
+  code
+    .split('\n')
+    .flatMap((l) => l.split(/\.to(?:Have|Contain)Text\(/).slice(1))
+    // An escaped character is two characters of code; matched first, it cannot also end the text.
+    .flatMap((args) => [...args.matchAll(/'((?:\\.|[^'\\])*)'/g)])
+    .map((m) => m[1]!.replace(/\\(.)/g, '$1'))
+    .filter((text) => !about.toLowerCase().includes(text.toLowerCase()));
+
+/**
+ * The check for an expected result, corrected when the test case gives its text word for word ("the
+ * page opens with the title Products") and the answer misses it, checks another text or uses a member
+ * that does not exist: such a check needs no model. One about a place in a list, or about something
+ * that must be gone, does, so it goes back with the problem.
+ */
+export function checkOf(expected: string, written: string, about: string, members: string): string {
+  const plain = written.replace(/\\(['"])/g, '$1');
+  // The heading "Products" is not the browser tab's title, which toHaveTitle reads.
+  const tab = /\.toHaveTitle\(/.test(written) && !/\b(?:tab|browser|window)\b/i.test(expected);
+  const wrong = tab || inventedTexts(written, about).length > 0 || usesUnknownMember(written, members);
+  if (!wrong && namedValues(expected).every((v) => plain.includes(v))) return written;
+  const texts = exactTexts(expected);
+  if (!texts.length || PLACE.test(expected) || /\b(?:not|no|gone|hidden|removed|empty)\b/i.test(expected))
+    return written;
+  const named = texts.map((t) => `await expect(page.getByText(${quote(t)}, { exact: true })).toBeVisible();`);
+  // A count of one row says "only Walk the dog" as much as its name does, so a sound check stays.
+  return [...(wrong ? [] : [written]), ...named].join('\n');
+}
+
+/**
+ * Whether a step checks what it expects: every exact value in its expected results is in its code, and
+ * it compares the page with no text of its own. On 28 Dec a step that expected a form was "checked" by
+ * the error of the next step, passed its run and was offered for approval.
+ */
+function valueProblems(n: number, about: string, expected: readonly string[], code: string): string[] {
+  const plain = code.replace(/\\(['"])/g, '$1');
+  const missing = expected.flatMap((e) =>
+    namedValues(e)
+      .filter((value) => !plain.includes(value))
+      .map(
+        (value) =>
+          `Step ${n} expects "${e}" but its checkCode does not check it: await expect(<what shows it>).toContainText('${value.replaceAll("'", "\\'")}');`,
+      ),
+  );
+  const invented = inventedTexts(code, about).map(
+    (text) =>
+      `Step ${n} checks the text '${text}', which it does not expect. Check only this: ${expected.join('; ') || 'nothing'}.`,
+  );
+  return [...new Set([...missing, ...invented])];
+}
+
+const squeeze = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** What is wrong with the way a step does its action. */
+function actionProblems(step: TestStep, code: string): string[] {
+  const problems: string[] = [];
+  // A step that checks without acting would test the page as the step before left it.
+  if (ACTS.test(step.action) && !does(code))
+    problems.push(`Step ${step.n} does not do its action: write the statement for "${step.action}" first.`);
+  // Going to the next page's address passes with the button to it broken.
+  if (/\bclick\b/i.test(step.action) && code.includes('.goto('))
+    problems.push(`Step ${step.n} says to click: get to the page by clicking, without goto().`);
+  // `Click "Mark all as complete"` is not done by ticking each box, though the page then looks the same.
+  const control = /\bclick (?:the )?"([^"]+)"/i.exec(step.action)?.[1];
+  if (control && !squeeze(code).includes(squeeze(control)))
+    problems.push(`Step ${step.n} must click "${control}" itself: find it by that name.`);
+  return problems;
+}
+
+/** What is wrong with the way a step checks its expected results. */
+function checkProblems(step: TestStep, expected: readonly string[], code: string): string[] {
+  const problems = valueProblems(step.n, aboutStep(step, expected), expected, code);
+  // On 28 Dec a "cheapest first" spec found the product by its name: it passes with the sorting broken.
+  const place = expected.find((e) => PLACE.test(e));
+  if (place && !CHECKS_PLACE.test(code))
+    problems.push(
+      `Step ${step.n} expects "${place}": check the place in the list, with list.first() or list.last(), not a row found by its name.`,
+    );
+  return problems;
+}
+
+/** What is wrong with a piece of code whatever its step expects. `where` is "Step 2" or "The setup". */
+function codeProblems(where: string, words: string, code: string): string[] {
+  const problems: string[] = [];
+  // Clicking a row's text leaves its box as it was, and the next check then looks like a product bug.
+  if (TICKS.test(words) && (!USES_BOX.test(code) || WRONG_BOX.test(code)))
+    problems.push(
+      `${where} must tick a box: the box of its own row, list.filter({ hasText: '…' }).getByRole('checkbox').check().`,
+    );
+  if (/^\s*(?:import|export|class)\b|\btest(?:\.\w+)?\s*\(/m.test(code))
+    problems.push(
+      `${where} has an import, a class or a test in it: write only the statements that go inside.`,
+    );
+  return problems;
+}
+
+/** Why an answer cannot become a spec, one line each, worded for the model's next attempt. */
+export function answerProblems(tc: TestCase, bodies: ReadonlyMap<number, string>, setup: string): string[] {
+  const scenario = testCaseScenario(tc);
+  return [
+    ...codeProblems('The setup', tc.preconditions.join(' '), setup),
+    ...tc.steps.flatMap((step, i) => {
+      const code = bodies.get(step.n) ?? '';
+      return [
+        ...actionProblems(step, code),
+        ...codeProblems(`Step ${step.n}`, step.action, code),
+        ...checkProblems(step, scenario.steps[i]!.expected, code),
+      ];
+    }),
+  ];
+}

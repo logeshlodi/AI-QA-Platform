@@ -21,6 +21,8 @@ const FIELD = /^ {2}readonly (\w+): (\w+);/;
 const METHOD = /^ {2}(?:async )?(\w+)\(([^)]*)\): ([^{]+) \{/;
 const DOC = /^ {2}\/\*\* (.+) \*\/$/;
 
+const withNote = (line: string, note: string | undefined): string => (note ? `${line} // ${note}` : line);
+
 /**
  * One class's public members as text: `title: Locator // Page title`. A locator's words come from
  * its `.describe()`, a method's from the one-line comment above it.
@@ -30,13 +32,13 @@ export function classApi(name: string, code: string): string {
   const members = lines.flatMap((line, i): string[] => {
     const field = FIELD.exec(line);
     if (field) {
-      const words = new RegExp(`this\\.${field[1]} = .*\\.describe\\('([^']+)'\\)`).exec(code)?.[1];
-      return [`  ${field[1]}: ${field[2]}${words ? ` // ${words}` : ''}`];
+      const assigned = lines.find((l) => l.trimStart().startsWith(`this.${field[1]} = `)) ?? '';
+      return [withNote(`  ${field[1]}: ${field[2]}`, /\.describe\('([^']+)'\)/.exec(assigned)?.[1])];
     }
     const method = METHOD.exec(line);
     if (!method || method[1] === 'constructor') return [];
     const doc = DOC.exec(lines[i - 1] ?? '')?.[1];
-    return [`  ${method[1]}(${method[2]}): ${method[3]!.trim()}${doc ? ` // ${doc}` : ''}`];
+    return [withNote(`  ${method[1]}(${method[2]}): ${method[3]!.trim()}`, doc)];
   });
   // A component's root is declared in its constructor: `constructor(readonly root: Locator)`.
   const root = /^ {2}constructor\((?:public )?readonly (\w+): (\w+)\)/m.exec(code);
@@ -45,7 +47,8 @@ export function classApi(name: string, code: string): string {
   if (/extends BasePage\b/.test(code)) members.unshift('  goto(): Promise<void> // Open this page');
   // The address lets a spec check which page is shown without guessing its name.
   const address = /readonly path = '([^']+)'/.exec(code)?.[1];
-  return [`${name}${address ? `, at '${address}'` : ''}:`, ...members].join('\n');
+  const head = address ? `${name}, at '${address}':` : `${name}:`;
+  return [head, ...members].join('\n');
 }
 
 /** The members text read back: each fixture and class with its members and their types. */
@@ -54,12 +57,13 @@ function memberTypes(members: string): { fixtures: string[]; types: Map<string, 
   const fixtures: string[] = [];
   let current: Map<string, string> | undefined;
   for (const line of members.split('\n')) {
-    const head = /^(\w+)( \(fixture\))?.*:$/.exec(line);
+    const head = line.endsWith(':') ? /^\w+/.exec(line)?.[0] : undefined;
     // `title: Locator` has the type Locator; `card(productName: string): ProductCard` gives a ProductCard.
     const member = /^ {2}(\w+)(?:\([^)]*\))?: (\w+)/.exec(line);
     if (head) {
-      types.set(head[1]!, (current = new Map()));
-      if (head[2]) fixtures.push(head[1]!);
+      current = new Map();
+      types.set(head, current);
+      if (line.startsWith(`${head} (fixture)`)) fixtures.push(head);
     } else if (member) current?.set(member[1]!, member[2] ?? '');
   }
   return { fixtures, types };
@@ -71,7 +75,7 @@ function clickCalledLocators(
   fixtures: readonly string[],
   types: ReadonlyMap<string, ReadonlyMap<string, string>>,
 ): string {
-  const chain = new RegExp(`(?<![\\w.$])(${fixtures.join('|')})((?:\\.\\w+(?:\\([^()\\n]*\\))?)+)`, 'g');
+  const chain = new RegExp(String.raw`(?<![\w.$])(${fixtures.join('|')})((?:\.\w+(?:\([^()\n]*\))?)+)`, 'g');
   return code.replace(chain, (written, fixture: string, rest: string) => {
     let type: string | undefined = fixture;
     let out = fixture;
@@ -86,8 +90,8 @@ function clickCalledLocators(
 /**
  * Corrects a member called on the wrong page object, when only one place has it: `inventoryPage.items`
  * becomes `cartPage.items`, `inventoryPage.cartBadge` becomes `inventoryPage.header.cartBadge`. A
- * locator called like a function becomes a click. The
- * type check would refuse the line as it was; where two page objects have the member, it stays.
+ * locator called like a function becomes a click. The type check would refuse the line as it was;
+ * where two page objects have the member, it stays.
  */
 export function repairMembers(code: string, members: string): string {
   const { fixtures, types } = memberTypes(members);
@@ -100,7 +104,7 @@ export function repairMembers(code: string, members: string): string {
       .filter(([, type]) => types.get(type)?.has(member))
       .map(([part]) => `${fixture}.${part}.${member}`);
   };
-  const used = new RegExp(`(?<![\\w.$])(${fixtures.join('|')})\\.(\\w+)`, 'g');
+  const used = new RegExp(String.raw`(?<![\w.$])(${fixtures.join('|')})\.(\w+)`, 'g');
   const placed = code.replace(used, (written, fixture: string, member: string) => {
     const here = placesOn(fixture, member);
     const places = here.length ? here : fixtures.flatMap((f) => placesOn(f, member));
@@ -113,7 +117,9 @@ export function repairMembers(code: string, members: string): string {
 export function usesUnknownMember(code: string, members: string): boolean {
   const { fixtures, types } = memberTypes(members);
   return fixtures.some((f) =>
-    [...code.matchAll(new RegExp(`(?<![\\w.$])${f}\\.(\\w+)`, 'g'))].some((m) => !types.get(f)!.has(m[1]!)),
+    [...code.matchAll(new RegExp(String.raw`(?<![\w.$])${f}\.(\w+)`, 'g'))].some(
+      (m) => !types.get(f)!.has(m[1]!),
+    ),
   );
 }
 
@@ -125,7 +131,7 @@ export function dataTypes(code: string): string {
     ...code.matchAll(/^export const \w+ = \{[\s\S]*?^\} as const;/gm),
   ];
   return found
-    .sort((a, b) => a.index - b.index)
+    .toSorted((a, b) => a.index - b.index)
     .map((m) => m[0].replace(/^export /, ''))
     .filter((text) => !/passw(?:or)?d/i.test(text))
     .join('\n');
@@ -150,7 +156,9 @@ export function knownLocators(specs: readonly SourceDoc[], target: string): stri
 /** The test id attribute the site's own specs set, if any of them sets one. */
 export function testIdAttributeOf(specs: readonly SourceDoc[], target: string): string | undefined {
   for (const s of specs) {
-    const own = new RegExp(`targetName: '${target}', testIdAttribute: '([\\w-]+)'`).exec(s.text)?.[1];
+    const own = new RegExp(String.raw`targetName: '${target}', testIdAttribute: '([\w-]+)'`).exec(
+      s.text,
+    )?.[1];
     if (own) return own;
   }
   return undefined;

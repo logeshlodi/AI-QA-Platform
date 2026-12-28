@@ -172,7 +172,7 @@ function siteApi(
   // A page object's parts (the header with the cart badge) live in components it imports, and the
   // names its methods take (a demo user, a sort order) in types. Without them the model guesses.
   const imported = (folder: string): string[] => {
-    const from = new RegExp(`from\\s+'(?:\\.\\./)+${folder}/([\\w.-]+)'`, 'g');
+    const from = new RegExp(String.raw`from '(?:\.\./)+${folder}/([\w.-]+)'`, 'g');
     const files = sources.flatMap((s) => [...s.code.matchAll(from)].map((m) => `src/${folder}/${m[1]}.ts`));
     return [...new Set(files)].filter((f) => fs.existsSync(path.join(framework, f)));
   };
@@ -183,7 +183,7 @@ function siteApi(
   const data = imported('data').map(read);
   const types = [...sources.map((s) => s.code), ...data].map(dataTypes).filter(Boolean);
   const users = data.flatMap((code) => {
-    const list = /export const \w*[uU]sers = \{([\s\S]*?)\} as const/.exec(code)?.[1] ?? '';
+    const list = code.split(/\b\w{0,40}[uU]sers = \{/)[1]?.split('} as const')[0] ?? '';
     return [...list.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[2]!, m[1]!] as const);
   });
   const target = mapping.target?.name ?? '';
