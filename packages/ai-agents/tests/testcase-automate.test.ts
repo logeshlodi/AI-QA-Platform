@@ -632,21 +632,73 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     const checkout = 'await cartPage.checkoutButton.click();';
     const fill = "await checkoutPage.fillCustomer({ firstName: 'Ada' });";
     expect(problems(add, checkout, fill)).toEqual([]);
-    expect(problems(`${add}\n${checkout}`, 'await checkoutPage.continueButton.click();', fill)).toEqual([
-      expect.stringContaining('The setup clicks Checkout, which is the work of step 1'),
-      expect.stringContaining('Step 1 must click "Checkout" itself'),
-      expect.stringContaining('Step 1 clicks Continue, which is the work of step 2'),
+    // A later step that clicks an earlier step's control is not moved back: the page has moved on.
+    expect(problems(add, checkout, `${fill}\n${checkout}`)).toEqual([
+      expect.stringContaining('Step 2 clicks Checkout, which is the work of step 1'),
     ]);
-    const order = {
-      ...input,
-      testCase: read(
-        'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Add Red Shirt\n2. Check out',
-      ),
+  });
+
+  it('moves an early click, and what follows it, to the step that names it', () => {
+    const steps = (preconditions: string, list: string, codes: string[], setupCode?: string) => {
+      const tc = read(`Title: A case\nPage: https://www.saucedemo.com/\n\n${preconditions}Steps:\n${list}`);
+      const answer = Object.fromEntries(codes.map((actionCode, i) => [`step${i + 1}`, { actionCode }]));
+      const { code, problems } = composeSpec({ ...input, testCase: tc }, { setupCode, steps: answer });
+      expect(problems).toEqual([]);
+      // The body of the test alone, one trimmed line each, with the steps' own lines shortened.
+      const body = code.split('\n').slice(code.split('\n').findIndex((l) => l.startsWith("test('")) + 1);
+      return body
+        .map((l) => l.trim().replace(/^await test\.step\('(\d+).*/, '$1:'))
+        .filter((l) => l && l !== '});');
     };
-    const early = { step1: { actionCode: `${add}\n${checkout}` }, step2: { actionCode: fill } };
-    expect(composeSpec(order, { steps: early }).problems).toEqual([
-      expect.stringContaining('Step 1 clicks Checkout, which is the work of step 2'),
+    const login = 'await loginPage.loginButton.click();';
+    const wait = 'await loginPage.error.waitFor();';
+    const empty = "await loginPage.username.fill('');";
+    expect(
+      steps('', '1. Leave the name empty\n2. Click Login', [`${empty}\n${login}\n${wait}`, wait]),
+    ).toEqual(["await page.goto(targetUrl('saucedemo', '/'));", '1:', empty, '2:', login, wait]);
+
+    // SD-E10 on 29 Dec 2026: the first step did the whole order and the others repeated it.
+    const add = "await inventoryPage.addToCart('Red Shirt');";
+    const checkout = 'await cartPage.checkoutButton.click();';
+    const fill = "await checkoutPage.fillCustomer({ firstName: 'Ada' });";
+    const finish = 'await checkoutPage.finishButton.click();';
+    const signedIn = 'Preconditions:\n- Signed in as standard_user\n\n';
+    const order = '1. Add Red Shirt\n2. Check out\n3. Click Finish';
+    expect(steps(signedIn, order, [[add, checkout, fill, finish].join('\n'), fill, finish])).toEqual([
+      "await loginFlow.loginAs('standard');",
+      '1:',
+      add,
+      '2:',
+      checkout,
+      fill,
+      '3:',
+      finish,
     ]);
+
+    // C202: the setup did the first step's click, and the first step did the second's.
+    const inCart = 'Preconditions:\n- Signed in as standard_user with Red Shirt in the cart\n\n';
+    const go = 'await checkoutPage.continueButton.click();';
+    const form = '1. Open the cart and click Checkout\n2. Click Continue';
+    expect(steps(inCart, form, [go, go], `${add}\n${checkout}`)).toEqual([
+      "await loginFlow.loginAs('standard');",
+      add,
+      '1:',
+      checkout,
+      '2:',
+      go,
+    ]);
+  });
+
+  it('asks a row found by one text to contain the other, not to be it', () => {
+    const row = (text: string) =>
+      composeSpec(
+        input,
+        answerWith('step1', {
+          checkCode: [`await expect(cards.filter({ hasText: 'Onesie' })).toHaveText('${text}');`],
+        }),
+      ).code;
+    expect(row('$7.99')).toContain("toContainText('$7.99')");
+    expect(row('Onesie')).toContain("toHaveText('Onesie')");
   });
 
   it('sends back a tick that is not on the box of its own row', () => {

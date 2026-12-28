@@ -140,6 +140,45 @@ function clicksIn(code: string, clicks: SiteApi['clicks']): string[] {
   });
 }
 
+/** The control whose click belongs to a step. "Check out" names no button, but clicking Checkout begins it. */
+const ownControl = (step: TestStep): string | undefined =>
+  controlOf(step) ?? (/^check out\b/i.test(step.action) ? 'Checkout' : undefined);
+
+/** Whether the code clicks the control of a step that is not the code's own, by the code's own words. */
+function clicksControlOf(step: TestStep, words: string, code: string, clicks: SiteApi['clicks']): boolean {
+  const control = squeeze(ownControl(step) ?? '');
+  if (!control || squeeze(words).includes(control)) return false;
+  return clicksIn(code, clicks).some((c) => squeeze(c).includes(control));
+}
+
+/**
+ * Moves a click made too early, and what follows it, to the later step that names it. "Leave the
+ * fields empty" clicked Login, and "Click Login" only waited: told so three times, a 7B model gave the
+ * same answer. A line the later step has already is dropped instead. `actions` holds each step's
+ * statements by number, 0 for the setup; the order in which the page is used stays the same.
+ */
+export function moveEarlyClicks(
+  tc: TestCase,
+  actions: ReadonlyMap<number, string>,
+  clicks: SiteApi['clicks'],
+): Map<number, string> {
+  const lines = new Map([...actions].map(([n, code]) => [n, code.split('\n').filter((l) => l.trim())]));
+  const wordsOf = (n: number) => tc.steps.find((s) => s.n === n)?.action ?? tc.preconditions.join(' ');
+  for (const n of [0, ...tc.steps.map((s) => s.n)]) {
+    const kept: string[] = [];
+    const moved = new Map<number, string[]>();
+    let owner = n;
+    for (const line of lines.get(n) ?? []) {
+      owner = tc.steps.find((s) => s.n > owner && clicksControlOf(s, wordsOf(n), line, clicks))?.n ?? owner;
+      if (owner === n) kept.push(line);
+      else if (!lines.get(owner)?.includes(line)) moved.set(owner, [...(moved.get(owner) ?? []), line]);
+    }
+    lines.set(n, kept);
+    for (const [to, early] of moved) lines.set(to, [...early, ...(lines.get(to) ?? [])]);
+  }
+  return new Map([...lines].map(([n, code]) => [n, code.join('\n')]));
+}
+
 /**
  * Whether the code clicks what another step says to click. Such a spec can pass its run and still
  * test the wrong thing: the setup clicked Checkout, step 1 clicked Continue, and step 1's own check
@@ -151,16 +190,11 @@ function strayClicks(
   code: string,
   clicks: SiteApi['clicks'],
 ): string[] {
-  const made = clicksIn(code, clicks).map(squeeze);
   return tc.steps
-    .filter((s) => s.n !== where.n)
-    .flatMap((s) => {
-      // "Check out" names no button, but a step before it that clicks Checkout has begun it.
-      const control = controlOf(s) ?? (/^check out\b/i.test(s.action) ? 'Checkout' : undefined);
-      if (!control || squeeze(where.words).includes(squeeze(control))) return [];
-      if (!made.some((c) => c.includes(squeeze(control)))) return [];
-      return [`${where.name} clicks ${control}, which is the work of step ${s.n}: leave that out of it.`];
-    });
+    .filter((s) => s.n !== where.n && clicksControlOf(s, where.words, code, clicks))
+    .map(
+      (s) => `${where.name} clicks ${ownControl(s)}, which is the work of step ${s.n}: leave that out of it.`,
+    );
 }
 
 /** What is wrong with the way a step does its action. */
