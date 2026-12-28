@@ -64,6 +64,7 @@ export {
   dataTypes,
   isApiCase,
   knownLocators,
+  needsSetup,
   openingLines,
   type SiteApi,
   type StepAnswer,

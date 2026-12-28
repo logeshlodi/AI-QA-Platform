@@ -40,7 +40,9 @@ export function classApi(name: string, code: string): string {
   });
   // goto() is on the base class, so a page object's own file does not show it.
   if (/extends BasePage\b/.test(code)) members.unshift('  goto(): Promise<void> // Open this page');
-  return [`${name}:`, ...members].join('\n');
+  // The address lets a spec check which page is shown without guessing its name.
+  const address = /readonly path = '([^']+)'/.exec(code)?.[1];
+  return [`${name}${address ? `, at '${address}'` : ''}:`, ...members].join('\n');
 }
 
 /** The exported types and constant lists in a source file, passwords left out. */

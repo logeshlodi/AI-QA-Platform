@@ -13,6 +13,7 @@ import {
   knownLocators,
   mapTestCase,
   MemoryRunLog,
+  needsSetup,
   openingLines,
   pickTarget,
   preRunProblems,
@@ -273,7 +274,7 @@ export class InventoryPage extends BasePage {
 
   it("lists a class's locators and methods with the words that describe them", () => {
     expect(classApi('inventoryPage (fixture)', PAGE).split('\n')).toEqual([
-      'inventoryPage (fixture):',
+      "inventoryPage (fixture), at '/inventory.html':",
       '  goto(): Promise<void> // Open this page',
       '  header: HeaderComponent',
       '  title: Locator // Page title',
@@ -369,6 +370,27 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       ],
     };
     expect(composeSpec(input, wrapped)).toEqual(composeSpec(input, ANSWER));
+  });
+
+  it('asks for setup only when a precondition needs more than a sign-in', () => {
+    const extra = {
+      ...CASE,
+      preconditions: ['Signed in as standard_user with Sauce Labs Onesie in the cart'],
+    };
+    expect([needsSetup(CASE), needsSetup(extra)]).toEqual([false, true]);
+    // Run on 28 Dec 2026: with nothing to set up, the model declared variables nobody needed.
+    const invented = { ...ANSWER, setup: "let user: SauceUser = 'standard';" };
+    expect(composeSpec(input, invented).code).not.toContain('SauceUser');
+    const added = { ...ANSWER, setup: "await inventoryPage.addToCart('Sauce Labs Onesie');" };
+    expect(composeSpec({ ...input, testCase: extra }, added).code).toContain(added.setup);
+  });
+
+  it('puts each statement on its own line, so every assertion is counted', () => {
+    const joined = {
+      ...ANSWER,
+      steps: ANSWER.steps.map((s) => ({ ...s, code: s.code.replaceAll('\n', ' ') })),
+    };
+    expect(composeSpec(input, joined)).toEqual(composeSpec(input, ANSWER));
   });
 
   it('refuses a whole file, as nightly run 32 gave, and names a step that is missing', () => {

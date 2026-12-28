@@ -86,11 +86,14 @@ export function dropUnusedImports(code: string): string {
   );
 }
 
-/** Checks a candidate spec: writes it, lints it, runs it. Returns the errors to show the model, or none. */
+/**
+ * Checks a candidate spec: writes it, lints it, runs it. Returns the errors to show the model, or
+ * none, with the `code` when the linter could repair it by itself (a `let` that should be a `const`).
+ */
 export type SpecCheck = (
   code: string,
   attempt: number,
-) => Promise<{ ok: true } | { ok: false; errors: string }>;
+) => Promise<{ ok: true; code?: string } | { ok: false; errors: string }>;
 
 export interface GenerateResult {
   status: 'passed' | 'failed' | 'no-model';
@@ -161,6 +164,8 @@ export interface SpecWriter<O> {
   output: z.ZodType<O>;
   /** The spec's code, with `problems` when the answer cannot be used, so it is not checked. */
   toSpec: (answer: O) => { code: string; problems?: string[] };
+  /** The longest answer in tokens, when the answer has a known size. */
+  maxOutputTokens?: number;
   file: string;
   title: string;
 }
@@ -200,6 +205,7 @@ export async function writeSpec<O>(
         output: writer.output,
         maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
         timeoutMs: options.timeoutMs,
+        maxOutputTokens: writer.maxOutputTokens,
       });
       tokens.input += run.tokens.input;
       tokens.output += run.tokens.output;
@@ -216,7 +222,7 @@ export async function writeSpec<O>(
       ? { ok: false as const, errors: `The answer cannot be used:\n${problems.join('\n')}` }
       : await check(code, attempts);
     if (verdict.ok) {
-      result = { status: 'passed', code, attempts };
+      result = { status: 'passed', code: verdict.code ?? code, attempts };
       break;
     }
     previous = { code, errors: verdict.errors };
