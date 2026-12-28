@@ -637,6 +637,16 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       expect.stringContaining('Step 1 must click "Checkout" itself'),
       expect.stringContaining('Step 1 clicks Continue, which is the work of step 2'),
     ]);
+    const order = {
+      ...input,
+      testCase: read(
+        'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Add Red Shirt\n2. Check out',
+      ),
+    };
+    const early = { step1: { actionCode: `${add}\n${checkout}` }, step2: { actionCode: fill } };
+    expect(composeSpec(order, { steps: early }).problems).toEqual([
+      expect.stringContaining('Step 1 clicks Checkout, which is the work of step 2'),
+    ]);
   });
 
   it('sends back a tick that is not on the box of its own row', () => {

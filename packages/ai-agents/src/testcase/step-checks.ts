@@ -155,7 +155,8 @@ function strayClicks(
   return tc.steps
     .filter((s) => s.n !== where.n)
     .flatMap((s) => {
-      const control = controlOf(s);
+      // "Check out" names no button, but a step before it that clicks Checkout has begun it.
+      const control = controlOf(s) ?? (/^check out\b/i.test(s.action) ? 'Checkout' : undefined);
       if (!control || squeeze(where.words).includes(squeeze(control))) return [];
       if (!made.some((c) => c.includes(squeeze(control)))) return [];
       return [`${where.name} clicks ${control}, which is the work of step ${s.n}: leave that out of it.`];
