@@ -12,6 +12,7 @@ import {
   classApi,
   classMembers,
   dataTypes,
+  endingClicks,
   expectedCount,
   fixtureClasses,
   formatAssertionMap,
@@ -192,6 +193,10 @@ function siteApi(
     locators: pages.length ? [] : knownLocators(known.specs, target),
     fixtures: pages.map((p) => p.fixture),
     users: Object.fromEntries(users),
+    clicks: Object.assign(
+      {},
+      ...pages.map((p) => endingClicks(p.fixture, read(p.file))),
+    ) as SiteApi['clicks'],
     testIdAttribute: testIdAttributeOf(known.specs, target),
   };
 }

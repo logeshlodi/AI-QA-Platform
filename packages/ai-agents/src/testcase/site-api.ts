@@ -13,6 +13,8 @@ export interface SiteApi {
   fixtures: string[];
   /** The demo users: what a test case calls them ("standard_user") and their name in the code. */
   users: Record<string, string>;
+  /** What a method already clicks: `checkoutPage.fillCustomer` clicks `checkoutPage.continueButton`. */
+  clicks: Record<string, string>;
   /** The site's test id attribute, when it is not the framework's default. */
   testIdAttribute?: string;
 }
@@ -49,6 +51,40 @@ export function classApi(name: string, code: string): string {
   const address = /readonly path = '([^']+)'/.exec(code)?.[1];
   const head = address ? `${name}, at '${address}':` : `${name}:`;
   return [head, ...members].join('\n');
+}
+
+/** The methods of a page object that end with a click, and what they click. */
+export function endingClicks(fixture: string, code: string): Record<string, string> {
+  const found: Record<string, string> = {};
+  let method: string | undefined;
+  let last = '';
+  for (const line of code.split('\n')) {
+    method = METHOD.exec(line)?.[1] ?? method;
+    if (line === '  }' && method) {
+      const target = /^await this\.(\w+)\.click\(\);$/.exec(last)?.[1];
+      if (target) found[`${fixture}.${method}`] = `${fixture}.${target}`;
+      method = undefined;
+    }
+    last = line.trim();
+  }
+  return found;
+}
+
+/**
+ * The code without a click that the line above it has already made. After `fillCustomer()`, which ends
+ * by clicking Continue, `continueButton.click()` waits for a button that has gone (28 Dec 2026).
+ */
+export function withoutRepeatedClicks(code: string, clicks: SiteApi['clicks']): string {
+  let clicked: string | undefined;
+  return code
+    .split('\n')
+    .filter((line) => {
+      const call = /^await ([\w.]+)\(/.exec(line.trim())?.[1];
+      const repeated = clicked !== undefined && call === `${clicked}.click`;
+      if (call && !repeated) clicked = clicks[call];
+      return !repeated;
+    })
+    .join('\n');
 }
 
 /** The members text read back: each fixture and class with its members and their types. */

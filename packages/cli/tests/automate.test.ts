@@ -112,6 +112,8 @@ describe('generating from a test case (aiqa automate --generate)', () => {
     expect(site.fixtures).toEqual(expect.arrayContaining(['loginFlow', 'inventoryPage']));
     // The header, which holds the cart badge, comes with the inventory page that uses it.
     expect(site.members).toContain('cartBadge: Locator // Cart badge');
+    // The page object says what its methods click, so a spec does not click it again.
+    expect(site.clicks['checkoutPage.fillCustomer']).toBe('checkoutPage.continueButton');
     expect(site.users).toMatchObject({ standard_user: 'standard' });
     // Whole files overflowed a small model's window and it lost its instructions; the list must stay short.
     expect(site.members.length).toBeLessThan(5_000);

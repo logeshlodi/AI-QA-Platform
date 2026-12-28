@@ -14,7 +14,7 @@ import {
 import { stepTitle, testCaseScenario } from './assertions';
 import type { TargetRef } from './map';
 import { aboutStep, ACTS, answerProblems, checkOf } from './step-checks';
-import { repairMembers, type SiteApi } from './site-api';
+import { repairMembers, type SiteApi, withoutRepeatedClicks } from './site-api';
 import type { TestCase, TestStep } from './schema';
 
 export const AUTOMATE_SYSTEM = `You write the statements inside the steps of one Playwright test in TypeScript. The imports, the test and its test.step blocks are already written around your code.
@@ -180,7 +180,8 @@ export function composeSpec(
   answer: StepAnswer,
 ): { code: string; problems: string[] } {
   const { testCase: tc, target, site, file } = input;
-  const clean = (code: string) => repairMembers(statements(code), site.members);
+  const clean = (code: string) =>
+    withoutRepeatedClicks(repairMembers(statements(code), site.members), site.clicks);
   const scenario = testCaseScenario(tc);
   const bodies = new Map(
     tc.steps.map((step, i) => {
@@ -240,7 +241,7 @@ export function composeSpec(
     '});',
     '',
   ].join('\n');
-  return { code, problems: answerProblems(tc, bodies, extra) };
+  return { code, problems: answerProblems(tc, bodies, extra, site.clicks) };
 }
 
 const SETUP_NEEDED = '"setupCode" does what the preconditions ask beyond that, and nothing the steps do.';

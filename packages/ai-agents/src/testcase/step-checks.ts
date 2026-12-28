@@ -4,7 +4,7 @@
 // a text word for word, the right check is written here instead of asked for again.
 import { testCaseScenario } from './assertions';
 import type { TestCase, TestStep } from './schema';
-import { usesUnknownMember } from './site-api';
+import { type SiteApi, usesUnknownMember } from './site-api';
 
 /** Steps that do something to the page; "Look at …" and "Read …" only check it. */
 const ACTIONS =
@@ -124,8 +124,46 @@ function valueProblems(n: number, about: string, expected: readonly string[], co
 
 const squeeze = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** The control a step says to click: `Click "Add to cart"`, "Open the cart and click Checkout". */
+function controlOf(step: TestStep): string | undefined {
+  const found = /\bclick (?:the )?(?:"([^"]+)"|([A-Z]\w*))/.exec(step.action.replace(/^Click\b/, 'click'));
+  return found?.[1] ?? found?.[2];
+}
+
+/** What the code clicks, one text for each click, without the fixture: "Checkout" is also in `checkoutPage`. */
+function clicksIn(code: string, clicks: SiteApi['clicks']): string[] {
+  return code.split('\n').flatMap((line) => {
+    const call = /^await ([\w.]+)\(/.exec(line.trim())?.[1] ?? '';
+    const own = clicks[call];
+    const direct = /\.click\(/.test(line) ? [line.trim().replace(/^await \w+\./, '')] : [];
+    return [...direct, ...(own ? [own.replace(/^\w+\./, '')] : [])];
+  });
+}
+
+/**
+ * Whether the code clicks what another step says to click. Such a spec can pass its run and still
+ * test the wrong thing: the setup clicked Checkout, step 1 clicked Continue, and step 1's own check
+ * of the form held all the same (29 Dec 2026).
+ */
+function strayClicks(
+  tc: TestCase,
+  where: { n: number; name: string; words: string },
+  code: string,
+  clicks: SiteApi['clicks'],
+): string[] {
+  const made = clicksIn(code, clicks).map(squeeze);
+  return tc.steps
+    .filter((s) => s.n !== where.n)
+    .flatMap((s) => {
+      const control = controlOf(s);
+      if (!control || squeeze(where.words).includes(squeeze(control))) return [];
+      if (!made.some((c) => c.includes(squeeze(control)))) return [];
+      return [`${where.name} clicks ${control}, which is the work of step ${s.n}: leave that out of it.`];
+    });
+}
+
 /** What is wrong with the way a step does its action. */
-function actionProblems(step: TestStep, code: string): string[] {
+function actionProblems(step: TestStep, code: string, clicks: SiteApi['clicks']): string[] {
   const problems: string[] = [];
   // A step that checks without acting would test the page as the step before left it.
   if (ACTS.test(step.action) && !does(code))
@@ -134,8 +172,14 @@ function actionProblems(step: TestStep, code: string): string[] {
   if (/\bclick\b/i.test(step.action) && code.includes('.goto('))
     problems.push(`Step ${step.n} says to click: get to the page by clicking, without goto().`);
   // `Click "Mark all as complete"` is not done by ticking each box, though the page then looks the same.
-  const control = /\bclick (?:the )?"([^"]+)"/i.exec(step.action)?.[1];
-  if (control && !squeeze(code).includes(squeeze(control)))
+  const control = controlOf(step);
+  // A method may do the click under another name, as fillCustomer() does with Continue.
+  const calls = code.split('\n').map((l) => l.trim().replace(/^await \w+\./, ''));
+  if (
+    control &&
+    does(code) &&
+    ![...calls, ...clicksIn(code, clicks)].some((c) => squeeze(c).includes(squeeze(control)))
+  )
     problems.push(`Step ${step.n} must click "${control}" itself: find it by that name.`);
   return problems;
 }
@@ -169,14 +213,21 @@ function codeProblems(where: string, words: string, code: string): string[] {
 }
 
 /** Why an answer cannot become a spec, one line each, worded for the model's next attempt. */
-export function answerProblems(tc: TestCase, bodies: ReadonlyMap<number, string>, setup: string): string[] {
+export function answerProblems(
+  tc: TestCase,
+  bodies: ReadonlyMap<number, string>,
+  setup: string,
+  clicks: SiteApi['clicks'],
+): string[] {
   const scenario = testCaseScenario(tc);
   return [
     ...codeProblems('The setup', tc.preconditions.join(' '), setup),
+    ...strayClicks(tc, { n: 0, name: 'The setup', words: tc.preconditions.join(' ') }, setup, clicks),
     ...tc.steps.flatMap((step, i) => {
       const code = bodies.get(step.n) ?? '';
       return [
-        ...actionProblems(step, code),
+        ...actionProblems(step, code, clicks),
+        ...strayClicks(tc, { n: step.n, name: `Step ${step.n}`, words: step.action }, code, clicks),
         ...codeProblems(`Step ${step.n}`, step.action, code),
         ...checkProblems(step, scenario.steps[i]!.expected, code),
       ];

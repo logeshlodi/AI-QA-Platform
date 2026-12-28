@@ -8,6 +8,7 @@ import {
   classMembers,
   composeSpec,
   dataTypes,
+  endingClicks,
   fixtureClasses,
   formatAssertionMap,
   formatMapping,
@@ -28,6 +29,7 @@ import {
   type TargetRef,
   testCaseScenario,
   testIdAttributeOf,
+  withoutRepeatedClicks,
   withPreRunChecks,
   writeTestCaseSpec,
 } from '../src';
@@ -338,6 +340,27 @@ export interface Customer {
     expect(repairMembers(fine, members)).toBe(fine);
   });
 
+  it('drops a click that the method before it already made', () => {
+    const page = [
+      '  async fillCustomer(customer: Customer): Promise<void> {',
+      '    await this.firstName.fill(customer.firstName);',
+      '    await this.continueButton.click();',
+      '  }',
+      '',
+      '  async sortBy(option: SortOption): Promise<void> {',
+      '    await this.sort.selectOption(option);',
+      '  }',
+    ].join('\n');
+    const clicks = endingClicks('checkoutPage', page);
+    expect(clicks).toEqual({ 'checkoutPage.fillCustomer': 'checkoutPage.continueButton' });
+    const fill = "await checkoutPage.fillCustomer({ firstName: 'Ada' });";
+    const click = 'await checkoutPage.continueButton.click();';
+    expect(withoutRepeatedClicks(`${fill}\n${click}`, clicks)).toBe(fill);
+    // The same click after something else is meant.
+    const fine = `${fill}\nawait checkoutPage.goto();\n${click}\n${click}`;
+    expect(withoutRepeatedClicks(fine, clicks)).toBe(fine);
+  });
+
   it('takes locators and the test id attribute only from specs of that site', () => {
     const specs = [
       { path: 'a', text: "test.use({ targetName: 'todomvc' });\npage.getByTestId('todo-item').nth(2);" },
@@ -359,6 +382,7 @@ describe('the step writer', () => {
     locators: [],
     fixtures: ['loginFlow', 'inventoryPage', 'cartPage'],
     users: { standard_user: 'standard', locked_out_user: 'lockedOut' },
+    clicks: { 'checkoutPage.fillCustomer': 'checkoutPage.continueButton' },
   };
   const input: StepWriterInput = { testCase: CASE, target: TARGETS[0]!, site, file };
   const ANSWER: StepAnswer = {
@@ -585,6 +609,34 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     ]);
     expect(click('await card.addToCart.click();')).toEqual([]);
     expect(click("await page.getByRole('button', { name: 'Add to cart' }).click();")).toEqual([]);
+  });
+
+  it("sends back a click that is another step's work, and counts one a method makes", () => {
+    const tc = {
+      ...read(
+        'Title: A case\nPage: https://www.saucedemo.com/\n\nPreconditions:\n- Signed in as standard_user with Red Shirt in the cart\n\nSteps:\n1. Open the cart and click Checkout -> the form is shown\n2. Fill in the form and click Continue -> the overview is shown',
+      ),
+    };
+    const problems = (setupCode: string, first: string, second: string) =>
+      composeSpec(
+        { ...input, testCase: tc },
+        {
+          setupCode,
+          steps: {
+            step1: { actionCode: first, checkCode: ['await expect(form).toBeVisible();'] },
+            step2: { actionCode: second, checkCode: ['await expect(overview).toBeVisible();'] },
+          },
+        },
+      ).problems;
+    const add = "await inventoryPage.addToCart('Red Shirt');";
+    const checkout = 'await cartPage.checkoutButton.click();';
+    const fill = "await checkoutPage.fillCustomer({ firstName: 'Ada' });";
+    expect(problems(add, checkout, fill)).toEqual([]);
+    expect(problems(`${add}\n${checkout}`, 'await checkoutPage.continueButton.click();', fill)).toEqual([
+      expect.stringContaining('The setup clicks Checkout, which is the work of step 1'),
+      expect.stringContaining('Step 1 must click "Checkout" itself'),
+      expect.stringContaining('Step 1 clicks Continue, which is the work of step 2'),
+    ]);
   });
 
   it('sends back a tick that is not on the box of its own row', () => {
