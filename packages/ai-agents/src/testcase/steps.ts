@@ -13,7 +13,7 @@ import {
 } from '../generator/agent';
 import { stepTitle, testCaseScenario } from './assertions';
 import type { TargetRef } from './map';
-import { repairMembers, type SiteApi } from './site-api';
+import { repairMembers, type SiteApi, usesUnknownMember } from './site-api';
 import type { TestCase, TestStep } from './schema';
 
 export const AUTOMATE_SYSTEM = `You write the statements inside the steps of one Playwright test in TypeScript. The imports, the test and its test.step blocks are already written around your code.
@@ -137,6 +137,10 @@ export function automateOutputSchema(tc: TestCase): z.ZodType<StepAnswer> {
 /** Setup for a precondition, or for a value that one API call takes from another. */
 const asksForSetup = (tc: TestCase): boolean => needsSetup(tc) || (isApiCase(tc) && tc.steps.length > 1);
 
+/** `getByRole('span', { name: '$7.99' })`: an HTML tag is no role, and what was meant is its text. */
+const TAG_AS_ROLE =
+  /\bgetByRole\('(?:span|div|p|a|b|strong|label|h[1-6]|li|td)', \{ name: ('[^'\n]*')[^}\n]*\}\)/g;
+
 /** The model's statements for one step, without a fence or the test.step it may have added itself. */
 function statements(code: string): string {
   const plain = withoutFence(code.trim()).trim();
@@ -146,6 +150,7 @@ function statements(code: string): string {
       .trim()
       // One statement per line: the step-to-assertion map counts lines, and a person reads them.
       .replace(/; +(?=(?:await|const|let|expect)\b)/g, ';\n')
+      .replace(TAG_AS_ROLE, 'getByText($1)')
       // page.fill() takes a selector, not a locator: the action moves onto the locator.
       .replace(PAGE_ACTION, (_, action, locator, value) => `${locator}.${action}(${value ?? ''});`)
   );
@@ -178,7 +183,8 @@ const TICKS = /\b(?:un)?tick(?:ed|s)?\b/i;
 const USES_BOX = /\.(?:un)?check\(|'checkbox'/;
 /** Every box on the page, or a box inside a text, which holds none. */
 const WRONG_BOX = /page\.getByRole\('checkbox'\)\.|getByText\([^)\n]*\)\.getByRole\('checkbox'/;
-const DOES = /^\s*(?!.*\bexpect\b).*\bawait\b/m;
+/** A statement that acts: neither a check nor only a wait. */
+const DOES = /^\s*(?!.*(?:\bexpect\b|\.waitFor)).*\bawait\b/m;
 
 /** Exact values an expected result names: a price ("$29.99"), a text in quotes, or what something says. */
 const VALUES = /\$\d+(?:\.\d+)?|"([^"]+)"|\b(?:says|reads) ([^"].*)$|\bshows (\d+)\b|\bthe title ([A-Z].*)$/g;
@@ -203,26 +209,40 @@ function exactTexts(expected: string): string[] {
 
 const quote = (text: string): string => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
-/**
- * The check for an expected result, corrected when it misses a text the test case gives word for word
- * ("the page opens with the title Products"): that check needs no model. One about a place in a list or
- * about something that must be gone does, so it goes back with the problem.
- */
-function checkOf(expected: string, written: string): string {
-  const plain = written.replace(/\\(['"])/g, '$1');
-  // The heading "Products" is not the browser tab's title, which toHaveTitle reads.
-  const tab = /\.toHaveTitle\(/.test(written) && !/\b(?:tab|browser|window)\b/i.test(expected);
-  if (!tab && namedValues(expected).every((v) => plain.includes(v))) return written;
-  const texts = exactTexts(expected);
-  if (!texts.length || PLACE.test(expected) || /\b(?:not|no|gone|hidden|removed|empty)\b/i.test(expected))
-    return written;
-  return texts
-    .map((t) => `await expect(page.getByText(${quote(t)}, { exact: true })).toBeVisible();`)
-    .join('\n');
-}
+/** All the words of a step. */
+const aboutStep = (step: TestStep, expected: readonly string[]): string =>
+  [step.action, step.data ?? '', ...expected].join('\n');
 
 /** The texts a line of code compares the page with. */
 const CHECKED_TEXTS = /\bto(?:Have|Contain)Text\((.*)\)/;
+
+/** The texts the code compares the page with that are not among the step's own words. */
+const inventedTexts = (code: string, about: string): string[] =>
+  code
+    .split('\n')
+    .flatMap((l) => [...(CHECKED_TEXTS.exec(l)?.[1] ?? '').matchAll(/'((?:[^'\\]|\\.)*)'/g)])
+    .map((m) => m[1]!.replace(/\\(.)/g, '$1'))
+    .filter((text) => !about.toLowerCase().includes(text.toLowerCase()));
+
+/**
+ * The check for an expected result, corrected when the test case gives its text word for word ("the
+ * page opens with the title Products") and the answer misses it, checks another text or uses a member
+ * that does not exist: such a check needs no model. One about a place in a list, or about something
+ * that must be gone, does, so it goes back with the problem.
+ */
+function checkOf(expected: string, written: string, about: string, members: string): string {
+  const plain = written.replace(/\\(['"])/g, '$1');
+  // The heading "Products" is not the browser tab's title, which toHaveTitle reads.
+  const tab = /\.toHaveTitle\(/.test(written) && !/\b(?:tab|browser|window)\b/i.test(expected);
+  const wrong = tab || inventedTexts(written, about).length > 0 || usesUnknownMember(written, members);
+  if (!wrong && namedValues(expected).every((v) => plain.includes(v))) return written;
+  const texts = exactTexts(expected);
+  if (!texts.length || PLACE.test(expected) || /\b(?:not|no|gone|hidden|removed|empty)\b/i.test(expected))
+    return written;
+  const named = texts.map((t) => `await expect(page.getByText(${quote(t)}, { exact: true })).toBeVisible();`);
+  // A count of one row says "only Walk the dog" as much as its name does, so a sound check stays.
+  return [...(wrong ? [] : [written]), ...named].join('\n');
+}
 
 /**
  * Whether a step checks what it expects: every exact value in its expected results is in its code, and
@@ -239,16 +259,10 @@ function valueProblems(n: number, about: string, expected: readonly string[], co
           `Step ${n} expects "${e}" but its checkCode does not check it: await expect(<what shows it>).toContainText('${value.replaceAll("'", "\\'")}');`,
       ),
   );
-  const own = about.toLowerCase();
-  const invented = code
-    .split('\n')
-    .flatMap((l) => [...(CHECKED_TEXTS.exec(l)?.[1] ?? '').matchAll(/'((?:[^'\\]|\\.)*)'/g)])
-    .map((m) => m[1]!.replace(/\\(.)/g, '$1'))
-    .filter((text) => !own.includes(text.toLowerCase()))
-    .map(
-      (text) =>
-        `Step ${n} checks the text '${text}', which it does not expect. Check only this: ${expected.join('; ') || 'nothing'}.`,
-    );
+  const invented = inventedTexts(code, about).map(
+    (text) =>
+      `Step ${n} checks the text '${text}', which it does not expect. Check only this: ${expected.join('; ') || 'nothing'}.`,
+  );
   return [...new Set([...missing, ...invented])];
 }
 
@@ -286,7 +300,7 @@ function answerProblems(tc: TestCase, bodies: ReadonlyMap<number, string>, setup
     expected: s.expected,
   }))) {
     const step = tc.steps.find((s) => s.n === n)!;
-    const about = [step.action, step.data ?? '', ...expected].join('\n');
+    const about = aboutStep(step, expected);
     problems.push(...valueProblems(n, about, expected, bodies.get(n) ?? ''));
     const place = expected.find((e) => PLACE.test(e));
     if (place && !CHECKS_PLACE.test(bodies.get(n)!))
@@ -325,7 +339,14 @@ export function composeSpec(
           ...(first ? [first] : []),
           rest,
           ...checkCode.map((c, k) =>
-            isApiCase(tc) ? clean(c) : checkOf(scenario.steps[i]!.expected[k] ?? '', clean(c)),
+            isApiCase(tc)
+              ? clean(c)
+              : checkOf(
+                  scenario.steps[i]!.expected[k] ?? '',
+                  clean(c),
+                  aboutStep(step, scenario.steps[i]!.expected),
+                  site.members,
+                ),
           ),
         ].join('\n'),
       ] as const;

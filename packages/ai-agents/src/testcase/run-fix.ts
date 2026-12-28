@@ -81,6 +81,11 @@ function advice(error: string): string[] {
     return [
       'How to fix it: fill() needs the text box, not the row or text around it. Use the textbox the page shows.',
     ];
+  if (/Timeout \d+ms exceeded[\s\S]*waiting for getBy/.test(error))
+    return [
+      'How to fix it: the page has no such element at that moment. If the page below already shows the result, ' +
+        'an earlier statement did this too: remove the second one.',
+    ];
   return [];
 }
 

@@ -109,6 +109,14 @@ export function repairMembers(code: string, members: string): string {
   return clickCalledLocators(placed, fixtures, types);
 }
 
+/** Whether the code uses a member no listed page object has, such as a `checkoutPage.tax` it made up. */
+export function usesUnknownMember(code: string, members: string): boolean {
+  const { fixtures, types } = memberTypes(members);
+  return fixtures.some((f) =>
+    [...code.matchAll(new RegExp(`(?<![\\w.$])${f}\\.(\\w+)`, 'g'))].some((m) => !types.get(f)!.has(m[1]!)),
+  );
+}
+
 /** The exported types and constant lists in a source file, passwords left out. */
 export function dataTypes(code: string): string {
   const found = [

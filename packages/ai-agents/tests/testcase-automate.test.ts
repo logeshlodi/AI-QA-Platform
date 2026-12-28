@@ -494,6 +494,17 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(problems).toEqual([]);
     expect(code).toContain("await expect(page.getByText('Tax: $2.40', { exact: true })).toBeVisible();");
     expect(code).toContain("await expect(page.getByText('Total: $32.39', { exact: true })).toBeVisible();");
+    const madeUp = {
+      ...input,
+      site: { ...site, members: 'checkoutPage (fixture):\n  subtotal: Locator' },
+      testCase: read('Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Read it -> Tax: $2.40'),
+    };
+    const tax = (locator: string) =>
+      composeSpec(madeUp, {
+        steps: { step1: { actionCode: '', checkCode: [`await expect(${locator}).toContainText('$2.40');`] } },
+      }).code;
+    expect(tax('checkoutPage.tax')).toContain("page.getByText('Tax: $2.40', { exact: true })");
+    expect(tax('checkoutPage.subtotal')).toContain('checkoutPage.subtotal');
     const heading = composeSpec(
       {
         ...input,
@@ -538,6 +549,8 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
         { steps: { step1: { actionCode: '', checkCode: [count] } } },
       ).code;
     expect(body('Red Shirt and Blue Hat are listed')).toMatch(/'Red Shirt'[\s\S]*'Blue Hat'/);
+    // The count stays: "only" needs it beside the name.
+    expect(body('Only Red Shirt is listed')).toMatch(/toHaveCount\(2\);[\s\S]*'Red Shirt'/);
     expect(body('the overview lists Red Shirt')).toContain("getByText('Red Shirt', { exact: true })");
     expect(body('Both hats are listed')).toContain(count);
     expect(body('six products are listed')).toContain(count);
@@ -549,6 +562,19 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       answerWith('step1', { actionCode: "await page.fill(page.getByLabel('New'), 'milk');" }),
     );
     expect(code).toContain("await page.getByLabel('New').fill('milk');");
+  });
+
+  it('takes a tag used as a role for the text it holds, and a wait for no action', () => {
+    const check = "await expect(cards.first().getByRole('span', { name: '$7.99' })).toBeVisible();";
+    const { code } = composeSpec(input, answerWith('step1', { checkCode: [check] }));
+    expect(code).toContain("await expect(cards.first().getByText('$7.99')).toBeVisible();");
+    expect(
+      problemsOf(
+        '1. Click Login -> nothing is left',
+        'await error.waitFor();',
+        'await expect(rows).toHaveCount(0);',
+      ),
+    ).toEqual([expect.stringContaining('does not do its action')]);
   });
 
   it('sends back a click on something other than the control the step names', () => {
