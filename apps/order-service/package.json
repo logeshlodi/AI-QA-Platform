@@ -18,7 +18,6 @@
     "@opentelemetry/exporter-trace-otlp-http": "catalog:",
     "@opentelemetry/instrumentation": "catalog:",
     "@opentelemetry/instrumentation-http": "catalog:",
-    "@opentelemetry/instrumentation-mongodb": "catalog:",
     "@opentelemetry/instrumentation-pg": "catalog:",
     "@opentelemetry/resources": "catalog:",
     "@opentelemetry/sdk-metrics": "catalog:",

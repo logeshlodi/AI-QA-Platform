@@ -5,6 +5,7 @@ import { config } from './config';
 import type { OrderView } from './api';
 import type { PlacedOrder } from './contract';
 import { transactionRetries } from './metrics';
+import { enabled as tracingEnabled, traceMongoCommands } from './tracing';
 import { enqueue, type OutboxEntry } from './outbox';
 import { migrateTo } from './migrations';
 import { CUSTOMER_ORDERS_PAGE, CUSTOMER_ORDERS_PAGE_OLDEST } from './schema';
@@ -13,7 +14,9 @@ export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: con
 // An idle connection that breaks (Postgres restarted) emits 'error' on the pool; without a handler
 // that would end the process. The next query opens a fresh connection.
 pool.on('error', () => undefined);
-export const mongo = new MongoClient(config.mongoUrl);
+// With tracing on, the driver reports each command so tracing.ts can turn it into a span.
+export const mongo = new MongoClient(config.mongoUrl, { monitorCommands: tracingEnabled });
+traceMongoCommands(mongo);
 
 export interface AuditEvent {
   orderId: string;
