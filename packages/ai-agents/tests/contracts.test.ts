@@ -129,6 +129,22 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { scores: [{ criterion: 'x', score: 2.5, reason: 'not an integer' }] },
     ],
   },
+  testcase: {
+    valid: {
+      steps: {
+        step1: {
+          actionCode: 'await loginPage.loginButton.click();',
+          checkCode: ["await expect(loginPage.error).toHaveText('Username is required');"],
+        },
+      },
+    },
+    invalid: [
+      { steps: {} },
+      // A check for every expected result: none, or one too few, is not an answer.
+      { steps: { step1: { actionCode: 'await loginPage.loginButton.click();', checkCode: [] } } },
+      { steps: { step1: { actionCode: '', checkCode: ["await expect(page).toHaveURL('/');"] } } },
+    ],
+  },
   planner: {
     valid: {
       title: 'Inventory page',

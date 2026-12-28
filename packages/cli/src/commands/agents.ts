@@ -64,6 +64,23 @@ export function failureAdvice(output: string): string {
       'How to fix it: toHaveText on a <select> reads the text of every option, not the chosen one. ' +
       "Check the chosen option by its value instead: await expect(locator).toHaveValue('<the option value>').\n"
     );
+  const role = /Argument of type '"(\w+)"' is not assignable to parameter of type '"none"/.exec(output)?.[1];
+  if (role)
+    return (
+      `How to fix it: "${role}" is an HTML tag, not a role a user perceives. ` +
+      "Check the text instead: await expect(row).toContainText('…').\n"
+    );
+  if (/Property '\w+' does not exist on type 'Locator'/.test(output))
+    return (
+      'How to fix it: a Locator has no members of a page object. ' +
+      "Check a text inside it: await expect(list.first()).toContainText('…').\n"
+    );
+  const [, missing, owner] = /Property '(\w+)' does not exist on type '(\w+)'/.exec(output) ?? [];
+  if (missing)
+    return (
+      `How to fix it: ${owner} has no ${missing}, and you cannot add one. ` +
+      "Find it by its text: await expect(page.getByText('…')).toBeVisible().\n"
+    );
   return '';
 }
 
@@ -77,7 +94,8 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
   const eslint = path.join(repoRoot, 'node_modules', 'eslint', 'bin', 'eslint.js');
   const playwright = require.resolve('@playwright/test/cli', { paths: [framework] });
   const tsc = path.join(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
-  return async (code, attempt) => {
+  return async (written, attempt) => {
+    let code = written;
     // The name comes from a model or the command line: a plain relative path only, and never one that
     // could be read as an option by the tools it is passed to.
     if (!/^\w[\w./-]*$/.test(file)) throw new Error(`${file}: not a plain relative spec path`);
@@ -89,10 +107,12 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
         ? `  attempt ${attempt}: wrote ${file}; linting, type-checking and running it ${runs} times…`
         : `  attempt ${attempt}: wrote ${file}; linting and type-checking it…`,
     );
-    const lint = spawnSync(process.execPath, [eslint, '--no-warn-ignored', target], {
+    const lint = spawnSync(process.execPath, [eslint, '--no-warn-ignored', '--fix', target], {
       cwd: repoRoot,
       encoding: 'utf8',
     });
+    // What ESLint can repair is not worth a model's attempt; the rest goes back with its line.
+    code = fs.readFileSync(target, 'utf8');
     if (lint.status !== 0) {
       // Show the model the lines ESLint points at, not only their numbers.
       const source = code.split('\n');
@@ -116,9 +136,12 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
         .map((l) => /\((\d+),\d+\)/.exec(l)?.[1])
         .filter(Boolean)
         .map((n) => `line ${n}: ${source[Number(n) - 1]?.trim() ?? ''}`);
-      return { ok: false, errors: `TypeScript:\n${ours.slice(0, 20).join('\n')}\n${cited.join('\n')}` };
+      return {
+        ok: false,
+        errors: `${failureAdvice(ours.join('\n'))}TypeScript:\n${ours.slice(0, 20).join('\n')}\n${cited.join('\n')}`,
+      };
     }
-    if (runs === 0) return { ok: true };
+    if (runs === 0) return { ok: true, code };
     const run = spawnSync(
       process.execPath,
       [
@@ -136,7 +159,7 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
       const output = run.stdout + run.stderr;
       return { ok: false, errors: `${failureAdvice(output)}Playwright:\n${tail(output, 60)}` };
     }
-    return { ok: true };
+    return { ok: true, code };
   };
 }
 

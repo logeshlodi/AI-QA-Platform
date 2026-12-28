@@ -8,8 +8,8 @@
 export const PROMPT_VERSIONS = {
   a11y: 1,
   api: 2,
-  /** The step-and-assertion rules appended to the generator's prompt for a written test case. */
-  automate: 1,
+  /** The code inside each step of a written test case (`aiqa automate`); version 2 is a whole prompt. */
+  automate: 2,
   bug: 1,
   data: 1,
   execution: 1,
@@ -41,11 +41,10 @@ export type PromptId = keyof typeof PROMPT_VERSIONS;
 
 /**
  * The label a run record keeps for the prompt it sent: `triage@1`, or `triage@1+retrieve@1` when
- * the retrieve hint was appended (and `generator@1+automate@1` for a written test case).
+ * the retrieve hint was appended.
  */
-export function promptRef(id: PromptId, options: { retrieve?: boolean; automate?: boolean } = {}): string {
+export function promptRef(id: PromptId, options: { retrieve?: boolean } = {}): string {
   let ref = `${id}@${PROMPT_VERSIONS[id]}`;
-  if (options.automate) ref += `+automate@${PROMPT_VERSIONS.automate}`;
   if (options.retrieve) ref += `+retrieve@${PROMPT_VERSIONS.retrieve}`;
   return ref;
 }

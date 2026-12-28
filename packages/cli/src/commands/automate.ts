@@ -9,22 +9,27 @@ import path from 'node:path';
 import {
   type AssertionMap,
   assertionMap,
+  classApi,
   classMembers,
+  dataTypes,
   expectedCount,
   fixtureClasses,
   formatAssertionMap,
   formatMapping,
+  knownLocators,
   mapTestCase,
   type PageObjectRef,
   type ReadFormat,
   readTestCaseRows,
   readTestCases,
   renderTestCase,
+  type SiteApi,
   type SourceDoc,
   stepTitle,
   type TargetRef,
   type TestCase,
   type TestCaseMapping,
+  testIdAttributeOf,
 } from '@aiqa/ai-agents';
 
 /** The formats `--format` takes. */
@@ -152,38 +157,54 @@ export function frameworkKnowledge(framework: string): {
   return { pageObjects, specs };
 }
 
-/** The mapping, plus the files to show the generator as working examples (seed, page objects, similar specs). */
+/**
+ * What a spec may call on the site a test case tests: its page objects' members with the components
+ * and data types they use, or, for a site without page objects, the locators its specs already use.
+ */
+function siteApi(
+  framework: string,
+  known: ReturnType<typeof frameworkKnowledge>,
+  mapping: TestCaseMapping,
+): SiteApi {
+  const read = (file: string) => fs.readFileSync(path.join(framework, file), 'utf8');
+  const pages = known.pageObjects.filter((p) => mapping.pageObjects.some((m) => m.fixture === p.fixture));
+  const sources = pages.map((p) => ({ name: `${p.fixture} (fixture)`, code: read(p.file) }));
+  // A page object's parts (the header with the cart badge) live in components it imports, and the
+  // names its methods take (a demo user, a sort order) in types. Without them the model guesses.
+  const imported = (folder: string): string[] => {
+    const from = new RegExp(String.raw`from '(?:\.\./)+${folder}/([\w.-]+)'`, 'g');
+    const files = sources.flatMap((s) => [...s.code.matchAll(from)].map((m) => `src/${folder}/${m[1]}.ts`));
+    return [...new Set(files)].filter((f) => fs.existsSync(path.join(framework, f)));
+  };
+  const components = imported('components').map((f) => {
+    const code = read(f);
+    return classApi(/export class (\w+)/.exec(code)?.[1] ?? f, code);
+  });
+  const data = imported('data').map(read);
+  const types = [...sources.map((s) => s.code), ...data].map(dataTypes).filter(Boolean);
+  const users = data.flatMap((code) => {
+    const list = code.split(/[uU]sers = \{/)[1]?.split('} as const')[0] ?? '';
+    return [...list.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[2]!, m[1]!] as const);
+  });
+  const target = mapping.target?.name ?? '';
+  return {
+    members: [...sources.map((s) => classApi(s.name, s.code)), ...components, ...types].join('\n'),
+    locators: pages.length ? [] : knownLocators(known.specs, target),
+    fixtures: pages.map((p) => p.fixture),
+    users: Object.fromEntries(users),
+    testIdAttribute: testIdAttributeOf(known.specs, target),
+  };
+}
+
+/** The mapping, plus what the generated spec may call on the site it chose. */
 export function mapForGeneration(
   framework: string,
   tc: TestCase,
   targets: readonly TargetRef[],
-): { mapping: TestCaseMapping; examples: string[] } {
+): { mapping: TestCaseMapping; site: SiteApi } {
   const known = frameworkKnowledge(framework);
   const mapping = mapTestCase(tc, { targets, pageObjects: known.pageObjects, specs: known.specs });
-  const pageFiles = known.pageObjects
-    .filter((p) => mapping.pageObjects.some((m) => m.fixture === p.fixture))
-    .map((p) => p.file);
-  // A page object's parts (the header with the cart badge) live in components it imports; without
-  // them the model can see `header: HeaderComponent` but not what the header holds.
-  const componentFiles = pageFiles.flatMap((f) =>
-    [
-      ...fs
-        .readFileSync(path.join(framework, f), 'utf8')
-        .matchAll(/from\s+'(?:\.\.\/)+components\/([\w.-]+)'/g),
-    ]
-      .map((m) => `src/components/${m[1]}.ts`)
-      .filter((c) => fs.existsSync(path.join(framework, c))),
-  );
-  // The seed shows the fixtures import and the sign-in; two similar specs show the house style.
-  const examples = [
-    ...new Set([
-      'tests/seed.spec.ts',
-      ...mapping.similar.slice(0, 2).map((s) => s.path),
-      ...pageFiles,
-      ...componentFiles,
-    ]),
-  ];
-  return { mapping, examples };
+  return { mapping, site: siteApi(framework, known, mapping) };
 }
 
 /** Where a generated spec goes while it is checked: inside the framework, removed again afterwards. */

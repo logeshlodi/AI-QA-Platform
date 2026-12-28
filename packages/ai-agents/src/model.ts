@@ -23,7 +23,7 @@ export type AgentModelEnv = Pick<
   | 'AGENT_ANSWER_CACHE'
 > &
   HostedEnv &
-  Partial<Pick<Env, 'AGENT_PRICE_PER_MTOK'>>;
+  Partial<Pick<Env, 'AGENT_PRICE_PER_MTOK' | 'AGENT_CONTEXT_TOKENS'>>;
 
 /** The model an agent runs on, with a name for the run log. `undefined` model = rules only. */
 export interface ModelChoice {
@@ -53,9 +53,12 @@ function providerModel(env: AgentModelEnv, options: { fetch?: typeof fetch }): M
   if (provider === 'ollama') {
     const name = env.AGENT_MODEL ?? env.OLLAMA_MODEL;
     const ollama = createOllama({ baseURL: env.OLLAMA_URL });
-    if (env.AGENT_THINK === undefined) return { model: ollama(name), label: `ollama:${name}` };
+    // Ollama's own window is 4096 tokens on a small machine, and it drops the start of a longer prompt
+    // without an error: the instructions go first. In nightly run 32 no automate case kept them.
+    const settings = env.AGENT_CONTEXT_TOKENS ? { options: { num_ctx: env.AGENT_CONTEXT_TOKENS } } : {};
+    if (env.AGENT_THINK === undefined) return { model: ollama(name, settings), label: `ollama:${name}` };
     return {
-      model: ollama(name, { think: env.AGENT_THINK }),
+      model: ollama(name, { ...settings, think: env.AGENT_THINK }),
       label: `ollama:${name}${env.AGENT_THINK ? '' : ' (no thinking)'}`,
     };
   }

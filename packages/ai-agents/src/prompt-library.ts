@@ -3,7 +3,6 @@
 import { createHash } from 'node:crypto';
 import { A11Y_SYSTEM } from './a11y/agent';
 import { API_SYSTEM } from './api/agent';
-import { AUTOMATE_HINT } from './testcase/assertions';
 import { BUG_SYSTEM } from './bug/agent';
 import { DATA_SYSTEM } from './data/agent';
 import { EXECUTION_SYSTEM } from './execution/agent';
@@ -19,6 +18,7 @@ import { REPORTER_SYSTEM } from './reporter/agent';
 import { REQUIREMENT_SYSTEM } from './requirement/agent';
 import { STORYGEN_SYSTEM } from './storygen/agent';
 import { SQL_SYSTEM } from './sql/agent';
+import { AUTOMATE_SYSTEM } from './testcase/steps';
 import { TESTCASES_SYSTEM } from './story/testcases';
 import { RETRIEVE_HINT } from './retrieve';
 import { REVIEW_SYSTEM } from './review/agent';
@@ -37,7 +37,7 @@ export interface LibraryPrompt {
 const TEXTS: Record<PromptId, string> = {
   a11y: A11Y_SYSTEM,
   api: API_SYSTEM,
-  automate: AUTOMATE_HINT,
+  automate: AUTOMATE_SYSTEM,
   bug: BUG_SYSTEM,
   data: DATA_SYSTEM,
   execution: EXECUTION_SYSTEM,

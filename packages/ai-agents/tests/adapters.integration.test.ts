@@ -112,9 +112,12 @@ describe('model adapters over HTTP', () => {
   });
 
   it('Ollama (AI SDK provider): /api/chat, answer parsed against the contract', async () => {
-    const result = await ask(chooseModel(env({ AGENT_PROVIDER: 'ollama' })));
+    const result = await ask(chooseModel(env({ AGENT_PROVIDER: 'ollama', AGENT_CONTEXT_TOKENS: 8192 })));
     expect(result).toEqual({ output: ANSWER });
-    expect(seen.findLast((s) => s.path === '/api/chat')!.body.model).toBe('qwen2.5-coder:7b');
+    const request = seen.findLast((s) => s.path === '/api/chat')!.body;
+    expect(request.model).toBe('qwen2.5-coder:7b');
+    // Without this Ollama cuts the start of a prompt over 4096 tokens and says nothing.
+    expect(request.options).toMatchObject({ num_ctx: 8192 });
   });
 
   it('an answer that breaks the contract is refused with a reason, not passed on', async () => {

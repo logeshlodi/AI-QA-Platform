@@ -21,6 +21,8 @@ import { storygenOutputSchema } from './storygen/agent';
 import { reviewOutputSchema } from './review/agent';
 import { selectionOutputSchema } from './selection/agent';
 import { sqlOutputSchema } from './sql/agent';
+import { readTestCases } from './testcase';
+import { automateOutputSchema } from './testcase/steps';
 import { testCasesOutputSchema } from './story/testcases';
 import { triageOutputSchema } from './triage/agent';
 import { usabilityOutputSchema } from './usability/agent';
@@ -55,6 +57,10 @@ export const AGENT_OUTPUT_CONTRACTS = {
   selection: selectionOutputSchema,
   /** story/testcases.ts: the model rewords the rules' test cases from a story (the parser asks no model). */
   story: testCasesOutputSchema,
+  /** testcase/steps.ts: the code inside each step; the schema has a field for each step of the case. */
+  testcase: automateOutputSchema(
+    readTestCases('Title: A case\n\nSteps:\n1. Click Login -> the error says "Username is required"')[0]!,
+  ),
   triage: triageOutputSchema,
   usability: usabilityOutputSchema,
 } satisfies Record<string, z.ZodType>;

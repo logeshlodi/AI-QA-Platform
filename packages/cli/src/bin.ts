@@ -183,6 +183,8 @@ import {
   runAndFix,
   formatRunFix,
   assertionMap,
+  isApiCase,
+  writeTestCaseSpec,
   newFileDiff,
   failedBrowser,
   otherBrowsers,
@@ -280,7 +282,6 @@ import {
   resumeWorkflow,
   runWorkflow,
   type StepApprover,
-  testCaseScenario,
   withPreRunChecks,
   AUTOMATE_EVAL_CASES,
   type AutomateEvalOutcome,
@@ -3206,7 +3207,7 @@ async function automateCase(
   const shown = path.relative(REPO_ROOT, folder);
   console.log(`\nGenerating ${tc.id}: ${tc.title}`);
   const { model, log, targetList } = ctx;
-  const { mapping, examples } = mapForGeneration(FRAMEWORK, tc, targetList);
+  const { mapping, site } = mapForGeneration(FRAMEWORK, tc, targetList);
   if (!mapping.target) {
     saveGeneration(folder, tc, { mapping });
     console.log(`  Not generated: ${mapping.reason}`);
@@ -3227,37 +3228,29 @@ async function automateCase(
       failed: false,
     };
   }
-  const url = tc.url ?? mapping.target.baseUrl;
-  const shownExamples = examples.map((p) => ({
-    path: p,
-    code: fs.readFileSync(path.join(FRAMEWORK, p), 'utf8'),
-  }));
-  if (mapping.needsSnapshot) {
+  const target = mapping.target;
+  const url = tc.url ?? target.baseUrl;
+  let snapshot: string | undefined;
+  if (mapping.needsSnapshot && !isApiCase(tc)) {
     // No page objects cover this site yet: the page's accessibility tree gives the locators.
     console.log(`  Reading the accessibility tree of ${url}…`);
-    shownExamples.push({ path: `accessibility tree of ${url}`, code: await ariaSnapshotOf(url) });
+    snapshot = await ariaSnapshotOf(url);
   }
   const specFile = automateSpecFile(tc);
   const check = withPreRunChecks(
     specFile,
     tc,
-    { targets: targetList, target: mapping.target },
+    { targets: targetList, target },
     specCheck(FRAMEWORK, specFile, 0),
   );
   const generate = async (more: { maxAttempts: number; start?: { code: string; errors: string } }) => {
     try {
-      return await generateSpec(
-        { scenario: testCaseScenario(tc), file: specFile, examples: shownExamples, url },
-        check,
-        {
-          model,
-          log,
-          timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
-          retriever: agentRetriever('generator', loadEnv()),
-          automate: true,
-          ...more,
-        },
-      );
+      return await writeTestCaseSpec({ testCase: tc, target, site, file: specFile, snapshot }, check, {
+        model,
+        log,
+        timeoutMs: loadEnv().AGENT_TIMEOUT_MS,
+        ...more,
+      });
     } finally {
       // The spec was in the framework only to be checked; it goes in for real when a person approves.
       fs.rmSync(insideDir(FRAMEWORK, specFile), { force: true });
@@ -3287,7 +3280,7 @@ async function automateCase(
         // A script problem goes back to the generator with the run's error and trace; the
         // correction must pass the same checks before it is run.
         fix: async (code, errors) => {
-          const fixed = await generate({ maxAttempts: 1, start: { code, errors } });
+          const fixed = await generate({ maxAttempts: 2, start: { code, errors } });
           return fixed.status === 'passed' ? fixed.code : undefined;
         },
         triage: { model, log },

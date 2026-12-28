@@ -1,7 +1,7 @@
 // Reading the Chromium run of a generated spec back from Playwright's JSON report (Phase 11, Sprint
 // A4): the one test's result, its error, and the trace, video and screenshot kept as evidence.
 import { describe, expect, it } from 'vitest';
-import { specRunFromReport } from '../src/commands/automate-run';
+import { pageFromErrorContext, specRunFromReport } from '../src/commands/automate-run';
 
 const FILE = 'tests/generated/automate/sd-101.spec.ts';
 
@@ -81,5 +81,14 @@ describe('specRunFromReport', () => {
       error: 'Playwright gave no report that could be read.',
       evidence: {},
     });
+  });
+});
+
+describe('the page when a test failed', () => {
+  it("is the YAML block of Playwright's error context, and nothing when there is none", () => {
+    const markdown =
+      '# Error details\n\n```\nError: x\n```\n\n```yaml\n- listitem: Buy milk\n```\n\n# Test source\n\n```ts\n1\n```';
+    expect(pageFromErrorContext(markdown)).toBe('- listitem: Buy milk');
+    expect(pageFromErrorContext('# Error details')).toBeUndefined();
   });
 });

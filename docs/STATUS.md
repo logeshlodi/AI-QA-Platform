@@ -3,6 +3,28 @@
 Last full run: 30 Nov 2026, every pipeline green on commit `53c3c26` (Jenkins, Azure DevOps and GitHub Actions; see the table below), Windows laptop (Dell Latitude 7420), Node 24.22.3 LTS, Playwright 1.65.1, k6 2.4.0.
 Sprints 1 to 8 of the plan, the performance sprint, the Kubernetes and monitoring sprint, the contracts sprint, the security sprint and the learning sprint are built and have run on the laptop. Phase 5: Sprints 9 (agent runtime, Triage agent, MCP server), 10 (Planner, Generator, Healing review), 11 (Flaky hunter, API tester, Test data, Accessibility, Run reporter, and live evals for all nine agents), 12 (the web app's dashboard, Keycloak sign-in, shared components with component tests), 13 (chat over the MCP tools with approvals, admin area, tests for AI features) and 14 (docs site, project templates, the web app in Kubernetes, healing patches and branch) are built and have run. Phase 5 is complete. After it: a nightly cluster workflow, RabbitMQ and gRPC suites, PDF reports, k6 over OpenTelemetry, three engines in the cluster, and the agents measured on `qwen3:8b`. Then a capability audit against an enterprise Playwright checklist, and a sprint that closed 40 of its gaps. Then three mobile sprints (M1 to M3): native Android apps through Appium in Playwright Test, on the laptop and in all three CI systems. M3 is signed off: one green run in each CI system on 30 Nov. What the CI runs taught is collected in [`ci-lessons.md`](ci-lessons.md).
 
+## Test case to automation: from 0 to 15 of 20 (Phase 11, 28 Dec)
+
+Agents nightly 32 had 0 of 20 cases ready. Every prompt was longer than Ollama's window of 4,096
+tokens. Ollama kept the last 2,050 and reported no error, so the model never saw its task.
+
+| Run on the laptop (`qwen2.5-coder:7b`, judge `qwen3:8b`)           | Ready to approve |
+| ------------------------------------------------------------------ | ---------------- |
+| Nightly 32, whole files in the prompt (7 of 20 cases started)      | 0 of 20          |
+| Code writes the frame, the model the steps, a prompt that fits     | 12 of 20         |
+| The example uses page objects, and code repairs what is mechanical | 15 of 20         |
+
+- **The gate stayed at 15** and the checks became stricter. A step must do its action and check its own
+  values. Before that, a "cheapest first" spec passed that would also pass with the sorting broken.
+- **A new spec is corrected once before a bug is reported.** Three of three "product bugs" in the
+  first runs were the spec's own mistakes.
+- **Read 15 with care.** The fixes were found on these same 20 cases, and 15 is exactly the gate. A new
+  set of cases would show how well they carry over, and a run can fall below the gate.
+- **A second full run also gave 15**, with one case gained and one lost. The three checkout cases failed:
+  the spec clicks Continue again after `fillCustomer` already did.
+- **Time:** 2.8 minutes a case on a free laptop, 5 to 7 while someone works on it. The weekly stage now
+  has 170 minutes.
+
 ## The docs search, measured on the index people use (Phase 11, 24 Dec)
 
 Recall@5 on keywords had slipped to 75 %, exactly on its CI floor, as the documents grew. A second

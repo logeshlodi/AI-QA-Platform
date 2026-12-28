@@ -78,6 +78,9 @@ export const envSchema = z.object({
   // Thinking for the judge alone (AGENT_JUDGE_MODEL). Unset = as AGENT_THINK. A qwen3 judge that thinks
   // spends minutes on each score on a CPU; the judge calibration still shows whether it can score.
   AGENT_JUDGE_THINK: flag.optional(),
+  // How many tokens an Ollama model reads and writes in one request. A longer prompt loses its start,
+  // where the instructions are, and Ollama reports no error. More tokens need more memory.
+  AGENT_CONTEXT_TOKENS: z.coerce.number().int().min(2048).default(8192),
   // A folder that keeps each model answer, keyed by the model, the agent and the exact prompt, so the
   // same request is not asked twice (packages/ai-agents/src/answer-cache.ts). Unset = always ask. The
   // agents nightly sets it; nothing else should, since a kept answer hides a change in the model.
