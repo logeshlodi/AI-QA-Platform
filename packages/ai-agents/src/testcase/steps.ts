@@ -33,7 +33,7 @@ Rules:
   a number of items: await expect(list).toHaveCount(6);
   gone, or not shown: await expect(locator).toHaveCount(0);
   exactly these items, in this order: await expect(list).toHaveText(['A', 'B']);
-  the first or last item is A: await expect(list.first()).toContainText('A'); a row found by its name proves nothing about its place.
+  the first or last item is A at $5: await expect(list.first()).toContainText('A'); await expect(list.first()).toContainText('$5'); a row found by its name proves nothing about its place.
   which page is shown: await expect(page).toHaveURL('/cart.html'); with the address from the list.
 - One row of a list is list.filter({ hasText: 'A' }); look for its button or checkbox inside it. Tick its box: await list.filter({ hasText: 'A' }).getByRole('checkbox').check();
 - fill() replaces what a field holds; keyboard.type() adds to it.
@@ -194,6 +194,31 @@ function namedValues(expected: string): string[] {
   return [...values, ...names.filter((n) => !NOT_A_NAME.test(n))];
 }
 
+/** Texts to look for as they stand on the page: a named value with letters, a price with its label. */
+function exactTexts(expected: string): string[] {
+  const labelled = [...expected.matchAll(/[A-Z][\w ]*: \$\d+(?:\.\d+)?/g)].map((m) => m[0]);
+  const named = namedValues(expected).filter((v) => /[a-z]/i.test(v));
+  return [...new Set([...labelled.map((l) => l.replace(/^.*\bshows /, '')), ...named])];
+}
+
+const quote = (text: string): string => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+
+/**
+ * The check for an expected result, corrected when it misses a text the test case gives word for word
+ * ("the page opens with the title Products"): that check needs no model. One about a place in a list or
+ * about something that must be gone does, so it goes back with the problem.
+ */
+function checkOf(expected: string, written: string): string {
+  const plain = written.replace(/\\(['"])/g, '$1');
+  if (namedValues(expected).every((v) => plain.includes(v))) return written;
+  const texts = exactTexts(expected);
+  if (!texts.length || PLACE.test(expected) || /\b(?:not|no|gone|hidden|removed|empty)\b/i.test(expected))
+    return written;
+  return texts
+    .map((t) => `await expect(page.getByText(${quote(t)}, { exact: true })).toBeVisible();`)
+    .join('\n');
+}
+
 /** The texts a line of code compares the page with. */
 const CHECKED_TEXTS = /\bto(?:Have|Contain)Text\((.*)\)/;
 
@@ -282,8 +307,9 @@ export function composeSpec(
 ): { code: string; problems: string[] } {
   const { testCase: tc, target, site, file } = input;
   const clean = (code: string) => repairMembers(statements(code), site.members);
+  const scenario = testCaseScenario(tc);
   const bodies = new Map(
-    tc.steps.map((step) => {
+    tc.steps.map((step, i) => {
       const { actionCode = '', checkCode = [] } = answer.steps[stepKey(step.n)] ?? {};
       // The checks have their own place; one written among the actions would be there twice.
       const acts = clean(actionCode)
@@ -291,7 +317,16 @@ export function composeSpec(
         .filter((l) => !/^(?:await )?expect\(/.test(l.trim()));
       const first = stepOpening(step, site);
       const rest = first ? withoutSignIn(acts.join('\n')) : acts.join('\n');
-      return [step.n, [...(first ? [first] : []), rest, ...checkCode.map(clean)].join('\n')] as const;
+      return [
+        step.n,
+        [
+          ...(first ? [first] : []),
+          rest,
+          ...checkCode.map((c, k) =>
+            isApiCase(tc) ? clean(c) : checkOf(scenario.steps[i]!.expected[k] ?? '', clean(c)),
+          ),
+        ].join('\n'),
+      ] as const;
     }),
   );
   const setup = clean(answer.setupCode ?? '');

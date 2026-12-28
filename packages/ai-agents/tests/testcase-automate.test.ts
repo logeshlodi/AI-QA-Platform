@@ -479,31 +479,56 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(check('inventoryPage.cards.first()')).toEqual([]);
   });
 
-  it("sends back a step that misses its own values or checks another step's text", () => {
+  it('writes the check itself when the test case gives the exact text and the answer misses it', () => {
     const totals = (...checks: string[]) =>
-      problemsOf('1. Read the totals -> Tax: $2.40 and Total: $32.39', '', ...checks);
-    const tax = "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');";
-    expect(totals(tax, "await expect(checkoutPage.done).toHaveText('Thank you');")).toEqual([
-      expect.stringContaining("toContainText('$32.39')"),
-      expect.stringContaining("checks the text 'Thank you', which it does not expect"),
-    ]);
-    expect(totals(tax, "await expect(checkoutPage.total).toHaveText('Total: $32.39');")).toEqual([]);
-    expect(
-      problemsOf(
-        '1. Look at the list -> the counter says 2 items left',
-        '',
-        'await expect(rows).toHaveCount(2);',
-      ),
-    ).toEqual([expect.stringContaining("toContainText('2 items left')")]);
+      composeSpec(
+        {
+          ...input,
+          testCase: read(
+            'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Read the totals -> Tax: $2.40 and Total: $32.39',
+          ),
+        },
+        { steps: { step1: { actionCode: '', checkCode: checks } } },
+      );
+    const { code, problems } = totals("await expect(checkoutPage.done).toHaveText('Thank you');");
+    expect(problems).toEqual([]);
+    expect(code).toContain("await expect(page.getByText('Tax: $2.40', { exact: true })).toBeVisible();");
+    expect(code).toContain("await expect(page.getByText('Total: $32.39', { exact: true })).toBeVisible();");
+    const good = "await expect(checkoutPage.totals).toContainText(['$2.40', '$32.39']);";
+    expect(totals(good).code).toContain(good);
   });
 
-  it('asks for each thing that must be listed by its name', () => {
-    const count = (steps: string) =>
-      problemsOf(steps, 'await cart.click();', 'await expect(rows).toHaveCount(2);').join(' ');
-    expect(count('1. Open the cart -> Red Shirt and Blue Hat are listed')).toMatch(/'Red Shirt'.*'Blue Hat'/);
-    expect(count('1. Open the cart -> the overview lists Red Shirt')).toContain("'Red Shirt'");
-    expect(count('1. Open the cart -> Both hats are listed')).toBe('');
-    expect(count('1. Open the cart -> six products are listed')).toBe('');
+  it("sends back a check of another step's text, and a missed value that only the page can place", () => {
+    const other = problemsOf(
+      '1. Read the page -> it is open',
+      '',
+      "await expect(done).toHaveText('Thank you');",
+    );
+    expect(other).toEqual([expect.stringContaining("checks the text 'Thank you', which it does not expect")]);
+    const badge = problemsOf(
+      '1. Look at the cart -> the badge shows 2',
+      '',
+      'await expect(badge).toBeVisible();',
+    );
+    expect(badge).toEqual([expect.stringContaining("toContainText('2')")]);
+  });
+
+  it('looks for each thing that must be listed by its name, and leaves a count alone', () => {
+    const count = 'await expect(rows).toHaveCount(2);';
+    const body = (expected: string) =>
+      composeSpec(
+        {
+          ...input,
+          testCase: read(
+            `Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Look at the list -> ${expected}`,
+          ),
+        },
+        { steps: { step1: { actionCode: '', checkCode: [count] } } },
+      ).code;
+    expect(body('Red Shirt and Blue Hat are listed')).toMatch(/'Red Shirt'[\s\S]*'Blue Hat'/);
+    expect(body('the overview lists Red Shirt')).toContain("getByText('Red Shirt', { exact: true })");
+    expect(body('Both hats are listed')).toContain(count);
+    expect(body('six products are listed')).toContain(count);
   });
 
   it('puts an action on its locator', () => {

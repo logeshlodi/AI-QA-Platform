@@ -239,16 +239,24 @@ passed every check that needs no browser:
   here with the reason. The site's page objects and flows come from the fixtures file, with the
   members a spec may use, and the three specs that share the most words with the case are found. A
   site with no page objects yet gets its accessibility tree read live, for the locators.
-- **Generation in the house style:** the generator agent is shown the seed spec, the two most similar
-  specs and the page objects with the components they use, and is told (prompt `automate@1`, added to
-  `generator@1`) to put each step in `test.step('<n>. <action>')` with one assertion per expected
-  result. Titles start with the number, not "Step", which the `playwright/valid-title` lint rule
-  refuses.
+- **Code writes the frame, the model writes the steps** (`testcase/steps.ts`, prompt `automate@2`):
+  the imports, the site, one test, one `test.step('<n>. <action>')` per step and the sign-in follow
+  from the test case, so code writes them. The model fills in what each step does, and one check for
+  every expected result. The answer's schema has a field for each, so none can be left out.
+- **A short prompt:** the model sees the members of the site's page objects as a list
+  (`testcase/site-api.ts`), not whole files. For a site without page objects it sees the locators the
+  specs already use and the page's accessibility tree. In nightly run 32 the files made the prompt
+  longer than Ollama's window of 4,096 tokens, and Ollama silently cut its start, where the task was:
+  0 of 20 cases were ready. `AGENT_CONTEXT_TOKENS` (default 8192) now sets the window.
+- **Each step must do and check its own thing:** a step without its action goes back to the model. So
+  does a check that misses an expected value, tests another step's text, or finds "the first product"
+  by its name. Such specs pass their run and prove nothing.
 - **The step-to-assertion map:** read back from the spec, it lists each step's expected results and
   the assertions inside that step. Expected results for the whole case belong to the last step.
 - **Checks before any run:** the review rules (no fixed waits, no XPath, no secrets, no opt-out
   markers), demo sites only (every address and `targetName`), and a complete map; then lint and
-  type-check. A spec that fails goes back to the model with the reasons, up to three tries.
+  type-check. ESLint repairs what it can, and a member called on the wrong page object is corrected
+  in code. A spec that still fails goes back to the model with the reasons, up to three tries.
 - **Nothing lands in the suite yet:** the spec is written into `tests/generated/automate/` only while
   it is checked, then moved to `.aiqa/automate/<id>/spec.ts` (or `rejected.spec.ts`) with
   `mapping.md` and `assertion-map.md`. A person approves it later (below).
@@ -266,11 +274,14 @@ With `--run` as well, a spec that passed its checks runs in Chromium (`runAndFix
   and `--trace=on`; the video and screenshot are kept when it fails. The evidence stays in
   `.aiqa/automate/<id>/runs/try-<n>/`.
 - **Triage decides each failure:** a script problem (a locator that found nothing, or no clear signal)
-  goes back to the generator with the error and what the trace says, and the correction must pass
-  the same checks before it runs. A timing problem runs once more unchanged. Three runs in all, then
+  goes back to the generator with the error, the page as it was and what the trace says. The correction
+  must pass the same checks before it runs. When a text matched two elements, code takes the locator
+  that Playwright's error names. A timing problem runs once more unchanged. Three runs in all, then
   it stops and says why.
-- **A product bug is not fixed away:** an assertion on what the application did that failed stops the
-  loop at once, the spec stays as it was, and the bug agent writes its report into the case's folder.
+- **A product bug is not fixed away:** a spec that never passed gets one correction when an assertion
+  on the application fails, because a new spec is the likelier culprit. The correction must still check
+  every expected value. If it fails that way again, the loop stops and the bug agent writes its
+  report into the case's folder.
 - **A broken site or machine stops it:** a network error, or a setup step that failed before the
   spec's own test (the health check, the sign-in, a missing browser), changes nothing.
 - **What is kept:** `run-fix.md` and `run-fix.json`, one row per try with the error, Triage's label,

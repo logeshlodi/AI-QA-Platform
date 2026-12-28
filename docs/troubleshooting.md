@@ -64,8 +64,9 @@ happened at least once on the Windows laptop or in CI (see [status](STATUS.md)).
 
 ## AI features
 
-| Symptom                          | Cause                                              | Fix                                                                            |
-| -------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| AI commands say "AI is off"      | `AI_PROVIDER` is not set                           | Set it in `.env` (`ollama` for local)                                          |
-| Ollama calls time out            | the model is still loading, or too big for the CPU | `ollama ps`; use `qwen3:8b` with `AGENT_THINK=false` on a CPU-only laptop      |
-| Healing suggests a wrong locator | the model guessed from too little DOM              | Healing is only ever a patch for review (`aiqa agents heal-review`); reject it |
+| Symptom                          | Cause                                              | Fix                                                                                |
+| -------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| AI commands say "AI is off"      | `AI_PROVIDER` is not set                           | Set it in `.env` (`ollama` for local)                                              |
+| Ollama calls time out            | the model is still loading, or too big for the CPU | `ollama ps`; use `qwen3:8b` with `AGENT_THINK=false` on a CPU-only laptop          |
+| An Ollama agent ignores its task | the prompt is longer than its window, cut silently | raise `AGENT_CONTEXT_TOKENS`; Ollama's `server.log` says "truncating input prompt" |
+| Healing suggests a wrong locator | the model guessed from too little DOM              | Healing is only ever a patch for review (`aiqa agents heal-review`); reject it     |

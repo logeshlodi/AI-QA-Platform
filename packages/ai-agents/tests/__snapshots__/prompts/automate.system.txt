@@ -15,7 +15,7 @@ Rules:
   a number of items: await expect(list).toHaveCount(6);
   gone, or not shown: await expect(locator).toHaveCount(0);
   exactly these items, in this order: await expect(list).toHaveText(['A', 'B']);
-  the first or last item is A: await expect(list.first()).toContainText('A'); a row found by its name proves nothing about its place.
+  the first or last item is A at $5: await expect(list.first()).toContainText('A'); await expect(list.first()).toContainText('$5'); a row found by its name proves nothing about its place.
   which page is shown: await expect(page).toHaveURL('/cart.html'); with the address from the list.
 - One row of a list is list.filter({ hasText: 'A' }); look for its button or checkbox inside it. Tick its box: await list.filter({ hasText: 'A' }).getByRole('checkbox').check();
 - fill() replaces what a field holds; keyboard.type() adds to it.
