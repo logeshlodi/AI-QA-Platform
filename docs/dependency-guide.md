@@ -401,10 +401,11 @@ Versions live in one place, the catalog in `pnpm-workspace.yaml` (ADR 0001); a `
 
 ## Observability and reports
 
-### `@opentelemetry/api`, `@opentelemetry/context-async-hooks`, `@opentelemetry/core`, `@opentelemetry/exporter-prometheus`, `@opentelemetry/exporter-trace-otlp-http`, `@opentelemetry/instrumentation`, `@opentelemetry/instrumentation-http`, `@opentelemetry/instrumentation-mongodb`, `@opentelemetry/instrumentation-pg`, `@opentelemetry/resources`, `@opentelemetry/sdk-metrics`, `@opentelemetry/sdk-trace`, `@opentelemetry/semantic-conventions`
+### `@opentelemetry/api`, `@opentelemetry/context-async-hooks`, `@opentelemetry/core`, `@opentelemetry/exporter-prometheus`, `@opentelemetry/exporter-trace-otlp-http`, `@opentelemetry/instrumentation`, `@opentelemetry/instrumentation-http`, `@opentelemetry/instrumentation-pg`, `@opentelemetry/resources`, `@opentelemetry/sdk-metrics`, `@opentelemetry/sdk-trace`, `@opentelemetry/semantic-conventions`
 
 - **Here**: `apps/order-service`: metrics in Prometheus format and traces over OTLP to Jaeger or Tempo,
-  with HTTP, Postgres and MongoDB instrumented (`src/tracing.ts`, `src/metrics.ts`).
+  with HTTP and Postgres instrumented, and MongoDB traced from the driver's command events
+  (`src/tracing.ts`, `src/metrics.ts`).
 - **Instead**: vendor agents (Datadog, New Relic), prom-client for metrics only.
 - **Who**: the OpenTelemetry project (CNCF), Apache-2.0.
 - **Sample**: `meter.createCounter('orders_processed', { description: 'Orders handled, by outcome' });`

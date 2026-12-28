@@ -4,11 +4,11 @@ import { W3CTraceContextPropagator } from '@opentelemetry/core';
 import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { registerInstrumentations } from '@opentelemetry/instrumentation';
 import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
-import { MongoDBInstrumentation } from '@opentelemetry/instrumentation-mongodb';
 import { PgInstrumentation } from '@opentelemetry/instrumentation-pg';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import { BatchSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace';
 import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
+import type { CommandFailedEvent, CommandStartedEvent, CommandSucceededEvent, MongoClient } from 'mongodb';
 
 /**
  * Distributed tracing with OpenTelemetry, on when OTEL_EXPORTER_OTLP_ENDPOINT is set (the Kubernetes
@@ -16,10 +16,14 @@ import { ATTR_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
  * hop (trace context travels in the message headers, W3C traceparent), and the Postgres and MongoDB
  * calls that handled it.
  *
- * Import this module first: the Postgres and MongoDB instrumentations patch those libraries when
- * they are loaded, so they must be registered before anything requires them.
+ * Import this module first: the Postgres instrumentation patches that library when it is loaded, so
+ * it must be registered before anything requires it.
+ *
+ * MongoDB is traced from the driver's own command events (`traceMongoCommands` below), not by an
+ * instrumentation package: @opentelemetry/instrumentation-mongodb only patches drivers below 8, and
+ * the service runs the 8.x driver.
  */
-const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
+export const enabled = Boolean(process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
 let provider: TracerProvider | undefined;
 
 if (enabled) {
@@ -38,7 +42,6 @@ if (enabled) {
       // Health checks every few seconds would drown out the orders.
       new HttpInstrumentation({ ignoreIncomingRequestHook: (req) => req.url === '/health' }),
       new PgInstrumentation(),
-      new MongoDBInstrumentation(),
     ],
   });
 }
@@ -94,6 +97,48 @@ export async function inClientSpan<T>(
     } finally {
       span.end();
     }
+  });
+}
+
+/**
+ * Traces every MongoDB command the client sends as a client span, a child of whatever span is active
+ * when the command starts (the Kafka message's processing span, for the consumer). The client must be
+ * created with `monitorCommands: true` so the driver emits the command events. Does nothing when
+ * tracing is off.
+ */
+export function traceMongoCommands(client: MongoClient): void {
+  if (!enabled) return;
+  // The driver numbers each command it sends; started and finished events share that number.
+  const open = new Map<number, ReturnType<typeof tracer.startSpan>>();
+  client.on('commandStarted', (event: CommandStartedEvent) => {
+    const target = event.command[event.commandName];
+    const attributes: Record<string, string | number> = {
+      'db.system': 'mongodb',
+      'db.system.name': 'mongodb',
+      'db.namespace': event.databaseName,
+      'db.operation.name': event.commandName,
+    };
+    if (typeof target === 'string') attributes['db.collection.name'] = target;
+    const [host, port] = event.address.split(':');
+    if (host) attributes['server.address'] = host;
+    if (port) attributes['server.port'] = Number(port);
+    const name = typeof target === 'string' ? `${event.commandName} ${target}` : event.commandName;
+    open.set(
+      event.requestId,
+      tracer.startSpan(name, { kind: SpanKind.CLIENT, attributes }, context.active()),
+    );
+  });
+  client.on('commandSucceeded', (event: CommandSucceededEvent) => {
+    open.get(event.requestId)?.end();
+    open.delete(event.requestId);
+  });
+  client.on('commandFailed', (event: CommandFailedEvent) => {
+    const span = open.get(event.requestId);
+    if (!span) return;
+    span.recordException(event.failure);
+    span.setStatus({ code: SpanStatusCode.ERROR, message: event.failure.message });
+    span.end();
+    open.delete(event.requestId);
   });
 }
 
