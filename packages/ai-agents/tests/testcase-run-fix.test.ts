@@ -68,16 +68,35 @@ describe('runAndFix', () => {
     expect(result.reason).toMatch(/^Still failing after 3 tries: locator\.click: Timeout/);
   });
 
-  it('turns a product failure into the bug agent input and leaves the spec alone', async () => {
-    const r = runner([failed(ASSERTION_ERROR)]);
+  it('gives a new spec one correction before it calls a failure a product bug', async () => {
+    const r = runner([failed(ASSERTION_ERROR), passed]);
+    const fix = async (code: string) => code.replace('first', 'second');
+    const result = await runAndFix(SPEC, { ...base, run: r.run, fix });
+    expect(result.status).toBe('passed');
+    expect(result.tries.map((t) => [t.label, t.action])).toEqual([
+      ['product', 'fix'],
+      [undefined, 'done'],
+    ]);
+  });
+
+  it('turns a product failure that stays into the bug agent input, and corrects it only once', async () => {
+    const r = runner([failed(ASSERTION_ERROR), failed(ASSERTION_ERROR), passed]);
     let asked = 0;
-    const result = await runAndFix(SPEC, { ...base, run: r.run, fix: async () => (asked++, 'changed') });
+    const fix = async (code: string) => (asked++, code.replace('first', 'second'));
+    const result = await runAndFix(SPEC, { ...base, run: r.run, fix });
     expect(result.status).toBe('bug');
-    expect(asked).toBe(0);
-    expect(result.code).toBe(SPEC);
+    expect(asked).toBe(1);
+    expect(r.seen).toHaveLength(2);
     expect(result.bug?.verdict.next).toBe('bug');
     expect(result.bug?.failure.test.title).toBe(base.title);
     expect(result.bug?.failure.evidence.trace).toBe('run/trace.zip');
+  });
+
+  it('reports the bug at once when there is no correction, as with AI off', async () => {
+    const r = runner([failed(ASSERTION_ERROR)]);
+    const result = await runAndFix(SPEC, { ...base, run: r.run, fix: async () => undefined });
+    expect(result.status).toBe('bug');
+    expect(result.code).toBe(SPEC);
   });
 
   it('stops without a change when the site is down', async () => {
@@ -117,9 +136,10 @@ describe('runAndFix', () => {
 });
 
 describe('runErrors and formatRunFix', () => {
-  it('adds what the trace says to the error', () => {
+  it('adds the page and what the trace says to the error', () => {
     const text = runErrors({
       ...failed(LOCATOR_ERROR),
+      page: '- textbox "Edit": Buy milk',
       trace: {
         actions: 3,
         failedAction: { name: 'click', target: "getByRole('button')", error: 'Timeout' },
@@ -128,6 +148,7 @@ describe('runErrors and formatRunFix', () => {
         failedRequests: [],
       },
     });
+    expect(text).toContain('The page when it failed:\n- textbox "Edit": Buy milk');
     expect(text).toContain('Trace:');
     expect(text).toContain("failed at: click getByRole('button'): Timeout");
   });

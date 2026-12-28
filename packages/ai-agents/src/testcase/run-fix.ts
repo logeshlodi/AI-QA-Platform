@@ -1,8 +1,10 @@
 // Run and fix (Phase 11, Sprint A4): the step after a generated spec passes its checks. The spec runs
 // in Chromium with a trace; when it fails, Triage decides why. A script problem goes back to the
 // generator with the run's error and trace, up to three tries in all, then the loop stops and says
-// why. A product failure stops at once and becomes the bug agent's input, because a spec must never be
-// "fixed" until it agrees with a broken application. The runner and the fixer are passed in, so the
+// why. A product failure is the bug agent's input, because a spec must never be "fixed" until it agrees
+// with a broken application. The first failure of a spec that never passed gets one correction before
+// that: on 28 Dec 2026 three of three such "bugs" were the spec's own mistakes. The correction must
+// still check every expected value (steps.ts), and a second product failure is reported. The runner and the fixer are passed in, so the
 // CLI runs Playwright and a model while the tests use fakes.
 import { bugInputOf, type BugInput } from '../bug/agent';
 import { triageContextOf } from '../execution/agent';
@@ -17,6 +19,8 @@ export interface SpecRunResult {
   error?: string;
   evidence: RunTriage['evidence'] & { video?: string };
   trace?: TraceSummary;
+  /** What the page showed when the test failed: the accessibility tree from Playwright's error context. */
+  page?: string;
   durationMs?: number;
   /**
    * A setup step failed before the spec's own test ran (the site's health check, a sign-in, a missing
@@ -71,10 +75,14 @@ export interface RunFixOptions {
   triage?: TriageOptions;
 }
 
-/** The errors a fixer sees: the run's message and what the trace says the browser did. */
+/** The errors a fixer sees: the run's message, the page as it was, and what the trace says happened. */
 export function runErrors(run: SpecRunResult): string {
   const trace = run.trace ? formatTraceSummary(run.trace) : [];
-  return [run.error ?? 'The test failed with no message.', ...(trace.length ? ['', 'Trace:', ...trace] : [])]
+  return [
+    (run.error ?? 'The test failed with no message.').slice(0, 1_500),
+    ...(run.page ? ['', 'The page when it failed:', run.page.slice(0, 1_500)] : []),
+    ...(trace.length ? ['', 'Trace:', ...trace] : []),
+  ]
     .join('\n')
     .slice(0, 4_000);
 }
@@ -121,6 +129,12 @@ export async function runAndFix(code: string, options: RunFixOptions): Promise<R
     const tried = { n, status: 'failed' as const, error: firstLine(run.error), label: verdict.label };
 
     if (verdict.label === 'product') {
+      const fixed = n === 1 && maxTries > 1 ? await options.fix(current, runErrors(run)) : undefined;
+      if (fixed && fixed !== current) {
+        tries.push({ ...tried, action: 'fix', evidence: run.evidence });
+        current = fixed;
+        continue;
+      }
       tries.push({ ...tried, action: 'bug', evidence: run.evidence });
       return {
         status: 'bug',
@@ -128,7 +142,7 @@ export async function runAndFix(code: string, options: RunFixOptions): Promise<R
         tries,
         verdict,
         bug: bugInputOf(ctx, verdict, run.evidence),
-        reason: `Triage called this a product bug, so the spec was not changed: ${verdict.reason}`,
+        reason: `Triage called this a product bug: ${verdict.reason}`,
       };
     }
     if (verdict.label === 'environment') {

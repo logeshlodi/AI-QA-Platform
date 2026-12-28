@@ -474,6 +474,28 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     ).toEqual([]);
   });
 
+  it('puts an action on its locator, and sends back a tick that clicks the text', () => {
+    const tc = read(
+      'Title: A case\nPage: https://demo.playwright.dev/todomvc/\n\nSteps:\n1. Add milk -> it is listed\n2. Tick the box beside milk -> the counter says 0 items left',
+    );
+    const left = "await expect(page.getByText('0 items left')).toBeVisible();";
+    const { code, problems } = composeSpec(
+      { ...input, testCase: tc },
+      {
+        setup: '',
+        steps: [
+          {
+            n: 1,
+            code: "await page.fill(page.getByLabel('New'), 'milk');\nawait expect(rows).toHaveCount(1);",
+          },
+          { n: 2, code: `await page.getByText('milk').click();\n${left}` },
+        ],
+      },
+    );
+    expect(code).toContain("await page.getByLabel('New').fill('milk');");
+    expect(problems).toEqual([expect.stringContaining('Step 2 must tick a box')]);
+  });
+
   it('puts each statement on its own line, so every assertion is counted', () => {
     const joined = {
       ...ANSWER,

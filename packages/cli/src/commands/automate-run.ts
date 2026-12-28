@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { z } from 'zod';
 import { readTraceSummary, type SpecRunner, type SpecRunResult } from '@aiqa/ai-agents';
 
@@ -88,13 +89,26 @@ export function specRunFromReport(
   if (trace) evidence.trace = rel(trace);
   if (video) evidence.video = rel(video);
   if (screenshot) evidence.screenshot = rel(screenshot);
-  const message = shown.error?.message ?? shown.errors?.map((e) => e.message).find(Boolean);
+  // Playwright colours its messages whatever FORCE_COLOR says; to a model the codes are noise.
+  const message = stripVTControlCharacters(
+    shown.error?.message ?? shown.errors?.map((e) => e.message).find(Boolean) ?? '',
+  );
   return {
     status: failed ? 'failed' : 'passed',
-    ...(failed ? { error: message ?? `The test ended as ${failed.status}.` } : {}),
+    ...(failed ? { error: message || `The test ended as ${failed.status}.` } : {}),
     evidence,
     ...(shown.duration === undefined ? {} : { durationMs: shown.duration }),
   };
+}
+
+/** The page's accessibility tree from Playwright's error-context.md: the YAML block under the error. */
+export const pageFromErrorContext = (markdown: string): string | undefined =>
+  /```yaml\n([\s\S]*?)\n```/.exec(markdown)?.[1];
+
+/** The page as it was when the test failed, from the folder that holds the run's trace. */
+function pageAtFailure(trace: string): string | undefined {
+  const file = path.join(path.dirname(trace), 'error-context.md');
+  return fs.existsSync(file) ? pageFromErrorContext(fs.readFileSync(file, 'utf8')) : undefined;
 }
 
 /**
@@ -148,7 +162,8 @@ export function browserRunner(
     );
     const trace = run.evidence.trace ? path.join(repoRoot, run.evidence.trace) : undefined;
     const summary = trace && fs.existsSync(trace) ? readTraceSummary(trace) : undefined;
-    return summary ? { ...run, trace: summary } : run;
+    const page = trace && run.status === 'failed' ? pageAtFailure(trace) : undefined;
+    return { ...run, ...(summary ? { trace: summary } : {}), ...(page ? { page } : {}) };
   };
 }
 
