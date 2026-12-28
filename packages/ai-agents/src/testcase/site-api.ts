@@ -55,7 +55,8 @@ function memberTypes(members: string): { fixtures: string[]; types: Map<string, 
   let current: Map<string, string> | undefined;
   for (const line of members.split('\n')) {
     const head = /^(\w+)( \(fixture\))?.*:$/.exec(line);
-    const member = /^ {2}(\w+)(?:: (\w+)|\()/.exec(line);
+    // `title: Locator` has the type Locator; `card(productName: string): ProductCard` gives a ProductCard.
+    const member = /^ {2}(\w+)(?:\([^)]*\))?: (\w+)/.exec(line);
     if (head) {
       types.set(head[1]!, (current = new Map()));
       if (head[2]) fixtures.push(head[1]!);
@@ -64,9 +65,28 @@ function memberTypes(members: string): { fixtures: string[]; types: Map<string, 
   return { fixtures, types };
 }
 
+/** `inventoryPage.card('A').addToCart()` calls a button as if it were a function: it means a click. */
+function clickCalledLocators(
+  code: string,
+  fixtures: readonly string[],
+  types: ReadonlyMap<string, ReadonlyMap<string, string>>,
+): string {
+  const chain = new RegExp(`(?<![\\w.$])(${fixtures.join('|')})((?:\\.\\w+(?:\\([^()\\n]*\\))?)+)`, 'g');
+  return code.replace(chain, (written, fixture: string, rest: string) => {
+    let type: string | undefined = fixture;
+    let out = fixture;
+    for (const [part, name, args] of rest.matchAll(/\.(\w+)(\([^()\n]*\))?/g)) {
+      type = type && types.get(type)?.get(name!);
+      out += type === 'Locator' && args === '()' ? `.${name}.click()` : part;
+    }
+    return out || written;
+  });
+}
+
 /**
  * Corrects a member called on the wrong page object, when only one place has it: `inventoryPage.items`
- * becomes `cartPage.items`, `inventoryPage.cartBadge` becomes `inventoryPage.header.cartBadge`. The
+ * becomes `cartPage.items`, `inventoryPage.cartBadge` becomes `inventoryPage.header.cartBadge`. A
+ * locator called like a function becomes a click. The
  * type check would refuse the line as it was; where two page objects have the member, it stays.
  */
 export function repairMembers(code: string, members: string): string {
@@ -81,11 +101,12 @@ export function repairMembers(code: string, members: string): string {
       .map(([part]) => `${fixture}.${part}.${member}`);
   };
   const used = new RegExp(`(?<![\\w.$])(${fixtures.join('|')})\\.(\\w+)`, 'g');
-  return code.replace(used, (written, fixture: string, member: string) => {
+  const placed = code.replace(used, (written, fixture: string, member: string) => {
     const here = placesOn(fixture, member);
     const places = here.length ? here : fixtures.flatMap((f) => placesOn(f, member));
     return places.length === 1 ? places[0]! : written;
   });
+  return clickCalledLocators(placed, fixtures, types);
 }
 
 /** The exported types and constant lists in a source file, passwords left out. */

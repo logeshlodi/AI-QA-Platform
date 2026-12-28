@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assertionMap,
+  automateOutputSchema,
   classApi,
   classMembers,
   composeSpec,
@@ -323,6 +324,20 @@ export interface Customer {
     expect(repair('expect(cartPage.nothing)')).toBe('expect(cartPage.nothing)');
   });
 
+  it('clicks a button that the model called like a function', () => {
+    const members = [
+      'inventoryPage (fixture):',
+      '  card(productName: string): ProductCard',
+      '  addToCart(productName: string): Promise<void>',
+      'ProductCard:',
+      '  addToCart: Locator',
+    ].join('\n');
+    const line = "await inventoryPage.card('Bike Light').addToCart();";
+    expect(repairMembers(line, members)).toBe("await inventoryPage.card('Bike Light').addToCart.click();");
+    const fine = "await inventoryPage.card('A').addToCart.click(); await inventoryPage.addToCart('A');";
+    expect(repairMembers(fine, members)).toBe(fine);
+  });
+
   it('takes locators and the test id attribute only from specs of that site', () => {
     const specs = [
       { path: 'a', text: "test.use({ targetName: 'todomvc' });\npage.getByTestId('todo-item').nth(2);" },
@@ -347,18 +362,30 @@ describe('the step writer', () => {
   };
   const input: StepWriterInput = { testCase: CASE, target: TARGETS[0]!, site, file };
   const ANSWER: StepAnswer = {
-    setup: '',
-    steps: [
-      {
-        n: 1,
-        code: "await inventoryPage.addToCart('Sauce Labs Backpack');\nawait expect(inventoryPage.header.cartBadge).toHaveText('1');",
+    steps: {
+      step1: {
+        action: "await inventoryPage.addToCart('Sauce Labs Backpack');",
+        checks: ["await expect(inventoryPage.header.cartBadge).toHaveText('1');"],
       },
-      {
-        n: 2,
-        code: "await inventoryPage.header.openCart();\nawait expect(cartPage.itemNames).toHaveText('Sauce Labs Backpack');\nawait expect(cartPage.checkoutButton).toBeVisible();",
+      step2: {
+        action: 'await inventoryPage.header.openCart();',
+        checks: [
+          "await expect(cartPage.itemNames).toHaveText('Sauce Labs Backpack');",
+          'await expect(cartPage.checkoutButton).toBeVisible();',
+        ],
       },
-    ],
+    },
   };
+  /** The good answer with one step's fields replaced. */
+  const answerWith = (step: 'step1' | 'step2', change: Partial<StepAnswer['steps'][string]>): StepAnswer => ({
+    steps: { ...ANSWER.steps, [step]: { ...ANSWER.steps[step]!, ...change } },
+  });
+  /** The problems with a one-step answer to a one-step case. */
+  const problemsOf = (steps: string, action: string, ...checks: string[]) =>
+    composeSpec(
+      { ...input, testCase: read(`Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n${steps}`) },
+      { steps: { step1: { action, checks } } },
+    ).problems;
   const read = (text: string) => readTestCases(text)[0]!;
 
   it('puts the steps into one test that signs in, and the result passes the checks before a run', () => {
@@ -384,15 +411,30 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(preRunProblems(file, code, CASE, { targets: TARGETS, target: TARGETS[0] })).toEqual([]);
   });
 
-  it('takes off a fence or a test.step the model added, and a sign-in that is already done', () => {
+  it('takes off a fence or a test.step the model added, a sign-in and a check already there', () => {
+    const [one, two] = [ANSWER.steps.step1!, ANSWER.steps.step2!];
     const wrapped = {
       setup: "await loginFlow.loginAs('standard');",
-      steps: [
-        { n: 1, code: `\`\`\`ts\n${ANSWER.steps[0]!.code}\n\`\`\`` },
-        { n: 2, code: `await test.step('2. Open', async () => {\n${ANSWER.steps[1]!.code}\n});` },
-      ],
+      steps: {
+        step1: { ...one, action: `\`\`\`ts\n${one.action} ${one.checks![0]}\n\`\`\`` },
+        step2: { ...two, action: `await test.step('2. Open', async () => {\n${two.action}\n});` },
+      },
     };
     expect(composeSpec(input, wrapped)).toEqual(composeSpec(input, ANSWER));
+  });
+
+  it('refuses a page object instead of statements, as nightly run 32 gave', () => {
+    const page = "import type { Page } from '@playwright/test';\nexport class LoginPage extends BasePage {}";
+    expect(composeSpec(input, answerWith('step1', { action: page })).problems.join('\n')).toContain(
+      'Step 1 has an import, a class or a test in it',
+    );
+  });
+
+  it('holds the answer to one field per step and one check per expected result', () => {
+    const schema = automateOutputSchema(CASE);
+    expect(schema.safeParse(ANSWER).success).toBe(true);
+    expect(schema.safeParse(answerWith('step2', { checks: ANSWER.steps.step1!.checks })).success).toBe(false);
+    expect(schema.safeParse({ steps: { step1: ANSWER.steps.step1 } }).success).toBe(false);
   });
 
   it('asks for setup only when a precondition needs more than a sign-in', () => {
@@ -401,45 +443,34 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       preconditions: ['Signed in as standard_user with Sauce Labs Onesie in the cart'],
     };
     expect([needsSetup(CASE), needsSetup(extra)]).toEqual([false, true]);
-    // Run on 28 Dec 2026: with nothing to set up, the model declared variables nobody needed.
-    const invented = { ...ANSWER, setup: "let user: SauceUser = 'standard';" };
-    expect(composeSpec(input, invented).code).not.toContain('SauceUser');
+    // On 28 Dec 2026 a model with nothing to set up declared variables nobody needed.
+    expect(automateOutputSchema(extra).safeParse(ANSWER).success).toBe(false);
     const added = { ...ANSWER, setup: "await inventoryPage.addToCart('Sauce Labs Onesie');" };
     expect(composeSpec({ ...input, testCase: extra }, added).code).toContain(added.setup);
   });
 
   it('writes the sign-in of a step itself, and sends back a step that only checks', () => {
-    const tc = read(
-      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Sign in as standard_user -> the title is Products\n2. Open the cart -> the cart is empty',
-    );
-    const only = (n: number) => ({ n, code: 'await expect(inventoryPage.title).toBeVisible();' });
+    const signIn = '1. Sign in as standard_user -> the title is Products';
+    const tc = read(`Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n${signIn}`);
+    const checks = ["await expect(inventoryPage.title).toHaveText('Products');"];
     const { code, problems } = composeSpec(
       { ...input, testCase: tc },
-      { setup: '', steps: [only(1), only(2)] },
+      { steps: { step1: { action: '', checks } } },
     );
+    expect(problems).toEqual([]);
     expect(code).toContain("async () => {\n    await loginFlow.loginAs('standard');\n    await expect(");
-    expect(problems).toEqual([
-      'Step 2 does not do its action: write the statement for "Open the cart" first.',
-    ]);
+    expect(
+      problemsOf('1. Open the cart -> the cart is empty', '', 'await expect(rows).toHaveCount(0);'),
+    ).toEqual(['Step 1 does not do its action: write the statement for "Open the cart" first.']);
   });
 
   it('sends back a check of a place in a list that finds the row by its name', () => {
-    const tc = read(
-      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Sort by price -> the first product is the Onesie',
-    );
     const check = (locator: string) =>
-      composeSpec(
-        { ...input, testCase: tc },
-        {
-          setup: '',
-          steps: [
-            {
-              n: 1,
-              code: `await inventoryPage.sortBy('lohi');\nawait expect(${locator}).toContainText('Onesie');`,
-            },
-          ],
-        },
-      ).problems;
+      problemsOf(
+        '1. Sort by price -> the first product is the Onesie',
+        "await inventoryPage.sortBy('lohi');",
+        `await expect(${locator}).toContainText('Onesie');`,
+      );
     expect(check("inventoryPage.card('Onesie').name")).toEqual([
       expect.stringContaining('with list.first()'),
     ]);
@@ -447,68 +478,48 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
   });
 
   it("sends back a step that misses its own values or checks another step's text", () => {
-    const tc = read(
-      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Read the totals -> Tax: $2.40 and Total: $32.39',
-    );
-    const counter = read(
-      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Look at the list -> the counter says 2 items left',
-    );
-    const count = { n: 1, code: 'await expect(rows).toHaveCount(2);' };
-    expect(composeSpec({ ...input, testCase: counter }, { setup: '', steps: [count] }).problems).toEqual([
-      expect.stringContaining('nothing in it checks 2 items left'),
-    ]);
-    const problems = (code: string) =>
-      composeSpec({ ...input, testCase: tc }, { setup: '', steps: [{ n: 1, code }] }).problems;
-    expect(
-      problems(
-        "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');\nawait expect(checkoutPage.done).toHaveText('Thank you');",
-      ),
-    ).toEqual([
+    const totals = (...checks: string[]) =>
+      problemsOf('1. Read the totals -> Tax: $2.40 and Total: $32.39', '', ...checks);
+    const tax = "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');";
+    expect(totals(tax, "await expect(checkoutPage.done).toHaveText('Thank you');")).toEqual([
       expect.stringContaining('nothing in it checks $32.39'),
       expect.stringContaining("checks the text 'Thank you', which it does not expect"),
     ]);
+    expect(totals(tax, "await expect(checkoutPage.total).toHaveText('Total: $32.39');")).toEqual([]);
     expect(
-      problems(
-        "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');\nawait expect(checkoutPage.total).toHaveText('Total: $32.39');",
+      problemsOf(
+        '1. Look at the list -> the counter says 2 items left',
+        '',
+        'await expect(rows).toHaveCount(2);',
       ),
-    ).toEqual([]);
+    ).toEqual([expect.stringContaining('nothing in it checks 2 items left')]);
   });
 
-  it('puts an action on its locator, and sends back a tick that clicks the text', () => {
-    const tc = read(
-      'Title: A case\nPage: https://demo.playwright.dev/todomvc/\n\nSteps:\n1. Add milk -> it is listed\n2. Tick the box beside milk -> the counter says 0 items left',
-    );
-    const left = "await expect(page.getByText('0 items left')).toBeVisible();";
-    const { code, problems } = composeSpec(
-      { ...input, testCase: tc },
-      {
-        setup: '',
-        steps: [
-          {
-            n: 1,
-            code: "await page.fill(page.getByLabel('New'), 'milk');\nawait expect(rows).toHaveCount(1);",
-          },
-          { n: 2, code: `await page.getByText('milk').click();\n${left}` },
-        ],
-      },
+  it('puts an action on its locator', () => {
+    const { code } = composeSpec(
+      input,
+      answerWith('step1', { action: "await page.fill(page.getByLabel('New'), 'milk');" }),
     );
     expect(code).toContain("await page.getByLabel('New').fill('milk');");
-    expect(problems).toEqual([expect.stringContaining('Step 2 must tick a box')]);
   });
 
-  it('puts each statement on its own line, so every assertion is counted', () => {
-    const joined = {
-      ...ANSWER,
-      steps: ANSWER.steps.map((s) => ({ ...s, code: s.code.replaceAll('\n', ' ') })),
-    };
-    expect(composeSpec(input, joined)).toEqual(composeSpec(input, ANSWER));
+  it('sends back a tick that is not on the box of its own row', () => {
+    const tick = (action: string) =>
+      problemsOf(
+        '1. Tick the box beside milk -> nothing is left',
+        action,
+        'await expect(rows).toHaveCount(0);',
+      );
+    const wrong = [expect.stringContaining('must tick a box')];
+    expect(tick("await page.getByText('milk').click();")).toEqual(wrong);
+    expect(tick("await page.getByRole('checkbox').check();")).toEqual(wrong);
+    expect(tick("await page.getByText('milk').getByRole('checkbox').check();")).toEqual(wrong);
+    expect(tick("await rows.filter({ hasText: 'milk' }).getByRole('checkbox').check();")).toEqual([]);
   });
 
-  it('refuses a whole file, as nightly run 32 gave, and names a step that is missing', () => {
-    const page = "import type { Page } from '@playwright/test';\nexport class LoginPage extends BasePage {}";
-    const { problems } = composeSpec(input, { setup: '', steps: [{ n: 1, code: page }] });
-    expect(problems.join('\n')).toContain('Step 2 is missing');
-    expect(problems.join('\n')).toContain('Step 1 has an import, a class or a test in it');
+  it('sends back a step that goes to the next page instead of clicking', () => {
+    const { problems } = composeSpec(input, answerWith('step1', { action: 'await cartPage.goto();' }));
+    expect(problems).toEqual([expect.stringContaining('without goto()')]);
   });
 
   it('opens the page itself unless a precondition or the first step signs in', () => {
@@ -523,7 +534,7 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
 
   it('asks only for the steps, then shows the model its own spec and the errors', async () => {
     const script = scriptedModel([
-      { answer: { ...ANSWER, steps: ANSWER.steps.slice(0, 1) } },
+      { answer: answerWith('step1', { action: 'await cartPage.goto();' }) },
       { answer: ANSWER },
     ]);
     const log = new MemoryRunLog();
@@ -537,12 +548,12 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       { model: { model: script.model, label: 'mock' }, log },
     );
     expect(result).toMatchObject({ status: 'passed', attempts: 2 });
-    // The first answer lacked a step, so nothing was linted or run for it.
+    // The first answer had a problem of its own, so nothing was linted or run for it.
     expect(checked).toHaveLength(1);
     const [first, second] = script.prompts.map((p) => JSON.stringify(p));
     expect(first).toContain('You write the statements inside the steps');
     expect(first).toContain("Already done before step 1: await loginFlow.loginAs('standard');");
-    expect(second).toContain('Step 2 is missing');
+    expect(second).toContain('without goto()');
     expect(second).toContain('<previous-spec>');
     expect(log.records[0]!.prompt).toMatch(/^automate@\d+$/);
   });

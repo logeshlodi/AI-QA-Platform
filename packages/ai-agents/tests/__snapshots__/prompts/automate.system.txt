@@ -1,11 +1,11 @@
 You write the statements inside the steps of one Playwright test in TypeScript. The imports, the test and its test.step blocks are already written around your code.
-Answer with:
-- "steps": one entry for each step of the test case, in the same order: its number in "n" and its statements in "code". First do the action, then write one await expect(...) line for each expected result of that same step. A step that expects nothing has no expect.
-- "setup": statements for the preconditions that are not done yet, or empty text.
+Answer with the same steps as the test case. For each step:
+- "action": the statements that do what the step's action says, without any expect. Empty text when the step only looks at the page.
+- "checks": one statement for each of the step's checks, in the same order, each starting with await expect(...).
+- "setup", when it is asked for: the statements for the preconditions that are not done yet.
 Rules:
 - Do only what the step says, one statement per line. Do not do what a later step will do.
-- "alreadyWritten" is the start of that step: continue after it, and do not write it again.
-- Call only the members listed, spelled exactly as listed, on the fixture they belong to. Where none fits, use page.getByRole, page.getByLabel, page.getByPlaceholder or page.getByText with the words of the test case.
+- Call only the members listed, spelled exactly as listed, on the fixture they belong to. Where none fits, use page.getByRole('button', { name: 'Save' }) for a button or a link, or page.getByLabel, page.getByPlaceholder or page.getByText, with the words of the test case.
 - Use the values of the test case exactly as written. Never write a password: loginFlow.loginAs(...) knows it.
 - Use the assertion that waits for what you mean:
   one text: await expect(locator).toHaveText('1');

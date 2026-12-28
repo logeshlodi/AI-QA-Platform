@@ -3280,7 +3280,7 @@ async function automateCase(
         // A script problem goes back to the generator with the run's error and trace; the
         // correction must pass the same checks before it is run.
         fix: async (code, errors) => {
-          const fixed = await generate({ maxAttempts: 1, start: { code, errors } });
+          const fixed = await generate({ maxAttempts: 2, start: { code, errors } });
           return fixed.status === 'passed' ? fixed.code : undefined;
         },
         triage: { model, log },

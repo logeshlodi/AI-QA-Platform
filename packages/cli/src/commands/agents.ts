@@ -64,6 +64,11 @@ export function failureAdvice(output: string): string {
       'How to fix it: toHaveText on a <select> reads the text of every option, not the chosen one. ' +
       "Check the chosen option by its value instead: await expect(locator).toHaveValue('<the option value>').\n"
     );
+  if (/Property '\w+' does not exist on type 'Locator'/.test(output))
+    return (
+      'How to fix it: a Locator has no members of a page object. ' +
+      "Check a text inside it: await expect(list.first()).toContainText('…').\n"
+    );
   return '';
 }
 
@@ -119,7 +124,10 @@ export function specCheck(framework: string, file: string, runs: number): SpecCh
         .map((l) => /\((\d+),\d+\)/.exec(l)?.[1])
         .filter(Boolean)
         .map((n) => `line ${n}: ${source[Number(n) - 1]?.trim() ?? ''}`);
-      return { ok: false, errors: `TypeScript:\n${ours.slice(0, 20).join('\n')}\n${cited.join('\n')}` };
+      return {
+        ok: false,
+        errors: `${failureAdvice(ours.join('\n'))}TypeScript:\n${ours.slice(0, 20).join('\n')}\n${cited.join('\n')}`,
+      };
     }
     if (runs === 0) return { ok: true, code };
     const run = spawnSync(
