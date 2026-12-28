@@ -6,6 +6,7 @@ import type { LanguageModel } from 'ai';
 import { createOllama } from 'ai-sdk-ollama';
 import { AnswerCache } from './answer-cache';
 import { hostedModel, isHostedProvider, type HostedEnv } from './providers/hosted';
+import { patientFetch } from './providers/patient-fetch';
 import { setModelPrice } from './providers/prices';
 
 export type AgentModelEnv = Pick<
@@ -52,7 +53,7 @@ function providerModel(env: AgentModelEnv, options: { fetch?: typeof fetch }): M
   if (isHostedProvider(provider)) return hostedModel(provider, env, options);
   if (provider === 'ollama') {
     const name = env.AGENT_MODEL ?? env.OLLAMA_MODEL;
-    const ollama = createOllama({ baseURL: env.OLLAMA_URL });
+    const ollama = createOllama({ baseURL: env.OLLAMA_URL, fetch: options.fetch ?? patientFetch });
     // Ollama's own window is 4096 tokens on a small machine, and it drops the start of a longer prompt
     // without an error: the instructions go first. In nightly run 32 no automate case kept them.
     const settings = env.AGENT_CONTEXT_TOKENS ? { options: { num_ctx: env.AGENT_CONTEXT_TOKENS } } : {};
