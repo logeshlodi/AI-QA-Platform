@@ -115,7 +115,7 @@ catalog:
   'pdf-lib': 1.17.1
   'jszip': 3.10.2
   # The web app e-mails an export to the signed-in user (MIT-0); Mailpit catches it in the stack.
-  'nodemailer': 10.6.7
+  'nodemailer': 11.1.0
   # The order service's GraphQL API: the reference implementation, and subscriptions over WebSocket (both MIT).
   'graphql': 17.1.0
   'graphql-ws': 6.5.0
