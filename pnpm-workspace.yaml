@@ -88,7 +88,7 @@ catalog:
   'allure-vitest': 3.16.0
   'allure': 3.34.1
   '@axe-core/playwright': 4.14.1
-  'lighthouse': 13.9.0
+  'lighthouse': 13.9.1
   # Google's Core Web Vitals library, injected into pages by the performance specs.
   'web-vitals': 6.2.3
 
@@ -99,10 +99,10 @@ catalog:
   'ajv': 8.20.0
   'ajv-formats': 3.0.1
   '@seriousme/openapi-schema-validator': 2.12.0
-  '@pact-foundation/pact': 17.1.4
+  '@pact-foundation/pact': 17.1.6
   # JWT checks in the order service (signature, expiry, issuer, audience)
   'jose': 6.3.1
-  'fast-xml-parser': 5.12.1
+  'fast-xml-parser': 5.12.2
   # @aiqa/doc-compare: reading PDFs (Apache-2.0), rendering their pages (MIT), Excel (MIT), Word (BSD-2),
   # pixel comparison (ISC, MIT); pdf-lib (MIT) builds the PDFs its unit tests compare.
   'pdfjs-dist': 6.5.438
@@ -124,16 +124,16 @@ catalog:
   '@faker-js/faker': 10.6.0
 
   # Agents (packages/ai-agents) and the platform's MCP server (packages/mcp-server)
-  'ai': 7.1.14
-  'ai-sdk-ollama': 4.7.0
-  '@ai-sdk/openai-compatible': 3.0.109
+  'ai': 7.1.20
+  'ai-sdk-ollama': 4.7.2
+  '@ai-sdk/openai-compatible': 3.0.112
   '@modelcontextprotocol/server': 2.6.0
   '@modelcontextprotocol/client': 2.6.0
   '@playwright/mcp': 0.0.88
   # Sprint A6's comparison only (packages/langgraph-compare): LangGraph.js runs the same failure-to-bug
   # workflow as our runtime so ADR 0021 can compare them. Nothing else may depend on it. Both MIT.
-  '@langchain/langgraph': 1.8.1
-  '@langchain/core': 1.5.6
+  '@langchain/langgraph': 1.8.2
+  '@langchain/core': 1.5.7
   # Sprint A5's opt-in reranker (packages/rag-engine/src/rerank.ts, `--rerank model`): Transformers.js
   # runs a cross-encoder on the CPU. Apache-2.0. Loaded only when a person turns the reranker on.
   '@huggingface/transformers': 4.3.2
@@ -151,12 +151,12 @@ catalog:
   # signature checks are where SAML libraries have had their worst bugs, so this is not done here.
   '@node-saml/node-saml': 5.2.0
   # Serves the component-test story gallery (Playwright's stories model needs a dev server)
-  'vite': 8.4.4
-  '@vitejs/plugin-react': 6.3.1
+  'vite': 8.4.6
+  '@vitejs/plugin-react': 6.4.0
 
   # Docs site (apps/documentation): Astro with Starlight, built from docs/
-  'astro': 7.5.2
-  '@astrojs/starlight': 0.43.3
+  'astro': 7.5.3
+  '@astrojs/starlight': 0.43.4
   # Draws the docs' Mermaid diagrams in the reader's browser (apps/documentation/src/components/Head.astro).
   'mermaid': 13.0.0
 
@@ -178,9 +178,9 @@ catalog:
   'mongodb': 7.10.1
   # Maintained, pure-TypeScript Kafka client (replaced kafkajs, unmaintained since 2023).
   # Needs Node 22.22+ or 24.6+. Tests reach it only through KafkaBus in data-framework.
-  '@platformatic/kafka': 2.22.0
+  '@platformatic/kafka': 2.24.0
   # The order service's WebSocket stream of order updates (GET /orders/{id}/updates)
-  'ws': 8.23.3
+  'ws': 8.23.4
   '@types/ws': 8.18.2
   'amqplib': 2.4.4
   'yaml': 2.9.1
@@ -206,7 +206,7 @@ catalog:
   # WebdriverIO's standalone client. Drivers are found through APPIUM_HOME (the package's own
   # package.json), so there is no `appium driver install`. docs/mobile-plan.md has the reasons.
   'appium': 4.1.0
-  'appium-uiautomator2-driver': 10.8.7
+  'appium-uiautomator2-driver': 10.12.0
   '@appium/fake-driver': 7.1.0
   'webdriverio': 10.2.0
 
@@ -223,8 +223,8 @@ catalog:
   'vitest': 5.1.2
   '@vitest/coverage-v8': 5.1.2
   '@changesets/cli': 3.2.0
-  '@stryker-mutator/core': 10.1.1
-  '@stryker-mutator/vitest-runner': 10.1.1
+  '@stryker-mutator/core': 10.2.0
+  '@stryker-mutator/vitest-runner': 10.2.0
   'eslint': 10.17.0
   'typescript-eslint': 8.76.0
   'eslint-plugin-playwright': 2.12.3
