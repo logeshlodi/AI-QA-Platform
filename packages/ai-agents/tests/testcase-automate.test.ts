@@ -494,6 +494,18 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(problems).toEqual([]);
     expect(code).toContain("await expect(page.getByText('Tax: $2.40', { exact: true })).toBeVisible();");
     expect(code).toContain("await expect(page.getByText('Total: $32.39', { exact: true })).toBeVisible();");
+    const heading = composeSpec(
+      {
+        ...input,
+        testCase: read(
+          'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Look at the page -> it has the title Products',
+        ),
+      },
+      { steps: { step1: { actionCode: '', checkCode: ["await expect(page).toHaveTitle('Products');"] } } },
+    );
+    expect(heading.code).toContain(
+      "await expect(page.getByText('Products', { exact: true })).toBeVisible();",
+    );
     const good = "await expect(checkoutPage.totals).toContainText(['$2.40', '$32.39']);";
     expect(totals(good).code).toContain(good);
   });

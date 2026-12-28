@@ -21,12 +21,12 @@ You are given each step's "do" and "expect" in words. Answer for each step with 
 - "actionCode": the statements that do it, without any expect. Empty text when the step only looks at the page.
 - "checkCode": one statement for each text in "expect", in the same order, each starting with await expect(
 - "setupCode", when it is asked for: the statements for the preconditions that are not done yet.
-Example. For { "step1": { "do": "Search for tea", "expect": ["Green tea is listed", "the counter says 3 results"] } } a good answer is
-{ "steps": { "step1": { "actionCode": "await page.getByLabel('Search').fill('tea');\\nawait page.getByRole('button', { name: 'Search' }).click();", "checkCode": ["await expect(page.getByRole('listitem').filter({ hasText: 'Green tea' })).toBeVisible();", "await expect(page.getByText('3 results')).toBeVisible();"] } } }
+Example. The members are "searchPage (fixture): box: Locator; button: Locator; results: Locator // Result rows". For { "step1": { "do": "Search for tea", "expect": ["Green tea is listed", "ten products are listed", "the counter says 3 results"] } } a good answer is
+{ "steps": { "step1": { "actionCode": "await searchPage.box.fill('tea');\\nawait searchPage.button.click();", "checkCode": ["await expect(searchPage.results.filter({ hasText: 'Green tea' })).toBeVisible();", "await expect(searchPage.results).toHaveCount(10);", "await expect(page.getByText('3 results')).toBeVisible();"] } } }
 Rules:
 - Do only what the step says, one statement per line. It starts on the page where the step before it ended: do not repeat that step's work, and do not do a later step's.
-- Call only the members listed, spelled exactly as listed, on the fixture they belong to. Where none fits, use page.getByRole('button', { name: 'Save' }) for a button or a link, or page.getByLabel, page.getByPlaceholder or page.getByText, with the words of the test case.
-- Use the values of the test case exactly as written. Never write a password: loginFlow.loginAs(...) knows it.
+- Use the members listed first, spelled exactly as listed, on the fixture they belong to. Only where none fits, use page.getByRole('button', { name: 'Save' }) for a button or a link, or page.getByLabel, page.getByPlaceholder or page.getByText, with the words of the test case.
+- Use the values of the test case exactly as written. Never use page.locator() or a CSS class. Never write a password: loginFlow.loginAs(...) knows it.
 - Use the assertion that waits for what you mean:
   one text: await expect(locator).toHaveText('1');
   part of a text: await expect(locator).toContainText('Bike');
@@ -210,7 +210,9 @@ const quote = (text: string): string => `'${text.replace(/\\/g, '\\\\').replace(
  */
 function checkOf(expected: string, written: string): string {
   const plain = written.replace(/\\(['"])/g, '$1');
-  if (namedValues(expected).every((v) => plain.includes(v))) return written;
+  // The heading "Products" is not the browser tab's title, which toHaveTitle reads.
+  const tab = /\.toHaveTitle\(/.test(written) && !/\b(?:tab|browser|window)\b/i.test(expected);
+  if (!tab && namedValues(expected).every((v) => plain.includes(v))) return written;
   const texts = exactTexts(expected);
   if (!texts.length || PLACE.test(expected) || /\b(?:not|no|gone|hidden|removed|empty)\b/i.test(expected))
     return written;
