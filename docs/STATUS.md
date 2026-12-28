@@ -20,8 +20,14 @@ tokens. Ollama kept the last 2,050 and reported no error, so the model never saw
   first runs were the spec's own mistakes.
 - **Read 15 with care.** The fixes were found on these same 20 cases, and 15 is exactly the gate. A new
   set of cases would show how well they carry over, and a run can fall below the gate.
-- **A second full run also gave 15**, with one case gained and one lost. The three checkout cases failed:
-  the spec clicks Continue again after `fillCustomer` already did.
+- **A second full run also gave 15**, with one case gained and one lost.
+- **The three checkout cases then passed** (29 Dec), each for its own reason. SD-E09 clicked Continue again
+  after `fillCustomer` had. SD-E10 did the whole order in step 1. C202 made each click one step early, and
+  could pass that way. Code now drops the repeated click and moves an early one to the step that names it.
+- **That run gave 15 with the network down for four cases.** Three of them had been ready before, and were
+  ready again when run alone. So 18 of 20 have been ready on this code, though not in one run.
+- **Ollama calls ended after five minutes**, whatever `AGENT_TIMEOUT_MS` said, because Node's fetch gives up
+  then. `patientFetch` waits as long as the setting says.
 - **Time:** 2.8 minutes a case on a free laptop, 5 to 7 while someone works on it. The weekly stage now
   has 170 minutes.
 

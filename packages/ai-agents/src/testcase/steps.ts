@@ -13,8 +13,8 @@ import {
 } from '../generator/agent';
 import { stepTitle, testCaseScenario } from './assertions';
 import type { TargetRef } from './map';
-import { aboutStep, ACTS, answerProblems, checkOf } from './step-checks';
-import { repairMembers, type SiteApi } from './site-api';
+import { aboutStep, ACTS, answerProblems, checkOf, moveEarlyClicks } from './step-checks';
+import { repairMembers, type SiteApi, withoutRepeatedClicks } from './site-api';
 import type { TestCase, TestStep } from './schema';
 
 export const AUTOMATE_SYSTEM = `You write the statements inside the steps of one Playwright test in TypeScript. The imports, the test and its test.step blocks are already written around your code.
@@ -142,6 +142,12 @@ const asksForSetup = (tc: TestCase): boolean => needsSetup(tc) || (isApiCase(tc)
 const TAG_AS_ROLE =
   /\bgetByRole\('(?:span|div|p|a|b|strong|label|h[1-6]|li|td)', \{ name: ('[^'\n]*')[^}\n]*\}\)/g;
 
+/**
+ * `row.filter({ hasText: 'Onesie' })).toHaveText('$7.99')` can never pass: a row found by one text
+ * is more than the other. What was meant is that the row contains it.
+ */
+const WHOLE_TEXT_OF_ROW = /(\.filter\(\{ hasText: '([^'\n]*)' \}\)\))\.toHaveText\('([^'\n]*)'/g;
+
 /** The model's statements for one step, without a fence or the test.step it may have added itself. */
 function statements(code: string): string {
   const plain = withoutFence(code.trim()).trim();
@@ -152,6 +158,9 @@ function statements(code: string): string {
       // One statement per line: the step-to-assertion map counts lines, and a person reads them.
       .replace(/; +(?=(?:await|const|let|expect)\b)/g, ';\n')
       .replace(TAG_AS_ROLE, 'getByText($1)')
+      .replace(WHOLE_TEXT_OF_ROW, (all, before, row, text) =>
+        text.includes(row) ? all : `${before}.toContainText('${text}'`,
+      )
       // page.fill() takes a selector, not a locator: the action moves onto the locator.
       .replace(PAGE_ACTION, (_, action, locator, value) => `${locator}.${action}(${value ?? ''});`)
   );
@@ -180,22 +189,36 @@ export function composeSpec(
   answer: StepAnswer,
 ): { code: string; problems: string[] } {
   const { testCase: tc, target, site, file } = input;
-  const clean = (code: string) => repairMembers(statements(code), site.members);
+  const clean = (code: string) =>
+    withoutRepeatedClicks(repairMembers(statements(code), site.members), site.clicks);
   const scenario = testCaseScenario(tc);
+  const opening = openingLines(tc, target, site);
+  const setup = clean(answer.setupCode ?? '');
+  const actions = moveEarlyClicks(
+    tc,
+    new Map([
+      [0, opening.some((l) => l.includes('loginAs')) ? withoutSignIn(setup) : setup],
+      ...tc.steps.map((step) => {
+        // The checks have their own place; one written among the actions would be there twice.
+        const acts = clean(answer.steps[stepKey(step.n)]?.actionCode ?? '')
+          .split('\n')
+          .filter((l) => !/^(?:await )?expect\(/.test(l.trim()))
+          .join('\n');
+        return [step.n, stepOpening(step, site) ? withoutSignIn(acts) : acts] as const;
+      }),
+    ]),
+    site.clicks,
+  );
+  const extra = actions.get(0) ?? '';
   const bodies = new Map(
     tc.steps.map((step, i) => {
-      const { actionCode = '', checkCode = [] } = answer.steps[stepKey(step.n)] ?? {};
-      // The checks have their own place; one written among the actions would be there twice.
-      const acts = clean(actionCode)
-        .split('\n')
-        .filter((l) => !/^(?:await )?expect\(/.test(l.trim()));
+      const { checkCode = [] } = answer.steps[stepKey(step.n)] ?? {};
       const first = stepOpening(step, site);
-      const rest = first ? withoutSignIn(acts.join('\n')) : acts.join('\n');
       return [
         step.n,
         [
           ...(first ? [first] : []),
-          rest,
+          withoutRepeatedClicks(actions.get(step.n) ?? '', site.clicks),
           ...checkCode.map((c, k) =>
             isApiCase(tc)
               ? clean(c)
@@ -210,9 +233,6 @@ export function composeSpec(
       ] as const;
     }),
   );
-  const setup = clean(answer.setupCode ?? '');
-  const opening = openingLines(tc, target, site);
-  const extra = opening.some((l) => l.includes('loginAs')) ? withoutSignIn(setup) : setup;
   const inside = [
     ...opening.map((l) => `  ${l}`),
     ...indent(extra, 2),
@@ -240,7 +260,7 @@ export function composeSpec(
     '});',
     '',
   ].join('\n');
-  return { code, problems: answerProblems(tc, bodies, extra) };
+  return { code, problems: answerProblems(tc, bodies, extra, site.clicks) };
 }
 
 const SETUP_NEEDED = '"setupCode" does what the preconditions ask beyond that, and nothing the steps do.';
