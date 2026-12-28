@@ -1,5 +1,6 @@
 // The generator agent: writes one Playwright spec for a planned scenario or test case, then repairs
 // and checks it.
+import { NoObjectGeneratedError } from 'ai';
 import { z } from 'zod';
 import type { RunLog, ToolCallRecord } from '../log';
 import type { Ungrounded } from '../grounding';
@@ -206,6 +207,8 @@ export async function writeSpec<O>(
         maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
         timeoutMs: options.timeoutMs,
         maxOutputTokens: writer.maxOutputTokens,
+        // At 0 a small model repeats a refused answer word for word, whatever the errors say.
+        temperature: previous || attempts > 1 ? 0.4 : 0,
       });
       tokens.input += run.tokens.input;
       tokens.output += run.tokens.output;
@@ -215,6 +218,8 @@ export async function writeSpec<O>(
       spec = writer.toSpec(run.output);
     } catch (error) {
       result = { status: 'failed', attempts, errors: failureReason(error), code: previous?.code };
+      // An answer that was cut off or is not JSON is worth another try; a timeout or no model is not.
+      if (NoObjectGeneratedError.isInstance(error)) continue;
       break;
     }
     const { code, problems } = spec;

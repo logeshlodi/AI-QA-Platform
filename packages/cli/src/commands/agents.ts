@@ -64,10 +64,22 @@ export function failureAdvice(output: string): string {
       'How to fix it: toHaveText on a <select> reads the text of every option, not the chosen one. ' +
       "Check the chosen option by its value instead: await expect(locator).toHaveValue('<the option value>').\n"
     );
+  const role = /Argument of type '"(\w+)"' is not assignable to parameter of type '"none"/.exec(output)?.[1];
+  if (role)
+    return (
+      `How to fix it: "${role}" is an HTML tag, not a role a user perceives. ` +
+      "Check the text instead: await expect(row).toContainText('…').\n"
+    );
   if (/Property '\w+' does not exist on type 'Locator'/.test(output))
     return (
       'How to fix it: a Locator has no members of a page object. ' +
       "Check a text inside it: await expect(list.first()).toContainText('…').\n"
+    );
+  const [, missing, owner] = /Property '(\w+)' does not exist on type '(\w+)'/.exec(output) ?? [];
+  if (missing)
+    return (
+      `How to fix it: ${owner} has no ${missing}, and you cannot add one. ` +
+      "Find it by its text: await expect(page.getByText('…')).toBeVisible().\n"
     );
   return '';
 }

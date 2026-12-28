@@ -463,7 +463,7 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(code).toContain("async () => {\n    await loginFlow.loginAs('standard');\n    await expect(");
     expect(
       problemsOf('1. Open the cart -> the cart is empty', '', 'await expect(rows).toHaveCount(0);'),
-    ).toEqual(['Step 1 does not do its actionCode: write the statement for "Open the cart" first.']);
+    ).toEqual(['Step 1 does not do its action: write the statement for "Open the cart" first.']);
   });
 
   it('sends back a check of a place in a list that finds the row by its name', () => {
@@ -484,7 +484,7 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       problemsOf('1. Read the totals -> Tax: $2.40 and Total: $32.39', '', ...checks);
     const tax = "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');";
     expect(totals(tax, "await expect(checkoutPage.done).toHaveText('Thank you');")).toEqual([
-      expect.stringContaining('nothing in it checks $32.39'),
+      expect.stringContaining("toContainText('$32.39')"),
       expect.stringContaining("checks the text 'Thank you', which it does not expect"),
     ]);
     expect(totals(tax, "await expect(checkoutPage.total).toHaveText('Total: $32.39');")).toEqual([]);
@@ -494,7 +494,16 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
         '',
         'await expect(rows).toHaveCount(2);',
       ),
-    ).toEqual([expect.stringContaining('nothing in it checks 2 items left')]);
+    ).toEqual([expect.stringContaining("toContainText('2 items left')")]);
+  });
+
+  it('asks for each thing that must be listed by its name', () => {
+    const count = (steps: string) =>
+      problemsOf(steps, 'await cart.click();', 'await expect(rows).toHaveCount(2);').join(' ');
+    expect(count('1. Open the cart -> Red Shirt and Blue Hat are listed')).toMatch(/'Red Shirt'.*'Blue Hat'/);
+    expect(count('1. Open the cart -> the overview lists Red Shirt')).toContain("'Red Shirt'");
+    expect(count('1. Open the cart -> Both hats are listed')).toBe('');
+    expect(count('1. Open the cart -> six products are listed')).toBe('');
   });
 
   it('puts an action on its locator', () => {
@@ -503,6 +512,16 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
       answerWith('step1', { actionCode: "await page.fill(page.getByLabel('New'), 'milk');" }),
     );
     expect(code).toContain("await page.getByLabel('New').fill('milk');");
+  });
+
+  it('sends back a click on something other than the control the step names', () => {
+    const click = (action: string) =>
+      problemsOf('1. Click "Add to cart" -> nothing is left', action, 'await expect(rows).toHaveCount(0);');
+    expect(click('await rows.first().click();')).toEqual([
+      'Step 1 must click "Add to cart" itself: find it by that name.',
+    ]);
+    expect(click('await card.addToCart.click();')).toEqual([]);
+    expect(click("await page.getByRole('button', { name: 'Add to cart' }).click();")).toEqual([]);
   });
 
   it('sends back a tick that is not on the box of its own row', () => {
@@ -521,7 +540,7 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
 
   it('sends back a step that goes to the next page instead of clicking', () => {
     const { problems } = composeSpec(input, answerWith('step1', { actionCode: 'await cartPage.goto();' }));
-    expect(problems).toEqual([expect.stringContaining('without goto()')]);
+    expect(problems).toContainEqual(expect.stringContaining('without goto()'));
   });
 
   it('opens the page itself unless a precondition or the first step signs in', () => {
@@ -532,6 +551,13 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     ]);
     expect(open(`${head}\n\nSteps:\n1. Sign in as standard_user -> the products are shown`)).toEqual([]);
     expect(open(`${head}\n\nSteps:\n1. Send GET /ping -> the status is 201`)).toEqual([]);
+  });
+
+  it('asks again after an answer that is not JSON', async () => {
+    const script = scriptedModel([{ text: '{ "steps": {' }, { answer: ANSWER }]);
+    const model = { model: script.model, label: 'mock' };
+    const result = await writeTestCaseSpec(input, async () => ({ ok: true }), { model });
+    expect(result).toMatchObject({ status: 'passed', attempts: 2 });
   });
 
   it('asks only for the steps, then shows the model its own spec and the errors', async () => {

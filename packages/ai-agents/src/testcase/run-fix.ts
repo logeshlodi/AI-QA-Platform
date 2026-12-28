@@ -75,10 +75,36 @@ export interface RunFixOptions {
   triage?: TriageOptions;
 }
 
+/** What to do about an error whose text does not say it. */
+function advice(error: string): string[] {
+  if (/Element is not an <input>/.test(error))
+    return [
+      'How to fix it: fill() needs the text box, not the row or text around it. Use the textbox the page shows.',
+    ];
+  return [];
+}
+
+/**
+ * The spec with an unclear `getByText('Completed')` replaced by the locator Playwright names for the
+ * element with exactly that name ("aka getByRole('link', { name: 'Completed' })"). Undefined when the
+ * error is another one, or when no one candidate, or more than one, has the name.
+ */
+export function repairUnclearText(code: string, error: string | undefined): string | undefined {
+  const text = /strict mode violation: getByText\('([^']+)'\)/.exec(error ?? '')?.[1];
+  if (!text) return undefined;
+  const named = [
+    ...error!.matchAll(/ aka (getByRole\('\w+', \{ name: '([^']+)'(?:, exact: true)? \}\))$/gm),
+  ].filter((m) => m[2] === text);
+  if (named.length !== 1) return undefined;
+  const fixed = code.replaceAll(`getByText('${text}')`, named[0]![1]!);
+  return fixed === code ? undefined : fixed;
+}
+
 /** The errors a fixer sees: the run's message, the page as it was, and what the trace says happened. */
 export function runErrors(run: SpecRunResult): string {
   const trace = run.trace ? formatTraceSummary(run.trace) : [];
   return [
+    ...advice(run.error ?? ''),
     (run.error ?? 'The test failed with no message.').slice(0, 1_500),
     ...(run.page ? ['', 'The page when it failed:', run.page.slice(0, 1_500)] : []),
     ...(trace.length ? ['', 'Trace:', ...trace] : []),
@@ -114,6 +140,21 @@ export async function runAndFix(code: string, options: RunFixOptions): Promise<R
         tries,
         reason: `The spec never ran because a setup step failed, so nothing was changed: ${firstLine(run.error)}`,
       };
+    }
+
+    // Playwright said which element was meant, so no model has to.
+    const clear = n < maxTries ? repairUnclearText(current, run.error) : undefined;
+    if (clear) {
+      tries.push({
+        n,
+        status: 'failed',
+        error: firstLine(run.error),
+        label: 'test',
+        action: 'fix',
+        evidence: run.evidence,
+      });
+      current = clear;
+      continue;
     }
 
     const failure: RunTriage = {

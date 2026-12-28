@@ -32,6 +32,8 @@ export interface AgentRunOptions<O> {
   timeoutMs?: number;
   /** The longest answer in tokens. A small model can repeat itself until the timeout without it. */
   maxOutputTokens?: number;
+  /** 0, the default, gives the same answer to the same question. */
+  temperature?: number;
   /** PII masking, injection detection and the token budget (guardrails/guard.ts). */
   guardrails?: GuardrailOptions;
   /**
@@ -121,7 +123,7 @@ export async function runAgent<O>(options: AgentRunOptions<O>): Promise<AgentRun
     prepareStep: async ({ steps }) =>
       calls.length >= budget || spent(steps) >= guard.maxTokens ? { activeTools: [] } : {},
     output: Output.object({ schema: options.output }),
-    temperature: 0,
+    temperature: options.temperature ?? 0,
     maxOutputTokens: options.maxOutputTokens,
     abortSignal: AbortSignal.timeout(options.timeoutMs ?? 900_000),
   });

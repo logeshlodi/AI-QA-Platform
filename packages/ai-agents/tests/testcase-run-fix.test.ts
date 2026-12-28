@@ -2,7 +2,7 @@
 // script problem is corrected up to the try limit, a product failure becomes a bug report without
 // touching the spec, and a broken site stops it. The runner and fixer are fakes; Triage is rules only.
 import { describe, expect, it } from 'vitest';
-import { formatRunFix, runAndFix, runErrors, type SpecRunResult } from '../src';
+import { formatRunFix, repairUnclearText, runAndFix, runErrors, type SpecRunResult } from '../src';
 
 const SPEC = "import { expect, test } from '../../src/fixtures';\n// first version\n";
 const LOCATOR_ERROR =
@@ -132,6 +132,31 @@ describe('runAndFix', () => {
     const result = await runAndFix(SPEC, { ...base, run: r.run, fix: async () => 'x', maxTries: 1 });
     expect(r.seen).toHaveLength(1);
     expect(result.tries.map((t) => t.action)).toEqual(['stop']);
+  });
+});
+
+describe('a text that two elements have', () => {
+  const error = [
+    "Error: locator.click: Error: strict mode violation: getByText('Completed') resolved to 2 elements:",
+    "    1) <a>Completed</a> aka getByRole('link', { name: 'Completed' })",
+    "    2) <button>Clear completed</button> aka getByRole('button', { name: 'Clear completed' })",
+  ].join('\n');
+  const code = "await page.getByText('Completed').click();";
+
+  it('becomes the locator Playwright names, without asking the fixer', async () => {
+    const r = runner([failed(error), passed]);
+    let asked = 0;
+    const result = await runAndFix(code, { ...base, run: r.run, fix: async () => (asked++, undefined) });
+    expect(result.status).toBe('passed');
+    expect(asked).toBe(0);
+    expect(result.code).toBe("await page.getByRole('link', { name: 'Completed' }).click();");
+  });
+
+  it('stays when no one element has exactly that name', () => {
+    expect(
+      repairUnclearText(code, error.replace("'link', { name: 'Completed' }", "'link', { name: 'Done' }")),
+    ).toBeUndefined();
+    expect(repairUnclearText(code, LOCATOR_ERROR)).toBeUndefined();
   });
 });
 

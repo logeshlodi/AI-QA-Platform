@@ -94,6 +94,7 @@ export {
   testCaseScenario,
   withPreRunChecks,
   formatRunFix,
+  repairUnclearText,
   runAndFix,
   runErrors,
   type RunFixOptions,

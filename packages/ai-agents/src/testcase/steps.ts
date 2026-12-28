@@ -24,7 +24,7 @@ You are given each step's "do" and "expect" in words. Answer for each step with 
 Example. For { "step1": { "do": "Search for tea", "expect": ["Green tea is listed", "the counter says 3 results"] } } a good answer is
 { "steps": { "step1": { "actionCode": "await page.getByLabel('Search').fill('tea');\\nawait page.getByRole('button', { name: 'Search' }).click();", "checkCode": ["await expect(page.getByRole('listitem').filter({ hasText: 'Green tea' })).toBeVisible();", "await expect(page.getByText('3 results')).toBeVisible();"] } } }
 Rules:
-- Do only what the step says, one statement per line. Do not do what a later step will do.
+- Do only what the step says, one statement per line. It starts on the page where the step before it ended: do not repeat that step's work, and do not do a later step's.
 - Call only the members listed, spelled exactly as listed, on the fixture they belong to. Where none fits, use page.getByRole('button', { name: 'Save' }) for a button or a link, or page.getByLabel, page.getByPlaceholder or page.getByText, with the words of the test case.
 - Use the values of the test case exactly as written. Never write a password: loginFlow.loginAs(...) knows it.
 - Use the assertion that waits for what you mean:
@@ -151,11 +151,11 @@ function statements(code: string): string {
   );
 }
 
-/** The code less the lines already written. A model often repeats them, and a second sign-in costs time. */
-const without = (code: string, done: readonly string[]): string =>
+/** The code less its sign-in, which is already written. A model often repeats it, for the wrong user too. */
+const withoutSignIn = (code: string): string =>
   code
     .split('\n')
-    .filter((l) => !done.includes(l.trim()))
+    .filter((l) => !/\bloginFlow\.loginAs\(/.test(l))
     .join('\n');
 
 const indent = (code: string, spaces: number): string[] =>
@@ -182,6 +182,18 @@ const DOES = /^\s*(?!.*\bexpect\b).*\bawait\b/m;
 
 /** Exact values an expected result names: a price ("$29.99"), a text in quotes, or what something says. */
 const VALUES = /\$\d+(?:\.\d+)?|"([^"]+)"|\b(?:says|reads) ([^"].*)$|\bshows (\d+)\b|\bthe title ([A-Z].*)$/g;
+/** "Buy milk and Walk the dog are listed", "The overview lists Buy milk"; quoted names are found above. */
+const LISTED = /^(?:only )?([^"]+?) (?:is|are) listed\b|\blists ([A-Z][^"]*)$/i;
+/** "Both todos", "six products": words about the list, not the name of something in it. */
+const NOT_A_NAME = /^(?:both|all|every|each|no|none|the|an?|one|two|three|four|five|six)\b/i;
+
+function namedValues(expected: string): string[] {
+  const values = [...expected.matchAll(VALUES)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[0]);
+  const listed = LISTED.exec(expected);
+  const names = (listed?.[1] ?? listed?.[2] ?? '').split(' and ').filter((n) => /^[A-Z]/.test(n));
+  return [...values, ...names.filter((n) => !NOT_A_NAME.test(n))];
+}
+
 /** The texts a line of code compares the page with. */
 const CHECKED_TEXTS = /\bto(?:Have|Contain)Text\((.*)\)/;
 
@@ -193,10 +205,12 @@ const CHECKED_TEXTS = /\bto(?:Have|Contain)Text\((.*)\)/;
 function valueProblems(n: number, about: string, expected: readonly string[], code: string): string[] {
   const plain = code.replace(/\\(['"])/g, '$1');
   const missing = expected.flatMap((e) =>
-    [...e.matchAll(VALUES)]
-      .map((m) => m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[0])
+    namedValues(e)
       .filter((value) => !plain.includes(value))
-      .map((value) => `Step ${n} expects "${e}" but nothing in it checks ${value}: add that assertion.`),
+      .map(
+        (value) =>
+          `Step ${n} expects "${e}" but its checkCode does not check it: await expect(<what shows it>).toContainText('${value.replaceAll("'", "\\'")}');`,
+      ),
   );
   const own = about.toLowerCase();
   const invented = code
@@ -222,6 +236,13 @@ function answerProblems(tc: TestCase, bodies: ReadonlyMap<number, string>, setup
   for (const s of tc.steps)
     if (/\bclick\b/i.test(s.action) && /\.goto\(/.test(bodies.get(s.n) ?? ''))
       problems.push(`Step ${s.n} says to click: get to the page by clicking, without goto().`);
+  // `Click "Mark all as complete"` is not done by ticking each box, though the page then looks the same.
+  const squeeze = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const s of tc.steps) {
+    const control = /\bclick\s+(?:the\s+)?"([^"]+)"/i.exec(s.action)?.[1];
+    if (control && !squeeze(bodies.get(s.n) ?? '').includes(squeeze(control)))
+      problems.push(`Step ${s.n} must click "${control}" itself: find it by that name.`);
+  }
   // Clicking a row's text leaves its box as it was, and the next check then looks like a product bug.
   const said = [
     { where: 'The setup', words: tc.preconditions.join(' '), code: setup },
@@ -269,13 +290,13 @@ export function composeSpec(
         .split('\n')
         .filter((l) => !/^(?:await )?expect\(/.test(l.trim()));
       const first = stepOpening(step, site);
-      const done = first ? [first] : [];
-      return [step.n, [...done, without(acts.join('\n'), done), ...checkCode.map(clean)].join('\n')] as const;
+      const rest = first ? withoutSignIn(acts.join('\n')) : acts.join('\n');
+      return [step.n, [...(first ? [first] : []), rest, ...checkCode.map(clean)].join('\n')] as const;
     }),
   );
   const setup = clean(answer.setupCode ?? '');
   const opening = openingLines(tc, target, site);
-  const extra = without(setup, opening);
+  const extra = opening.some((l) => l.includes('loginAs')) ? withoutSignIn(setup) : setup;
   const inside = [
     ...opening.map((l) => `  ${l}`),
     ...indent(extra, 2),
@@ -325,7 +346,7 @@ function promptFor(input: StepWriterInput, previous?: PreviousAttempt): string {
             '  const body = (await response.json()) as { id: number };',
             ...(asksForSetup(tc)
               ? [
-                  'When a later step needs a value from an earlier one, declare it in "setupCode": let id: number;',
+                  'When a later step needs a value from an earlier one, declare it in "setupCode" (let id: number;) and set it at the end of the earlier step\'s actionCode (id = body.id;).',
                 ]
               : []),
           ].join('\n'),
