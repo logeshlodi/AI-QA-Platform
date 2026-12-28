@@ -175,7 +175,7 @@ catalog:
   # Data and messaging suites, and the order service they test
   'pg': 8.23.1
   '@types/pg': 8.23.1
-  'mongodb': 7.10.1
+  'mongodb': 8.0.0
   # Maintained, pure-TypeScript Kafka client (replaced kafkajs, unmaintained since 2023).
   # Needs Node 22.22+ or 24.6+. Tests reach it only through KafkaBus in data-framework.
   '@platformatic/kafka': 2.22.0
