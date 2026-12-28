@@ -5,16 +5,6 @@
 import { clip, type TestCase } from './schema';
 
 /**
- * Appended to the generator's system prompt when the scenario is a written test case. It is trusted
- * text from this repository, unlike the test case itself, which the prompt shows as data.
- */
-export const AUTOMATE_HINT = `The scenario is a written manual test case. Also:
-- Wrap each numbered step in its own await test.step('<stepTitle>', async () => { ... }) with the scenario's stepTitle exactly, in the same order.
-- Each expected result listed under a step becomes at least one await expect(...) inside that step's test.step; one assertion per expected result.
-- Do the preconditions before the first step, outside the steps.
-- Use the step's data as written, except passwords: sign in through the fixtures (loginFlow.loginAs('standard')), never with a password in the code.`;
-
-/**
  * The title the spec gives step `n`, which the map looks for: "2. Add the backpack to the cart".
  * Not "Step 2: …": the lint rule playwright/valid-title refuses a test.step title that starts with "step".
  */

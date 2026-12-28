@@ -25,6 +25,8 @@ export { isXrayJson, readXrayJson } from './xray-json';
 export * from './assertions';
 export * from './checks';
 export * from './map';
+export * from './site-api';
+export * from './steps';
 export * from './run-fix';
 export * from './evidence';
 export * from './browsers';

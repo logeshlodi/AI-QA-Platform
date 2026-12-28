@@ -129,6 +129,14 @@ const cases: Record<ContractedAgent, { valid: unknown; invalid: unknown[] }> = {
       { scores: [{ criterion: 'x', score: 2.5, reason: 'not an integer' }] },
     ],
   },
+  testcase: {
+    valid: { setup: '', steps: [{ n: 1, code: "await expect(page).toHaveURL('/');" }] },
+    invalid: [
+      { setup: '', steps: [] },
+      { setup: '', steps: [{ n: 0, code: '' }] },
+      { steps: [{ n: 1, code: '' }] },
+    ],
+  },
   planner: {
     valid: {
       title: 'Inventory page',

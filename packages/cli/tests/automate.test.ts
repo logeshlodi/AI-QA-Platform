@@ -103,17 +103,19 @@ describe('generating from a test case (aiqa automate --generate)', () => {
       site: 'saucedemo',
       file: 'src/pages/saucedemo/inventory.page.ts',
     });
-    const { mapping, examples } = mapForGeneration(FRAMEWORK, await sample(), TARGETS);
+    const { mapping, site } = mapForGeneration(FRAMEWORK, await sample(), TARGETS);
     expect(mapping.target?.name).toBe('saucedemo');
     expect(mapping.pageObjects.map((p) => p.fixture)).toEqual(
       expect.arrayContaining(['inventoryPage', 'cartPage', 'checkoutPage']),
     );
     expect(mapping.needsSnapshot).toBe(false);
-    expect(examples[0]).toBe('tests/seed.spec.ts');
-    expect(examples).toContain('src/pages/saucedemo/inventory.page.ts');
+    expect(site.fixtures).toEqual(expect.arrayContaining(['loginFlow', 'inventoryPage']));
     // The header, which holds the cart badge, comes with the inventory page that uses it.
-    expect(examples).toContain('src/components/header.component.ts');
-    for (const e of examples) expect(fs.existsSync(path.join(FRAMEWORK, e))).toBe(true);
+    expect(site.members).toContain('cartBadge: Locator // Cart badge');
+    expect(site.users).toMatchObject({ standard_user: 'standard' });
+    // Whole files overflowed a small model's window and it lost its instructions; the list must stay short.
+    expect(site.members.length).toBeLessThan(5_000);
+    expect(site.members).not.toContain('secret_sauce');
   });
 
   it('writes an outline with every step and check when no model is set, and keeps the mapping', async () => {

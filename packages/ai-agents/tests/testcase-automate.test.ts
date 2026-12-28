@@ -1,23 +1,32 @@
 // From a read test case to a checked spec (Phase 11, Sprint A4): mapping onto this repository, the
-// step-to-assertion map, the checks before any run, and the generator's prompt for a test case.
+// step-to-assertion map, the checks before any run, and the step writer.
 import { describe, expect, it } from 'vitest';
 import {
   assertionMap,
+  classApi,
   classMembers,
+  composeSpec,
+  dataTypes,
   fixtureClasses,
   formatAssertionMap,
   formatMapping,
-  generateSpec,
+  knownLocators,
   mapTestCase,
   MemoryRunLog,
+  openingLines,
   pickTarget,
   preRunProblems,
   rankSimilar,
   readTestCases,
+  type SiteApi,
+  type StepAnswer,
+  type StepWriterInput,
   stepTitle,
   type TargetRef,
   testCaseScenario,
+  testIdAttributeOf,
   withPreRunChecks,
+  writeTestCaseSpec,
 } from '../src';
 import { scriptedModel } from './mock';
 
@@ -239,24 +248,169 @@ export const test = base.extend<Fixtures>({
   });
 });
 
-describe('the generator, given a test case', () => {
-  it('adds the step rules to its prompt and labels the prompt it used', async () => {
-    const script = scriptedModel([{ answer: { code: GOOD } }]);
-    const log = new MemoryRunLog();
-    const result = await generateSpec(
+describe('what a spec may call on a site', () => {
+  const PAGE = `export type SortOption = 'az' | 'za';
+
+export class InventoryPage extends BasePage {
+  protected readonly path = '/inventory.html';
+  readonly header: HeaderComponent;
+  readonly title: Locator;
+
+  constructor(page: Page) {
+    super(page);
+    this.title = page.getByTestId('title').describe('Page title');
+  }
+
+  /** Find a card by its product name. */
+  card(productName: string): ProductCard {
+    return new ProductCard(this.cards);
+  }
+
+  async sortBy(option: SortOption): Promise<void> {
+    await this.sort.selectOption(option);
+  }
+}`;
+
+  it("lists a class's locators and methods with the words that describe them", () => {
+    expect(classApi('inventoryPage (fixture)', PAGE).split('\n')).toEqual([
+      'inventoryPage (fixture):',
+      '  goto(): Promise<void> // Open this page',
+      '  header: HeaderComponent',
+      '  title: Locator // Page title',
+      '  card(productName: string): ProductCard // Find a card by its product name.',
+      '  sortBy(option: SortOption): Promise<void>',
+    ]);
+  });
+
+  it('gives the types a method takes, never a password', () => {
+    const data = `export const SAUCE_PASSWORD = 'dev-only-x';
+export const logins = {
+  password: 'dev-only-x',
+} as const;
+export const sauceUsers = {
+  standard: 'standard_user',
+} as const;
+export interface Customer {
+  firstName: string;
+}`;
+    expect(dataTypes(PAGE)).toBe("type SortOption = 'az' | 'za';");
+    expect(dataTypes(data)).toContain("standard: 'standard_user'");
+    expect(dataTypes(data)).toContain('interface Customer');
+    expect(dataTypes(data)).not.toMatch(/password/i);
+  });
+
+  it('takes locators and the test id attribute only from specs of that site', () => {
+    const specs = [
+      { path: 'a', text: "test.use({ targetName: 'todomvc' });\npage.getByTestId('todo-item').nth(2);" },
       {
-        scenario: testCaseScenario(CASE),
-        file: 'tests/generated/automate/sd-101.spec.ts',
-        examples: [],
-        url: 'https://www.saucedemo.com/inventory.html',
+        path: 'two-sites',
+        text: "({ targetName: 'saucedemo' }) ({ targetName: 'todomvc', testIdAttribute: 'data-testid' }) page.getByText('Products')",
       },
-      async () => ({ ok: true }),
-      { model: { model: script.model, label: 'mock' }, log, automate: true },
+    ];
+    expect(knownLocators(specs, 'todomvc')).toEqual(["page.getByTestId('todo-item')"]);
+    expect(testIdAttributeOf(specs, 'todomvc')).toBe('data-testid');
+    expect(testIdAttributeOf(specs, 'saucedemo')).toBeUndefined();
+  });
+});
+
+describe('the step writer', () => {
+  const file = 'tests/generated/automate/sd-101.spec.ts';
+  const site: SiteApi = {
+    members: 'inventoryPage (fixture):\n  addToCart(productName: string): Promise<void>',
+    locators: [],
+    fixtures: ['loginFlow', 'inventoryPage', 'cartPage'],
+    users: { standard_user: 'standard', locked_out_user: 'lockedOut' },
+  };
+  const input: StepWriterInput = { testCase: CASE, target: TARGETS[0]!, site, file };
+  const ANSWER: StepAnswer = {
+    setup: '',
+    steps: [
+      {
+        n: 1,
+        code: "await inventoryPage.addToCart('Sauce Labs Backpack');\nawait expect(inventoryPage.header.cartBadge).toHaveText('1');",
+      },
+      {
+        n: 2,
+        code: "await inventoryPage.header.openCart();\nawait expect(cartPage.itemNames).toHaveText('Sauce Labs Backpack');\nawait expect(cartPage.checkoutButton).toBeVisible();",
+      },
+    ],
+  };
+  const read = (text: string) => readTestCases(text)[0]!;
+
+  it('puts the steps into one test that signs in, and the result passes the checks before a run', () => {
+    const { code, problems } = composeSpec(input, ANSWER);
+    expect(problems).toEqual([]);
+    expect(code).toBe(`import { expect, test } from '../../../src/fixtures';
+
+test.use({ targetName: 'saucedemo' });
+
+test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }) => {
+  await loginFlow.loginAs('standard');
+  await test.step('1. Click Add to cart on Sauce Labs Backpack', async () => {
+    await inventoryPage.addToCart('Sauce Labs Backpack');
+    await expect(inventoryPage.header.cartBadge).toHaveText('1');
+  });
+  await test.step('2. Open the cart', async () => {
+    await inventoryPage.header.openCart();
+    await expect(cartPage.itemNames).toHaveText('Sauce Labs Backpack');
+    await expect(cartPage.checkoutButton).toBeVisible();
+  });
+});
+`);
+    expect(preRunProblems(file, code, CASE, { targets: TARGETS, target: TARGETS[0] })).toEqual([]);
+  });
+
+  it('takes off a fence or a test.step the model added, and a sign-in that is already done', () => {
+    const wrapped = {
+      setup: "await loginFlow.loginAs('standard');",
+      steps: [
+        { n: 1, code: `\`\`\`ts\n${ANSWER.steps[0]!.code}\n\`\`\`` },
+        { n: 2, code: `await test.step('2. Open', async () => {\n${ANSWER.steps[1]!.code}\n});` },
+      ],
+    };
+    expect(composeSpec(input, wrapped)).toEqual(composeSpec(input, ANSWER));
+  });
+
+  it('refuses a whole file, as nightly run 32 gave, and names a step that is missing', () => {
+    const page = "import type { Page } from '@playwright/test';\nexport class LoginPage extends BasePage {}";
+    const { problems } = composeSpec(input, { setup: '', steps: [{ n: 1, code: page }] });
+    expect(problems.join('\n')).toContain('Step 2 is missing');
+    expect(problems.join('\n')).toContain('Step 1 has an import, a class or a test in it');
+  });
+
+  it('opens the page itself unless a precondition or the first step signs in', () => {
+    const open = (text: string) => openingLines(read(text), TARGETS[0]!, site);
+    const head = 'Title: A case\nPage: https://www.saucedemo.com/';
+    expect(open(`${head}\n\nSteps:\n1. Click Login -> an error is shown`)).toEqual([
+      "await page.goto(targetUrl('saucedemo', '/'));",
+    ]);
+    expect(open(`${head}\n\nSteps:\n1. Sign in as standard_user -> the products are shown`)).toEqual([]);
+    expect(open(`${head}\n\nSteps:\n1. Send GET /ping -> the status is 201`)).toEqual([]);
+  });
+
+  it('asks only for the steps, then shows the model its own spec and the errors', async () => {
+    const script = scriptedModel([
+      { answer: { ...ANSWER, steps: ANSWER.steps.slice(0, 1) } },
+      { answer: ANSWER },
+    ]);
+    const log = new MemoryRunLog();
+    const checked: string[] = [];
+    const result = await writeTestCaseSpec(
+      input,
+      async (code) => {
+        checked.push(code);
+        return { ok: true };
+      },
+      { model: { model: script.model, label: 'mock' }, log },
     );
-    expect(result.status).toBe('passed');
-    const sent = JSON.stringify(script.prompts[0]);
-    expect(sent).toContain('Wrap each numbered step in its own await test.step');
-    expect(sent).toContain('2. Open the cart');
-    expect(log.records[0]!.prompt).toMatch(/^generator@\d+\+automate@\d+$/);
+    expect(result).toMatchObject({ status: 'passed', attempts: 2 });
+    // The first answer lacked a step, so nothing was linted or run for it.
+    expect(checked).toHaveLength(1);
+    const [first, second] = script.prompts.map((p) => JSON.stringify(p));
+    expect(first).toContain('You write the statements inside the steps');
+    expect(first).toContain("Already done before step 1: await loginFlow.loginAs('standard');");
+    expect(second).toContain('Step 2 is missing');
+    expect(second).toContain('<previous-spec>');
+    expect(log.records[0]!.prompt).toMatch(/^automate@\d+$/);
   });
 });
