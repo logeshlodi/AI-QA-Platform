@@ -100,9 +100,9 @@ pipeline {
   options {
     // Each model stage has its own limit (below), so one slow stage cannot hold the machine. The
     // nightly's limits add up to 40 + 30 + 60 + 60 + 60 + 45 + 60 = 355 minutes; the full run's to 30 +
-    // 70 + 30 + 60 + 60 + 130 + 75 + 75 + 60 = 590, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
+    // 70 + 30 + 60 + 60 + 170 + 75 + 75 + 60 = 630, plus 15 for the reports. Most nights use a few minutes of them (answer cache). Waiting for the machine counts too. At 180 minutes, the
     // night the judged RAG eval ran long, the job was aborted while archiving and its results were lost.
-    timeout(time: 620, unit: 'MINUTES')
+    timeout(time: 660, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '60'))
     disableConcurrentBuilds()
   }
@@ -316,8 +316,8 @@ pipeline {
             // night with an empty answer cache cannot reach all 20. The budget ends 10 minutes before the stage
             // limit, and a case starts only if the longest case so far still fits in it, so the eval records
             // what it measured instead of being killed (build 26 started one at 79 of 80 minutes and aborted).
-            // A case takes about 3 minutes on a free laptop and 5 to 6 while someone works on it (28 Dec).
-            def limit = env.FULL == 'true' ? 130 : 60
+            // A case takes about 3 minutes on a free laptop and 5 to 7 while someone works on it (28 Dec).
+            def limit = env.FULL == 'true' ? 170 : 60
             // A spec is the longest answer the agents write: with the page's accessibility tree in the
             // prompt it can take more than the 5 minutes other calls get (build 26: 7 of 12 cases timed
             // out). A call that times out is never kept in the answer cache, so it would time out again

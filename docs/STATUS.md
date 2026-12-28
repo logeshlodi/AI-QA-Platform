@@ -20,8 +20,10 @@ tokens. Ollama kept the last 2,050 and reported no error, so the model never saw
   first runs were the spec's own mistakes.
 - **Read 15 with care.** The fixes were found on these same 20 cases, and 15 is exactly the gate. A new
   set of cases would show how well they carry over, and a run can fall below the gate.
-- **Time:** 2.8 minutes a case on a free laptop, 5.1 while someone works on it. The weekly stage now
-  has 130 minutes.
+- **A second full run also gave 15**, with one case gained and one lost. The three checkout cases failed:
+  the spec clicks Continue again after `fillCustomer` already did.
+- **Time:** 2.8 minutes a case on a free laptop, 5 to 7 while someone works on it. The weekly stage now
+  has 170 minutes.
 
 ## The docs search, measured on the index people use (Phase 11, 24 Dec)
 
