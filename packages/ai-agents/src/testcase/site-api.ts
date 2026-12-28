@@ -38,11 +38,54 @@ export function classApi(name: string, code: string): string {
     const doc = DOC.exec(lines[i - 1] ?? '')?.[1];
     return [`  ${method[1]}(${method[2]}): ${method[3]!.trim()}${doc ? ` // ${doc}` : ''}`];
   });
+  // A component's root is declared in its constructor: `constructor(readonly root: Locator)`.
+  const root = /^ {2}constructor\((?:public )?readonly (\w+): (\w+)\)/m.exec(code);
+  if (root) members.unshift(`  ${root[1]}: ${root[2]} // The whole element`);
   // goto() is on the base class, so a page object's own file does not show it.
   if (/extends BasePage\b/.test(code)) members.unshift('  goto(): Promise<void> // Open this page');
   // The address lets a spec check which page is shown without guessing its name.
   const address = /readonly path = '([^']+)'/.exec(code)?.[1];
   return [`${name}${address ? `, at '${address}'` : ''}:`, ...members].join('\n');
+}
+
+/** The members text read back: each fixture and class with its members and their types. */
+function memberTypes(members: string): { fixtures: string[]; types: Map<string, Map<string, string>> } {
+  const types = new Map<string, Map<string, string>>();
+  const fixtures: string[] = [];
+  let current: Map<string, string> | undefined;
+  for (const line of members.split('\n')) {
+    const head = /^(\w+)( \(fixture\))?.*:$/.exec(line);
+    const member = /^ {2}(\w+)(?:: (\w+)|\()/.exec(line);
+    if (head) {
+      types.set(head[1]!, (current = new Map()));
+      if (head[2]) fixtures.push(head[1]!);
+    } else if (member) current?.set(member[1]!, member[2] ?? '');
+  }
+  return { fixtures, types };
+}
+
+/**
+ * Corrects a member called on the wrong page object, when only one place has it: `inventoryPage.items`
+ * becomes `cartPage.items`, `inventoryPage.cartBadge` becomes `inventoryPage.header.cartBadge`. The
+ * type check would refuse the line as it was; where two page objects have the member, it stays.
+ */
+export function repairMembers(code: string, members: string): string {
+  const { fixtures, types } = memberTypes(members);
+  if (!fixtures.length) return code;
+  /** Where a fixture has the member: on itself, or on a component it holds. */
+  const placesOn = (fixture: string, member: string): string[] => {
+    const own = types.get(fixture)!;
+    if (own.has(member)) return [`${fixture}.${member}`];
+    return [...own]
+      .filter(([, type]) => types.get(type)?.has(member))
+      .map(([part]) => `${fixture}.${part}.${member}`);
+  };
+  const used = new RegExp(`(?<![\\w.$])(${fixtures.join('|')})\\.(\\w+)`, 'g');
+  return code.replace(used, (written, fixture: string, member: string) => {
+    const here = placesOn(fixture, member);
+    const places = here.length ? here : fixtures.flatMap((f) => placesOn(f, member));
+    return places.length === 1 ? places[0]! : written;
+  });
 }
 
 /** The exported types and constant lists in a source file, passwords left out. */

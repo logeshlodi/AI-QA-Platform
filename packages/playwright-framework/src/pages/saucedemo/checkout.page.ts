@@ -27,6 +27,7 @@ export class CheckoutPage extends BasePage {
     this.error = page.getByTestId('error').describe('Checkout error banner');
   }
 
+  /** Fill in the form and click Continue. */
   async fillCustomer(customer: Customer): Promise<void> {
     await this.firstName.fill(customer.firstName);
     await this.lastName.fill(customer.lastName);

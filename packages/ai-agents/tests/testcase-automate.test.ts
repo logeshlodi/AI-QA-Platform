@@ -19,6 +19,7 @@ import {
   preRunProblems,
   rankSimilar,
   readTestCases,
+  repairMembers,
   type SiteApi,
   type StepAnswer,
   type StepWriterInput,
@@ -300,6 +301,28 @@ export interface Customer {
     expect(dataTypes(data)).not.toMatch(/password/i);
   });
 
+  it('moves a member to the only page object that has it, and leaves an unclear one alone', () => {
+    const members = [
+      'loginPage (fixture):',
+      '  error: Locator',
+      "inventoryPage (fixture), at '/inventory.html':",
+      '  header: HeaderComponent',
+      '  addToCart(productName: string): Promise<void>',
+      'cartPage (fixture):',
+      '  items: Locator',
+      'checkoutPage (fixture):',
+      '  error: Locator',
+      'HeaderComponent:',
+      '  cartBadge: Locator // Cart badge',
+    ].join('\n');
+    const repair = (code: string) => repairMembers(code, members);
+    expect(repair("await inventoryPage.addToCart('A');")).toBe("await inventoryPage.addToCart('A');");
+    expect(repair('expect(inventoryPage.items)')).toBe('expect(cartPage.items)');
+    expect(repair('expect(cartPage.cartBadge)')).toBe('expect(inventoryPage.header.cartBadge)');
+    expect(repair('expect(cartPage.error)')).toBe('expect(cartPage.error)');
+    expect(repair('expect(cartPage.nothing)')).toBe('expect(cartPage.nothing)');
+  });
+
   it('takes locators and the test id attribute only from specs of that site', () => {
     const specs = [
       { path: 'a', text: "test.use({ targetName: 'todomvc' });\npage.getByTestId('todo-item').nth(2);" },
@@ -383,6 +406,72 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(composeSpec(input, invented).code).not.toContain('SauceUser');
     const added = { ...ANSWER, setup: "await inventoryPage.addToCart('Sauce Labs Onesie');" };
     expect(composeSpec({ ...input, testCase: extra }, added).code).toContain(added.setup);
+  });
+
+  it('writes the sign-in of a step itself, and sends back a step that only checks', () => {
+    const tc = read(
+      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Sign in as standard_user -> the title is Products\n2. Open the cart -> the cart is empty',
+    );
+    const only = (n: number) => ({ n, code: 'await expect(inventoryPage.title).toBeVisible();' });
+    const { code, problems } = composeSpec(
+      { ...input, testCase: tc },
+      { setup: '', steps: [only(1), only(2)] },
+    );
+    expect(code).toContain("async () => {\n    await loginFlow.loginAs('standard');\n    await expect(");
+    expect(problems).toEqual([
+      'Step 2 does not do its action: write the statement for "Open the cart" first.',
+    ]);
+  });
+
+  it('sends back a check of a place in a list that finds the row by its name', () => {
+    const tc = read(
+      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Sort by price -> the first product is the Onesie',
+    );
+    const check = (locator: string) =>
+      composeSpec(
+        { ...input, testCase: tc },
+        {
+          setup: '',
+          steps: [
+            {
+              n: 1,
+              code: `await inventoryPage.sortBy('lohi');\nawait expect(${locator}).toContainText('Onesie');`,
+            },
+          ],
+        },
+      ).problems;
+    expect(check("inventoryPage.card('Onesie').name")).toEqual([
+      expect.stringContaining('with list.first()'),
+    ]);
+    expect(check('inventoryPage.cards.first()')).toEqual([]);
+  });
+
+  it("sends back a step that misses its own values or checks another step's text", () => {
+    const tc = read(
+      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Read the totals -> Tax: $2.40 and Total: $32.39',
+    );
+    const counter = read(
+      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Look at the list -> the counter says 2 items left',
+    );
+    const count = { n: 1, code: 'await expect(rows).toHaveCount(2);' };
+    expect(composeSpec({ ...input, testCase: counter }, { setup: '', steps: [count] }).problems).toEqual([
+      expect.stringContaining('nothing in it checks 2 items left'),
+    ]);
+    const problems = (code: string) =>
+      composeSpec({ ...input, testCase: tc }, { setup: '', steps: [{ n: 1, code }] }).problems;
+    expect(
+      problems(
+        "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');\nawait expect(checkoutPage.done).toHaveText('Thank you');",
+      ),
+    ).toEqual([
+      expect.stringContaining('nothing in it checks $32.39'),
+      expect.stringContaining("checks the text 'Thank you', which it does not expect"),
+    ]);
+    expect(
+      problems(
+        "await expect(checkoutPage.tax).toHaveText('Tax: $2.40');\nawait expect(checkoutPage.total).toHaveText('Total: $32.39');",
+      ),
+    ).toEqual([]);
   });
 
   it('puts each statement on its own line, so every assertion is counted', () => {

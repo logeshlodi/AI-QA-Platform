@@ -66,6 +66,7 @@ export {
   knownLocators,
   needsSetup,
   openingLines,
+  repairMembers,
   type SiteApi,
   type StepAnswer,
   type StepWriterInput,
