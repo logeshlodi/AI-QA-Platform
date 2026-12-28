@@ -171,6 +171,20 @@ export interface SpecWriter<O> {
   title: string;
 }
 
+/** The part of the request that is the same on every attempt, with the search tool when there is one. */
+function request<O>(writer: SpecWriter<O>, options: WriteOptions) {
+  const { retriever } = options;
+  return {
+    agent: 'generator',
+    system: [writer.system, ...(retriever ? [RETRIEVE_HINT] : [])].join('\n'),
+    tools: retriever ? [retrieveTool('generator', retriever)] : [],
+    output: writer.output,
+    maxToolCalls: retriever ? (options.maxToolCalls ?? 2) : 0,
+    timeoutMs: options.timeoutMs,
+    maxOutputTokens: writer.maxOutputTokens,
+  };
+}
+
 /** The check's verdict, or, for an answer that cannot be used, its own problems without a check. */
 async function verdictOn(
   spec: { code: string; problems?: string[] },
@@ -207,16 +221,10 @@ export async function writeSpec<O>(
     let spec: ReturnType<typeof writer.toSpec>;
     try {
       const run = await runAgent({
-        agent: 'generator',
+        ...request(writer, options),
         model: model.model,
         modelLabel: model.label,
-        system: [writer.system, ...(options.retriever ? [RETRIEVE_HINT] : [])].join('\n'),
         prompt: writer.prompt(previous),
-        tools: options.retriever ? [retrieveTool('generator', options.retriever)] : [],
-        output: writer.output,
-        maxToolCalls: options.retriever ? (options.maxToolCalls ?? 2) : 0,
-        timeoutMs: options.timeoutMs,
-        maxOutputTokens: writer.maxOutputTokens,
         // At 0 a small model repeats a refused answer word for word, whatever the errors say.
         temperature: previous || attempts > 1 ? 0.4 : 0,
       });

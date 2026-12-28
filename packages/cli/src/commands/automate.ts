@@ -183,7 +183,7 @@ function siteApi(
   const data = imported('data').map(read);
   const types = [...sources.map((s) => s.code), ...data].map(dataTypes).filter(Boolean);
   const users = data.flatMap((code) => {
-    const list = code.split(/\b\w{0,40}[uU]sers = \{/)[1]?.split('} as const')[0] ?? '';
+    const list = code.split(/[uU]sers = \{/)[1]?.split('} as const')[0] ?? '';
     return [...list.matchAll(/(\w+): '([^']+)'/g)].map((m) => [m[2]!, m[1]!] as const);
   });
   const target = mapping.target?.name ?? '';

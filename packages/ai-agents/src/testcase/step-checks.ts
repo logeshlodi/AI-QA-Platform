@@ -7,25 +7,9 @@ import type { TestCase, TestStep } from './schema';
 import { usesUnknownMember } from './site-api';
 
 /** Steps that do something to the page; "Look at …" and "Read …" only check it. */
-export const ACTS = new RegExp(
-  String.raw`^\W*(?:(?:I|the user) )?(?:${[
-    ...['click', 'double-click', 'press', 'tap', 'add', 'remove', 'open', 'type', 'enter', 'fill'],
-    ...[
-      'tick',
-      'untick',
-      'select',
-      'choose',
-      'sort',
-      'check out',
-      'send',
-      'clear',
-      'change',
-      'edit',
-      'delete',
-    ],
-  ].join('|')})s?\b`,
-  'i',
-);
+const ACTIONS =
+  'click|double-click|press|tap|add|remove|open|type|enter|fill|tick|untick|select|choose|sort|check out|send|clear|change|edit|delete';
+export const ACTS = new RegExp(String.raw`^\W*(?:(?:I|the user) )?(?:${ACTIONS})s?\b`, 'i');
 /** An expected result about a place in a list: "the first product is …", but not "a first name". */
 const PLACE = /\bthe (first|last) (?!name\b)\w+/i;
 const CHECKS_PLACE = /\.(?:first|last|nth)\(|toHaveText\(\s*\[/;
@@ -77,8 +61,10 @@ function exactTexts(expected: string): string[] {
   return [...new Set([...labelled, ...named])];
 }
 
-const quote = (text: string): string =>
-  `'${text.replaceAll('\\', String.raw`\\`).replaceAll("'", String.raw`\'`)}'`;
+function quote(text: string): string {
+  const escaped = text.replaceAll('\\', String.raw`\\`).replaceAll("'", String.raw`\'`);
+  return `'${escaped}'`;
+}
 
 /** All the words of a step. */
 export const aboutStep = (step: TestStep, expected: readonly string[]): string =>
@@ -126,7 +112,7 @@ function valueProblems(n: number, about: string, expected: readonly string[], co
       .filter((value) => !plain.includes(value))
       .map(
         (value) =>
-          `Step ${n} expects "${e}" but its checkCode does not check it: await expect(<what shows it>).toContainText('${value.replaceAll("'", "\\'")}');`,
+          `Step ${n} expects "${e}" but its checkCode does not check it: await expect(<what shows it>).toContainText(${quote(value)});`,
       ),
   );
   const invented = inventedTexts(code, about).map(
@@ -174,7 +160,8 @@ function codeProblems(where: string, words: string, code: string): string[] {
     problems.push(
       `${where} must tick a box: the box of its own row, list.filter({ hasText: '…' }).getByRole('checkbox').check().`,
     );
-  if (/^\s*(?:import|export|class)\b|\btest(?:\.\w+)?\s*\(/m.test(code))
+  const lines = code.split('\n').map((l) => l.trimStart());
+  if (lines.some((l) => /^(?:import|export|class)\b/.test(l)) || /\btest(?:\.\w+)?\(/.test(code))
     problems.push(
       `${where} has an import, a class or a test in it: write only the statements that go inside.`,
     );
