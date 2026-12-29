@@ -13,7 +13,18 @@ import {
 } from '../generator/agent';
 import { stepTitle, testCaseScenario } from './assertions';
 import type { TargetRef } from './map';
-import { aboutStep, ACTS, answerProblems, checkOf, moveEarlyClicks } from './step-checks';
+import {
+  aboutStep,
+  ACTS,
+  answerProblems,
+  checkOf,
+  expectedByStep,
+  isApiCase,
+  moveEarlyClicks,
+  retypeWhole,
+} from './step-checks';
+
+export { isApiCase } from './step-checks';
 import { repairMembers, type SiteApi, withoutRepeatedClicks } from './site-api';
 import type { TestCase, TestStep } from './schema';
 
@@ -62,10 +73,6 @@ export interface StepWriterInput {
 const SIGN_IN = /\b(?:sign|signed|log|logged)[ -]?in\b/i;
 /** A step that is the sign-in ("Sign in as standard_user"), not one that only clicks Login. */
 const SIGN_IN_STEP = /^\W*(?:(?:I|the user) )?(?:sign|log)s?[ -]?in\b/i;
-const HTTP_CALL = /\b(?:GET|POST|PUT|PATCH|DELETE) +\//;
-
-/** Whether the case calls an API ("Send GET /ping") instead of using a page. */
-export const isApiCase = (tc: TestCase): boolean => tc.steps.some((s) => HTTP_CALL.test(s.action));
 
 /** The sign-in for the demo user a text names, or nothing when the site or the user is not known. */
 function signInLine(text: string, site: SiteApi): string | undefined {
@@ -116,9 +123,9 @@ const PAGE_ACTION =
  * "code" and differ from the prompt's: with the same names the model copied the words across.
  */
 export function automateOutputSchema(tc: TestCase): z.ZodType<StepAnswer> {
-  const scenario = testCaseScenario(tc);
-  const steps = tc.steps.map((s, i) => {
-    const expected = scenario.steps[i]!.expected.length;
+  const expectedOf = expectedByStep(tc);
+  const steps = tc.steps.map((s) => {
+    const expected = expectedOf.get(s.n)!.length;
     const step = z.object({
       actionCode: z
         .string()
@@ -191,7 +198,7 @@ export function composeSpec(
   const { testCase: tc, target, site, file } = input;
   const clean = (code: string) =>
     withoutRepeatedClicks(repairMembers(statements(code), site.members), site.clicks);
-  const scenario = testCaseScenario(tc);
+  const expectedOf = expectedByStep(tc);
   const opening = openingLines(tc, target, site);
   const setup = clean(answer.setupCode ?? '');
   const actions = moveEarlyClicks(
@@ -204,14 +211,16 @@ export function composeSpec(
           .split('\n')
           .filter((l) => !/^(?:await )?expect\(/.test(l.trim()))
           .join('\n');
-        return [step.n, stepOpening(step, site) ? withoutSignIn(acts) : acts] as const;
+        const whole = retypeWhole(step, acts);
+        return [step.n, stepOpening(step, site) ? withoutSignIn(whole) : whole] as const;
       }),
     ]),
     site.clicks,
   );
   const extra = actions.get(0) ?? '';
   const bodies = new Map(
-    tc.steps.map((step, i) => {
+    tc.steps.map((step) => {
+      const expected = expectedOf.get(step.n)!;
       const { checkCode = [] } = answer.steps[stepKey(step.n)] ?? {};
       const first = stepOpening(step, site);
       return [
@@ -222,12 +231,7 @@ export function composeSpec(
           ...checkCode.map((c, k) =>
             isApiCase(tc)
               ? clean(c)
-              : checkOf(
-                  scenario.steps[i]!.expected[k] ?? '',
-                  clean(c),
-                  aboutStep(step, scenario.steps[i]!.expected),
-                  site.members,
-                ),
+              : checkOf(expected[k] ?? '', clean(c), aboutStep(step, expected), site.members),
           ),
         ].join('\n'),
       ] as const;
@@ -305,7 +309,7 @@ function promptFor(input: StepWriterInput, previous?: PreviousAttempt): string {
             {
               do: s.action,
               ...(s.data ? { data: s.data } : {}),
-              ...(s.expected.length ? { expect: s.expected } : {}),
+              ...(s.expected.length ? { expect: expectedByStep(tc).get(tc.steps[i]!.n) } : {}),
             },
           ]),
         ),

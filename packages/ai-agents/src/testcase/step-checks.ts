@@ -21,6 +21,27 @@ const WRONG_BOX = /page\.getByRole\('checkbox'\)\.|getByText\([^)\n]*\)\.getByRo
 const does = (code: string): boolean =>
   code.split('\n').some((l) => /\bawait\b/.test(l) && !/\bexpect\b|\.waitFor/.test(l));
 
+const HTTP_CALL = /\b(?:GET|POST|PUT|PATCH|DELETE) +\//;
+/** " and " between two facts, not inside a text in quotes. */
+const AND = / and (?=(?:[^"]*"[^"]*")*[^"]*$)/;
+/** Whether the case calls an API ("Send GET /ping") instead of using a page. */
+export const isApiCase = (tc: TestCase): boolean => tc.steps.some((s) => HTTP_CALL.test(s.action));
+
+/**
+ * What each step must check, by its number. An API step's "The status is 200 and the firstname is the
+ * one sent" is two facts: asked for one check, a model wrote the status and left out the name.
+ */
+export function expectedByStep(tc: TestCase): Map<number, string[]> {
+  const api = isApiCase(tc);
+  const { steps } = testCaseScenario(tc);
+  return new Map(
+    tc.steps.map((s, i) => {
+      const { expected } = steps[i]!;
+      return [s.n, api ? expected.flatMap((e) => e.split(AND)) : expected];
+    }),
+  );
+}
+
 /** Exact values an expected result names: a price ("$29.99") or a text in quotes. */
 const VALUES = /\$\d+(?:\.\d+)?|"([^"]+)"/g;
 /** What something says, shows or is called, without quotes: "the counter says 2 items left". */
@@ -120,6 +141,52 @@ function valueProblems(n: number, about: string, expected: readonly string[], co
       `Step ${n} checks the text '${text}', which it does not expect. Check only this: ${expected.join('; ') || 'nothing'}.`,
   );
   return [...new Set([...missing, ...invented])];
+}
+
+/** The field an API fact is about: "the firstname is the one sent", "the answer has a bookingid". */
+const FIELD = /\bhas an? (\w+)$|^the (?!status\b|answer\b|response\b)(\w+) is\b/i;
+
+/** An API fact about a field whose check does not read the field, or only asks whether it is there. */
+function fieldProblems(n: number, expected: readonly string[], code: string): string[] {
+  const checks = code.split('\n').filter((l) => l.includes('expect('));
+  return expected.flatMap((e) => {
+    const found = FIELD.exec(e.trim());
+    const field = found?.[1] ?? found?.[2];
+    if (!field) return [];
+    const check = checks.find((l) => l.toLowerCase().includes(field.toLowerCase()));
+    if (!check) return [`Step ${n} expects "${e}": check the ${field} of the answer, expect(body.${field}).`];
+    // "is" asks for a value; toBeDefined() passes with any.
+    if (found?.[2] && /\.toBe(?:Defined|Truthy)\(/.test(check))
+      return [`Step ${n} expects "${e}": compare it, expect(body.${field}).toBe(<the value>).`];
+    return [];
+  });
+}
+
+/** `change it to "Buy oat milk"`: the text that replaces what an editor opened by a double-click holds. */
+const CHANGE_TO = /\bchange\b.*? to "([^"]+)"/i;
+
+/**
+ * A step that changes a text by double-clicking it, made to replace the text. The editor opens with the
+ * old text in it, so typing " oat milk" gives "Buy milk oat milk", and the row itself cannot be filled.
+ */
+export function retypeWhole(step: TestStep, code: string): string {
+  const text = CHANGE_TO.exec(step.action)?.[1];
+  const lines = code.split('\n');
+  const opened = lines.findIndex((l) => l.includes('.dblclick('));
+  if (!text || opened < 0) return code;
+  const editor = lines[opened]!.trim().split('.dblclick(')[0]!;
+  const typed = lines.findIndex(
+    (l, i) => i > opened && (l.includes('page.keyboard.type(') || l.trim().startsWith(`${editor}.fill(`)),
+  );
+  // Filling a text box the model found itself already replaces what it holds.
+  if (typed < 0 || lines.slice(opened, typed).some((l) => l.includes('ControlOrMeta+'))) return code;
+  lines.splice(
+    typed,
+    1,
+    "await page.keyboard.press('ControlOrMeta+a');",
+    `await page.keyboard.type(${quote(text)});`,
+  );
+  return lines.join('\n');
 }
 
 const squeeze = (text: string): string => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -254,17 +321,18 @@ export function answerProblems(
   setup: string,
   clicks: SiteApi['clicks'],
 ): string[] {
-  const scenario = testCaseScenario(tc);
+  const expectedOf = expectedByStep(tc);
   return [
     ...codeProblems('The setup', tc.preconditions.join(' '), setup),
     ...strayClicks(tc, { n: 0, name: 'The setup', words: tc.preconditions.join(' ') }, setup, clicks),
-    ...tc.steps.flatMap((step, i) => {
+    ...tc.steps.flatMap((step) => {
       const code = bodies.get(step.n) ?? '';
       return [
         ...actionProblems(step, code, clicks),
         ...strayClicks(tc, { n: step.n, name: `Step ${step.n}`, words: step.action }, code, clicks),
         ...codeProblems(`Step ${step.n}`, step.action, code),
-        ...checkProblems(step, scenario.steps[i]!.expected, code),
+        ...checkProblems(step, expectedOf.get(step.n)!, code),
+        ...(isApiCase(tc) ? fieldProblems(step.n, expectedOf.get(step.n)!, code) : []),
       ];
     }),
   ];

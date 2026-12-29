@@ -11,17 +11,25 @@ import { z } from 'zod';
 import { readTraceSummary, type SpecRunner, type SpecRunResult } from '@aiqa/ai-agents';
 
 const attachmentSchema = z.object({ name: z.string(), path: z.string().optional() });
+const annotationSchema = z.object({ type: z.string(), description: z.string().optional() });
 const resultSchema = z.object({
   status: z.string(),
   duration: z.number().optional(),
   error: z.object({ message: z.string().optional() }).optional(),
   errors: z.array(z.object({ message: z.string().optional() })).optional(),
   attachments: z.array(attachmentSchema).optional(),
+  annotations: z.array(annotationSchema).optional(),
 });
 const reportSpecSchema = z.object({
   title: z.string(),
   file: z.string(),
-  tests: z.array(z.object({ projectName: z.string().optional(), results: z.array(resultSchema) })),
+  tests: z.array(
+    z.object({
+      projectName: z.string().optional(),
+      results: z.array(resultSchema),
+      annotations: z.array(annotationSchema).optional(),
+    }),
+  ),
 });
 type ReportSpec = z.infer<typeof reportSpecSchema>;
 interface ReportSuite {
@@ -77,6 +85,19 @@ export function specRunFromReport(
       error: `The spec did not run. ${why}`,
       evidence: {},
       ...(setup ? { blocked: true } : {}),
+    };
+  }
+  // The fixtures skip a test whose site failed its health check. Read as a failure, a laptop without a
+  // network got a product bug report about the booking API (29 Dec 2026).
+  if (results.every((r) => r.status === 'skipped')) {
+    const tests = mine.flatMap((s) => s.tests);
+    const notes = [...tests, ...results].flatMap((t) => t.annotations ?? []);
+    const why = notes.find((n) => n.type === 'skip')?.description ?? 'it gave no reason';
+    return {
+      status: 'failed',
+      error: `The spec did not run. It was skipped: ${why}`,
+      evidence: {},
+      blocked: true,
     };
   }
   const failed = results.find((r) => r.status !== 'passed');

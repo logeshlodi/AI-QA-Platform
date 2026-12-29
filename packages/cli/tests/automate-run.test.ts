@@ -54,6 +54,24 @@ describe('specRunFromReport', () => {
     expect(run.evidence).toEqual({ trace: 'trace.zip', video: 'video.webm', screenshot: 'shot.png' });
   });
 
+  it('reads a skip because the site is down as a run that never happened, not as a failure', () => {
+    const skipped = {
+      ...spec('generated/automate/sd-101.spec.ts', { status: 'skipped' }),
+      tests: [
+        {
+          projectName: 'chromium',
+          results: [{ status: 'skipped' }],
+          annotations: [{ type: 'skip', description: 'target-down: restfulBooker failed its health check' }],
+        },
+      ],
+    };
+    expect(specRunFromReport(report([skipped]), FILE)).toMatchObject({
+      status: 'failed',
+      blocked: true,
+      error: 'The spec did not run. It was skipped: target-down: restfulBooker failed its health check',
+    });
+  });
+
   it('says why the spec never ran when a setup project failed', () => {
     const run = specRunFromReport(
       report([

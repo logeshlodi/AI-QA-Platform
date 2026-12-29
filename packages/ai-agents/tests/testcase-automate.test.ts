@@ -701,6 +701,48 @@ test('Add a backpack to the cart', async ({ loginFlow, inventoryPage, cartPage }
     expect(row('Onesie')).toContain("toHaveText('Onesie')");
   });
 
+  it('asks for one check for each fact of an API step, about the field it names', () => {
+    const tc = read(
+      'Title: A case\nPage: https://www.saucedemo.com/\n\nSteps:\n1. Send GET /booking/1 -> The status is 200 and the firstname is the one sent',
+    );
+    const get =
+      "const response = await request.get('/booking/1');\nconst body = (await response.json()) as { firstname: string };";
+    const status = 'expect(response.status()).toBe(200);';
+    const answer = (...checkCode: string[]) => ({ steps: { step1: { actionCode: get, checkCode } } });
+    expect(automateOutputSchema(tc).safeParse(answer(status)).success).toBe(false);
+    const problems = (check: string) =>
+      composeSpec({ ...input, testCase: tc }, answer(status, check)).problems;
+    expect(problems("expect(body.firstname).toBe('Ada');")).toEqual([]);
+    expect(problems('expect(response.ok()).toBe(true);')).toEqual([
+      expect.stringContaining('check the firstname of the answer'),
+    ]);
+    expect(problems('expect(body.firstname).toBeDefined();')).toEqual([
+      expect.stringContaining('compare it'),
+    ]);
+  });
+
+  it('replaces the whole text when a step double-clicks it to change it', () => {
+    const list = '1. Double-click Buy milk, change it to "Buy oat milk" and press Enter';
+    const tc = read(`Title: A case\nPage: https://demo.playwright.dev/todomvc/\n\nSteps:\n${list}`);
+    const row = "page.getByText('Buy milk')";
+    const compose = (typing: string) =>
+      composeSpec(
+        { ...input, testCase: tc },
+        {
+          steps: {
+            step1: { actionCode: `await ${row}.dblclick();\n${typing}\nawait page.keyboard.press('Enter');` },
+          },
+        },
+      ).code;
+    const whole =
+      /dblclick\(\);\s+await page\.keyboard\.press\('ControlOrMeta\+a'\);\s+await page\.keyboard\.type\('Buy oat milk'\);\s+await page\.keyboard\.press\('Enter'\);/;
+    // TODO-E06 on 28 Dec 2026: typing the difference gave "Buy milk oat milk".
+    expect(compose("await page.keyboard.type(' oat milk');")).toMatch(whole);
+    expect(compose(`await ${row}.fill('Buy oat milk');`)).toMatch(whole);
+    const box = "await page.getByRole('textbox', { name: 'Edit' }).fill('Buy oat milk');";
+    expect(compose(box)).toContain(box);
+  });
+
   it('sends back a tick that is not on the box of its own row', () => {
     const tick = (action: string) =>
       problemsOf(
