@@ -4,8 +4,8 @@
 // why. A product failure is the bug agent's input, because a spec must never be "fixed" until it agrees
 // with a broken application. The first failure of a spec that never passed gets one correction before
 // that: on 28 Dec 2026 three of three such "bugs" were the spec's own mistakes. The correction must
-// still check every expected value (steps.ts), and a second product failure is reported. The runner and the fixer are passed in, so the
-// CLI runs Playwright and a model while the tests use fakes.
+// still check every expected value (steps.ts), and a second product failure is reported. The runner and
+// the fixer are passed in, so the CLI runs Playwright and a model while the tests use fakes.
 import { bugInputOf, type BugInput } from '../bug/agent';
 import { triageContextOf } from '../execution/agent';
 import type { RunTriage } from '../handoffs';
@@ -23,8 +23,8 @@ export interface SpecRunResult {
   page?: string;
   durationMs?: number;
   /**
-   * A setup step failed before the spec's own test ran (the site's health check, a sign-in, a missing
-   * browser), so the run says nothing about the spec and there is nothing in it to fix.
+   * A setup step failed before the spec's own test ran (a sign-in, a missing browser), or the site's
+   * health check failed and the test was skipped, so the run says nothing about the spec and there is nothing in it to fix.
    */
   blocked?: boolean;
 }
@@ -143,7 +143,7 @@ export async function runAndFix(code: string, options: RunFixOptions): Promise<R
         status: 'stopped',
         code: current,
         tries,
-        reason: `The spec never ran because a setup step failed, so nothing was changed: ${firstLine(run.error)}`,
+        reason: `The spec never ran because the site or a setup step was not working, so nothing was changed: ${firstLine(run.error)}`,
       };
     }
 

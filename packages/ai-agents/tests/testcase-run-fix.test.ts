@@ -117,7 +117,7 @@ describe('runAndFix', () => {
     expect(result.status).toBe('stopped');
     expect(asked).toBe(0);
     expect(result.verdict).toBeUndefined();
-    expect(result.reason).toMatch(/^The spec never ran because a setup step failed/);
+    expect(result.reason).toMatch(/^The spec never ran because the site or a setup step was not working/);
   });
 
   it('stops when the fixer has nothing, as with AI off', async () => {
